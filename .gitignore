@@ -28,8 +28,9 @@ docs/standards/
 .env.*
 !.env.example
 
-# Local tool settings
+# Local tool settings, and git worktrees that Claude Code agents create
 .claude/settings.local.json
+.claude/worktrees/
 
 # Editors and OS
 .idea/

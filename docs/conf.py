@@ -1,9 +1,10 @@
 """Sphinx configuration for the Backgammon AI documentation site.
 
 The knowledge base in ``.knowledge/`` is the single source for the architecture
-overview, the ADRs and the getting-started chapter: :func:`mirror_knowledge` copies
-those pages into ``docs/knowledge/`` (git-ignored) on every build. The API reference
-is generated from the reStructuredText docstrings by sphinx-autoapi.
+overview, the ADRs, the getting-started chapter and the game-domain chapter:
+:func:`mirror_knowledge` copies those pages into ``docs/knowledge/`` (git-ignored) on
+every build. The API reference is generated from the reStructuredText docstrings by
+sphinx-autoapi.
 """
 
 import shutil
@@ -17,6 +18,7 @@ GENERATED_DIR = DOCS_DIR / "knowledge"
 # Each mirrored section: (source folder, target folder name, page title).
 MIRRORED_SECTIONS = (
     (KNOWLEDGE_DIR / "00-getting-started", "getting-started", "Getting started"),
+    (KNOWLEDGE_DIR / "01-game-domain", "game-domain", "Game domain"),
     (KNOWLEDGE_DIR / "artifacts" / "architecture", "architecture", "Architecture"),
 )
 SKIPPED_PAGES = frozenset({"index.md", "README.md"})

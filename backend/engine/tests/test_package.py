@@ -1,9 +1,51 @@
-"""Packaging smoke tests for :mod:`backgammon_engine`."""
+"""Packaging and public-API tests for :mod:`backgammon_engine`."""
 
-from importlib.metadata import version
+import dataclasses
+from importlib import import_module
+from importlib.metadata import requires, version
 from importlib.resources import files
 
+import pytest
+
 import backgammon_engine
+from backgammon_engine import (
+    STANDARD,
+    CheckerMove,
+    Cube,
+    Dice,
+    GameState,
+    MatchSettings,
+    MatchState,
+    Phase,
+    Play,
+    Point,
+    Score,
+    Side,
+    starting_board,
+)
+
+MODULES = ["board", "cube", "dice", "errors", "play", "points", "side", "state"]
+MODULES += ["variants"]
+
+SETTINGS = MatchSettings(length=5, crawford=True, jacoby=False, max_cube=64)
+GAME = GameState(board=starting_board(), turn=Side.WHITE)
+VALUE_OBJECTS = [
+    pytest.param(Dice(3, 1), id="Dice"),
+    pytest.param(
+        CheckerMove(from_point=Point(8), to_point=Point(5), die=3), id="CheckerMove"
+    ),
+    pytest.param(Play(), id="Play"),
+    pytest.param(starting_board(), id="Board"),
+    pytest.param(Cube(), id="Cube"),
+    pytest.param(STANDARD, id="Variant"),
+    pytest.param(Score(), id="Score"),
+    pytest.param(SETTINGS, id="MatchSettings"),
+    pytest.param(GAME, id="GameState"),
+    pytest.param(
+        MatchState(settings=SETTINGS, phase=Phase.TURN_START, game=GAME),
+        id="MatchState",
+    ),
+]
 
 
 def test_exposes_the_installed_distribution_version() -> None:
@@ -12,3 +54,56 @@ def test_exposes_the_installed_distribution_version() -> None:
 
 def test_ships_the_py_typed_marker_so_type_checkers_trust_it() -> None:
     assert files("backgammon_engine").joinpath("py.typed").is_file()
+
+
+def test_the_engine_declares_no_runtime_dependency() -> None:
+    assert not requires("backgammon-engine")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Side",
+        "Dice",
+        "CheckerMove",
+        "Play",
+        "Board",
+        "Cube",
+        "MatchSettings",
+        "GameState",
+        "MatchState",
+    ],
+)
+def test_the_ticket_value_objects_are_exported_from_the_package(name: str) -> None:
+    assert name in backgammon_engine.__all__
+
+
+def test_the_package_exports_exactly_the_public_names_of_its_modules() -> None:
+    public = {
+        name
+        for module in MODULES
+        for name in import_module(f"backgammon_engine.{module}").__all__
+    }
+
+    assert set(backgammon_engine.__all__) == public | {"__version__"}
+    for name in backgammon_engine.__all__:
+        assert hasattr(backgammon_engine, name), name
+
+
+@pytest.mark.parametrize("value", VALUE_OBJECTS)
+def test_value_objects_cannot_be_changed_in_place(value: object) -> None:
+    assert dataclasses.is_dataclass(value)
+    first_field = dataclasses.fields(value)[0].name
+
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        setattr(value, first_field, None)
+
+
+@pytest.mark.parametrize("value", VALUE_OBJECTS)
+def test_value_objects_use_slots_instead_of_an_instance_dict(value: object) -> None:
+    assert not hasattr(value, "__dict__")
+
+
+def test_sides_cannot_be_changed_either() -> None:
+    with pytest.raises(AttributeError):
+        Side.WHITE.value = "red"  # type: ignore[misc]  # on purpose: it is read-only

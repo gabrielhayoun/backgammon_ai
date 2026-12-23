@@ -12,7 +12,7 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make setup` | Installs everything: `uv sync`, `npm ci` and the git hooks |
 | `make dev` | Starts the frontend dev server on `http://localhost:3000` (the backend server arrives in M2) |
 | `make test` | Runs all the unit tests, backend and frontend |
-| `make test-backend` | Runs pytest with branch coverage, and fails under the coverage gate |
+| `make test-backend` | Runs pytest with branch coverage, and fails under 90% overall or under 100% for the engine |
 | `make test-frontend` | Runs Vitest |
 | `make lint` | Runs the linters and format checks: ruff, import-linter, deptry, ESLint and Prettier |
 | `make format` | Formats and auto-fixes the Python and TypeScript code |
@@ -23,6 +23,8 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make validate-context` | Validates the coding-standards packs in `.claude/context` (needs xmllint) |
 | `make format-context` | Rewrites the `.claude/context` XML files in canonical form |
 | `make clean` | Deletes caches and build outputs, never source files |
+
+The engine's Hypothesis properties run 100 examples each by default. Set `HYPOTHESIS_PROFILE=ci` for the 2,000 examples CI runs, or `HYPOTHESIS_PROFILE=nightly` for 100,000, for example `HYPOTHESIS_PROFILE=ci make test-backend`.
 
 Targets that arrive later:
 

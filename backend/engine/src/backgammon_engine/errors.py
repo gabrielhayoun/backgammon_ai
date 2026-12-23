@@ -1,0 +1,93 @@
+"""The engine's exceptions, in one hierarchy rooted in :class:`EngineError`.
+
+Every error the engine raises on purpose is an :class:`EngineError`, so a caller can
+catch all of them with one ``except`` clause, or a single kind precisely:
+
+- :class:`InvalidValueError` and its subclasses report a value object built from data
+  that breaks one of its invariants. They are also :class:`ValueError` instances, so
+  generic validation code (Pydantic validators, for example) handles them too.
+- :class:`UnknownVariantError` reports a registry lookup that found nothing. It is
+  also a :class:`LookupError`.
+"""
+
+__all__ = [
+    "CheckerCountError",
+    "DicePhaseError",
+    "EngineError",
+    "InvalidBoardError",
+    "InvalidCubeError",
+    "InvalidDiceError",
+    "InvalidMoveError",
+    "InvalidPointError",
+    "InvalidSettingsError",
+    "InvalidStateError",
+    "InvalidValueError",
+    "InvalidVariantError",
+    "NegativeCountError",
+    "SharedPointError",
+    "UnknownVariantError",
+]
+
+
+class EngineError(Exception):
+    """Base class of every error the engine raises on purpose."""
+
+
+class InvalidValueError(EngineError, ValueError):
+    """A value object was given data that breaks one of its invariants."""
+
+
+class InvalidPointError(InvalidValueError):
+    """A point number is outside the range an operation accepts."""
+
+
+class InvalidBoardError(InvalidValueError):
+    """A board does not describe a possible position."""
+
+
+class NegativeCountError(InvalidBoardError):
+    """A board slot holds a negative number of checkers."""
+
+
+class CheckerCountError(InvalidBoardError):
+    """A side does not have exactly its variant's number of checkers.
+
+    Checkers on the bar and borne-off checkers count: a side never gains or loses
+    a checker during a game.
+    """
+
+
+class SharedPointError(InvalidBoardError):
+    """Both sides have checkers on the same point."""
+
+
+class InvalidDiceError(InvalidValueError):
+    """A die shows something other than 1 to 6."""
+
+
+class InvalidMoveError(InvalidValueError):
+    """A checker move or a play is impossible, whatever the position."""
+
+
+class InvalidCubeError(InvalidValueError):
+    """The doubling cube shows a value that is not a power of two."""
+
+
+class InvalidVariantError(InvalidValueError):
+    """A variant's definition is inconsistent."""
+
+
+class InvalidSettingsError(InvalidValueError):
+    """Match settings are out of range or contradict each other."""
+
+
+class InvalidStateError(InvalidValueError):
+    """A game or match state is inconsistent."""
+
+
+class DicePhaseError(InvalidStateError):
+    """Dice are present while no play is awaited, or missing while one is."""
+
+
+class UnknownVariantError(EngineError, LookupError):
+    """No variant is registered under the requested name."""

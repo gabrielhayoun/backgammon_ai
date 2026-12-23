@@ -1,0 +1,71 @@
+"""The engine's exception hierarchy: one root, and a class per kind of violation."""
+
+import pytest
+
+from backgammon_engine.errors import (
+    CheckerCountError,
+    DicePhaseError,
+    EngineError,
+    InvalidBoardError,
+    InvalidCubeError,
+    InvalidDiceError,
+    InvalidMoveError,
+    InvalidPointError,
+    InvalidSettingsError,
+    InvalidStateError,
+    InvalidValueError,
+    InvalidVariantError,
+    NegativeCountError,
+    SharedPointError,
+    UnknownVariantError,
+)
+
+VALUE_ERRORS = [
+    InvalidValueError,
+    InvalidPointError,
+    InvalidBoardError,
+    NegativeCountError,
+    CheckerCountError,
+    SharedPointError,
+    InvalidDiceError,
+    InvalidMoveError,
+    InvalidCubeError,
+    InvalidVariantError,
+    InvalidSettingsError,
+    InvalidStateError,
+    DicePhaseError,
+]
+
+
+@pytest.mark.parametrize("error", [*VALUE_ERRORS, UnknownVariantError])
+def test_every_engine_error_can_be_caught_as_an_engine_error(
+    error: type[EngineError],
+) -> None:
+    with pytest.raises(EngineError, match="details"):
+        raise error("details")
+
+
+@pytest.mark.parametrize("error", VALUE_ERRORS)
+def test_errors_raised_while_building_a_value_are_value_errors(
+    error: type[InvalidValueError],
+) -> None:
+    assert issubclass(error, InvalidValueError)
+    assert issubclass(error, ValueError)
+
+
+def test_an_unknown_variant_is_a_lookup_error_not_a_value_error() -> None:
+    assert issubclass(UnknownVariantError, LookupError)
+    assert not issubclass(UnknownVariantError, ValueError)
+
+
+@pytest.mark.parametrize(
+    "error", [NegativeCountError, CheckerCountError, SharedPointError]
+)
+def test_the_board_invariant_errors_are_board_errors(
+    error: type[InvalidBoardError],
+) -> None:
+    assert issubclass(error, InvalidBoardError)
+
+
+def test_dice_in_the_wrong_phase_is_a_state_error() -> None:
+    assert issubclass(DicePhaseError, InvalidStateError)
