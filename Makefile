@@ -30,8 +30,8 @@ test: test-backend test-frontend ## Run all unit tests
 test-backend: ## Run the Python tests with branch coverage (fails under 90%)
 	uv run pytest --cov --cov-report=term-missing
 
-test-frontend: ## Run the frontend unit tests
-	$(NPM) run test
+test-frontend: ## Run the frontend unit tests with the coverage gates (src/domain >= 95%)
+	$(NPM) run test:coverage
 
 lint: lint-backend lint-frontend ## Lint everything and check formatting
 

@@ -23,6 +23,11 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
       exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/main.tsx"],
+      // Gates from AGENTS.md, enforced by `npm run test:coverage` (plain `npm run test`
+      // skips coverage to stay fast). shared (90%) and features (80%) join with their code.
+      thresholds: {
+        "src/domain/**": { lines: 95, branches: 95, functions: 95, statements: 95 },
+      },
     },
   },
 });
