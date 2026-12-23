@@ -1,0 +1,868 @@
+{
+  "format": "backgammon-board-fixtures",
+  "version": 1,
+  "note": "Golden positions for move generation (BG-8). Each fixture is a position, the roll of the side to move (dice.roller) and every legal play of that roll, worked out by hand. Counts are per side, in that side's own pip numbers: 0 = borne off, 1 to 24 = its points, 25 = the bar. A play lists its checker moves as [from, to] pairs in the roller's numbering, one die per move; [] is the empty play. The format is described in contracts/README.md.",
+  "rules": {
+    "opening": "The standard starting position, with an opening roll, or with a double as on a second roll.",
+    "hit": "A checker that lands on a single opposing checker, a blot, sends it to the bar; plays that leave the mover's checkers on the same points but hit different blots are different plays.",
+    "blocked-point": "No checker lands on a point that holds two or more opposing checkers, not even on the way, when one checker uses both dice.",
+    "bar-entry": "A side with checkers on its bar must enter them, in the opponent's home board, before any other checker moves.",
+    "dance": "No checker on the bar can enter, so the side cannot move at all.",
+    "partial-entry": "Only some of the checkers on the bar can enter: the others stay there, and no other checker moves.",
+    "maximum-dice": "A play uses as many of the dice as possible, trying both orders of a non-double.",
+    "higher-die": "When only one die of a non-double can be used, it must be the higher one, if the higher one can be played at all.",
+    "doubles": "A double is played four times.",
+    "partial-doubles": "When a double cannot be played four times, it is played as many times as possible.",
+    "one-order": "The play is legal in only one order of the dice, because the other order is blocked.",
+    "same-position": "Different moves that end in the same position are a single play.",
+    "bear-off-exact": "Once every checker is home, a checker bears off with the die that matches its point.",
+    "bear-off-higher-die": "A die higher than a checker's point bears it off only from the highest occupied point; otherwise that die is played inside the home board.",
+    "bear-off-all-home": "Bearing off needs every checker in the home board, counting those that arrived there earlier in the same play.",
+    "bear-off-hit": "A side hit while bearing off enters that checker and brings it home before bearing off again.",
+    "last-checker": "Bearing off the last checker ends the play, even with dice left; such a play counts as using every die.",
+    "no-move": "The roll allows no move: the only play is the empty play.",
+    "forced-move": "The roll allows exactly one play."
+  },
+  "fixtures": [
+    {
+      "id": "opening-6-5",
+      "description": "The opening position; White plays 6-5. Black holds White's 1, 12, 17 and 19 points, so 24/19 and 6/1 are closed, and nothing bears off while checkers are outside. 13/7/2, 13/8/2 and 8/2 13/8 end in the same position.",
+      "rules": ["opening", "blocked-point", "same-position"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 5] },
+      "plays": [
+        [[24, 18], [18, 13]],
+        [[24, 18], [13, 8]],
+        [[24, 18], [8, 3]],
+        [[13, 7], [13, 8]],
+        [[13, 7], [8, 3]],
+        [[13, 7], [7, 2]],
+        [[8, 2], [8, 3]]
+      ]
+    },
+    {
+      "id": "opening-6-4",
+      "description": "The opening position; White plays 6-4: any 6 (24/18, 13/7, 8/2) with any 4 (24/20, 13/9, 8/4, 6/2), or one checker running 24/14 or 13/3, by either route. A checker on the 4 or the 2 cannot use the other die: it would bear off while checkers are still outside.",
+      "rules": ["opening", "blocked-point", "same-position"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 4] },
+      "plays": [
+        [[24, 18], [24, 20]],
+        [[24, 18], [13, 9]],
+        [[24, 18], [8, 4]],
+        [[24, 18], [6, 2]],
+        [[13, 7], [24, 20]],
+        [[13, 7], [13, 9]],
+        [[13, 7], [8, 4]],
+        [[13, 7], [6, 2]],
+        [[8, 2], [24, 20]],
+        [[8, 2], [13, 9]],
+        [[8, 2], [8, 4]],
+        [[8, 2], [6, 2]],
+        [[24, 18], [18, 14]],
+        [[13, 7], [7, 3]]
+      ]
+    },
+    {
+      "id": "opening-6-1",
+      "description": "The opening position; White plays 6-1. Black holds White's 12-point, so 13/6 is played only through the 7-point (13/7/6); 18/17, 7/1 and 2/1 are closed too.",
+      "rules": ["opening", "blocked-point", "one-order"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 1] },
+      "plays": [
+        [[24, 18], [24, 23]],
+        [[24, 18], [8, 7]],
+        [[24, 18], [6, 5]],
+        [[13, 7], [24, 23]],
+        [[13, 7], [8, 7]],
+        [[13, 7], [7, 6]],
+        [[13, 7], [6, 5]],
+        [[8, 2], [24, 23]],
+        [[8, 2], [8, 7]],
+        [[8, 2], [6, 5]]
+      ]
+    },
+    {
+      "id": "opening-3-1",
+      "description": "The opening position; White plays 3-1: any 3 (24/21, 13/10, 8/5, 6/3) with any 1 (24/23, 8/7, 6/5; 13/12 is closed), or one checker moving four pips: 24/20, 13/9 (only through the 10), 8/4 and 6/2, each through either intermediate point where both are open.",
+      "rules": ["opening", "blocked-point", "same-position"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+      },
+      "dice": { "roller": "white", "values": [3, 1] },
+      "plays": [
+        [[24, 21], [24, 23]],
+        [[24, 21], [8, 7]],
+        [[24, 21], [6, 5]],
+        [[13, 10], [24, 23]],
+        [[13, 10], [8, 7]],
+        [[13, 10], [6, 5]],
+        [[8, 5], [24, 23]],
+        [[8, 5], [8, 7]],
+        [[8, 5], [6, 5]],
+        [[6, 3], [24, 23]],
+        [[6, 3], [8, 7]],
+        [[6, 3], [6, 5]],
+        [[24, 21], [21, 20]],
+        [[13, 10], [10, 9]],
+        [[8, 5], [5, 4]],
+        [[6, 3], [3, 2]]
+      ]
+    },
+    {
+      "id": "opening-2-1",
+      "description": "The opening position; White plays 2-1: any 2 (24/22, 13/11, 8/6, 6/4) with any 1 (24/23, 8/7, 6/5), or one checker moving three pips (24/21, 13/10, 6/3). 8/6 6/5 and 8/7/5 end in the same position, so 8/5 counts once.",
+      "rules": ["opening", "blocked-point", "same-position"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+      },
+      "dice": { "roller": "white", "values": [2, 1] },
+      "plays": [
+        [[24, 22], [24, 23]],
+        [[24, 22], [8, 7]],
+        [[24, 22], [6, 5]],
+        [[13, 11], [24, 23]],
+        [[13, 11], [8, 7]],
+        [[13, 11], [6, 5]],
+        [[8, 6], [24, 23]],
+        [[8, 6], [8, 7]],
+        [[8, 6], [6, 5]],
+        [[6, 4], [24, 23]],
+        [[6, 4], [8, 7]],
+        [[6, 4], [6, 5]],
+        [[24, 22], [22, 21]],
+        [[13, 11], [11, 10]],
+        [[6, 4], [4, 3]]
+      ]
+    },
+    {
+      "id": "opening-5-5",
+      "description": "The starting position with 5-5. Only 13/8 and 8/3 are open (24/19 and 6/1 are closed, and nothing bears off), and the 8-point holds three checkers, so four 8/3 need a 13/8 first.",
+      "rules": ["opening", "doubles", "blocked-point"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+      },
+      "dice": { "roller": "white", "values": [5, 5] },
+      "plays": [
+        [[13, 8], [13, 8], [13, 8], [13, 8]],
+        [[13, 8], [13, 8], [13, 8], [8, 3]],
+        [[13, 8], [13, 8], [8, 3], [8, 3]],
+        [[13, 8], [8, 3], [8, 3], [8, 3]]
+      ]
+    },
+    {
+      "id": "opening-6-6",
+      "description": "The starting position with 6-6. Each checker moves at most once: 24/18 (at most twice), 13/7 and 8/2 are open, but 18/12, 7/1 and 2/off are not. Any four of those moves make a play.",
+      "rules": ["opening", "doubles", "blocked-point"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 6] },
+      "plays": [
+        [[13, 7], [13, 7], [13, 7], [13, 7]],
+        [[13, 7], [13, 7], [13, 7], [8, 2]],
+        [[13, 7], [13, 7], [8, 2], [8, 2]],
+        [[13, 7], [8, 2], [8, 2], [8, 2]],
+        [[24, 18], [13, 7], [13, 7], [13, 7]],
+        [[24, 18], [13, 7], [13, 7], [8, 2]],
+        [[24, 18], [13, 7], [8, 2], [8, 2]],
+        [[24, 18], [8, 2], [8, 2], [8, 2]],
+        [[24, 18], [24, 18], [13, 7], [13, 7]],
+        [[24, 18], [24, 18], [13, 7], [8, 2]],
+        [[24, 18], [24, 18], [8, 2], [8, 2]]
+      ]
+    },
+    {
+      "id": "opening-6-1-black",
+      "description": "Black's view of the opening 6-1: the same ten plays as White's, written in Black's own numbering.",
+      "rules": ["opening", "blocked-point", "one-order"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+      },
+      "dice": { "roller": "black", "values": [6, 1] },
+      "plays": [
+        [[24, 18], [24, 23]],
+        [[24, 18], [8, 7]],
+        [[24, 18], [6, 5]],
+        [[13, 7], [24, 23]],
+        [[13, 7], [8, 7]],
+        [[13, 7], [7, 6]],
+        [[13, 7], [6, 5]],
+        [[8, 2], [24, 23]],
+        [[8, 2], [8, 7]],
+        [[8, 2], [6, 5]]
+      ]
+    },
+    {
+      "id": "hit-on-the-way",
+      "description": "Black has blots on White's 8 and 10 points. White's only free checker reaches its 5-point by 13/8*/5 or 13/10*/5, hitting the blot it lands on: White's checkers end in the same place, but different blots go to the bar.",
+      "rules": ["hit"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 4, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [5, 3] },
+      "plays": [
+        [[13, 8], [8, 5]],
+        [[13, 10], [10, 5]]
+      ]
+    },
+    {
+      "id": "hit-twice-or-once",
+      "description": "Black has blots on White's 10 and 5 points. 13/10*/5* hits both and 13/8/5* only one: White's checkers end in the same place, but the positions differ.",
+      "rules": ["hit"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 4, 4, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [5, 3] },
+      "plays": [
+        [[13, 8], [8, 5]],
+        [[13, 10], [10, 5]]
+      ]
+    },
+    {
+      "id": "hit-or-not",
+      "description": "Black has blots on White's 9 and 4 points: 13/9* and 6/4* hit, 13/11 and 6/2 do not. 13/7 hits through the 9 (13/9*/7) but not through the 11 (13/11/7), so it is two plays. The ace-point checkers cannot bear off while the 13-point is occupied.",
+      "rules": ["hit"],
+      "checkers": {
+        "white": [0, 11, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 0, 4, 5, 0, 4, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [4, 2] },
+      "plays": [
+        [[13, 9], [13, 11]],
+        [[13, 9], [9, 7]],
+        [[13, 9], [6, 4]],
+        [[6, 2], [13, 11]],
+        [[6, 2], [6, 4]],
+        [[13, 11], [11, 7]]
+      ]
+    },
+    {
+      "id": "one-order-only",
+      "description": "Black holds White's 7-point, so White's free checker cannot play the 6 first; it plays 13/12 and then 12/6, the only play that uses both dice.",
+      "rules": ["one-order", "blocked-point", "forced-move"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 4, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 1] },
+      "plays": [[[13, 12], [12, 6]]]
+    },
+    {
+      "id": "escape-the-prime",
+      "description": "White's back checker sits behind a five-point Black prime (White's 15 to 19 points). Only the 6 jumps it (20/14), and the 1 then moves the same checker on to the 13; 20/19 is closed.",
+      "rules": ["one-order", "blocked-point", "forced-move"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 1] },
+      "plays": [[[20, 14], [14, 13]]]
+    },
+    {
+      "id": "blocked-no-move",
+      "description": "Black holds White's 7 and 12 points, so White's only free checker can play neither the 6 nor the 1, and the ace-point checkers cannot bear off: no legal move.",
+      "rules": ["no-move", "blocked-point"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 3, 4, 4, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 1] },
+      "plays": [[]]
+    },
+    {
+      "id": "trapped-behind-a-prime",
+      "description": "White's back checker sits behind a full Black prime (White's 14 to 19 points): every die lands on a closed point, and no other checker may move. No legal move.",
+      "rules": ["no-move", "blocked-point"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 3] },
+      "plays": [[]]
+    },
+    {
+      "id": "bar-dance",
+      "description": "White has a checker on the bar and rolls 6-4. Black holds its 6 and 4 points (White's 19 and 21), so the checker cannot enter; White dances, and no other checker may move.",
+      "rules": ["bar-entry", "dance", "no-move"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1],
+        "black": [0, 0, 0, 0, 2, 0, 2, 0, 5, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 4] },
+      "plays": [[]]
+    },
+    {
+      "id": "bar-double-dance",
+      "description": "Three White checkers on the bar and 5-5. Black holds its 5-point (White's 20), so none of them enters, and nothing else moves.",
+      "rules": ["bar-entry", "dance", "doubles", "no-move"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 4, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3],
+        "black": [0, 0, 0, 0, 0, 2, 4, 0, 4, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [5, 5] },
+      "plays": [[]]
+    },
+    {
+      "id": "bar-enter-then-any-checker",
+      "description": "White enters with either die (bar/20 or bar/23); the other die then moves the entered checker or one on the 6-point. bar/20/18 and bar/23/18 end in the same position.",
+      "rules": ["bar-entry", "same-position"],
+      "checkers": {
+        "white": [0, 12, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 5, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [5, 2] },
+      "plays": [
+        [[25, 20], [20, 18]],
+        [[25, 20], [6, 4]],
+        [[25, 23], [6, 1]]
+      ]
+    },
+    {
+      "id": "bar-enter-with-or-without-a-hit",
+      "description": "White enters and goes on to its 20-point, either through the 22, hitting Black's blot there, or through the 23, without hitting: two different plays.",
+      "rules": ["bar-entry", "hit"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        "black": [0, 0, 0, 1, 0, 0, 4, 0, 5, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [3, 2] },
+      "plays": [
+        [[25, 22], [22, 20]],
+        [[25, 23], [23, 20]]
+      ]
+    },
+    {
+      "id": "bar-only-one-die-enters",
+      "description": "Black holds White's 19-point, so only the 2 enters (bar/23); the 6 is then played by the entered checker (23/17) or from the 8-point (8/2).",
+      "rules": ["bar-entry"],
+      "checkers": {
+        "white": [0, 12, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        "black": [0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 4, 4, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 2] },
+      "plays": [
+        [[25, 23], [23, 17]],
+        [[25, 23], [8, 2]]
+      ]
+    },
+    {
+      "id": "bar-higher-die",
+      "description": "White can enter with either die, but Black's checkers on White's 18-point stop the entered checker from using the other die, and no other checker may move. Only one die can be used, so it must be the higher: bar/20.",
+      "rules": ["bar-entry", "higher-die", "forced-move"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        "black": [0, 0, 0, 0, 0, 0, 3, 2, 5, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [5, 2] },
+      "plays": [[[25, 20]]]
+    },
+    {
+      "id": "bar-partial-entry",
+      "description": "Two White checkers on the bar. Black holds White's 20-point, so only the 2 enters; the other checker stays on the bar and nothing else may move, so the 5 is lost.",
+      "rules": ["bar-entry", "partial-entry", "forced-move"],
+      "checkers": {
+        "white": [0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2],
+        "black": [0, 0, 0, 0, 0, 2, 3, 0, 5, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [5, 2] },
+      "plays": [[[25, 23]]]
+    },
+    {
+      "id": "bar-two-enter-with-a-hit",
+      "description": "Both White checkers on the bar enter, one with each die; the one entering on the 23-point hits Black's blot.",
+      "rules": ["bar-entry", "hit", "forced-move"],
+      "checkers": {
+        "white": [0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2],
+        "black": [0, 0, 1, 0, 0, 0, 4, 0, 5, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [5, 2] },
+      "plays": [[[25, 20], [25, 23]]]
+    },
+    {
+      "id": "bar-double-entry",
+      "description": "Both White checkers enter on the 22-point with 3-3; the two 3s left move both to the 19-point, or one of them on to the 16.",
+      "rules": ["bar-entry", "doubles"],
+      "checkers": {
+        "white": [0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2],
+        "black": [0, 0, 0, 0, 0, 5, 0, 0, 5, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [3, 3] },
+      "plays": [
+        [[25, 22], [25, 22], [22, 19], [22, 19]],
+        [[25, 22], [25, 22], [22, 19], [19, 16]]
+      ]
+    },
+    {
+      "id": "bar-double-partial",
+      "description": "The checker enters on White's 21-point, but Black's 8-point (White's 17) stops it there, and the other checkers cannot move: one 4 out of four.",
+      "rules": ["bar-entry", "partial-doubles", "forced-move"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 2, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [4, 4] },
+      "plays": [[[25, 21]]]
+    },
+    {
+      "id": "bar-four-enter",
+      "description": "Four White checkers on the bar and 2-2: all four moves are entries.",
+      "rules": ["bar-entry", "doubles", "forced-move"],
+      "checkers": {
+        "white": [0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 5, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [2, 2] },
+      "plays": [[[25, 23], [25, 23], [25, 23], [25, 23]]]
+    },
+    {
+      "id": "bar-three-enter-with-ones",
+      "description": "Three White checkers enter on the 24-point with 1-1; the fourth 1 then moves any checker: 24/23, 8/7 or 6/5 (13/12 is closed).",
+      "rules": ["bar-entry", "doubles"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 3, 0, 3, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 5, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [1, 1] },
+      "plays": [
+        [[25, 24], [25, 24], [25, 24], [24, 23]],
+        [[25, 24], [25, 24], [25, 24], [8, 7]],
+        [[25, 24], [25, 24], [25, 24], [6, 5]]
+      ]
+    },
+    {
+      "id": "bar-entry-runs-home",
+      "description": "White's only free checker enters on the 19-point and runs home with the three other 6s; the ace-point checkers cannot bear off while it is outside.",
+      "rules": ["bar-entry", "doubles", "forced-move"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        "black": [0, 0, 0, 0, 0, 5, 0, 0, 5, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 6] },
+      "plays": [[[25, 19], [19, 13], [13, 7], [7, 1]]]
+    },
+    {
+      "id": "black-bar-partial-entry",
+      "description": "Black has two checkers on the bar. White holds Black's 19-point (White's 6), so only the 3 enters, and the other checker stays on the bar.",
+      "rules": ["bar-entry", "partial-entry", "forced-move"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 2, 0, 7, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+      },
+      "dice": { "roller": "black", "values": [6, 3] },
+      "plays": [[[25, 22]]]
+    },
+    {
+      "id": "black-bar-enter-with-a-hit",
+      "description": "Black enters with the 4 on its 21-point, hitting White's blot there, or with the 1 on its 24-point; either way the other die takes the checker on to the 20-point.",
+      "rules": ["bar-entry", "hit"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 1, 0, 5, 0, 5, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+      },
+      "dice": { "roller": "black", "values": [4, 1] },
+      "plays": [
+        [[25, 21], [21, 20]],
+        [[25, 24], [24, 20]]
+      ]
+    },
+    {
+      "id": "maximum-dice-two-checkers",
+      "description": "13/10 is a legal 3, but after it no 6 can be played (10/4 is closed), while other plays use both dice, so 13/10 is not a legal play. The legal plays are 13/7 10/7 and 10/7/1.",
+      "rules": ["maximum-dice"],
+      "checkers": {
+        "white": [0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 0, 4, 5, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 3] },
+      "plays": [
+        [[13, 7], [10, 7]],
+        [[10, 7], [7, 1]]
+      ]
+    },
+    {
+      "id": "maximum-dice-avoid-the-dead-end",
+      "description": "13/7 is a legal 6, but after it no 5 can be played (7/2 and 9/4 are closed). Only 13/8 with 9/3 uses both dice, so it is the only play.",
+      "rules": ["maximum-dice", "forced-move"],
+      "checkers": {
+        "white": [0, 13, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 5] },
+      "plays": [[[13, 8], [9, 3]]]
+    },
+    {
+      "id": "black-maximum-dice",
+      "description": "Black's view of the maximum-dice rule: 13/10 is a legal 3 that leaves no 6 (10/4 is closed), so only 13/7 10/7 and 10/7/1 are legal.",
+      "rules": ["maximum-dice"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 4, 5, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0],
+        "black": [0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "black", "values": [6, 3] },
+      "plays": [
+        [[13, 7], [10, 7]],
+        [[10, 7], [7, 1]]
+      ]
+    },
+    {
+      "id": "higher-die-either-but-not-both",
+      "description": "White's free checker can play 24/18 or 24/19, but Black holds White's 13-point, which closes the other die either way. Only one die can be used, so it must be the higher: 24/18.",
+      "rules": ["higher-die", "forced-move"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+        "black": [0, 0, 0, 0, 0, 4, 0, 0, 4, 0, 0, 0, 2, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 5] },
+      "plays": [[[24, 18]]]
+    },
+    {
+      "id": "higher-die-only-the-lower-can-move",
+      "description": "Black holds White's 18-point, so the 6 cannot be played first, and after 24/19 it is still closed (19/13). Only the lower die can be used: 24/19.",
+      "rules": ["higher-die", "forced-move"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+        "black": [0, 0, 0, 0, 0, 3, 0, 2, 3, 0, 0, 0, 2, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 5] },
+      "plays": [[[24, 19]]]
+    },
+    {
+      "id": "black-higher-die",
+      "description": "Black's free checker can play 24/20 or 24/23, but White holds Black's 19-point (White's 6), which closes the other die either way. The higher die must be played: 24/20.",
+      "rules": ["higher-die", "forced-move"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 0, 2, 4, 4, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+      },
+      "dice": { "roller": "black", "values": [4, 1] },
+      "plays": [[[24, 20]]]
+    },
+    {
+      "id": "doubles-two-checkers-one-point",
+      "description": "Two White checkers on the 10-point share four 1s: one moves four pips (to the 6), or three and one (to the 7 and the 9), or two each (both to the 8). Every order of the moves ends in one of these three positions.",
+      "rules": ["doubles", "same-position"],
+      "checkers": {
+        "white": [0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 5, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [1, 1] },
+      "plays": [
+        [[10, 9], [9, 8], [8, 7], [7, 6]],
+        [[10, 9], [9, 8], [8, 7], [10, 9]],
+        [[10, 9], [9, 8], [10, 9], [9, 8]]
+      ]
+    },
+    {
+      "id": "doubles-hit-three-blots",
+      "description": "White's only free checker plays 2-2 all the way from the 10 to the 2, hitting Black's blots on White's 8, 6 and 4 points.",
+      "rules": ["doubles", "hit", "forced-move"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 0, 4, 0, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [2, 2] },
+      "plays": [[[10, 8], [8, 6], [6, 4], [4, 2]]]
+    },
+    {
+      "id": "doubles-come-home-and-bear-off",
+      "description": "White's last outside checker comes home with three 3s (10/7/4/1). Every checker is then home, so the fourth 3 bears a checker off the ace point, the highest occupied point.",
+      "rules": ["doubles", "bear-off-all-home", "bear-off-higher-die", "forced-move"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 5, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [3, 3] },
+      "plays": [[[10, 7], [7, 4], [4, 1], [1, 0]]]
+    },
+    {
+      "id": "doubles-no-move",
+      "description": "Black holds White's 7-point, so White's only free checker cannot move with 6-6, and the others cannot bear off: no legal move.",
+      "rules": ["doubles", "no-move", "blocked-point"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 0, 4, 5, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 6] },
+      "plays": [[]]
+    },
+    {
+      "id": "partial-double-two-moves",
+      "description": "White's free checker plays two 2s (13/11/9); then Black's checkers on White's 7-point stop it, and nothing else may move.",
+      "rules": ["partial-doubles", "forced-move"],
+      "checkers": {
+        "white": [0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [2, 2] },
+      "plays": [[[13, 11], [11, 9]]]
+    },
+    {
+      "id": "partial-double-three-moves",
+      "description": "Black holds White's 4-point, so each White checker can only reach the 7: the checker on the 13 moves twice and the one on the 10 once. Three 3s out of four.",
+      "rules": ["partial-doubles", "forced-move"],
+      "checkers": {
+        "white": [0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [3, 3] },
+      "plays": [[[13, 10], [10, 7], [10, 7]]]
+    },
+    {
+      "id": "black-partial-double",
+      "description": "Black's two back checkers each move 24/18. White holds Black's 12-point (White's 13), so neither goes on, and the others cannot bear off: two 6s out of four.",
+      "rules": ["partial-doubles", "forced-move"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 0, 4, 5, 0, 4, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+      },
+      "dice": { "roller": "black", "values": [6, 6] },
+      "plays": [[[24, 18], [24, 18]]]
+    },
+    {
+      "id": "bear-off-exact-or-move-down",
+      "description": "Both checkers bear off exactly (6/off, 4/off). Or the 4 moves 6/2 first; the 4-point is then the highest, and the 6 bears its checker off.",
+      "rules": ["bear-off-exact", "bear-off-higher-die"],
+      "checkers": {
+        "white": [13, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 4] },
+      "plays": [
+        [[6, 0], [4, 0]],
+        [[6, 2], [4, 0]]
+      ]
+    },
+    {
+      "id": "bear-off-small-die-moves-the-big-checker",
+      "description": "Both checkers bear off exactly; or the 1 moves 6/5, and the 6 then bears off the checker on the 5, now the highest point, leaving the ace-point checker.",
+      "rules": ["bear-off-exact", "bear-off-higher-die"],
+      "checkers": {
+        "white": [13, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 1] },
+      "plays": [
+        [[6, 0], [1, 0]],
+        [[6, 5], [5, 0]]
+      ]
+    },
+    {
+      "id": "bear-off-higher-die-forced",
+      "description": "Both dice are higher than any occupied point. The first bears off the checker on the 4, the highest point; the 2-point is then the highest, and the other die bears it off.",
+      "rules": ["bear-off-higher-die", "forced-move"],
+      "checkers": {
+        "white": [13, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 5] },
+      "plays": [[[4, 0], [2, 0]]]
+    },
+    {
+      "id": "bear-off-higher-die-only-from-the-highest",
+      "description": "The 6 bears off from the 5-point, the highest; it cannot bear off the checker on the 3 while the 5 is occupied. Played the other way round, 5/3 makes the 3 the highest point, and the 6 bears a checker off it.",
+      "rules": ["bear-off-higher-die"],
+      "checkers": {
+        "white": [13, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 2] },
+      "plays": [
+        [[5, 0], [3, 1]],
+        [[5, 3], [3, 0]]
+      ]
+    },
+    {
+      "id": "bear-off-must-move-inside",
+      "description": "At first neither die bears off: the 5 is lower than the 6-point, and higher than the 3 while the 6 is occupied. So the 5 moves 6/1; or the 2 moves 6/4 first, and the 5 then bears off from the 4, now the highest point.",
+      "rules": ["bear-off-higher-die"],
+      "checkers": {
+        "white": [13, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [5, 2] },
+      "plays": [
+        [[6, 1], [3, 1]],
+        [[6, 4], [4, 0]]
+      ]
+    },
+    {
+      "id": "bear-off-doubles",
+      "description": "With 2-2 White bears off one checker and brings the other to its 2-point, whatever the order: every way of playing the four 2s ends there.",
+      "rules": ["bear-off-exact", "doubles", "forced-move"],
+      "checkers": {
+        "white": [13, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 5, 0, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [2, 2] },
+      "plays": [[[6, 4], [4, 2], [4, 2], [2, 0]]]
+    },
+    {
+      "id": "bear-off-no-move",
+      "description": "White's last checker is on its 6-point: the 5 and the 4 are too small to bear it off, and Black holds White's 1 and 2 points, where they would move it. No legal move.",
+      "rules": ["no-move", "blocked-point"],
+      "checkers": {
+        "white": [14, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 0, 6, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0]
+      },
+      "dice": { "roller": "white", "values": [5, 4] },
+      "plays": [[]]
+    },
+    {
+      "id": "bear-off-after-coming-home",
+      "description": "Nothing bears off while the checker on the 9 is outside. Bringing it home with either die (9/4 or 9/5) lets the other die bear a checker off exactly; both orders leave one checker on the 4-point.",
+      "rules": ["bear-off-all-home", "same-position", "forced-move"],
+      "checkers": {
+        "white": [13, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 5, 0, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [5, 4] },
+      "plays": [[[9, 4], [4, 0]]]
+    },
+    {
+      "id": "bear-off-after-coming-home-two-ways",
+      "description": "The checker on the 7 comes home before anything bears off: 7/1 then 3/2, or 7/1 then 1/off; 7/6 then 6/off ends like 7/1 1/off. The 6 cannot bear off the 3 while the 6-point is occupied.",
+      "rules": ["bear-off-all-home", "same-position"],
+      "checkers": {
+        "white": [13, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 1] },
+      "plays": [
+        [[7, 1], [3, 2]],
+        [[7, 1], [1, 0]]
+      ]
+    },
+    {
+      "id": "bear-off-come-home-then-off",
+      "description": "The checker on the 7 comes home first, with the 6 (7/1) or the 5 (7/2); the other die then bears a checker off the 2-point, the highest.",
+      "rules": ["bear-off-all-home", "bear-off-higher-die"],
+      "checkers": {
+        "white": [13, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 5] },
+      "plays": [
+        [[7, 1], [2, 0]],
+        [[7, 2], [2, 0]]
+      ]
+    },
+    {
+      "id": "bear-off-straggler-outside",
+      "description": "The checkers on the 3 could bear off exactly with the 3, but the checker on the 12 cannot get home with 3-1, so nothing bears off: White plays 12/8, or 12/9 and 3/2.",
+      "rules": ["bear-off-all-home"],
+      "checkers": {
+        "white": [12, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [3, 1] },
+      "plays": [
+        [[12, 9], [9, 8]],
+        [[12, 9], [3, 2]]
+      ]
+    },
+    {
+      "id": "bear-off-one-order",
+      "description": "Black holds White's ace point, so the 6 cannot move first (7/1). The 3 brings the last checker home (7/4), and the 6 then bears it off.",
+      "rules": ["bear-off-all-home", "one-order", "forced-move"],
+      "checkers": {
+        "white": [14, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 4, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 3] },
+      "plays": [[[7, 4], [4, 0]]]
+    },
+    {
+      "id": "bear-off-suspended-by-a-hit",
+      "description": "White was hit while bearing off. It must enter first, and the entered checker is outside the home board, so 5/off is not allowed: White plays bar/18 (through the 20 or the 23), or bar/20 and 5/3.",
+      "rules": ["bear-off-hit", "bar-entry", "same-position"],
+      "checkers": {
+        "white": [12, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        "black": [0, 0, 0, 0, 0, 0, 4, 0, 4, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+      },
+      "dice": { "roller": "white", "values": [5, 2] },
+      "plays": [
+        [[25, 20], [20, 18]],
+        [[25, 20], [5, 3]]
+      ]
+    },
+    {
+      "id": "bear-off-hit-a-blot",
+      "description": "Black has a blot on White's 4-point while White bears off. 6/4* hits it; 6/4*/3 and 6/5/3 leave White's checkers on the same points, but only the first hits.",
+      "rules": ["hit"],
+      "checkers": {
+        "white": [13, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 4, 0, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [2, 1] },
+      "plays": [
+        [[6, 4], [6, 5]],
+        [[6, 4], [4, 3]],
+        [[6, 5], [5, 3]]
+      ]
+    },
+    {
+      "id": "last-checker-one-die",
+      "description": "White's last checker bears off with either die, and the game ends; the other die is not played. One play.",
+      "rules": ["last-checker", "bear-off-higher-die", "forced-move"],
+      "checkers": {
+        "white": [14, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 5] },
+      "plays": [[[2, 0]]]
+    },
+    {
+      "id": "last-checker-one-or-two-dice",
+      "description": "White's last checker bears off with the 6 alone, or with 5/4 and then the 6: both end the game in the same position, so it is one play.",
+      "rules": ["last-checker", "same-position", "forced-move"],
+      "checkers": {
+        "white": [14, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [6, 1] },
+      "plays": [[[5, 0]]]
+    },
+    {
+      "id": "last-checker-with-doubles",
+      "description": "With 4-4 White bears off the checker on the 3, then the one on the ace point, each the highest in turn; the game ends with two 4s unplayed.",
+      "rules": ["last-checker", "doubles", "bear-off-higher-die", "forced-move"],
+      "checkers": {
+        "white": [13, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "white", "values": [4, 4] },
+      "plays": [[[3, 0], [1, 0]]]
+    },
+    {
+      "id": "black-bear-off",
+      "description": "Black's view of the higher-die bear-off: the 6 bears off from the 5-point, the highest, and the 2 plays 3/1; or 5/3 first, after which the 6 bears off from the 3.",
+      "rules": ["bear-off-higher-die"],
+      "checkers": {
+        "white": [0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "black": [13, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "dice": { "roller": "black", "values": [6, 2] },
+      "plays": [
+        [[5, 0], [3, 1]],
+        [[5, 3], [3, 0]]
+      ]
+    }
+  ]
+}

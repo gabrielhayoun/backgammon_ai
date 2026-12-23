@@ -24,8 +24,8 @@ from backgammon_engine import (
     starting_board,
 )
 
-MODULES = ["board", "cube", "dice", "errors", "play", "points", "side", "state"]
-MODULES += ["variants"]
+MODULES = ["board", "cube", "dice", "errors", "keys", "movegen", "play", "points"]
+MODULES += ["side", "state", "variants"]
 
 SETTINGS = MatchSettings(length=5, crawford=True, jacoby=False, max_cube=64)
 GAME = GameState(board=starting_board(), turn=Side.WHITE)
@@ -75,6 +75,22 @@ def test_the_engine_declares_no_runtime_dependency() -> None:
     ],
 )
 def test_the_ticket_value_objects_are_exported_from_the_package(name: str) -> None:
+    assert name in backgammon_engine.__all__
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "reference_plays",
+        "legal_moves",
+        "apply_move",
+        "apply_play",
+        "position_key",
+        "PositionKey",
+        "IllegalMoveError",
+    ],
+)
+def test_the_move_generation_names_are_exported_from_the_package(name: str) -> None:
     assert name in backgammon_engine.__all__
 
 

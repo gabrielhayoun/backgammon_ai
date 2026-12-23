@@ -21,7 +21,7 @@ Every type below is importable from `backgammon_engine`. All of them are frozen,
 | `GameState` | `state` | One game: the board, whose turn it is, the cube and the dice |
 | `MatchState` | `state` | The match: its settings, its phase, the score and the current game |
 
-Behaviour stays out of the dataclasses. `flip`, `pip_count` and `starting_board` are plain functions in `board`; move generation and the match decider arrive as services in later tickets.
+Behaviour stays out of the dataclasses. `flip`, `pip_count` and `starting_board` are plain functions in `board`; move generation is a set of functions in `movegen`, described on the [move rules](02-move-rules.md) page, and the match decider arrives in a later ticket.
 
 ## Pip numbers and the board
 
@@ -94,12 +94,13 @@ A board reports the first broken rule in a fixed order: for White, then Black, t
 
 ### The error hierarchy
 
-Everything the engine raises on purpose is an `EngineError`. The errors raised while building a value are also `ValueError`s, so generic validation code handles them, and `UnknownVariantError`, which `get_variant` raises for a name that is not registered, is also a `LookupError`.
+Everything the engine raises on purpose is an `EngineError`. The errors raised while building a value are also `ValueError`s, so generic validation code handles them, and `UnknownVariantError`, which `get_variant` raises for a name that is not registered, is also a `LookupError`. `IllegalMoveError` is raised when a move is applied to a position that does not allow it; the move itself is a valid value, so it is not an `InvalidValueError`, but it is a `ValueError`.
 
 ```mermaid
 flowchart BT
     InvalidValueError --> EngineError
     UnknownVariantError --> EngineError
+    IllegalMoveError --> EngineError
     InvalidPointError --> InvalidValueError
     InvalidBoardError --> InvalidValueError
     InvalidDiceError --> InvalidValueError

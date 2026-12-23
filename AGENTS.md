@@ -170,6 +170,7 @@ Keep them in a git-ignored `.env`, never in committed files.
 ├── .knowledge/           # Knowledge base: chapters, PRD, blueprint, ADRs, ticket specs/plans
 ├── backend/              # Python packages (uv workspace members)
 │   └── engine/           # backgammon_engine: pure rules (M1); protocol, ai, training, server follow
+├── contracts/            # Shared golden fixtures (fixtures/); generated OpenAPI joins in M2
 ├── docs/                 # Sphinx site (conf.py mirrors .knowledge pages at build time)
 ├── frontend/             # React + TypeScript app (Vite)
 ├── AGENTS.md             # This file
@@ -180,7 +181,7 @@ Keep them in a git-ignored `.env`, never in committed files.
 
 Planned additions:
 - `sdk/` (Python bot SDK and MCP server, M3–M4);
-- `contracts/` (shared golden fixtures from M1, generated OpenAPI from M2);
+- `contracts/openapi.json`, the generated wire contract (M2);
 - `Dockerfile` and the `compose*.yaml` files (M2).
 
 ---
