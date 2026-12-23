@@ -1,0 +1,7 @@
+dist
+coverage
+node_modules
+package-lock.json
+
+# Generated API client (M2): never formatted or edited by hand.
+src/shared/api/generated/
