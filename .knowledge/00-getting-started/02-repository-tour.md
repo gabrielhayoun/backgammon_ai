@@ -1,0 +1,53 @@
+# Repository Tour
+
+The repository is a monorepo: a uv workspace of Python packages under `backend/` (and later `sdk/`), a React application under `frontend/`, and the documentation and knowledge base that describe them. This page shows what exists after M0, where new code goes, and what each later milestone adds.
+
+## Layout after M0
+
+```text
+backgammon_ai/
+├── backend/
+│   └── engine/              # backgammon_engine: package skeleton and a smoke test
+├── frontend/                # React + TypeScript (Vite) skeleton: ESLint, Prettier, Vitest
+├── docs/                    # Sphinx site; .knowledge pages are copied in at build time
+├── .knowledge/              # knowledge base: this chapter, PRD, blueprint, ADRs, tickets
+├── .claude/                 # agent commands, skills, coding standards, rules, context tools
+├── .agents/                 # symlink to .claude/skills for other coding agents
+├── .github/                 # CI and docs workflows, Dependabot, PR and issue templates
+├── pyproject.toml           # uv workspace root and the shared tool configuration
+├── uv.lock                  # one lockfile for the whole Python workspace
+├── .python-version          # 3.13
+├── .node-version            # 24
+├── Makefile                 # the single entry point: run `make help`
+├── .pre-commit-config.yaml  # git hooks, all local
+├── .editorconfig, .gitattributes, .gitignore
+├── AGENTS.md, CLAUDE.md     # instructions for coding agents; CLAUDE.md imports AGENTS.md
+└── README.md, CONTRIBUTING.md, SECURITY.md, LICENSE
+```
+
+## Where things live
+
+| Path | What lives there | Rule of thumb |
+|---|---|---|
+| `backend/<package>/` | One Python package each: a `pyproject.toml`, the code under `src/`, and its own `tests/` | A package declares every dependency it imports, and only those that ADR-002 allows |
+| `backend/engine/` | `backgammon_engine`, the pure rules engine | Zero runtime dependencies and no I/O |
+| `frontend/src/` | The React app, organised in four layers as it grows: `app`, `features`, `shared`, `domain` | Imports flow from `app` down to `domain`, never back up, and no game rules live in TypeScript |
+| `docs/` | The Sphinx site: `conf.py` and the home page | `docs/knowledge/` is generated at build time and git-ignored; edit the originals in `.knowledge/` |
+| `.knowledge/artifacts/` | The PRD (`requirements/`), the blueprint and its tickets (`blueprints/`), the architecture overview and ADRs (`architecture/`), ticket specs and plans (`tickets/`) | Written by the workflow skills described in the [daily workflow](03-daily-workflow.md) |
+| `.claude/context/` | The coding-standards packs: general (Y/Z), Python (PY/PZ) and TypeScript (TY/TZ) | Cite rules by ID; `make validate-context` checks the packs |
+| `.claude/rules/` | Path-scoped rules for the backend, the frontend, the contracts and the docs | Read the rule for the area you change |
+| `.claude/skills/` | The workflow skills: `/prd`, `/blueprint`, `/spec`, `/plan`, `/implement`, `/adr` and more | `.claude/skills/SKILLS.md` lists them all |
+| `.github/workflows/` | `ci.yml` (path-filtered jobs rolled up into the `ci-ok` check), `docs.yml` and `pr-summary.yml` | Changes to CI need the maintainer's approval |
+
+## What later milestones add
+
+| Milestone | What it adds |
+|---|---|
+| M1 Engine & board | The complete engine (`board`, `dice`, `cube`, `play`, `movegen/`, `match/`, `variants`, `codecs`) with property tests, about 60 golden positions and a benchmark; the SVG board, six theme presets and a dev-only playground page in `frontend/`, with Playwright visual baselines and axe scans in `frontend/e2e/` |
+| M2 Playable slice | `backend/protocol`, `backend/server` (in-memory repositories, REST and WebSocket) and `backend/ai` (random, heuristic and PubEval bots, the process-pool agents, the arena CLI, the Claude agent); `contracts/` with the generated OpenAPI document and the shared fixtures; the generated client in `frontend/src/shared/api/generated/`; the `Dockerfile` and the `compose*.yaml` files; end-to-end games in `frontend/e2e/` (a guest against a bot, reconnects, duplicate commands) |
+| M3 Accounts & persistence | PostgreSQL with Alembic migrations in the server's infrastructure layer; `sdk/python` (`backgammon_bot`) with an example bot |
+| M4 Online play | `backend/training` (TD-Gammon training and gating, with the champion network committed) and `sdk/mcp` (`backgammon_mcp`) |
+| M5 AI in the product | No new top-level folders: the bot picker, the commentary panel, the live arena and the bot-owner pages are features in `frontend/src/features/` |
+| M6 Ship | Admin pages, clocks, observability, performance and accessibility budgets, the live docs site, and a deployment if a free host exists |
+
+New `make` targets arrive with them: `make e2e` in M1, `make gen-types` and `make docker-up` in M2, and `make db-migrate` in M3.

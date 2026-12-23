@@ -1,0 +1,203 @@
+# Architecture Overview
+
+This page is the map of the backgammon platform: what it is for, the parts it is made of, how a turn flows through them, how it runs, and the qualities it must keep. The reasons behind each choice are in the ADRs listed at the end.
+
+## System context and goals
+
+The platform lets people and AIs play backgammon against each other.
+
+- **People** play in the browser, straight away as guests or with an account that keeps a rating, a match history and saved themes. Users have roles: player, bot owner and admin.
+- **Built-in AIs** run inside the server, on a ladder from a random bot through a heuristic bot, PubEval and n-ply search up to a TD-Gammon network trained by self-play.
+- **External AIs** take a seat from outside: bots written with the Python SDK, LLM clients such as Claude Code or Claude Desktop through the MCP server, and an in-app Claude opponent that calls the Anthropic API.
+
+Version 1 plays full matches: the doubling cube, gammons and backgammons, matches to N points with the Crawford rule, and money games with an optional Jacoby rule.
+
+### Goals
+
+- **Correct rules, decided by the server.** There is one rules engine, and clients never decide what is legal.
+- **One seat contract.** Browsers, in-process bots, external bots and LLMs act through the same commands and receive the same events.
+- **Fair, smooth real-time play.** Moving checkers feels instant, reconnects are reliable, and no restart can re-roll the dice.
+- **A polished, accessible, themeable interface,** playable with a mouse, by touch, or with the keyboard alone.
+- **Code that shows how it is built:** enforced layers, strict typing, tests written first, and documentation built with the code.
+- **Free to run.** Docker Compose locally, and a public deployment only if a fully free host exists.
+
+### External integrations
+
+- The Anthropic API, for the Claude opponent. It is optional: without an API key the bot is hidden.
+- GitHub and Google, for optional sign-in with OAuth (from M3).
+- MCP clients such as Claude Code and Claude Desktop, through `backgammon_mcp`.
+- GitHub Actions for CI, and GitHub Pages for the documentation site.
+
+### Out of scope for version 1
+
+- Variants such as Nackgammon or Hypergammon. The engine treats variants as data, so they can be added later.
+- Beavers and raccoons: the cube supports offer, take and drop.
+- More than one server instance.
+
+## Component overview
+
+```mermaid
+flowchart TB
+    subgraph clients ["Clients"]
+        browser["frontend: React app in the browser"]
+        sdkbot["External bot built on sdk/python"]
+        mcp["sdk/mcp: MCP server over stdio"]
+    end
+    llm["LLM client such as Claude Code"]
+
+    subgraph server ["backgammon_server: one process"]
+        api["api: REST and WebSocket"]
+        application["application: use cases and MatchSession actors"]
+        infrastructure["infrastructure: database, auth, agent pool"]
+    end
+
+    subgraph libraries ["Libraries loaded by the server"]
+        protocol["backgammon_protocol: wire contract"]
+        ai["backgammon_ai: bots, search, Claude opponent"]
+        engine["backgammon_engine: pure rules"]
+    end
+
+    training["backgammon_training: offline self-play"]
+    postgres[("PostgreSQL")]
+    anthropic["Anthropic API"]
+
+    llm -->|MCP tools| mcp
+    browser -->|REST and WebSocket| api
+    sdkbot -->|REST long-poll or WebSocket| api
+    mcp -->|REST long-poll| api
+    api --> application
+    api --> protocol
+    infrastructure -.->|implements ports| application
+    infrastructure --> postgres
+    infrastructure --> ai
+    application --> engine
+    protocol --> engine
+    ai --> engine
+    ai -->|Claude opponent| anthropic
+    training -->|trains the champion network| ai
+```
+
+| Component | Where | Responsibility |
+|---|---|---|
+| Frontend | `frontend/` | The React single-page app: board, lobby, game room, replays, themes. It walks the legal-move graph and holds no rules. |
+| Server | `backend/server` (`backgammon_server`) | Use cases, one `MatchSession` actor per active match, REST and WebSocket delivery, persistence and auth adapters, the bot process pool. |
+| Engine | `backend/engine` (`backgammon_engine`) | Pure rules: board, dice, cube, legal plays and the move graph, the match decider, GNU Backgammon codecs. No dependencies, no I/O. |
+| Protocol | `backend/protocol` (`backgammon_protocol`) | Pydantic models for every REST body and WebSocket message, exported to `contracts/openapi.json`. |
+| AI | `backend/ai` (`backgammon_ai`) | Policies from random to TD-Gammon, n-ply search, cube strategy, agents, the Claude opponent, the arena. |
+| Training | `backend/training` (`backgammon_training`) | Offline TD(λ) self-play and gating, which promotes a new champion network. Never deployed. |
+| Bot SDK | `sdk/python` (`backgammon_bot`) | `BotClient`, a `Bot` protocol and `BotRunner`, which handles reconnects and command ids for external bots. |
+| MCP server | `sdk/mcp` (`backgammon_mcp`) | MCP tools that let an LLM client find a game, read it and act, with an ordinary bot token. |
+| Database | PostgreSQL 17 or later (from M3) | Users and sessions, the append-only `match_events` log, match snapshots, ratings, preferences. |
+| Contracts | `contracts/` (fixtures from M1, OpenAPI from M2) | The generated OpenAPI document, and the golden fixtures shared by pytest and Vitest. |
+
+After M0 only the skeletons of the engine and the frontend exist. The table describes the target, and `.knowledge/00-getting-started/02-repository-tour.md` shows when each part arrives.
+
+Dependencies point toward the engine. The engine depends on nothing, the server never depends on training, and the SDKs reach the server only over the network. [ADR-002](ADR-002-layering-and-package-boundaries.md) gives the full rules and how tools enforce them.
+
+## Turn flow
+
+A turn shows most of the design at once. The example is a browser seat that rolls and then moves; a bot or an LLM goes through the same steps over its own transport.
+
+```mermaid
+sequenceDiagram
+    participant C as Client of the acting seat
+    participant S as MatchSession
+    participant L as Event log
+    participant O as Other seat and spectators
+
+    S-->>C: decision_required (roll or double)
+    C->>S: roll (cmd_id, turn_id)
+    S->>S: draw the dice, decide
+    S->>L: append DiceRolled, commit
+    S-->>C: ack, then event DiceRolled (seq)
+    S-->>O: event DiceRolled (seq)
+    S-->>C: decision_required (play, with the graph)
+    Note over C: walk the graph locally (click, drag, undo, confirm)
+    C->>S: submit_play (cmd_id, turn_id, play_id)
+    S->>S: check the leaf, decide
+    S->>L: append PlayMade, commit
+    S-->>C: ack, then event PlayMade (seq)
+    S-->>O: event PlayMade (seq)
+    S-->>O: decision_required to the other seat
+```
+
+1. At the start of a turn the acting seat receives `decision_required`, whose `kind` says what it may do, for example roll or double.
+2. The client sends `roll` with a fresh `cmd_id` and the current `turn_id`. The command joins the match's queue, so the `MatchSession` handles it alone.
+3. The session draws the dice from its dice source, runs `decide`, and appends `DiceRolled` with the expected version. The dice are committed before anyone sees them ([ADR-004](ADR-004-event-sourced-match-decider.md)).
+4. After the commit, the session acknowledges the command and publishes the event, with its `seq`, to the players and spectators.
+5. The acting seat receives a new `decision_required` that carries the legal-move graph ([ADR-003](ADR-003-legal-move-graph.md)). The player moves checkers by click, drag or keyboard. The client only follows the graph's edges, with undo and confirm, and does not contact the server meanwhile.
+6. On confirm, the client sends `submit_play` with the id of the leaf it reached. The session checks that the id is a leaf of this turn's graph, appends `PlayMade` (and `GameWon` when the game ends), commits and publishes.
+7. The other seat receives `decision_required` for its turn, and the cycle repeats.
+
+A command sent again with the same `cmd_id` gets the same `ack` again, and one with an old `turn_id` gets `STALE_TURN` ([ADR-005](ADR-005-real-time-protocol.md)).
+
+### Other flows
+
+- **Reconnect.** A client sends `hello` with the last `seq` it applied. The server replays up to 200 missed events or sends a snapshot, then re-sends the pending decision.
+- **Bots and LLMs.** An external bot or the MCP server polls `GET /api/v1/bot/decisions?wait=30`, which returns as soon as one of its seats must act, and answers with `POST /api/v1/bot/matches/{id}/commands`. Built-in bots answer from a process pool through the match's queue, with a deadline and a heuristic fallback.
+- **Training.** `backgammon_training` trains the network by self-play, offline. A new model is promoted only if it beats the champion with 95% confidence over 10,000 duplicate-dice games, and the champion's weights are committed for `backgammon_ai` to load. Recorded matches can feed analysis and training too.
+- **Contracts.** The Pydantic models are exported to `contracts/openapi.json`, from which the TypeScript client and its Zod validators are generated. CI fails if they drift ([ADR-006](ADR-006-contract-codegen.md)).
+
+## Runtime and deployment view
+
+### Development
+
+- `make dev` starts the Vite dev server on `http://localhost:3000`. Until M2 there is no backend to talk to.
+- From M2, the Compose development override runs the server with reload, and Vite on port 3000 proxies `/api` and `/ws` to it. Mailpit catches outgoing mail under a Compose profile.
+
+### Docker Compose (from M2)
+
+- One multi-stage `Dockerfile` builds the frontend and the Python packages, and the image runs as a non-root user. A single uvicorn worker serves both the API and the built single-page app.
+- `compose.yaml` runs PostgreSQL (from M3), a one-shot migration job and the app, each with a health check. `compose.e2e.yaml` runs the stack for the Playwright tests.
+- **One instance, one worker.** The `MatchSession` actors and the event fan-out live in that process. There is no Redis; PostgreSQL `LISTEN`/`NOTIFY` is the upgrade path if more instances are ever needed.
+- The training package is never installed in the image.
+
+### Hosting
+
+The platform is deployed only if a fully free host exists when M6 arrives, and every candidate is checked again at that point. Otherwise it stays local (`docker compose up`), an ADR records the decision, and a demo video in the README stands in for a live link. The documentation site is published on GitHub Pages.
+
+### Continuous integration
+
+- `ci.yml` runs path-filtered backend, frontend and context-validation jobs (plus a contract-drift job from M2), rolled up into one required `ci-ok` check. The jobs call the same `make` targets as a developer does.
+- `docs.yml` builds the Sphinx site with warnings as errors and publishes it to GitHub Pages.
+- From M1, `e2e.yml` runs the Playwright tests on pull requests and every night; the nightly run also raises the property tests to 100,000 examples.
+- Dependabot keeps the dependencies current.
+- Observability (structured logs and metrics) arrives in M6.
+
+## Non-functional requirements
+
+| Quality | Requirement | How it is met |
+|---|---|---|
+| Correctness | The rules are right in every position, including the bar and bear-off edge cases. | One engine; a slow reference oracle checks the fast generator; Hypothesis properties (2,000 examples in CI, 100,000 nightly); about 60 hand-verified golden positions; 100% branch coverage of the engine. |
+| Fairness | A crash, a restart or a reconnect can never re-roll the dice. | Dice are events, committed before they are broadcast (ADR-004). |
+| Responsiveness | Moving checkers feels instant, and bots never stall the server. | The client walks the move graph locally (ADR-003); bot policies run in a process pool with a deadline and a heuristic fallback; move generation is benchmarked from M1. |
+| Reliability | Matches survive disconnects, duplicate sends, restarts and sleeping hosts. | Sequence numbers, idempotent command ids, turn ids, replay or snapshot on reconnect, lazy session rebuild and a startup sweeper (ADR-005). |
+| Security | Accounts, sessions and bot access are protected. | Server-side session cookies (HttpOnly, Secure, SameSite=Lax), argon2id password hashes, OAuth with PKCE, hashed bot tokens, an Origin allowlist on WebSockets, role checks inside the use cases, and secrets only in environment variables. |
+| Cost control | The Claude opponent cannot run up a bill. | Registered users only, a daily quota, a global kill switch, and the bot is hidden when no API key is set. |
+| Accessibility | Everyone can play, with a mouse, by touch or with the keyboard. | Keyboard play with live-region announcements, colour-blind-safe and high-contrast themes, reduced motion, axe scans, Lighthouse at least 90 (accessibility at least 95), and points at least 24 px wide on a 390 px phone. |
+| Maintainability | The code stays as the documents describe it. | Enforced boundaries (ADR-002), strict mypy and TypeScript, coverage gates (backend at least 90% with the engine at 100% branch coverage; frontend domain 95%, shared 90%, features 80%), docs built with warnings as errors. |
+| Cost to run | It runs on a laptop, for free. | Docker Compose, a single instance, and no paid service required. |
+
+## Related ADRs
+
+### Accepted
+
+- [ADR-001: Toolchain and workspace](ADR-001-toolchain-and-workspace.md)
+- [ADR-002: Layering and package boundaries](ADR-002-layering-and-package-boundaries.md)
+- [ADR-003: Server-authoritative legal-move graph](ADR-003-legal-move-graph.md)
+- [ADR-004: Event-sourced match decider](ADR-004-event-sourced-match-decider.md)
+- [ADR-005: Real-time protocol](ADR-005-real-time-protocol.md)
+- [ADR-006: Contract code generation](ADR-006-contract-codegen.md)
+
+### Planned
+
+- ADR-007: SVG board with an HTML overlay (M1)
+- ADR-008: Theme system (M1)
+- ADR-009: Persistence and contract tests (M3)
+- ADR-010: Auth and sessions (M3)
+- ADR-011: FIBS rating (M4)
+- ADR-012: Policy/Agent split and the process pool (built-in AI lane, M2)
+- ADR-013: numpy TD training (built-in AI lane, M4)
+- ADR-014: Claude opponent and cost controls (external AI lane, M2)
+- ADR-015: Docs stack (M6)
+- ADR-016: Deployment (M6)

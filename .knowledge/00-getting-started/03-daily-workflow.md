@@ -1,0 +1,91 @@
+# Daily Workflow
+
+How work moves from an idea to a merged pull request: the `make` targets you use every day, the branch and commit conventions, the documentation-first process, and the checklist before opening a pull request.
+
+## Make targets
+
+The Makefile is the single entry point: CI and the git hooks call the same targets you do. `make help` lists them with a one-line description each.
+
+| Target | What it does |
+|---|---|
+| `make help` | Lists the targets |
+| `make setup` | Installs everything: `uv sync`, `npm ci` and the git hooks |
+| `make dev` | Starts the frontend dev server on `http://localhost:3000` (the backend server arrives in M2) |
+| `make test` | Runs all the unit tests, backend and frontend |
+| `make test-backend` | Runs pytest with branch coverage, and fails under the coverage gate |
+| `make test-frontend` | Runs Vitest |
+| `make lint` | Runs the linters and format checks: ruff, import-linter, deptry, ESLint and Prettier |
+| `make format` | Formats and auto-fixes the Python and TypeScript code |
+| `make typecheck` | Runs mypy in strict mode and the TypeScript compiler |
+| `make check` | Lint, type checks, tests and context validation: everything CI runs |
+| `make docs` | Builds the Sphinx site, with warnings treated as errors |
+| `make docs-serve` | Builds the site and serves it on `http://localhost:8001` |
+| `make validate-context` | Validates the coding-standards packs in `.claude/context` (needs xmllint) |
+| `make format-context` | Rewrites the `.claude/context` XML files in canonical form |
+| `make clean` | Deletes caches and build outputs, never source files |
+
+Targets that arrive later:
+
+| Target | Arrives in | What it will do |
+|---|---|---|
+| `make e2e` | M1 | Runs the Playwright browser tests: visual baselines and axe scans of the board from M1, full games against the server from M2 |
+| `make gen-types` | M2 | Exports `contracts/openapi.json` and regenerates the TypeScript client |
+| `make docker-up` | M2 | Starts the stack with Docker Compose |
+| `make db-migrate` | M3 | Applies the Alembic database migrations |
+
+## Branches
+
+Always branch from an up-to-date `main`, and name the branch `<prefix>/BG-<n>-<slug>`: the prefix says what kind of change it is, `BG-<n>` is the ticket, and the slug is a few lowercase words joined by hyphens.
+
+| Prefix | Use it for |
+|---|---|
+| `ft/` | A feature |
+| `fix/` | A bug fix |
+| `rf/` | A refactor that changes no behaviour |
+| `doc/` | Documentation only |
+| `test/` | Tests only |
+| `conf/` | Tooling, configuration and CI |
+
+Examples: `ft/BG-12-move-generator`, `conf/BG-1-foundations`. Tickets are defined in the blueprint's ticket files under `.knowledge/artifacts/blueprints/`, and are tracked as GitHub Issues once those are enabled.
+
+## Commits
+
+Commit messages follow Conventional Commits, and the commit-msg hook checks them. The types in use are `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci` and `build`; an optional scope names the area.
+
+```text
+feat(engine): generate the legal-move graph
+fix(frontend): keep the selected checker after an undo
+docs(adr): record the real-time protocol
+```
+
+## From idea to code
+
+Work is documented before it is built:
+
+```text
+/prd → /blueprint → /blueprint-to-tickets → /spec → /plan → /implement
+```
+
+`/adr` can run at any point, whenever a decision affects more than one ticket.
+
+| Step | Produces | Where |
+|---|---|---|
+| `/prd` | The product requirements: goals, users, scope, success metrics | `.knowledge/artifacts/requirements/` |
+| `/blueprint` | The high-level technical design, split into phases | `.knowledge/artifacts/blueprints/{id}--{name}/blueprint.md` |
+| `/blueprint-to-tickets` | Epics and `BG-<n>` tickets | A `tickets/` folder next to the blueprint |
+| `/spec` | A ticket specification with labelled requirements and a test strategy | `.knowledge/artifacts/tickets/BG-<n>/spec.md` |
+| `/plan` | A test-first implementation plan with ordered steps | `.knowledge/artifacts/tickets/BG-<n>/plan.md` |
+| `/implement` | The code and its tests, one plan step at a time, tests first | The code base |
+| `/adr` | One architecture decision | `.knowledge/artifacts/architecture/ADR-<NNN>-<slug>.md` |
+
+The PRD and the blueprint cover the whole platform, so daily work usually starts at `/spec` for a ticket. Specs, plans and pull requests cite coding standards by ID (Y/Z, PY/PZ, TY/TZ); the entry point is `.claude/context/coding-standards.md`. The skills themselves live in `.claude/skills/`.
+
+## Before opening a pull request
+
+1. `make check` is green. It is the same gate CI runs under the required `ci-ok` check.
+2. The tests came first and cover the change; the coverage gates are part of `make test`.
+3. If you changed documentation, an ADR or a page under `.knowledge/` that the site copies, `make docs` passes.
+4. From M2: if you changed `backgammon_protocol`, you ran `make gen-types` and committed the regenerated files.
+5. A new cross-cutting decision has its ADR, and the knowledge pages and their indexes are up to date.
+6. The pull request uses the template, links its ticket, and cites the standard IDs it relies on.
+7. Changes to CI workflows or build pipelines have the maintainer's approval.
