@@ -4,7 +4,7 @@ Each golden of ``contracts/fixtures/golden-positions.json`` lists every legal pl
 one roll, worked out by hand (its description gives the reasoning). A generator
 passes a golden when its plays end in exactly the positions that the expected plays
 end in: the goldens pin down which plays are legal, while the unit tests pin down how
-each play is written. The fast generator (BG-9) joins :data:`GENERATORS`.
+each play is written. Every generator in :data:`GENERATORS` must pass every golden.
 """
 
 from collections.abc import Callable
@@ -25,7 +25,7 @@ from goldens import (
 
 from backgammon_engine.board import Board
 from backgammon_engine.dice import Dice
-from backgammon_engine.movegen import apply_play, reference_plays
+from backgammon_engine.movegen import apply_play, legal_plays, reference_plays
 from backgammon_engine.play import Play
 from backgammon_engine.side import Side
 from backgammon_engine.variants import STANDARD
@@ -35,8 +35,11 @@ type Generator = Callable[[Board, Side, Dice], tuple[Play, ...]]
 LOADED = load_golden_file()
 GOLDENS = LOADED.goldens
 
-GENERATORS = [pytest.param(reference_plays, id="reference")]
-"""Every move generator the goldens check; BG-9 adds the fast one."""
+GENERATORS = [
+    pytest.param(reference_plays, id="reference"),
+    pytest.param(legal_plays, id="fast"),
+]
+"""The move generators the goldens check: the reference and the fast one (BG-9)."""
 
 
 def golden_id(golden: Golden) -> str:

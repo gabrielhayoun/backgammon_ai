@@ -39,6 +39,9 @@ non_double_rolls = st.lists(faces, min_size=2, max_size=2, unique=True).map(
 )
 """Any roll that is not a double."""
 
+double_rolls = faces.map(lambda face: Dice(face, face))
+"""Any double."""
+
 MOVER_AREAS: Final = (
     (*POINTS, OFF),
     (*POINTS[:6], OFF),

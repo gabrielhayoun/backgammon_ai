@@ -43,11 +43,11 @@ backgammon_ai/
 
 | Milestone | What it adds |
 |---|---|
-| M1 Engine & board | The complete engine (`board`, `dice`, `cube`, `play`, `movegen/`, `match/`, `variants`, `codecs`) with property tests, about 60 golden positions (shared with the frontend in `contracts/fixtures/`) and a benchmark; the SVG board, six theme presets and a dev-only playground page in `frontend/`, with Playwright visual baselines and axe scans in `frontend/e2e/` |
+| M1 Engine & board | The complete engine (`board`, `dice`, `cube`, `play`, `movegen/`, `match/`, `variants`, `codecs`) with property tests, about 60 golden positions (shared with the frontend in `contracts/fixtures/`) and a move-generation benchmark in `backend/engine/benchmarks/`; the SVG board, six theme presets and a dev-only playground page in `frontend/`, with Playwright visual baselines and axe scans in `frontend/e2e/` |
 | M2 Playable slice | `backend/protocol`, `backend/server` (in-memory repositories, REST and WebSocket) and `backend/ai` (random, heuristic and PubEval bots, the process-pool agents, the arena CLI, the Claude agent); the generated OpenAPI document in `contracts/`; the generated client in `frontend/src/shared/api/generated/`; the `Dockerfile` and the `compose*.yaml` files; end-to-end games in `frontend/e2e/` (a guest against a bot, reconnects, duplicate commands) |
 | M3 Accounts & persistence | PostgreSQL with Alembic migrations in the server's infrastructure layer; `sdk/python` (`backgammon_bot`) with an example bot |
 | M4 Online play | `backend/training` (TD-Gammon training and gating, with the champion network committed) and `sdk/mcp` (`backgammon_mcp`) |
 | M5 AI in the product | No new top-level folders: the bot picker, the commentary panel, the live arena and the bot-owner pages are features in `frontend/src/features/` |
 | M6 Ship | Admin pages, clocks, observability, performance and accessibility budgets, the live docs site, and a deployment if a free host exists |
 
-New `make` targets arrive with them: `make e2e` in M1, `make gen-types` and `make docker-up` in M2, and `make db-migrate` in M3.
+New `make` targets arrive with them: `make bench` and `make e2e` in M1, `make gen-types` and `make docker-up` in M2, and `make db-migrate` in M3.

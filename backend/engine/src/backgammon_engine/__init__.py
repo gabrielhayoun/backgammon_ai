@@ -39,6 +39,7 @@ from backgammon_engine.movegen import (
     apply_move,
     apply_play,
     legal_moves,
+    legal_plays,
     reference_plays,
 )
 from backgammon_engine.play import MAX_MOVES_PER_PLAY, CheckerMove, Play
@@ -118,6 +119,7 @@ __all__ = [
     "get_variant",
     "is_valid_cube_value",
     "legal_moves",
+    "legal_plays",
     "opposite",
     "pip_count",
     "position_key",

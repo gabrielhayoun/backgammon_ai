@@ -18,6 +18,7 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make format` | Formats and auto-fixes the Python and TypeScript code |
 | `make typecheck` | Runs mypy in strict mode and the TypeScript compiler |
 | `make check` | Lint, type checks, tests and context validation: everything CI runs |
+| `make bench` | Times the reference and the fast move generators on a fixed, seeded workload of random games and prints a table; never part of `make check` |
 | `make docs` | Builds the Sphinx site, with warnings treated as errors |
 | `make docs-serve` | Builds the site and serves it on `http://localhost:8001` |
 | `make validate-context` | Validates the coding-standards packs in `.claude/context` (needs xmllint) |
