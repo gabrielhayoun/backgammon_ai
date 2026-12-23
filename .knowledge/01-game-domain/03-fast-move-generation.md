@@ -1,6 +1,6 @@
 # Fast Move Generation
 
-The AI asks for the legal plays of every position it meets, in every game it plays and in every search it runs, and the server builds a legal-move graph on every roll. `legal_plays(board, side, dice)` in `backgammon_engine.movegen` is the generator they use. It returns exactly what the reference generator returns (the same plays, written with the same moves, in the same order; see the [move rules](02-move-rules.md)), about twelve times faster, in pure Python. This page explains how it works, how it is checked against the reference, and how to run and read its benchmark.
+The AI asks for the legal plays of every position it meets, in every game it plays and in every search it runs, and the server builds a [legal-move graph](04-legal-move-graph.md) on every roll. `legal_plays(board, side, dice)` in `backgammon_engine.movegen` is the generator they use. It returns exactly what the reference generator returns (the same plays, written with the same moves, in the same order; see the [move rules](02-move-rules.md)), about twelve times faster, in pure Python. This page explains how it works, how it is checked against the reference, and how to run and read its benchmark.
 
 ## How the search works
 
@@ -71,13 +71,13 @@ make bench
 uv run python backend/engine/benchmarks/movegen_benchmark.py --games 50 --seed 7 --repeat 7
 ```
 
-The benchmark, `backend/engine/benchmarks/movegen_benchmark.py`, plays 20 random games from the starting position with a seeded random generator (seed 2026): each turn rolls two dice and plays one of the legal plays, picked at random, until a side has borne off every checker. Every position and roll of those games is part of the workload: 2,342 of them, 363 of which are doubles. The benchmark first checks that both generators return the same plays for every one of them, then times each generator on all of them, keeping the best of five runs, with the garbage collector paused. It uses only the standard library (`timeit`) and takes about seven seconds on the machine below.
+The benchmark, `backend/engine/benchmarks/movegen_benchmark.py`, plays 20 random games from the starting position with a seeded random generator (seed 2026): each turn rolls two dice and plays one of the legal plays, picked at random, until a side has borne off every checker. Every position and roll of those games is part of the workload: 2,342 of them, 363 of which are doubles. The benchmark first checks that the reference generator, the fast generator and the legal-move graph, whose leaves are the plays, return the same plays for every one of them, then times each of them on all of them, keeping the best of five runs, with the garbage collector paused. It uses only the standard library (`timeit`) and takes about nine seconds on the machine below.
 
 `make check` never runs it: timings on shared CI runners are too noisy to assert on. The nightly workflow runs it and keeps its output.
 
 ### Reading the table
 
-A header names the engine and Python versions, the platform and the workload; then each generator gets one row.
+A header names the engine and Python versions, the platform and the workload; then each generator gets one row. The `graph` row times `play_graph`, which builds the whole legal-move graph the server sends after each roll; its plays are the graph's leaves.
 
 | Column | What it shows |
 |---|---|
@@ -91,11 +91,12 @@ Absolute numbers depend on the machine and on what else it is doing; the speed-u
 
 ### Baseline
 
-Recorded on 2026-12-23 with `make bench` (20 games, seed 2026, best of 5 runs), on an Apple M4 Max with macOS 27.2.1 and CPython 3.13.15. Two runs in a row agreed within 1%; this is the first:
+Recorded on 2026-12-23 with `make bench` (20 games, seed 2026, best of 5 runs), on an Apple M4 Max with macOS 27.2.1 and CPython 3.13.15, after the `graph` row was added. Two runs in a row agreed within 2%; this is the first:
 
 | Generator | all us/pos | doubles us/pos | positions/s | plays/s | speed-up |
 |---|---|---|---|---|---|
-| reference | 394.6 | 819.1 | 2,534 | 49,092 | 1.0x |
-| fast | 33.5 | 90.8 | 29,839 | 578,098 | 11.8x |
+| reference | 393.7 | 819.3 | 2,540 | 49,203 | 1.0x |
+| fast | 32.2 | 88.0 | 31,045 | 601,446 | 12.2x |
+| graph | 137.3 | 430.0 | 7,283 | 141,099 | 2.9x |
 
 These numbers feed the performance targets that the product requirements leave open until a baseline exists (OQ-04). Update the table when a change moves them noticeably.

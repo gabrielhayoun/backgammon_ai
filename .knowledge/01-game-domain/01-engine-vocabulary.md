@@ -21,7 +21,7 @@ Every type below is importable from `backgammon_engine`. All of them are frozen,
 | `GameState` | `state` | One game: the board, whose turn it is, the cube and the dice |
 | `MatchState` | `state` | The match: its settings, its phase, the score and the current game |
 
-Behaviour stays out of the dataclasses. `flip`, `pip_count` and `starting_board` are plain functions in `board`; move generation is a set of functions in `movegen`, described on the [move rules](02-move-rules.md) page, and the match decider arrives in a later ticket.
+Behaviour stays out of the dataclasses. `flip`, `pip_count` and `starting_board` are plain functions in `board`; move generation is a set of functions in `movegen`, described on the [move rules](02-move-rules.md) page, with the legal-move graph's own values (`PlayGraph`, `GraphNode`, `GraphEdge`) on the [legal-move graph](04-legal-move-graph.md) page; the match decider arrives in a later ticket.
 
 ## Pip numbers and the board
 

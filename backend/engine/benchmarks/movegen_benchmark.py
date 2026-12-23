@@ -8,8 +8,10 @@ Run it from the repository root::
 It plays ``--games`` random games from the starting position with a seeded random
 generator, so every run times the same positions and rolls: each turn rolls two dice
 and plays one of the legal plays at random, until a side has borne off every
-checker. It checks that the reference and the fast generator return the same plays
-for every one of them, then times each generator and prints one row per generator.
+checker. It checks that the reference generator, the fast generator and the
+legal-move graph, whose leaves are the plays, return the same plays for every one of
+them, then times each and prints one row per generator. The ``graph`` row is the
+cost of building the graph the server sends on every roll.
 
 Only the standard library is used: :mod:`timeit` keeps the best of ``--repeat`` runs,
 with the garbage collector paused, which is the most stable estimate on a busy
@@ -37,6 +39,7 @@ from backgammon_engine import (
     __version__,
     apply_play,
     legal_plays,
+    play_graph,
     reference_plays,
     starting_board,
 )
@@ -44,9 +47,19 @@ from backgammon_engine import (
 type Generator = Callable[[Board, Side, Dice], tuple[Play, ...]]
 type Scenario = tuple[Board, Side, Dice]
 
+
+def graph_plays(board: Board, side: Side, dice: Dice) -> tuple[Play, ...]:
+    """Build the legal-move graph of a roll and return its plays, the leaves' plays.
+
+    The whole graph is built, so timing this function times :func:`play_graph`.
+    """
+    return play_graph(board, side, dice).plays
+
+
 GENERATORS: Final[dict[str, Generator]] = {
     "reference": reference_plays,
     "fast": legal_plays,
+    "graph": graph_plays,
 }
 """The generators to time, by name; the first one is the baseline of the speed-up."""
 

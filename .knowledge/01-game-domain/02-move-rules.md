@@ -52,7 +52,7 @@ Every rule is worked out for the side to move, in its own pip numbers: its home 
 
 ## The reference generator
 
-The reference generator lives in `backgammon_engine.movegen.reference`. It favours clarity over speed: the fast generator that serves the AI and the server, described on the [fast move generation](03-fast-move-generation.md) page, and the legal-move graph that will serve the interface, are checked against it. Its public functions are:
+The reference generator lives in `backgammon_engine.movegen.reference`. It favours clarity over speed: the fast generator that serves the AI and the server, described on the [fast move generation](03-fast-move-generation.md) page, and the legal-move graph that serves the interface, described on the [legal-move graph](04-legal-move-graph.md) page, are checked against it. Its public functions are:
 
 | Function | What it returns |
 |---|---|
@@ -84,7 +84,7 @@ Two partial branches of one order that reach the same position with the same dic
 
 Several move sequences can reach one position: with 6-5 from the opening, `13/7 7/2`, `13/8 8/2` and `8/2 13/8` all leave a checker on the 2-point instead of the 13. The generator keeps the greatest sequence, comparing sequences move by move, and each move by its starting point, then its die. The checker furthest from home moves first, and of two moves from one point the higher die comes first, so the play above is `13/7 7/2`, a hit belongs to the first checker that lands on the blot, and entering moves always come first. The plays are returned in the same order, greatest first.
 
-The rule does not depend on how a generator searches, so the fast generator reproduces it exactly, the legal-move graph will too, and the graph's leaves map back to these plays.
+The rule does not depend on how a generator searches, so the fast generator reproduces it exactly, and so does the legal-move graph, whose play ids number these plays in this order.
 
 ### Position keys
 

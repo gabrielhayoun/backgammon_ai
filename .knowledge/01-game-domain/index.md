@@ -8,3 +8,6 @@ Which checker moves and plays the rules allow, each rule with the golden positio
 
 ## 03-fast-move-generation.md - Fast Move Generation
 How the fast generator finds exactly the reference generator's plays about twelve times faster, how it is checked against it, and how to run and read the move-generation benchmark, with its recorded baseline.
+
+## 04-legal-move-graph.md - Legal-Move Graph
+The graph of every legal way to play a roll, which the server sends and the interface walks: its nodes, edges, leaves and deterministic ids, how it is built and pruned, how it is checked against a graph built with the reference rules, and the fixtures the frontend tests against.
