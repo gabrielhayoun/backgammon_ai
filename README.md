@@ -1,0 +1,99 @@
+# Backgammon AI
+
+[![CI](https://github.com/gabrielhayoun/backgammon_ai/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielhayoun/backgammon_ai/actions/workflows/ci.yml)
+[![Docs](https://github.com/gabrielhayoun/backgammon_ai/actions/workflows/docs.yml/badge.svg)](https://github.com/gabrielhayoun/backgammon_ai/actions/workflows/docs.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+An online backgammon platform where people and AIs play each other. The AIs range from a heuristic bot to a neural network that teaches itself by self-play, and external AIs such as Claude can join through a Bot API or an MCP server.
+
+It is also a portfolio project: the code is meant to be read. The rules engine is pure and dependency-free, the layers are enforced in CI, every decision has an ADR, and everything is tested first.
+
+> **Status:** milestone **M0 (foundations)** is in progress: tooling, CI, docs and the design records. The rules engine and the board come in M1. See the roadmap below.
+
+## Features (planned)
+
+- **Full match play.** Doubling cube, gammons and backgammons, matches to N points with the Crawford rule, and money games with the Jacoby rule.
+- **Online multiplayer.** Guests play instantly. Accounts (email or GitHub/Google sign-in) get a rating, history and saved themes. You can invite friends, use quick match, or spectate live games.
+- **A board that feels good.** SVG board, animated moves, click or drag, keyboard play, and sounds. Six themes, including colour-blind-safe and high-contrast ones, plus a theme editor for colours and backgrounds.
+- **AI players:**
+  - built-in: random → heuristic → PubEval → n-ply search → a TD-Gammon network trained by self-play;
+  - external: a Claude opponent with commentary, a Python bot SDK, and an MCP server so Claude Code or Claude Desktop can play;
+  - an AI arena with a bot leaderboard.
+
+## Architecture at a glance
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    web[React app]
+    sdk[Python bot SDK]
+    mcp[MCP server]
+  end
+  subgraph Server[backgammon_server]
+    api[REST + WebSocket API] --> app[Use cases + MatchSession]
+  end
+  web -- legal-move graph / commands --> api
+  sdk --> api
+  mcp --> sdk
+  app --> engine[backgammon_engine<br/>pure rules]
+  app --> ai[backgammon_ai<br/>bots + Claude]
+  ai --> engine
+  app --> db[(PostgreSQL<br/>event log)]
+```
+
+- **The server decides what is legal.** After each roll it sends a graph of legal moves, and the client only walks that graph. No game rules live in TypeScript.
+- **Matches are event-sourced.** Replays, reconnects and training data all come from the same log.
+- **One seat contract.** Browsers, built-in bots, external bots and LLMs all play through the same commands.
+
+The full design is in `.knowledge/artifacts/architecture/`, which holds the architecture overview and the ADRs, and in the published docs site.
+
+## Quickstart
+
+Prerequisites: [uv](https://docs.astral.sh/uv/), Node.js 24 LTS, GNU make. uv installs Python 3.13 if needed.
+
+```bash
+make setup   # Python + Node dependencies and git hooks
+make check   # lint, type checks, tests, context validation
+make dev     # frontend on http://localhost:3000
+make docs    # documentation site in docs/_build/html
+```
+
+## Repository layout
+
+| Path | What lives there |
+|---|---|
+| `backend/engine` | `backgammon_engine`: the pure rules engine (zero dependencies) |
+| `backend/…` | protocol, AI, training and server packages (from M2) |
+| `sdk/` | Python bot SDK and MCP server (M3–M4) |
+| `frontend/` | React + TypeScript app |
+| `docs/` | Sphinx site, built from the docstrings and the knowledge base |
+| `.knowledge/` | PRD, blueprint, ADRs, ticket specs and plans, onboarding chapter |
+| `.claude/` | Agent workflow skills, coding-standards packs, path-scoped rules |
+
+## Roadmap
+
+| Milestone | Scope |
+|---|---|
+| **M0 Foundations** | Repo reset, uv workspace, frontend skeleton, CI, docs, PRD, blueprint, ADRs |
+| **M1 Engine & board** | Rules engine with property tests; the themed SVG board |
+| **M2 Playable slice** | REST/WebSocket server, play vs a bot in the browser; heuristic and Claude bots |
+| **M3 Accounts & persistence** | PostgreSQL, guests → accounts, OAuth, replays; n-ply search; Bot API + SDK |
+| **M4 Online play** | Lobby, invites, spectators, ratings; TD-Gammon training; MCP server |
+| **M5 AI in the product** | Difficulty ladder, Claude commentary, live AI arena, bot leaderboard |
+| **M6 Ship** | Admin, clocks, performance and accessibility budgets, docs site, deployment (only if a free host exists) |
+
+## Engineering practices
+
+- **Test-first.** Hypothesis property tests for the rules; CI coverage gates.
+- **Strict typing and docstrings.** `mypy --strict`, strict TypeScript, reStructuredText docstrings.
+- **Architecture as code.** import-linter and eslint-plugin-boundaries contracts.
+- **Documentation-first workflow.** PRD → blueprint → ADR → spec → plan → implement.
+- **Conventional Commits,** checked by the git hooks; one `make check` locally and in CI.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)
