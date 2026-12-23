@@ -1,0 +1,98 @@
+# Every hook is local. The tools come from uv.lock or frontend/package-lock.json,
+# so pre-commit never downloads hook code from git repositories.
+# Install with `make setup` (installs the pre-commit and commit-msg hooks).
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+exclude: ^(uv\.lock|frontend/package-lock\.json)$
+
+repos:
+  - repo: local
+    hooks:
+      # File hygiene (console scripts from the pre-commit-hooks package)
+      - id: trailing-whitespace
+        name: trim trailing whitespace
+        entry: uv run trailing-whitespace-fixer --markdown-linebreak-ext=md
+        language: system
+        types: [text]
+      - id: end-of-file-fixer
+        name: fix end of files
+        entry: uv run end-of-file-fixer
+        language: system
+        types: [text]
+      - id: check-yaml
+        name: check yaml
+        entry: uv run check-yaml
+        language: system
+        types: [yaml]
+      - id: check-toml
+        name: check toml
+        entry: uv run check-toml
+        language: system
+        types: [toml]
+      - id: check-merge-conflict
+        name: check for merge conflicts
+        entry: uv run check-merge-conflict
+        language: system
+        types: [text]
+      - id: check-added-large-files
+        name: check for added large files
+        entry: uv run check-added-large-files --maxkb=500
+        language: system
+      - id: detect-private-key
+        name: detect private keys
+        entry: uv run detect-private-key
+        language: system
+        types: [text]
+
+      # Python
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: mypy
+        name: mypy (strict)
+        entry: make typecheck-backend
+        language: system
+        pass_filenames: false
+        files: ^(backend|sdk)/.*\.py$
+      - id: import-linter
+        name: import-linter contracts
+        entry: uv run lint-imports
+        language: system
+        pass_filenames: false
+        files: ^(backend|sdk)/.*\.py$
+
+      # Frontend
+      - id: frontend-lint
+        name: eslint + prettier (frontend)
+        entry: make lint-frontend
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+      - id: frontend-typecheck
+        name: tsc (frontend)
+        entry: make typecheck-frontend
+        language: system
+        pass_filenames: false
+        files: ^frontend/.*\.(ts|tsx)$
+
+      # Agent context packs
+      - id: validate-context
+        name: validate .claude/context
+        entry: make validate-context
+        language: system
+        pass_filenames: false
+        files: ^\.claude/(context|tools)/
+
+      # Commit messages follow Conventional Commits
+      - id: conventional-commit
+        name: conventional commit message
+        entry: uv run conventional-pre-commit
+        language: system
+        stages: [commit-msg]

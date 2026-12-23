@@ -1,0 +1,19 @@
+[project]
+name = "backgammon-engine"
+version = "0.1.0"
+description = "Pure, dependency-free backgammon rules engine: board, dice, cube, legal moves and match flow."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Gabriel Hayoun" }]
+requires-python = ">=3.13"
+classifiers = [
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment :: Board Games",
+    "Typing :: Typed",
+]
+# Deliberately empty: the engine must stay free of runtime dependencies (ADR-002).
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.12.20,<0.13.0"]
+build-backend = "uv_build"

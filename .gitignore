@@ -1,0 +1,37 @@
+# Root ignores. frontend/.gitignore covers the frontend's own outputs.
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Node
+node_modules/
+
+# Docs: build output, and pages generated from .claude/context and .knowledge
+docs/_build/
+docs/knowledge/
+docs/standards/
+
+# Environment and secrets: only the example file is committed
+.env
+.env.*
+!.env.example
+
+# Local tool settings
+.claude/settings.local.json
+
+# Editors and OS
+.idea/
+*.swp
+.DS_Store

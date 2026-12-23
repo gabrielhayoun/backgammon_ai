@@ -1,0 +1,90 @@
+# Workspace root: no package of its own, only the members and the shared tooling config.
+# Each package (engine, protocol, ai, training, server, sdk) has its own pyproject.toml,
+# so a package can only import what it declares (ADR-001, ADR-002).
+
+[tool.uv.workspace]
+members = ["backend/*"]
+
+[dependency-groups]
+dev = [
+    "conventional-pre-commit>=4",
+    "deptry>=0.23",
+    "hypothesis>=6.140",
+    "import-linter>=2.5",
+    "mypy>=1.18",
+    "pre-commit>=4.3",
+    "pre-commit-hooks>=6",
+    "pytest>=8.4",
+    "pytest-cov>=7",
+    "ruff>=0.14",
+]
+docs = [
+    "furo>=2025.9",
+    "myst-parser>=4",
+    "sphinx>=8.2",
+    "sphinx-autoapi>=3.6",
+    "sphinx-copybutton>=0.5.2",
+    "sphinxcontrib-mermaid>=1",
+]
+
+# --------------------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 88 # PY406
+target-version = "py313"
+src = ["backend/engine/src"]
+extend-exclude = [".agents", ".claude", "docs/_build", "docs/knowledge", "frontend"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "B", "UP", "SIM", "C4", "N", "D", "ANN", "S", "PT", "RUF",
+    "PL", "TID", "ARG", "PTH", "ERA", "DTZ", "ASYNC", "FAST",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257" # compatible with reStructuredText docstrings (PY400)
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "D", "ANN", "PLR2004"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+# --------------------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.13"
+strict = true # PY118
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
+
+# --------------------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["backend"]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source_pkgs = ["backgammon_engine"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError"]
+
+# --------------------------------------------------------------------------- import-linter
+# Layer and purity contracts (ADR-002). Add a contract whenever a package or layer appears.
+[tool.importlinter]
+root_packages = ["backgammon_engine"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The engine stays pure: no frameworks, I/O stacks or third-party libraries"
+type = "forbidden"
+source_modules = ["backgammon_engine"]
+forbidden_modules = ["anthropic", "fastapi", "httpx", "numpy", "pydantic", "sqlalchemy", "starlette"]

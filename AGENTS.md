@@ -1,0 +1,251 @@
+# Agent Context File
+
+This file gives AI agents (and humans) the context, defaults and standards for this repository. Workflow skills and commands read their project configuration from here, and `CLAUDE.md` imports it. Path-scoped rules for the backend, frontend, contracts and docs live in `.claude/rules/`.
+
+---
+
+## Role & Boundaries
+
+**Software development expert** across the whole lifecycle: requirements, design, implementation, testing and maintenance.
+
+### Working approach
+- **Documentation first:** decisions go into ADRs, features into specs and plans (see *Workflow* below).
+- **Test first:** TDD (Y415). No change lands without tests and a green `make check`.
+- **Respect the architecture:** package and layer boundaries are enforced in CI. Don't work around a failing contract; raise it.
+- **Be pragmatic:** prefer the simplest design that keeps the boundaries clean.
+
+### Permissions
+**Autonomous actions allowed:**
+- editing repository files;
+- package-manager commands from the public registries (`uv add`, `uv sync`, `npm install` in `frontend/`);
+- running tests, linters and builds (`make …`);
+- writing markdown plans, specs and ADR drafts.
+
+**Approval required:**
+- installing global tools;
+- changing CI/CD workflows or build pipelines;
+- deleting data sources or untracked files;
+- committing, pushing or opening PRs (unless asked).
+
+**Escalate if:**
+- the architectural scope changes;
+- an external integration is needed (Anthropic API, OAuth apps, hosting, registering an MCP server);
+- validation fails in a non-obvious way.
+
+---
+
+## Project Overview
+
+**Project name:** backgammon_ai
+
+**Description:** An online backgammon platform with a pure rules engine, a FastAPI backend, a React frontend, and AI players:
+- built-in bots, up to a TD-Gammon network that learns by self-play;
+- external AIs that join through a Bot API and an MCP server.
+
+**Purpose:** a complete, polished game that is also a portfolio showcase of clean architecture, typing, tests and documentation.
+
+**Team:** Solo
+
+**Architecture:** ports and adapters around a dependency-free engine; the server decides what is legal and sends a legal-move graph to clients; matches are event-sourced. See `.knowledge/artifacts/architecture/architecture.md` and the ADRs next to it.
+
+**Primary technologies**
+
+| Area | Stack |
+|---|---|
+| Backend | Python 3.13, uv workspace; FastAPI, Pydantic v2, SQLAlchemy 2 + Alembic arrive in M2/M3 |
+| Frontend | React 19 + TypeScript (strict), Vite, React Compiler |
+| Database | PostgreSQL 17+ (from M3) |
+| AI | numpy (built-in bots, TD training), Anthropic SDK (Claude opponent), MCP Python SDK |
+| Testing | pytest + Hypothesis, Vitest + Testing Library; Playwright from M1 |
+| Code quality | ruff (lint + format, 88 cols), mypy `--strict`, import-linter, deptry; ESLint + Prettier (88 cols) |
+| Docs | Sphinx + MyST + sphinx-autoapi + Furo + Mermaid |
+| Version control | Git, GitHub, GitHub Actions |
+
+**Key ports:**
+- `8000`: backend (from M2);
+- `3000`: frontend dev server;
+- `8001`: docs preview.
+
+---
+
+## Default Variables
+
+### Git configuration
+- **Default branch:** `main`.
+- **Branch naming:** `<prefix>/BG-<n>-<slug>`, with a prefix from `ft/`, `fix/`, `rf/`, `doc/`, `test/` or `conf/`. Example: `ft/BG-12-move-generator`.
+
+### Ticket configuration
+- **PROJECT_KEY:** `BG`. Tickets are `BG-<n>`, defined in the blueprint's ticket files under `.knowledge/artifacts/blueprints/`.
+- **Ticket artifacts:** `.knowledge/artifacts/tickets/BG-<n>[-slug]/spec.md` and `plan.md`.
+- **Tracker:** GitHub Issues, once enabled.
+
+### Author configuration
+- **Default author name:** `Hayoun-Gabriel`.
+
+---
+
+## Environment Setup
+
+**Required tools:**
+- Python 3.13 (uv can install it);
+- uv;
+- Node.js 24 LTS with npm;
+- GNU make, git;
+- xmllint (preinstalled on macOS; `libxml2-utils` on Debian/Ubuntu);
+- Docker, from M2.
+
+```bash
+make setup   # uv sync + npm ci + pre-commit hooks
+make check   # lint + type checks + tests + context validation
+make dev     # frontend on http://localhost:3000 (the API joins in M2)
+```
+
+**Environment variables:** none are needed yet. Server settings arrive in M2 and use the `BG_` prefix:
+- `BG_ENV`;
+- `BG_DATABASE_URL` (M3);
+- `BG_ANTHROPIC_API_KEY` (optional; it enables the Claude opponent).
+
+Keep them in a git-ignored `.env`, never in committed files.
+
+---
+
+## Development Standards
+
+### Package management
+- **Python (uv workspace):**
+  - `uv add --package <member> <dep>` adds a runtime dependency to one package;
+  - `uv add --dev <tool>` adds a shared dev tool;
+  - `uv sync` installs everything.
+- **Frontend:** `npm --prefix frontend install --save-exact <pkg>`.
+
+### Code quality
+- **Python:**
+  - `ruff check` and `ruff format` at 88 columns (PY406);
+  - `mypy --strict` (PY118);
+  - `lint-imports` for the layer and purity contracts;
+  - `deptry` for declared versus used dependencies.
+- **TypeScript:**
+  - ESLint with `--max-warnings=0`; Prettier at 88 columns;
+  - `tsc` in strict mode with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
+- **Docstrings:** reStructuredText (PY400) on every public module, class and function (PY401).
+- **Standards:** cite IDs in specs, plans and reviews: general Y/Z, Python PY/PZ, TypeScript TY/TZ. The entry point is `.claude/context/coding-standards.md`.
+
+### Architecture rules
+- **`backgammon_engine` has zero runtime dependencies and does no I/O.** Dependencies flow api → application → engine, and infrastructure implements the application's ports (ADR-002).
+- **The frontend never implements game rules.** It walks the server's legal-move graph (ADR-003). Its imports flow `app` → `features` → `shared` → `domain`.
+- **Generated contract code is never edited by hand** (ADR-006): `contracts/openapi.json` and `frontend/src/shared/api/generated/`.
+
+### Testing
+- **Frameworks:**
+  - Python: pytest and Hypothesis.
+  - Frontend: Vitest and Testing Library.
+  - End-to-end: Playwright, from M1 (visual baselines and axe checks of the board playground).
+- **Approach:** TDD (Y415). Use in-memory fakes rather than mocks (Z303), and test behaviour, not implementation (Z300).
+- **Coverage:**
+  - backend ≥ 90%, with the engine at 100% branch coverage from M1;
+  - frontend: domain ≥ 95%, shared ≥ 90%, features ≥ 80%.
+- **Location:** each Python package has its own `tests/` folder; frontend tests sit next to the code (`*.test.ts[x]`).
+
+### Version control
+- **Commits:** Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`, `build:`), checked by the commit-msg hook.
+- **Branches:** always branch from an up-to-date `main`.
+
+### Workflow
+`/prd` → `/blueprint` → `/blueprint-to-tickets` → `/spec` → `/plan` → `/implement`, with `/adr` for any cross-cutting decision. The skills live in `.claude/skills/`. Outputs go to `.knowledge/artifacts/`.
+
+---
+
+## Project Structure
+
+```
+.
+├── .agents/              # Agent skills (symlink to .claude/skills)
+├── .claude/              # Claude configuration
+│   ├── commands/         # Workflow command definitions
+│   ├── context/          # Coding standards packs (XML)
+│   ├── rules/            # Path-scoped rules (backend, frontend, contracts, docs)
+│   ├── skills/           # Workflow skills (/prd, /blueprint, /spec, /plan, /implement, /adr…)
+│   └── tools/context/    # Context validation and catalog generators
+├── .github/              # CI workflows, Dependabot, PR and issue templates
+├── .knowledge/           # Knowledge base: chapters, PRD, blueprint, ADRs, ticket specs/plans
+├── backend/              # Python packages (uv workspace members)
+│   └── engine/           # backgammon_engine: pure rules (M1); protocol, ai, training, server follow
+├── docs/                 # Sphinx site (conf.py mirrors .knowledge pages at build time)
+├── frontend/             # React + TypeScript app (Vite)
+├── AGENTS.md             # This file
+├── CLAUDE.md             # Imports AGENTS.md for Claude Code
+├── Makefile              # Single entry point for every task
+└── pyproject.toml        # uv workspace root + shared ruff/mypy/pytest/import-linter config
+```
+
+Planned additions:
+- `sdk/` (Python bot SDK and MCP server, M3–M4);
+- `contracts/` (shared golden fixtures from M1, generated OpenAPI from M2);
+- `Dockerfile` and the `compose*.yaml` files (M2).
+
+---
+
+## Project Navigation
+
+### Knowledge base structure
+
+`.knowledge/` is the primary knowledge base and must stay in sync with the codebase.
+
+```
+.knowledge/
+├── index.md                    # Master index listing all chapters with descriptions
+├── 00-getting-started/         # Chapter folders (numbered sequentially)
+│   ├── index.md                # Chapter index listing all pages with descriptions
+│   ├── 01-setup.md             # Individual pages (one topic per page)
+│   └── extras/                 # Supporting assets (PDFs, images, etc.)
+└── artifacts/                  # Workflow outputs: PRDs, blueprints, ADRs, tickets
+```
+
+**Key principles:**
+- Each page covers a single topic.
+- Chapters and pages use sequential `NN-` numbering.
+- Indexes stay in sync with the filesystem. Update the index whenever you add or remove a page.
+- Every index entry has a one- or two-sentence description line under its heading.
+- Pages that the docs site mirrors (architecture, ADRs, getting started) follow the rules in `.claude/rules/knowledge-docs.md`.
+
+**Index format example:**
+
+*Master index (`.knowledge/index.md`):*
+```markdown
+# Knowledge Base Index
+
+## 00-getting-started - Getting Started
+Project onboarding, setup instructions, and quick-start guides
+```
+
+*Chapter index (`.knowledge/00-getting-started/index.md`):*
+```markdown
+# Getting Started
+
+## 01-setup.md - Setup
+Prerequisites and the commands that get a working environment
+```
+
+---
+
+## Quick Reference
+
+```bash
+make help              # list every target
+make setup             # install dependencies and git hooks
+make dev               # frontend dev server (http://localhost:3000)
+make check             # everything CI runs
+make test              # all unit tests (make test-backend / make test-frontend)
+make lint              # linters and format checks (make lint-backend / make lint-frontend)
+make format            # auto-format Python and TypeScript
+make typecheck         # mypy --strict and tsc
+make docs              # build the docs site (make docs-serve to preview on :8001)
+make validate-context  # validate .claude/context XML packs
+make clean             # delete caches and build outputs
+```
+
+---
+
+**Last updated:** 2026-12-23
+**Maintained by:** Solo
+**Project status:** Active development (milestone M0: foundations)

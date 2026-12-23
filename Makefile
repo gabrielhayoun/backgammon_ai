@@ -1,0 +1,81 @@
+# Backgammon AI: one entry point for the Python workspace and the React frontend.
+# Run `make help` to list the targets. Works with GNU Make 3.81 (the macOS default).
+
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+# Python workspace members that get type-checked and dependency-checked one by one.
+PY_PACKAGES := backend/engine
+FRONTEND := frontend
+NPM := npm --prefix $(FRONTEND)
+DOCS_OUT := docs/_build/html
+
+.PHONY: help setup dev test test-backend test-frontend lint lint-backend lint-frontend \
+	format typecheck typecheck-backend typecheck-frontend check docs docs-serve \
+	validate-context format-context clean
+
+help: ## List the available targets
+	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+setup: ## Install Python and Node dependencies and the git hooks
+	uv sync
+	$(NPM) ci
+	uv run pre-commit install --install-hooks
+
+dev: ## Start the frontend dev server on http://localhost:3000 (the API arrives in M2)
+	$(NPM) run dev
+
+test: test-backend test-frontend ## Run all unit tests
+
+test-backend: ## Run the Python tests with branch coverage (fails under 90%)
+	uv run pytest --cov --cov-report=term-missing
+
+test-frontend: ## Run the frontend unit tests
+	$(NPM) run test
+
+lint: lint-backend lint-frontend ## Lint everything and check formatting
+
+lint-backend: ## ruff, formatting, import contracts and declared dependencies
+	uv run ruff check .
+	uv run ruff format --check .
+	uv run lint-imports
+	@for pkg in $(PY_PACKAGES); do \
+		echo "deptry $$pkg"; (cd $$pkg && uv run deptry src) || exit 1; \
+	done
+
+lint-frontend: ## ESLint and the Prettier check
+	$(NPM) run lint
+	$(NPM) run format:check
+
+format: ## Auto-format and auto-fix Python and TypeScript code
+	uv run ruff check --fix .
+	uv run ruff format .
+	$(NPM) run format
+
+typecheck: typecheck-backend typecheck-frontend ## Type-check everything
+
+typecheck-backend: ## mypy --strict on each Python package
+	@for pkg in $(PY_PACKAGES); do \
+		echo "mypy $$pkg"; uv run mypy $$pkg/src $$pkg/tests || exit 1; \
+	done
+
+typecheck-frontend: ## TypeScript compiler, no emit
+	$(NPM) run typecheck
+
+check: lint typecheck test validate-context ## Everything CI runs; keep it green before every PR
+
+docs: ## Build the documentation site (warnings are errors)
+	uv run --group docs sphinx-build -W --keep-going -b html docs $(DOCS_OUT)
+
+docs-serve: docs ## Build the docs and serve them on http://localhost:8001
+	uv run python -m http.server 8001 --directory $(DOCS_OUT)
+
+validate-context: ## Validate the .claude/context coding-standards packs (needs xmllint)
+	uv run python .claude/tools/context/validate_context.py
+
+format-context: ## Rewrite the .claude/context XML files in canonical form
+	uv run python .claude/tools/context/validate_context.py --fix
+
+clean: ## Delete caches and build outputs (never source files)
+	rm -rf .pytest_cache .mypy_cache .ruff_cache .hypothesis .coverage htmlcov \
+		docs/_build docs/knowledge $(FRONTEND)/dist $(FRONTEND)/coverage
