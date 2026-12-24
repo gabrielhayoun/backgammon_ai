@@ -6,7 +6,7 @@ import { type ActionButton, actionsOf, decisionPrompt } from "./game-room-text";
 import { diceLeftText } from "./move-input-text";
 import { NotationForm } from "./NotationForm";
 import { SHORTCUT_KEYS } from "./shortcuts";
-import { BUTTON, OUTLINED_BUTTON, PANEL } from "./styles";
+import { BUTTON, OUTLINED_BUTTON, PANEL } from "../../shared/match-ui";
 
 /** What a play decision adds to the action bar: the dice left, undo, confirm, typing. */
 export interface PlayControls {

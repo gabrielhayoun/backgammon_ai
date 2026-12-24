@@ -867,6 +867,758 @@
       }
     },
     {
+      "id": "match-replay-finished",
+      "description": "Alice's whole match, as GET /api/v1/matches/{id}/replay answers it in one page: all 23 events, each with the match after it, from match_created to match_won; two games (the second the Crawford game), a double taken, a resignation rejected and one accepted, and a tied opening roll.",
+      "schema": "MatchReplay",
+      "value": {
+        "match_id": "m-01a2a7ec",
+        "seats": {
+          "white": { "id": "u-alice", "display_name": "Alice", "kind": "guest" },
+          "black": { "id": "bot-random", "display_name": "Random", "kind": "bot" }
+        },
+        "settings": {
+          "length": 5,
+          "crawford": true,
+          "jacoby": false,
+          "max_cube": 64,
+          "variant": "standard"
+        },
+        "status": "finished",
+        "version": 23,
+        "frames": [
+          {
+            "seq": 1,
+            "event": {
+              "type": "match_created",
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "white": "u-alice",
+              "black": "bot-random"
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 0,
+              "crawford": "none",
+              "game": null,
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 2,
+            "event": { "type": "opening_rolled", "dice": [4, 4], "opener": null },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 0,
+              "crawford": "none",
+              "game": null,
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 3,
+            "event": {
+              "type": "game_started",
+              "number": 1,
+              "score": { "white": 0, "black": 0 },
+              "crawford": "none"
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": null,
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 4,
+            "event": { "type": "opening_rolled", "dice": [6, 1], "opener": "white" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "awaiting_play",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 1, "owner": null },
+                "dice": [6, 1],
+                "position_id": "4HPwATDgc/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 5,
+            "event": {
+              "type": "play_made",
+              "side": "white",
+              "moves": [
+                { "from": 13, "to": 7, "die": 6, "hit": false },
+                { "from": 8, "to": 7, "die": 1, "hit": false }
+              ]
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "turn_start",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "black",
+                "cube": { "value": 1, "owner": null },
+                "dice": null,
+                "position_id": "4NvgATDgc/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 6,
+            "event": { "type": "cube_offered", "side": "black" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "cube_offered",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "black",
+                "cube": { "value": 1, "owner": null },
+                "dice": null,
+                "position_id": "4NvgATDgc/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 7,
+            "event": { "type": "cube_taken", "side": "white" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "turn_start",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "black",
+                "cube": { "value": 2, "owner": "white" },
+                "dice": null,
+                "position_id": "4NvgATDgc/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 8,
+            "event": { "type": "dice_rolled", "side": "black", "dice": [5, 2] },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "awaiting_play",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "black",
+                "cube": { "value": 2, "owner": "white" },
+                "dice": [5, 2],
+                "position_id": "4NvgATDgc/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 9,
+            "event": { "type": "resign_offered", "side": "black", "level": "single" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "resign_offered",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "black",
+                "cube": { "value": 2, "owner": "white" },
+                "dice": [5, 2],
+                "position_id": "4NvgATDgc/ABMA"
+              },
+              "resignation": "single",
+              "winner": null
+            }
+          },
+          {
+            "seq": 10,
+            "event": { "type": "resign_rejected", "side": "white" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "awaiting_play",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "black",
+                "cube": { "value": 2, "owner": "white" },
+                "dice": [5, 2],
+                "position_id": "4NvgATDgc/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 11,
+            "event": {
+              "type": "play_made",
+              "side": "black",
+              "moves": [
+                { "from": 24, "to": 22, "die": 2, "hit": false },
+                { "from": 13, "to": 8, "die": 5, "hit": false }
+              ]
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "turn_start",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 2, "owner": "white" },
+                "dice": null,
+                "position_id": "4PPgASTg2+ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 12,
+            "event": { "type": "resign_offered", "side": "white", "level": "gammon" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "resign_offered",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 2, "owner": "white" },
+                "dice": null,
+                "position_id": "4PPgASTg2+ABMA"
+              },
+              "resignation": "gammon",
+              "winner": null
+            }
+          },
+          {
+            "seq": 13,
+            "event": { "type": "resign_accepted", "side": "black" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 2, "owner": "white" },
+                "dice": null,
+                "position_id": "4PPgASTg2+ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 14,
+            "event": {
+              "type": "game_won",
+              "winner": "black",
+              "level": "gammon",
+              "points": 4
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 4 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 2, "owner": "white" },
+                "dice": null,
+                "position_id": "4PPgASTg2+ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 15,
+            "event": {
+              "type": "game_started",
+              "number": 2,
+              "score": { "white": 0, "black": 4 },
+              "crawford": "crawford"
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 4 },
+              "game_number": 2,
+              "crawford": "crawford",
+              "game": null,
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 16,
+            "event": { "type": "opening_rolled", "dice": [3, 1], "opener": "white" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "awaiting_play",
+              "score": { "white": 0, "black": 4 },
+              "game_number": 2,
+              "crawford": "crawford",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 1, "owner": null },
+                "dice": [3, 1],
+                "position_id": "4HPwATDgc/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 17,
+            "event": {
+              "type": "play_made",
+              "side": "white",
+              "moves": [
+                { "from": 8, "to": 5, "die": 3, "hit": false },
+                { "from": 6, "to": 5, "die": 1, "hit": false }
+              ]
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "turn_start",
+              "score": { "white": 0, "black": 4 },
+              "game_number": 2,
+              "crawford": "crawford",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 2, 4, 0, 2, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "black",
+                "cube": { "value": 1, "owner": null },
+                "dice": null,
+                "position_id": "sGfwATDgc/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 18,
+            "event": { "type": "dice_rolled", "side": "black", "dice": [6, 4] },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "awaiting_play",
+              "score": { "white": 0, "black": 4 },
+              "game_number": 2,
+              "crawford": "crawford",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 2, 4, 0, 2, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "black",
+                "cube": { "value": 1, "owner": null },
+                "dice": [6, 4],
+                "position_id": "sGfwATDgc/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 19,
+            "event": {
+              "type": "play_made",
+              "side": "black",
+              "moves": [
+                { "from": 24, "to": 18, "die": 6, "hit": false },
+                { "from": 18, "to": 14, "die": 4, "hit": false }
+              ]
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "turn_start",
+              "score": { "white": 0, "black": 4 },
+              "game_number": 2,
+              "crawford": "crawford",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 2, 4, 0, 2, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 1, "owner": null },
+                "dice": null,
+                "position_id": "4HPwBSCwZ/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 20,
+            "event": { "type": "resign_offered", "side": "white", "level": "single" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "resign_offered",
+              "score": { "white": 0, "black": 4 },
+              "game_number": 2,
+              "crawford": "crawford",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 2, 4, 0, 2, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 1, "owner": null },
+                "dice": null,
+                "position_id": "4HPwBSCwZ/ABMA"
+              },
+              "resignation": "single",
+              "winner": null
+            }
+          },
+          {
+            "seq": 21,
+            "event": { "type": "resign_accepted", "side": "black" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 4 },
+              "game_number": 2,
+              "crawford": "crawford",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 2, 4, 0, 2, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 1, "owner": null },
+                "dice": null,
+                "position_id": "4HPwBSCwZ/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 22,
+            "event": {
+              "type": "game_won",
+              "winner": "black",
+              "level": "single",
+              "points": 1
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 5 },
+              "game_number": 2,
+              "crawford": "crawford",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 2, 4, 0, 2, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 1, "owner": null },
+                "dice": null,
+                "position_id": "4HPwBSCwZ/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            }
+          },
+          {
+            "seq": 23,
+            "event": { "type": "match_won", "winner": "black" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "match_over",
+              "score": { "white": 0, "black": 5 },
+              "game_number": 2,
+              "crawford": "crawford",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 2, 4, 0, 2, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 1, "owner": null },
+                "dice": null,
+                "position_id": "4HPwBSCwZ/ABMA"
+              },
+              "resignation": null,
+              "winner": "black"
+            }
+          }
+        ],
+        "next_after": null
+      }
+    },
+    {
+      "id": "match-snapshot-finished",
+      "description": "Alice's match as GET /api/v1/matches/{id} answers it once it is over: seq 23, the state of the replay's last frame.",
+      "schema": "MatchSnapshot",
+      "value": {
+        "match_id": "m-01a2a7ec",
+        "seq": 23,
+        "seats": {
+          "white": { "id": "u-alice", "display_name": "Alice", "kind": "guest" },
+          "black": { "id": "bot-random", "display_name": "Random", "kind": "bot" }
+        },
+        "state": {
+          "settings": {
+            "length": 5,
+            "crawford": true,
+            "jacoby": false,
+            "max_cube": 64,
+            "variant": "standard"
+          },
+          "phase": "match_over",
+          "score": { "white": 0, "black": 5 },
+          "game_number": 2,
+          "crawford": "crawford",
+          "game": {
+            "board": {
+              "white": [0, 0, 0, 0, 0, 2, 4, 0, 2, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+              "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+            },
+            "turn": "white",
+            "cube": { "value": 1, "owner": null },
+            "dice": null,
+            "position_id": "4HPwBSCwZ/ABMA"
+          },
+          "resignation": null,
+          "winner": "black"
+        }
+      }
+    },
+    {
       "id": "event-cube-dropped",
       "description": "Bob, in hot-seat, drops as White the double he offered as Black. The game is over; the game_won event that follows (seq 7) scores Black's point.",
       "schema": "ServerMessage",
@@ -1074,6 +1826,61 @@
           "resignation": null,
           "winner": null
         }
+      }
+    },
+    {
+      "id": "match-history-page",
+      "description": "A page of Alice's history, newest first, as GET /api/v1/me/matches answers it: a hot-seat match in progress, a match she won against the Random bot and the match whose replay the file holds, which she lost; older matches follow, behind the cursor.",
+      "schema": "MatchHistory",
+      "value": {
+        "matches": [
+          {
+            "match_id": "m-5d2b9c10",
+            "seats": {
+              "white": { "id": "u-alice", "display_name": "Alice", "kind": "guest" },
+              "black": { "id": "u-alice", "display_name": "Alice", "kind": "guest" }
+            },
+            "opponent": null,
+            "format": { "type": "match", "length": 3 },
+            "score": { "white": 1, "black": 0 },
+            "status": "in_progress",
+            "winner": null,
+            "result": null,
+            "started_at": "2026-12-24T14:05:00Z",
+            "finished_at": null
+          },
+          {
+            "match_id": "m-3f6a81e4",
+            "seats": {
+              "white": { "id": "u-alice", "display_name": "Alice", "kind": "guest" },
+              "black": { "id": "bot-random", "display_name": "Random", "kind": "bot" }
+            },
+            "opponent": { "id": "bot-random", "display_name": "Random", "kind": "bot" },
+            "format": { "type": "match", "length": 3 },
+            "score": { "white": 3, "black": 1 },
+            "status": "finished",
+            "winner": "white",
+            "result": "won",
+            "started_at": "2026-12-24T13:10:00Z",
+            "finished_at": "2026-12-24T13:31:40Z"
+          },
+          {
+            "match_id": "m-01a2a7ec",
+            "seats": {
+              "white": { "id": "u-alice", "display_name": "Alice", "kind": "guest" },
+              "black": { "id": "bot-random", "display_name": "Random", "kind": "bot" }
+            },
+            "opponent": { "id": "bot-random", "display_name": "Random", "kind": "bot" },
+            "format": { "type": "match", "length": 5 },
+            "score": { "white": 0, "black": 5 },
+            "status": "finished",
+            "winner": "black",
+            "result": "lost",
+            "started_at": "2026-12-24T12:00:00Z",
+            "finished_at": "2026-12-24T12:18:20Z"
+          }
+        ],
+        "next_cursor": "MjAyNi0xMi0yNFQxMjowMDowMCswMDowMHxtLTAxYTJhN2Vj"
       }
     },
     {

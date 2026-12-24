@@ -77,7 +77,7 @@ function joinPath(key: string, path: string): string {
  * Runs a mapping of the field `key`, so that a failure inside it names its full path; a
  * `RangeError` from the domain (a position, a cube value, an id) fails at `key`.
  */
-function within<T>(key: string, map: () => T): T {
+export function within<T>(key: string, map: () => T): T {
   try {
     return map();
   } catch (error) {
@@ -101,7 +101,7 @@ export function toUser(user: UserView): User {
   return { id: toUserId(user.id), displayName: user.display_name, kind: user.kind };
 }
 
-function toSettings(settings: SettingsView): MatchSettings {
+export function toSettings(settings: SettingsView): MatchSettings {
   return {
     length: settings.length,
     crawford: settings.crawford,

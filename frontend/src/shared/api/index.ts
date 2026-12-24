@@ -1,7 +1,8 @@
 /**
  * The wire contract on the client (BG-25, ADR-006): reading values from the wire with
  * the generated Zod schemas, and the branded ids they carry (TY107); the protocol
- * version, the sentences of the error codes and REST failures (BG-26). The generated
+ * version, the sentences of the error codes and REST failures (BG-26), and the guest's
+ * history and replays (BG-45). The generated
  * client itself, in `generated/` (the SDK, the Zod schemas, the TanStack Query options),
  * is regenerated with `make gen-types` and never edited by hand; generated DTOs become
  * domain types in `src/shared`, never inside that folder.
@@ -27,6 +28,17 @@ export {
   startMatchAsGuest,
   withGuest,
 } from "./guest-session";
+export {
+  HISTORY_KEY,
+  HISTORY_PAGE_SIZE,
+  historyQueryOptions,
+  loadHistoryPage,
+  loadReplayAsGuest,
+  MAX_REPLAY_PAGES,
+  REPLAY_PAGE_SIZE,
+  replayKey,
+  replayQueryOptions,
+} from "./history";
 export { PROTOCOL_VERSION } from "./protocol-version";
 export { definedQueryOptions } from "./query-options";
 export { useApiClient } from "./use-api-client";

@@ -1,6 +1,7 @@
 /**
- * The routes (BG-26), code-based: the play page at `/`, the game room at
- * `/matches/$matchId`, and "Page not found" for the rest. The router's context carries
+ * The routes (BG-26, BG-45), code-based: the play page at `/`, the game room at
+ * `/matches/$matchId`, the history at `/history`, a match's replay at
+ * `/matches/$matchId/replay`, and "Page not found" for the rest. The router's context carries
  * the page's services to the loaders; the dev playground is a page of its own and is
  * not routed here.
  *
@@ -17,7 +18,10 @@ import {
 import type { AppContext } from "./app-context";
 import { loadGameRoom } from "./game-room-loader";
 import { GameRoomRoute } from "./GameRoomRoute";
+import { HistoryRoute } from "./HistoryRoute";
 import { PlayRoute } from "./PlayRoute";
+import { parseReplaySearch } from "./replay-search";
+import { ReplayRoute } from "./ReplayRoute";
 import { parseMatchIdParam } from "./room-errors";
 import { RootLayout } from "./RootLayout";
 import { GameRoomError, GameRoomPending, NotFound } from "./RouteErrors";
@@ -46,7 +50,32 @@ const gameRoomRoute = createRoute({
   errorComponent: GameRoomError,
 });
 
-const routeTree = rootRoute.addChildren([playRoute, gameRoomRoute]);
+const historyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/history",
+  component: HistoryRoute,
+});
+
+// The replay reads its data in the page (TanStack Query), so there is no loader; a
+// malformed match id lands on the room's error page, which says "No such match".
+const replayRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/matches/$matchId/replay",
+  params: {
+    parse: ({ matchId }) => ({ matchId: parseMatchIdParam(matchId) }),
+    stringify: ({ matchId }) => ({ matchId }),
+  },
+  validateSearch: parseReplaySearch,
+  component: ReplayRoute,
+  errorComponent: GameRoomError,
+});
+
+const routeTree = rootRoute.addChildren([
+  playRoute,
+  gameRoomRoute,
+  historyRoute,
+  replayRoute,
+]);
 
 /**
  * Creates the app's router.

@@ -1,5 +1,5 @@
-import type { MatchState } from "../../shared/match";
-import { crawfordText, scoreText } from "./game-room-text";
+import type { MatchState } from "../match";
+import { crawfordText, scoreText } from "./match-text";
 import { BADGE } from "./styles";
 
 /** Props of {@link ScoreBoard}. */

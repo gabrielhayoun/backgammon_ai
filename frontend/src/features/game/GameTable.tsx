@@ -25,7 +25,7 @@ import { MoveChoice } from "./MoveChoice";
 import { describeInput, notationErrorText } from "./move-input-text";
 import type { Shortcut } from "./shortcuts";
 import { ShortcutList } from "./ShortcutList";
-import { PANEL } from "./styles";
+import { PANEL } from "../../shared/match-ui";
 import { useShortcuts } from "./use-shortcuts";
 
 /** Props of {@link GameTable}. */

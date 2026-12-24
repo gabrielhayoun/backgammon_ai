@@ -1,9 +1,10 @@
 # Backgammon AI: frontend
 
 The browser client of the backgammon platform. A guest starts a game against the
-Random bot or in hot-seat on the play page and plays it in the game room (see
-[App shell and routes](#app-shell-and-routes) and [Playing locally](#playing-locally)),
-over the session layer that talks to the server (see
+Random bot or in hot-seat on the play page, plays it in the game room, and reviews
+finished games on the history page and in the replay viewer (see
+[App shell and routes](#app-shell-and-routes), [Playing locally](#playing-locally) and
+[History and replay](#history-and-replay)), over the session layer that talks to the server (see
 [Talking to the server](#talking-to-the-server)). Under it sit the board (see
 [Board](#board)), its domain model (see [Board domain](#board-domain)), the themes (see
 [Themes](#themes)) and the generated API client (see [API client](#api-client)). A
@@ -26,6 +27,8 @@ dev-only playground shows every board fixture in every preset (see
 - Tailwind CSS 4 through `@tailwindcss/vite`, with the theme tokens as its only colours
   (see [Themes](#themes))
 - Zod 4 for runtime validation, starting with the theme schema
+- `axe-core` in component tests (jsdom), for the pages' accessibility (see
+  [History and replay](#history-and-replay))
 - `@hey-api/openapi-ts` (pinned exactly) for the API client generated from
   `contracts/openapi.json`: SDK, Zod schemas and TanStack Query 5 options (see
   [API client](#api-client))
@@ -338,11 +341,13 @@ clock. `createAppRouter(context, history?)` builds the router over the same serv
 and `App` renders the theme (Classic Tournament when the system is light, Midnight when
 dark), `QueryClientProvider`, `ApiClientProvider` and `RouterProvider`.
 
-| Route               | What it shows                                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `/`                 | The play page (`features/play`): the new-game form beside the board in the opening position                  |
-| `/matches/$matchId` | The game room (`features/game`), after its loader has loaded the guest and the match, and opened its session |
-| anything else       | "Page not found", with a link to a new game                                                                  |
+| Route                              | What it shows                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `/`                                | The play page (`features/play`): the new-game form beside the board in the opening position                  |
+| `/matches/$matchId`                | The game room (`features/game`), after its loader has loaded the guest and the match, and opened its session |
+| `/history`                         | The guest's matches (`features/history`), newest first                                                       |
+| `/matches/$matchId/replay?frame=N` | A match's replay (`features/replay`), at the event numbered `N`                                              |
+| anything else                      | "Page not found", with a link to a new game                                                                  |
 
 - **The guest session is created on first use**: starting a match or opening a room
   posts `/api/v1/guest-sessions` once, and TanStack Query keeps the user. A REST call
@@ -352,7 +357,9 @@ dark), `QueryClientProvider`, `ApiClientProvider` and `RouterProvider`.
   and "The match could not be loaded" with **Try again**, which runs the loader again.
   Each offers a new game.
 - **Features know no routes**: the play page reports the new match's id with
-  `onStarted`, the room gets its session and the "New game" link from its route.
+  `onStarted`, the room gets its session and its links ("New game", "Replay this
+  match") from its route, and the history and replay pages get link builders (`links`)
+  and, for the replay, the frame and its changes.
 
 ## Talking to the server
 
@@ -528,14 +535,84 @@ settings say so; each event still sounds once. Sound never carries information a
 the **Last move** line and the **Moves** tab say what happened. The browser suite runs
 with reduced motion.
 
+## History and replay
+
+A guest reviews its own games: the header's **History** link opens `/history`, and each
+match there opens its replay. Both read BG-44's endpoints as the guest (the guest session
+is created on first use and renewed once when the server no longer knows it) and parse
+every body with the generated Zod schemas before `src/shared/match/history-mapping.ts`
+turns them into read-only domain types (`MatchSummary`, `Replay`, `ReplayFrame`). Nothing
+here works out a position: a replay frame carries the match as it stood after its event,
+and the viewer draws it (ADR-003).
+
+### History page
+
+`src/features/history`: **Match history** lists the guest's matches (`GET
+/api/v1/me/matches`), newest first, 20 at a time, through an infinite TanStack query that
+follows each page's `next_cursor`; **Show older matches** asks for the next page and moves
+the focus to its first match. A row says how the match is scored and against whom ("5-point
+match against Random", "3-point match in hot-seat"), how it stands or ended from the
+guest's side ("Won 3 to 1", "Lost 0 to 5", "In progress, 2 to 1"; in hot-seat the side that
+won), when it started, and links to **Replay** and, while it is played, **Game room**. An
+empty history says how to start a game. The page always says that the history belongs to
+this browser: the guest is a cookie (ADR-010), so clearing it, or playing from another
+browser, starts a new and empty history.
+
+### Replay viewer
+
+`src/features/replay`: the replay of a match (`GET /api/v1/matches/{id}/replay`, read page
+by page into one `Replay`, 500 frames at a time, checked to number `version` frames
+without a gap). It shows, for the event chosen:
+
+- the title, the score with the **Crawford game** badge and the player cards, with the pip
+  counts of the position shown (the room's own panels, shared in `src/shared/match-ui`);
+- the board, read-only (no input, no animation), with the dice and the cube of that moment,
+  the guest's seat at the bottom (White in hot-seat); a moment without a game (before the
+  first game, while one waits for its opening roll) shows the opening set-up;
+- the event in words in a live region, `Event 12 of 23: White played 13/7 8/7.`;
+- the controls: a scrubber (a native range input named **Event**, valued `12 of 23`) and
+  the buttons **Start**, **Previous game**, **Previous turn**, **Previous event**, **Next
+  event**, **Next turn**, **Next game** and **End**. A button with nowhere to go is
+  `aria-disabled`, not `disabled`, so the focus stays on it;
+- the list of every event, each a button that jumps to it, the current one marked
+  `aria-current="step"`; the list scrolls itself, never the page.
+
+A turn ends at its `play_made` or `turn_passed` event and a game starts at its
+`game_started` event; stepping back from the middle of a turn or a game first reaches its
+own start. `src/domain/replay` holds that navigation, over two marks per frame and no rule
+of backgammon.
+
+The event shown is the URL's: `?frame=12` is the event whose `seq` is 12. Every move
+replaces the URL's entry (Back leaves the replay instead of rewinding it), and a link opens
+the same moment; a missing or invalid `frame` means the first event, a too large one the
+last. A match in progress shows its events so far, with a link to its game room. A match
+that is not the guest's says so ("not played in this browser"), and a failure of the
+network or the server offers **Try again**.
+
+**Keyboard.** The keys work while the focus is on the controls or on the list of events,
+not on the board, whose arrow keys move between its points; a key with Control, Alt or
+Meta is the browser's. Each button names its key in `aria-keyshortcuts`, and the viewer
+lists them under **Keyboard shortcuts**.
+
+| Key                    | Does                    |
+| ---------------------- | ----------------------- |
+| Left, Right            | One event back, forward |
+| Shift with Left, Right | One turn back, forward  |
+| Page Up, Page Down     | One game back, forward  |
+| Home, End              | The start, the end      |
+
+Nothing moves on its own, so reduced motion needs no special case.
+
 ## Testing the network edge
 
 Tests fake only the network and the clock (TY741), with helpers in `src/test`:
 
 - `mock-api.ts`: `setupMockApi(...handlers)` starts MSW for a test file, fails on
   unhandled requests, records every request (`calls()` gives `METHOD /path`), and comes
-  with handlers for the guest session, starting and loading a match, refusals and
-  network errors. Paths are relative: MSW resolves them against jsdom's origin,
+  with handlers for the guest session, starting and loading a match, the history
+  (`historyHandler`, by pages and cursors), a replay (`replayHandler`, which pages the
+  frames by `after` and `limit` as the API does), refusals and network errors. Paths
+  are relative: MSW resolves them against jsdom's origin,
   `http://localhost:3000`, the origin the API client is bound to (Node's `fetch` needs
   absolute URLs).
 - `fake-socket.ts`: a `FakeSocketServer` whose factory records each connection; a test
@@ -543,7 +620,11 @@ Tests fake only the network and the clock (TY741), with helpers in `src/test`:
   the client sent.
 - `manual-scheduler.ts`: a scheduler whose time moves only when a test advances it.
 - `protocol-frames.ts`: frames built from the golden protocol fixtures, parsed with
-  their schemas, with a new `seq`, `turn_id` or id.
+  their schemas, with a new `seq`, `turn_id` or id. `replay-fixtures.ts` parses the
+  recorded match (Alice's 23-event match against Random, its final snapshot and a page of
+  her history), which the history and replay tests serve through MSW.
+- `axe.ts`: runs axe-core on a rendered tree, with the rules jsdom can judge (contrast and
+  target size need a browser and are left to the manual run and the Playwright suite).
 - `render-app.tsx` renders a component with a fresh `QueryClient` (no retries), the API
   client and a theme; `game-sessions.ts` creates a session over the fake socket.
 - `setup.ts` also replaces jsdom's `window.scrollTo`, which logs "not implemented" when
