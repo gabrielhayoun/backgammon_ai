@@ -31,8 +31,8 @@ test-backend: ## Run the Python tests with branch coverage (fails under 90%, or 
 	uv run pytest --cov --cov-report=term-missing
 	uv run coverage report --include='*/backgammon_engine/*' --fail-under=100
 
-test-frontend: ## Run the frontend unit tests
-	$(NPM) run test
+test-frontend: ## Run the frontend unit tests with the coverage gates (src/domain >= 95%)
+	$(NPM) run test:coverage
 
 lint: lint-backend lint-frontend ## Lint everything and check formatting
 

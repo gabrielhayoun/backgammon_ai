@@ -1,0 +1,74 @@
+{
+  "format": "backgammon-board-fixtures",
+  "version": 1,
+  "note": "Stand-in (BG-14): hand-written positions, used until BG-8 exports the GNU Backgammon golden positions to contracts/fixtures/. Each side has 26 counts indexed by its own pip numbers: 0 = borne off, 1 to 24 = its points, 25 = the bar.",
+  "fixtures": [
+    {
+      "id": "opening",
+      "description": "The starting position before the opening roll, with the cube in the center.",
+      "checkers": {
+        "white": [
+          0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0
+        ],
+        "black": [
+          0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0
+        ]
+      }
+    },
+    {
+      "id": "bear-off",
+      "description": "White, with six checkers off, bears off with 6-4 against black's closed board; black owns the cube at 2.",
+      "checkers": {
+        "white": [
+          6, 2, 2, 1, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        ],
+        "black": [
+          3, 3, 2, 3, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        ]
+      },
+      "dice": { "roller": "white", "values": [6, 4] },
+      "cube": { "value": 2, "owner": "black" }
+    },
+    {
+      "id": "on-the-bar",
+      "description": "White has two checkers on the bar and black one; white has rolled 4-2 and owns the cube at 2.",
+      "checkers": {
+        "white": [
+          0, 0, 0, 0, 0, 1, 4, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2
+        ],
+        "black": [
+          0, 0, 0, 0, 1, 0, 3, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1
+        ]
+      },
+      "dice": { "roller": "white", "values": [4, 2] },
+      "cube": { "value": 2, "owner": "white" }
+    },
+    {
+      "id": "tall-stack",
+      "description": "White has 11 checkers on its 6-point and black 7 on its 13-point; black has rolled double sixes.",
+      "checkers": {
+        "white": [
+          0, 0, 0, 0, 2, 2, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        ],
+        "black": [
+          0, 0, 0, 0, 0, 0, 3, 0, 3, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0
+        ]
+      },
+      "dice": { "roller": "black", "values": [6, 6] },
+      "cube": { "value": 1, "owner": "center" }
+    },
+    {
+      "id": "all-borne-off",
+      "description": "White has borne off all 15 checkers and black none, a gammon; black owns the cube at 4.",
+      "checkers": {
+        "white": [
+          15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        ],
+        "black": [
+          0, 0, 0, 3, 3, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        ]
+      },
+      "cube": { "value": 4, "owner": "black" }
+    }
+  ]
+}
