@@ -118,10 +118,12 @@ type ErrorCode = Literal[
     "NOT_AUTHENTICATED",
     "FORBIDDEN",
     "NOT_FOUND",
+    "LIMIT_REACHED",
     "INTERNAL_ERROR",
 ]
 """Why the server refused a command or a request; stable, so clients can map each code
-to a message for the user."""
+to a message for the user. ``LIMIT_REACHED`` arrived with the Bot API's abuse limits
+(protocol version 2)."""
 
 COMMAND_TYPES: Final[tuple[CommandType, ...]] = get_args(CommandType.__value__)
 """Every command type, in the canonical order in which a decision lists its actions."""

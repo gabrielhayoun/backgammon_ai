@@ -18,9 +18,10 @@ The server's operator, whoever runs it, has a command line of its own
 (:mod:`backgammon_server.bots_cli`): :func:`build_operator` wires the use cases that
 register outside bots and issue and revoke their tokens over the same store. They are
 not part of :class:`Application`, so no route can reach them; the application holds only
-the verifier of a presented token, which the Bot API will call (BG-49, ADR-010). The
-command line may not import an adapter, so this module re-exports the settings and the
-storage error it needs.
+what the Bot API calls (BG-50): the verifier of a presented token, the bots' decisions
+and matches, and the limiter of each token's calls (BG-49, ADR-010). The command line
+may not import an adapter, so this module re-exports the settings and the storage error
+it needs.
 
 The app's lifespan starts the server before it takes requests
 (:func:`start_application`): it seeds the built-in bots, then resumes the matches that
@@ -36,7 +37,7 @@ import random
 from collections.abc import AsyncIterator, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Final
 
 from fastapi import FastAPI
@@ -46,6 +47,7 @@ from backgammon_ai.policies import HeuristicPolicy, RandomPolicy
 from backgammon_ai.policy_agent import PolicyAgent
 from backgammon_ai.pool import PolicyPool
 from backgammon_server.api import (
+    BotChannels,
     DatabaseProbe,
     MatchChannels,
     SessionCookie,
@@ -63,14 +65,17 @@ from backgammon_server.application import (
     HandleTurnCommand,
     IdSource,
     IssueBotToken,
+    ListBotDecisions,
     ListBots,
     ListMyMatches,
     MatchSessions,
+    RateLimiter,
     RegisterBot,
     ResolvePrincipal,
     RevokeBotToken,
     Role,
     SessionPorts,
+    StartBotMatch,
     StartMatch,
     TokenSource,
     UnitOfWorkFactory,
@@ -84,6 +89,7 @@ from backgammon_server.infrastructure.decisions import LocalDecisionBus
 from backgammon_server.infrastructure.dice import SecureDiceSource
 from backgammon_server.infrastructure.events import LocalEventBus
 from backgammon_server.infrastructure.ids import RandomIdSource
+from backgammon_server.infrastructure.limits import InMemoryRateLimiter
 from backgammon_server.infrastructure.memory import InMemoryDatabase
 from backgammon_server.infrastructure.postgres import (
     InvalidDatabaseUrlError,
@@ -94,6 +100,7 @@ from backgammon_server.infrastructure.settings import Settings, SettingsError
 from backgammon_server.infrastructure.tokens import RandomTokenSource
 
 __all__ = [
+    "BOT_CALLS_PER_MINUTE",
     "BOT_DEADLINE",
     "RANDOM_BOT_ID",
     "Application",
@@ -125,6 +132,10 @@ BOT_DEADLINE: Final = 5.0
 
 A decision takes milliseconds once a worker runs; the first one also pays for a
 worker's start, about 0.2 s and more under load (ADR-012)."""
+
+BOT_CALLS_PER_MINUTE: Final = 1200
+"""How many calls each bot token may make in any minute: REST requests, socket
+handshakes, ``hello`` and commands alike (spec BG-50, Q009)."""
 
 type Database = InMemoryDatabase | PostgresDatabase
 """Where the server keeps its data: PostgreSQL, or memory when no database is set."""
@@ -227,6 +238,11 @@ class Application:
     :param resolve_principal: Turns a session id into a principal.
     :param verify_bot_token: Turns a presented bot token into the bot's principal; the
         Bot API calls it (BG-50).
+    :param list_bot_decisions: Lists the decisions a bot owes across its matches; the
+        Bot API's long-poll and socket call it (BG-50).
+    :param start_bot_match: Starts a match between a bot and a built-in bot (BG-50).
+    :param bot_calls: Counts each bot token's calls, at most
+        :data:`BOT_CALLS_PER_MINUTE` a minute (BG-50).
     :param start_match: Starts a match against a bot or in hot-seat.
     :param handle_turn_command: Carries out every seat's action.
     :param get_match_snapshot: Reads a match.
@@ -247,6 +263,9 @@ class Application:
     create_guest: CreateGuest
     resolve_principal: ResolvePrincipal
     verify_bot_token: VerifyBotToken
+    list_bot_decisions: ListBotDecisions
+    start_bot_match: StartBotMatch
+    bot_calls: RateLimiter
     start_match: StartMatch
     handle_turn_command: HandleTurnCommand
     get_match_snapshot: GetMatchSnapshot
@@ -286,7 +305,8 @@ def build_application(  # noqa: PLR0913
         bots', thinking in the application's pool, unless given, as tests do.
     :param tokens: The bot token source, which hashes what a bot presents; the real
         one unless given.
-    :return: Every use case, wired to the same database and buses.
+    :return: Every use case, wired to the same database and buses. The built-in bots a
+        bot may start a match against are the bots that decide through ``agents``.
     """
     the_database = InMemoryDatabase() if database is None else database
     the_dice = SecureDiceSource() if dice is None else dice
@@ -300,6 +320,7 @@ def build_application(  # noqa: PLR0913
     )
     decisions = LocalDecisionBus()
     pool = PolicyPool()
+    the_agents = built_in_agents(pool) if agents is None else agents
     match_sessions = MatchSessions(
         ports=SessionPorts(
             handle_turn_command=handle_turn_command,
@@ -307,7 +328,7 @@ def build_application(  # noqa: PLR0913
             notifier=decisions,
             ids=the_ids,
         ),
-        agents=built_in_agents(pool) if agents is None else agents,
+        agents=the_agents,
     )
     return Application(
         create_guest=CreateGuest(
@@ -316,6 +337,20 @@ def build_application(  # noqa: PLR0913
         resolve_principal=ResolvePrincipal(unit_of_work=unit_of_work, clock=the_clock),
         verify_bot_token=VerifyBotToken(
             unit_of_work=unit_of_work, clock=the_clock, tokens=the_tokens
+        ),
+        list_bot_decisions=ListBotDecisions(
+            unit_of_work=unit_of_work, sessions=match_sessions
+        ),
+        start_bot_match=StartBotMatch(
+            unit_of_work=unit_of_work,
+            publisher=events,
+            clock=the_clock,
+            ids=the_ids,
+            sessions=match_sessions,
+            built_in=frozenset(the_agents),
+        ),
+        bot_calls=InMemoryRateLimiter(
+            limit=BOT_CALLS_PER_MINUTE, window=timedelta(minutes=1), clock=the_clock
         ),
         start_match=StartMatch(
             unit_of_work=unit_of_work, publisher=events, clock=the_clock, ids=the_ids
@@ -480,8 +515,9 @@ def create_app(
     It reads the settings, builds the server over the store they name
     (:func:`database_for`, :func:`build_application`), and puts the REST API over its
     use cases, with the matches' live channels, which listen to the application's event
-    and decision buses and admit the pages of the settings' allowed origins, and a
-    health check that asks the database (:func:`database_probe`). The session cookie
+    and decision buses and admit the pages of the settings' allowed origins, the Bot
+    API's channels, which listen to the decision bus (BG-50), and a health check that
+    asks the database (:func:`database_probe`). The session cookie
     is Secure unless the settings turn that off for local development; ``random``
     names the built-in Random bot. When ``BG_STATIC_DIR`` names a build of the
     frontend, the same app serves it too, with the fallback its routes need
@@ -511,8 +547,10 @@ def create_app(
         else application
     )
     channels = MatchChannels(served, allowed_origins=settings.allowed_origins)
+    bots = BotChannels(served)
     served.events.add_listener(channels)
     served.decisions.add_listener(channels)
+    served.decisions.add_listener(bots)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -522,6 +560,7 @@ def create_app(
             yield
         finally:
             channels.close()
+            bots.close()
             await shutdown_application(served)
 
     app = create_api(
@@ -529,6 +568,7 @@ def create_app(
         session_cookie=SessionCookie(secure=settings.cookie_secure),
         random_bot_id=RANDOM_BOT_ID,
         channels=channels,
+        bots=bots,
         lifespan=lifespan,
         database_probe=database_probe(served.database),
     )

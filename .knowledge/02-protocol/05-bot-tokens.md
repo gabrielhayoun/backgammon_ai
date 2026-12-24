@@ -2,7 +2,7 @@
 
 Outside AIs join the platform as bots, and with no user accounts (ADR-010, in `.knowledge/artifacts/architecture/`) the only person who can let one in is the operator: whoever runs the server. The operator registers each outside bot and issues it Bearer tokens from the server's command line, `backgammon-bots`. No HTTP request can register a bot or issue a token: a guest's cookie and a bot's own token both lack the one credential that counts, the ability to run a command where the server runs.
 
-This page is the operator's guide, and what the Bot API (BG-50) and the Python SDK (BG-51) [build on](#where-the-bot-api-and-the-sdk-use-it).
+This page is the operator's guide, and what the [Bot API](06-bot-api.md) (BG-50) and the Python SDK (BG-51) [build on](#where-the-bot-api-and-the-sdk-use-it).
 
 ## What a token is
 
@@ -83,14 +83,14 @@ Running it with `docker compose exec` is the operator's credential in a deployme
 
 ## Where the Bot API and the SDK use it
 
-The server holds a use case for the Bot API to call, `VerifyBotToken`, which `Application.verify_bot_token` carries. It takes the token from the `Authorization: Bearer <token>` header, never from a URL, and answers with the bot's principal, so an outside bot meets the same seat and role checks as a browser (FR-205):
+The server holds a use case for the Bot API to call, `VerifyBotToken`, which `Application.verify_bot_token` carries. The Bot API takes the token from the `Authorization: Bearer <token>` header, never from a URL, and the use case answers with the bot's principal and the token's id, so an outside bot meets the same seat and role checks as a browser (FR-205), and each token keeps its own rate:
 
 - a text that is not shaped like a token is refused without a lookup;
 - the token's hash is looked up through its unique key and compared again in constant time;
-- an unknown token, one whose bot is gone, and one that is revoked are refused: the Bot API answers 401 for all of them, from the very next request after a revocation;
+- an unknown token, one whose bot is gone, and one that is revoked are refused: the Bot API answers 401 for all of them, from the very next request after a revocation, and closes a revoked token's socket;
 - a live token's last use is recorded at most once a minute.
 
-BG-50 builds on it: `GET /api/v1/bot/me` answers with the bot behind a token, the bot WebSocket and the REST long-poll pair authenticate with it, and a Bearer token is never accepted where a cookie is expected while the bot endpoints ignore cookies, so that a browser session can never act as a bot. BG-51's SDK, `backgammon_bot`, takes the token the operator printed and sends it as its Bearer secret; its example bot and the end-to-end runs use tokens issued with this command.
+The [Bot API](06-bot-api.md) (BG-50) is built on it: `GET /api/v1/bot/me` answers with the bot behind a token, the bot socket and the REST long-poll pair authenticate with it, and a Bearer token is never accepted where a cookie is expected while the bot endpoints ignore cookies, so that a browser session can never act as a bot. BG-51's SDK, `backgammon_bot`, takes the token the operator printed and sends it as its Bearer secret; its example bot and the end-to-end runs use tokens issued with this command.
 
 ## Refusals
 

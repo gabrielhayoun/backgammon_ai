@@ -30,6 +30,8 @@ export function describeErrorCode(code: ErrorCode): string {
       return "You are not allowed to do that.";
     case "NOT_FOUND":
       return "Not found: it may have been removed, or the server restarted.";
+    case "LIMIT_REACHED":
+      return "Too many requests: wait a moment, then try again.";
     case "INTERNAL_ERROR":
       return "The server ran into a problem. Try again.";
   }

@@ -1,6 +1,7 @@
 """The API's refusals: every error to a status, a stable code and a message (U002)."""
 
 import dataclasses
+from datetime import timedelta
 from http import HTTPStatus
 from typing import get_args
 
@@ -9,6 +10,7 @@ import pytest
 import backgammon_engine as engine
 from backgammon_protocol import ErrorCode, ErrorResponse
 from backgammon_server.api.errors import (
+    BEARER_CHALLENGE,
     INTERNAL_ERROR_MESSAGE,
     Refusal,
     code_for_status,
@@ -21,14 +23,19 @@ from backgammon_server.application import (
     ConflictError,
     DuplicateCommandError,
     DuplicateIdError,
+    InvalidBotTokenError,
     MatchNotFoundError,
+    MatchSessionClosedError,
     NotAParticipantError,
     NotFoundError,
     PermissionDeniedError,
+    RateLimitedError,
+    RevokedBotTokenError,
     RoleRequiredError,
     SessionExpiredError,
     SessionNotFoundError,
     StaleTurnError,
+    TooManyMatchesError,
     TurnId,
     UserNotFoundError,
     VersionConflictError,
@@ -52,6 +59,8 @@ REFUSALS: list[tuple[Exception, int, ErrorCode]] = [
     (engine.CubeOwnerError("the opponent owns it"), 409, "CUBE_UNAVAILABLE"),
     (engine.CubeLimitError("the cube is at 64"), 409, "CUBE_UNAVAILABLE"),
     (engine.UnknownPlayError("no play 99"), 422, "UNKNOWN_PLAY"),
+    (TooManyMatchesError("already plays 10 matches"), 409, "LIMIT_REACHED"),
+    (MatchSessionClosedError("the server is shutting down"), 503, "INTERNAL_ERROR"),
 ]
 
 FAILURES: list[Exception] = [
@@ -117,6 +126,46 @@ def test_every_code_but_the_framework_s_comes_from_an_error() -> None:
         "INVALID_MESSAGE",
         "UNSUPPORTED_PROTOCOL_VERSION",
     }
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        InvalidBotTokenError("no bot stands behind this token"),
+        RevokedBotTokenError("this bot token was revoked"),
+    ],
+    ids=name,
+)
+def test_a_refused_bot_token_is_401_with_a_bearer_challenge(error: Exception) -> None:
+    refusal = refusal_for(error)
+
+    assert (refusal.status, refusal.error.code) == (401, "NOT_AUTHENTICATED")
+    assert refusal.headers == {"WWW-Authenticate": BEARER_CHALLENGE}
+    assert BEARER_CHALLENGE.startswith("Bearer")
+    assert refusal.error.message == str(error)
+
+
+@pytest.mark.parametrize(
+    ("wait", "seconds"),
+    [
+        (timedelta(seconds=3), 3),
+        (timedelta(seconds=2.01), 3),
+        (timedelta(milliseconds=1), 1),
+    ],
+)
+def test_a_rate_limit_is_429_and_says_when_to_call_again(
+    wait: timedelta, seconds: int
+) -> None:
+    refusal = refusal_for(RateLimitedError("too many calls", retry_after=wait))
+
+    assert (refusal.status, refusal.error.code) == (429, "LIMIT_REACHED")
+    assert refusal.retry_after == seconds
+    assert refusal.headers == {"Retry-After": str(seconds)}
+    assert not refusal.is_failure
+
+
+def test_a_session_cookie_s_refusal_carries_no_header() -> None:
+    assert refusal_for(AuthenticationError("no session cookie")).headers == {}
 
 
 @pytest.mark.parametrize(

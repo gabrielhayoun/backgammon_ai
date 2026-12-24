@@ -102,7 +102,7 @@ describe("WsClient's connection", () => {
 
     expect(client.store.getState().status).toEqual({ kind: "open" });
     expect(connection.sent).toEqual([
-      { type: "hello", protocol_version: 1, last_seq: 7 },
+      { type: "hello", protocol_version: 2, last_seq: 7 },
     ]);
     expect(heard.opened).toEqual([{ reconnect: false }]);
   });
@@ -267,7 +267,7 @@ describe("WsClient's reconnections", () => {
     expect(scheduler.pending).toEqual([]);
     expect(server.connections).toHaveLength(2);
     expect(server.accept().sent).toEqual([
-      { type: "hello", protocol_version: 1, last_seq: 40 },
+      { type: "hello", protocol_version: 2, last_seq: 40 },
     ]);
   });
 
@@ -439,7 +439,7 @@ describe("WsClient's commands", () => {
     const second = server.accept();
 
     expect(second.sent).toEqual([
-      { type: "hello", protocol_version: 1, last_seq: 0 },
+      { type: "hello", protocol_version: 2, last_seq: 0 },
       { type: "offer_double", cmd_id: SECOND_ID, turn_id: 6 },
       {
         type: "ready",

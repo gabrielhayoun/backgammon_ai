@@ -1,7 +1,8 @@
 """The JSON Schema of the wire contract: every union and REST body (spec BG-19, Q014).
 
-:func:`json_schemas` returns every schema definition by name: the three unions
-(``ClientMessage``, ``ServerMessage`` and ``MatchEvent``, each a ``oneOf`` with a
+:func:`json_schemas` returns every schema definition by name: the unions
+(``ClientMessage``, ``ServerMessage``, ``MatchEvent``, ``CommandMessage`` and the Bot
+API's ``BotClientMessage`` and ``BotServerMessage``, each a ``oneOf`` with a
 ``discriminator`` on ``type``), the REST bodies, and every model and named type they
 use. References are built from a template, so BG-25 can pass
 ``"#/components/schemas/{model}"`` and merge the result into
@@ -22,9 +23,20 @@ from typing import Final
 
 from pydantic import JsonValue, TypeAdapter
 
+from backgammon_protocol.bot import (
+    BotClientMessage,
+    BotDecisions,
+    BotMatchRequest,
+    BotServerMessage,
+)
 from backgammon_protocol.events import MatchEvent
 from backgammon_protocol.history import MatchHistory, MatchReplay
-from backgammon_protocol.messages import PROTOCOL_VERSION, ClientMessage, ServerMessage
+from backgammon_protocol.messages import (
+    PROTOCOL_VERSION,
+    ClientMessage,
+    CommandMessage,
+    ServerMessage,
+)
 from backgammon_protocol.rest import CreateMatchRequest, ErrorResponse, HealthResponse
 from backgammon_protocol.snapshot import MatchSnapshot, UserView
 
@@ -45,6 +57,11 @@ _ROOTS: Final[tuple[tuple[str, TypeAdapter[object]], ...]] = (
     ("ClientMessage", TypeAdapter[object](ClientMessage)),
     ("ServerMessage", TypeAdapter[object](ServerMessage)),
     ("MatchEvent", TypeAdapter[object](MatchEvent)),
+    ("CommandMessage", TypeAdapter[object](CommandMessage)),
+    ("BotClientMessage", TypeAdapter[object](BotClientMessage)),
+    ("BotServerMessage", TypeAdapter[object](BotServerMessage)),
+    ("BotDecisions", TypeAdapter[object](BotDecisions)),
+    ("BotMatchRequest", TypeAdapter[object](BotMatchRequest)),
     ("CreateMatchRequest", TypeAdapter[object](CreateMatchRequest)),
     ("MatchSnapshot", TypeAdapter[object](MatchSnapshot)),
     ("UserView", TypeAdapter[object](UserView)),

@@ -14,12 +14,17 @@ to statuses and error codes (BG-23, BG-24), coarsely by group or one by one:
   :class:`~backgammon_server.application.handle_turn_command.HandleTurnCommand` answers
   them itself;
 - :class:`MatchSessionClosedError`: the match's session stopped before it could answer,
-  because the server is shutting down.
+  because the server is shutting down;
+- :class:`LimitReachedError`: an abuse limit refused the call (``LIMIT_REACHED``,
+  BG-50): too many calls in a while (:class:`RateLimitedError`), or too many matches in
+  progress (:class:`TooManyMatchesError`).
 
 The engine's own refusals (``IllegalCommandError`` and its subclasses, and
 ``UnknownPlayError``) are not wrapped: they reach the caller unchanged, after the unit
 of work has rolled back, so that each keeps its precise type.
 """
+
+from datetime import timedelta
 
 from backgammon_server.application.ids import TurnId
 
@@ -33,16 +38,19 @@ __all__ = [
     "DuplicateIdError",
     "InvalidBotNameError",
     "InvalidBotTokenError",
+    "LimitReachedError",
     "MatchNotFoundError",
     "MatchSessionClosedError",
     "NotAParticipantError",
     "NotFoundError",
     "PermissionDeniedError",
+    "RateLimitedError",
     "RevokedBotTokenError",
     "RoleRequiredError",
     "SessionExpiredError",
     "SessionNotFoundError",
     "StaleTurnError",
+    "TooManyMatchesError",
     "UserNotFoundError",
     "VersionConflictError",
 ]
@@ -155,3 +163,28 @@ class MatchSessionClosedError(ApplicationError):
     been recorded: the client sends it again after reconnecting, with the same command
     id, and gets its outcome or the duplicate.
     """
+
+
+class LimitReachedError(ApplicationError):
+    """An abuse limit refused the call: it was not run (``LIMIT_REACHED``, BG-50)."""
+
+
+class RateLimitedError(LimitReachedError):
+    """Too many calls under one key in a while: try again after ``retry_after``.
+
+    :param message: Which limit, in words; never a secret.
+    :param retry_after: How long until a call under the same key is admitted again.
+    :raises ValueError: If ``retry_after`` is not positive.
+    """
+
+    def __init__(self, message: str, *, retry_after: timedelta) -> None:
+        """Keep the wait, and the message."""
+        if retry_after <= timedelta(0):
+            msg = f"a refused call waits a positive time, not {retry_after}"
+            raise ValueError(msg)
+        self.retry_after = retry_after
+        super().__init__(message)
+
+
+class TooManyMatchesError(LimitReachedError):
+    """The principal already plays as many matches as it may at once: finish one."""

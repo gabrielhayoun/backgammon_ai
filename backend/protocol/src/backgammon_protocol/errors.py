@@ -23,13 +23,23 @@ class InvalidMessageError(ProtocolError, ValueError):
 
     :param message: What is wrong with the frame.
     :param cmd_id: The frame's command id, when it has a valid one; ``None`` otherwise.
+    :param match_id: The frame's match id, when it has a valid one, as a bot's command
+        envelope does; ``None`` otherwise.
     """
 
-    def __init__(self, message: str, *, cmd_id: UUID | None = None) -> None:
-        """Record the message and the command id."""
+    def __init__(
+        self,
+        message: str,
+        *,
+        cmd_id: UUID | None = None,
+        match_id: str | None = None,
+    ) -> None:
+        """Record the message and the ids."""
         super().__init__(message)
         self.cmd_id = cmd_id
         """The command id of the frame, if it could be read."""
+        self.match_id = match_id
+        """The match id of the frame, if it could be read."""
 
 
 class NoDecisionError(ProtocolError, ValueError):

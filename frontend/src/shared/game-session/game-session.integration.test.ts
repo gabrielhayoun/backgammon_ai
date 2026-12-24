@@ -55,7 +55,7 @@ it("plays a scripted match: hello, decisions, commands, a reconnect and a stale 
   first.deliver(eventFrame("event-game-started", 2));
   first.deliver(eventFrame("event-opening-rolled", 3));
   first.deliver(decisionFrame("decision-play", 3, "white"));
-  expect(first.sent).toEqual([{ type: "hello", protocol_version: 1, last_seq: 1 }]);
+  expect(first.sent).toEqual([{ type: "hello", protocol_version: 2, last_seq: 1 }]);
   expect(session.store.getState()).toMatchObject({
     seq: 3,
     match: { phase: "awaiting_play" },
@@ -93,7 +93,7 @@ it("plays a scripted match: hello, decisions, commands, a reconnect and a stale 
   scheduler.runNext();
   const second = server.accept();
   expect(second.sent).toEqual([
-    { type: "hello", protocol_version: 1, last_seq: 6 },
+    { type: "hello", protocol_version: 2, last_seq: 6 },
     { type: "roll", cmd_id: ID(1), turn_id: 6 },
   ]);
   expect(session.store.getState().decision).toBeNull();

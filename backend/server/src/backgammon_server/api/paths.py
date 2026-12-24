@@ -8,16 +8,21 @@ leaves the rest of the site to the single-page app.
 '/api/v1/matches/0b7a9a5e-4c8e-4ab0-9d39-2f5f0b9e8a10'
 >>> match_channel_path("0b7a9a5e-4c8e-4ab0-9d39-2f5f0b9e8a10")
 '/ws/matches/0b7a9a5e-4c8e-4ab0-9d39-2f5f0b9e8a10'
+>>> bot_match_path("0b7a9a5e-4c8e-4ab0-9d39-2f5f0b9e8a10")
+'/api/v1/bot/matches/0b7a9a5e-4c8e-4ab0-9d39-2f5f0b9e8a10'
 """
 
 from typing import Final
 
 __all__ = [
     "API_PREFIX",
+    "BOT_CHANNEL_PATH",
+    "BOT_PREFIX",
     "DOCS_URL",
     "GUEST_SESSIONS_PATH",
     "MATCH_CHANNEL_PATH",
     "OPENAPI_URL",
+    "bot_match_path",
     "match_channel_path",
     "match_path",
 ]
@@ -52,3 +57,19 @@ def match_channel_path(match_id: str) -> str:
     :param match_id: The match.
     """
     return MATCH_CHANNEL_PATH.format(match_id=match_id)
+
+
+BOT_PREFIX: Final = f"{API_PREFIX}/bot"
+"""The prefix of the Bot API's REST routes, which outside bots call with a Bearer token
+(BG-50)."""
+
+BOT_CHANNEL_PATH: Final = "/ws/bot"
+"""Where an outside bot opens its socket, for all its matches (BG-50)."""
+
+
+def bot_match_path(match_id: str) -> str:
+    """Return the path where a bot reads one of its matches, as ``Location`` names it.
+
+    :param match_id: The match.
+    """
+    return f"{BOT_PREFIX}/matches/{match_id}"

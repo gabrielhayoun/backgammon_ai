@@ -1,29 +1,38 @@
-"""One participant's socket to its match: a reader, a sender, and the queue between.
+"""The server's sockets: a reader, a sender, and the bounded queue between (BG-24).
 
-A :class:`Connection` serves one socket that the handshake has admitted
-(:class:`~backgammon_server.api.channels.MatchChannels`). It runs two tasks:
+:class:`SocketConnection` is what every socket of the server shares, whatever it
+carries: it runs two tasks, and the queue between them.
 
-- the **reader** takes the client's frames one at a time. ``hello`` joins the match's
-  channel (the first time) and queues a catch-up from the client's ``last_seq``, the
-  presence of the seats and the decisions the client owes; a game command goes through
-  the match's session (:class:`~backgammon_server.application.MatchSessions`), and the
-  reader takes the next frame only once it has queued the command's ``ack`` or
-  ``error``;
-- the **sender** drains the connection's queue in order: ready messages as they are,
-  and through the connection's :class:`~backgammon_server.api.feed.MatchFeed` the
-  catch-ups, the batches of events the match publishes, and its pending decisions.
+- The **reader** takes the client's frames one at a time, up to
+  :data:`MAX_FRAME_SIZE`, and hands each to the connection; a connection that sends a
+  command through a match's session reads the next frame only once it has queued the
+  command's answer.
+- The **sender** drains the queue in order: ready messages as they are, and the
+  connection's own items, which it turns into messages when it reaches them.
 
-The match channels deliver events, decisions and presence by putting them on the queue,
-and never wait. The queue is bounded: a client too slow to keep up is closed with
-:attr:`CloseCode.TRY_AGAIN_LATER`, and catches up when it reconnects (spec BG-24, Q012).
-The connection ends when the client leaves, when the server stops, or on a refusal that
-closes the socket, with one of the codes of :class:`CloseCode`.
+Listeners put deliveries on the queue and never wait. The queue is bounded: a client
+too slow to keep up is closed with :attr:`CloseCode.TRY_AGAIN_LATER` (spec BG-24,
+Q012). The connection ends when the client leaves, when the server stops, or on a
+refusal that closes the socket, with one of the codes of :class:`CloseCode`.
+
+Two connections extend it:
+
+- :class:`Connection`, one participant's socket to its match (BG-24). ``hello`` joins
+  the match's channel (the first time) and queues a catch-up from the client's
+  ``last_seq``, the presence of the seats and the decisions the client owes; a game
+  command goes through the match's session
+  (:class:`~backgammon_server.application.MatchSessions`); its sender turns the
+  catch-ups, the batches of events the match publishes and its pending decisions into
+  messages through the connection's :class:`~backgammon_server.api.feed.MatchFeed`;
+- :class:`~backgammon_server.api.bot_connection.BotConnection`, an outside bot's socket
+  to all its matches (BG-50).
 """
 
 import asyncio
 import contextlib
 import logging
-from collections.abc import Mapping
+from abc import ABC, abstractmethod
+from collections.abc import Coroutine, Mapping, Sequence
 from dataclasses import dataclass
 from enum import IntEnum
 from types import MappingProxyType
@@ -33,14 +42,14 @@ from starlette.websockets import WebSocketDisconnect, WebSocketDisconnected
 
 from backgammon_protocol import (
     PROTOCOL_VERSION,
+    CommandMessage,
     HelloMessage,
     InvalidMessageError,
     PresenceMessage,
-    ServerMessage,
+    WireModel,
     parse_client_message,
 )
 from backgammon_server.api.commands import (
-    CommandMessage,
     ack_message,
     error_message,
     hello_first_message,
@@ -70,6 +79,7 @@ __all__ = [
     "Connection",
     "ConnectionPorts",
     "FrameSocket",
+    "SocketConnection",
 ]
 
 _LOGGER: Final = logging.getLogger(__name__)
@@ -84,12 +94,12 @@ slow: ready messages, batches of events, decisions and catch-ups."""
 
 
 class CloseCode(IntEnum):
-    """How the server closes a match's socket, and why (spec BG-24, M001).
+    """How the server closes a socket, and why (spec BG-24, M001; BG-50, M002).
 
     The application's refusals are 4000 plus the status REST gives the same refusal, and
     4426 (426 Upgrade Required) for an unsupported protocol version; the conditions of
     the transport have the codes registered for them. A page whose origin is not allowed
-    never gets a socket: its handshake fails with HTTP 403.
+    never gets a match's socket: its handshake fails with HTTP 403.
     """
 
     MESSAGE_TOO_BIG = 1009
@@ -106,7 +116,8 @@ class CloseCode(IntEnum):
     """The connection fell too far behind; the client reconnects and catches up."""
 
     NOT_AUTHENTICATED = 4401
-    """No session cookie, or an unknown or expired session."""
+    """No session cookie, or an unknown or expired session; on the bot socket, no valid
+    bot token."""
 
     FORBIDDEN = 4403
     """The principal holds no seat in the match."""
@@ -116,6 +127,9 @@ class CloseCode(IntEnum):
 
     UNSUPPORTED_PROTOCOL_VERSION = 4426
     """``hello`` named a protocol version the server does not speak."""
+
+    LIMIT_REACHED = 4429
+    """The bot socket's handshake passed its token's rate (BG-50): reconnect later."""
 
     @property
     def reason(self) -> str:
@@ -133,6 +147,7 @@ _REASONS: Final[Mapping[CloseCode, str]] = MappingProxyType(
         CloseCode.FORBIDDEN: "you hold no seat in this match",
         CloseCode.NOT_FOUND: "no such match",
         CloseCode.UNSUPPORTED_PROTOCOL_VERSION: "unsupported protocol version",
+        CloseCode.LIMIT_REACHED: "too many calls with this token: reconnect later",
     }
 )
 
@@ -167,7 +182,182 @@ class ChannelHub(Protocol):
 class _Ready:
     """A message to send as it is: an answer, or the presence."""
 
-    message: ServerMessage
+    message: WireModel
+
+
+@dataclass(frozen=True, slots=True)
+class _Close:
+    """Close the socket once everything queued before has been sent."""
+
+    code: CloseCode
+
+
+class SocketConnection[Item](ABC):
+    """A socket served by a reader and a sender, with a bounded queue between.
+
+    A subclass reads frames (:meth:`_handle`), turns its own queue items into messages
+    (:meth:`_render`), forgets itself where it was registered (:meth:`_leave`) and
+    names itself in logs (:meth:`_label`); it may run watchers beside the two tasks
+    (:meth:`_watchers`).
+
+    :param socket: The accepted socket.
+    :param queue_limit: How many items the queue holds.
+    """
+
+    __slots__ = ("_abort_code", "_aborted", "_closing", "_outbox", "_socket")
+
+    def __init__(self, socket: FrameSocket, *, queue_limit: int) -> None:
+        """Keep the socket; nothing runs until :meth:`serve`."""
+        self._socket = socket
+        self._outbox: asyncio.Queue[Item | _Ready | _Close] = asyncio.Queue(
+            maxsize=queue_limit
+        )
+        self._aborted = asyncio.Event()
+        self._abort_code: CloseCode | None = None
+        self._closing = False
+
+    def abort(self, code: CloseCode) -> None:
+        """Stop the connection at once, and close its socket with ``code``.
+
+        Nothing more is sent. Aborting again changes nothing: the first code stands.
+
+        :param code: Why.
+        """
+        if self._abort_code is None:
+            self._abort_code = code
+        self._aborted.set()
+
+    async def serve(self) -> None:
+        """Serve the socket until the client leaves or the connection must end.
+
+        It ends when the client disconnects, when the connection aborts (the server
+        stops, the queue overflows, a frame is too big), when the sender has closed the
+        socket after a queued close, or when one of its tasks fails, which is logged
+        and closes the socket with :attr:`CloseCode.INTERNAL_ERROR`.
+        """
+        label = self._label()
+        reader = asyncio.create_task(self._read(), name=f"reader of {label}")
+        sender = asyncio.create_task(self._send(), name=f"sender of {label}")
+        watchers = tuple(
+            asyncio.create_task(watcher, name=f"watcher of {label}")
+            for watcher in self._watchers()
+        )
+        aborted = asyncio.create_task(self._aborted.wait())
+        tasks = (reader, sender, *watchers, aborted)
+        try:
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            # Synchronous, so that the connection is forgotten even when the server
+            # cancels this task: it awaits nothing.
+            finished = [task for task in (reader, sender, *watchers) if task.done()]
+            for task in tasks:
+                task.cancel()
+            self._leave()
+        # asyncio.wait, not gather: a cancellation of this task stays its own.
+        await asyncio.wait(tasks)
+        failure = _failure(finished)
+        if failure is not None:
+            _LOGGER.error("%s failed", label, exc_info=failure)
+            await self._close(CloseCode.INTERNAL_ERROR)
+        elif self._abort_code is not None:
+            await self._close(self._abort_code)
+
+    # --------------------------------------------------------------------- hooks
+
+    @abstractmethod
+    async def _handle(self, frame: str | bytes) -> bool:
+        """Answer one frame; tell whether to read the next."""
+
+    @abstractmethod
+    async def _render(self, item: Item) -> Sequence[WireModel]:
+        """Return the messages one of the connection's own queue items stands for."""
+
+    @abstractmethod
+    def _leave(self) -> None:
+        """Be forgotten where the connection was registered; never awaits."""
+
+    @abstractmethod
+    def _label(self) -> str:
+        """Name the connection in logs and in its tasks' names."""
+
+    def _watchers(self) -> tuple[Coroutine[object, object, None], ...]:
+        """Return the coroutines to run beside the reader and the sender; none here."""
+        return ()
+
+    def _reason(self, code: CloseCode) -> str:
+        """Return the reason the socket closes with for ``code``."""
+        return code.reason
+
+    # --------------------------------------------------------------------- helpers
+
+    def _say(self, message: WireModel) -> None:
+        """Queue a message to send as it is."""
+        self._put(_Ready(message))
+
+    def _close_after_queued(self, code: CloseCode) -> None:
+        """Close the socket with ``code`` once what is queued has been sent.
+
+        The frames that still arrive meanwhile are ignored.
+        """
+        self._put(_Close(code))
+        self._closing = True
+
+    def _put(self, item: Item | _Ready | _Close) -> None:
+        """Queue an item, or close the connection if its queue is full."""
+        if self._aborted.is_set():
+            return
+        try:
+            self._outbox.put_nowait(item)
+        except asyncio.QueueFull:
+            _LOGGER.warning(
+                "%s fell %d items behind; it is closed, and catches up when it "
+                "reconnects",
+                self._label(),
+                self._outbox.maxsize,
+            )
+            self.abort(CloseCode.TRY_AGAIN_LATER)
+
+    async def _read(self) -> None:
+        """Take the client's frames one at a time, until it leaves or must stop.
+
+        Once a close is queued, the frames that still arrive are ignored: the sender
+        closes the socket when it has sent what came before.
+        """
+        while True:
+            message = await self._socket.receive()
+            if message["type"] == "websocket.disconnect":
+                return
+            if self._closing:
+                continue
+            frame = _frame(message)
+            if len(frame) > MAX_FRAME_SIZE:
+                self.abort(CloseCode.MESSAGE_TOO_BIG)
+                return
+            if not await self._handle(frame):
+                return
+
+    async def _send(self) -> None:
+        """Send what the queue holds, in order, until a close request."""
+        while True:
+            item = await self._outbox.get()
+            if isinstance(item, _Close):
+                await self._socket.close(item.code, self._reason(item.code))
+                return
+            messages: Sequence[WireModel]
+            if isinstance(item, _Ready):
+                messages = (item.message,)
+            else:
+                messages = await self._render(item)
+            for message in messages:
+                await self._socket.send_text(message.model_dump_json())
+
+    async def _close(self, code: CloseCode) -> None:
+        """Close the socket with ``code``; a client that has gone needs nothing."""
+        with contextlib.suppress(WebSocketDisconnect, WebSocketDisconnected):
+            await self._socket.close(code, self._reason(code))
+
+
+# --------------------------------------------------------------------- the match's
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,20 +381,9 @@ class _Decision:
     decision: PendingDecision
 
 
-@dataclass(frozen=True, slots=True)
-class _Close:
-    """Close the socket once everything queued before has been sent."""
-
-    code: CloseCode
-
-
-type _Outgoing = _Ready | _CatchUp | _Published | _Decision | _Close
-"""What a connection's queue holds."""
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ConnectionPorts:
-    """What every connection uses.
+    """What every connection of a match uses.
 
     :param hub: The channels of the matches, which a connection joins at ``hello``.
     :param sessions: The match sessions every command goes through.
@@ -218,7 +397,7 @@ class ConnectionPorts:
     queue_limit: int = SEND_QUEUE_LIMIT
 
 
-class Connection:
+class Connection(SocketConnection[_CatchUp | _Published | _Decision]):
     """One participant's socket to its match, served by a reader and a sender.
 
     :param socket: The accepted socket.
@@ -227,18 +406,7 @@ class Connection:
     :param ports: The hub, the sessions and the catch-up it uses.
     """
 
-    __slots__ = (
-        "_abort_code",
-        "_aborted",
-        "_closing",
-        "_feed",
-        "_joined",
-        "_outbox",
-        "_ports",
-        "_principal",
-        "_socket",
-        "participation",
-    )
+    __slots__ = ("_feed", "_joined", "_ports", "_principal", "participation")
 
     def __init__(
         self,
@@ -249,7 +417,7 @@ class Connection:
         ports: ConnectionPorts,
     ) -> None:
         """Keep the collaborators; nothing runs until :meth:`serve`."""
-        self._socket = socket
+        super().__init__(socket, queue_limit=ports.queue_limit)
         self._principal = principal
         self.participation = participation
         self._ports = ports
@@ -258,13 +426,7 @@ class Connection:
             principal=principal,
             match_id=participation.match_id,
         )
-        self._outbox: asyncio.Queue[_Outgoing] = asyncio.Queue(
-            maxsize=ports.queue_limit
-        )
-        self._aborted = asyncio.Event()
-        self._abort_code: CloseCode | None = None
         self._joined = False
-        self._closing = False
 
     @property
     def match_id(self) -> MatchId:
@@ -295,81 +457,16 @@ class Connection:
 
         :param presence: The presence now.
         """
-        self._put(_Ready(presence))
-
-    def abort(self, code: CloseCode) -> None:
-        """Stop the connection at once, and close its socket with ``code``.
-
-        Nothing more is sent. Aborting again changes nothing: the first code stands.
-
-        :param code: Why.
-        """
-        if self._abort_code is None:
-            self._abort_code = code
-        self._aborted.set()
-
-    async def serve(self) -> None:
-        """Serve the socket until the client leaves or the connection must end.
-
-        It ends when the client disconnects, when the connection aborts (the server
-        stops, the queue overflows, a frame is too big), when the sender has closed the
-        socket after an unsupported ``hello``, or when one of its tasks fails, which
-        is logged and closes the socket with :attr:`CloseCode.INTERNAL_ERROR`.
-        """
-        reader = asyncio.create_task(self._read(), name=f"reader of {self._name()}")
-        sender = asyncio.create_task(self._send(), name=f"sender of {self._name()}")
-        aborted = asyncio.create_task(self._aborted.wait())
-        tasks = (reader, sender, aborted)
-        try:
-            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-        finally:
-            # Synchronous, so that the hub forgets the connection even when the
-            # server cancels this task: it awaits nothing.
-            finished = [task for task in (reader, sender) if task.done()]
-            for task in tasks:
-                task.cancel()
-            self._ports.hub.leave(self)
-        # asyncio.wait, not gather: a cancellation of this task stays its own.
-        await asyncio.wait(tasks)
-        failure = _failure(finished)
-        if failure is not None:
-            _LOGGER.error(
-                "match %s: the connection of %s failed",
-                self.match_id,
-                self.user_id,
-                exc_info=failure,
-            )
-            await self._close(CloseCode.INTERNAL_ERROR)
-        elif self._abort_code is not None:
-            await self._close(self._abort_code)
+        self._say(presence)
 
     # --------------------------------------------------------------------- reader
-
-    async def _read(self) -> None:
-        """Take the client's frames one at a time, until it leaves or must stop.
-
-        Once a close is queued, the frames that still arrive are ignored: the sender
-        closes the socket when it has sent what came before.
-        """
-        while True:
-            message = await self._socket.receive()
-            if message["type"] == "websocket.disconnect":
-                return
-            if self._closing:
-                continue
-            frame = _frame(message)
-            if len(frame) > MAX_FRAME_SIZE:
-                self.abort(CloseCode.MESSAGE_TOO_BIG)
-                return
-            if not await self._handle(frame):
-                return
 
     async def _handle(self, frame: str | bytes) -> bool:
         """Answer one frame; tell whether to read the next."""
         try:
             message = parse_client_message(frame)
         except InvalidMessageError as error:
-            self._put(_Ready(invalid_frame_message(error)))
+            self._say(invalid_frame_message(error))
             return True
         if isinstance(message, HelloMessage):
             return await self._hello(message)
@@ -378,14 +475,13 @@ class Connection:
     async def _hello(self, hello: HelloMessage) -> bool:
         """Catch the client up, then tell it the presence and what it owes."""
         if hello.protocol_version != PROTOCOL_VERSION:
-            self._put(_Ready(unsupported_version_message(hello.protocol_version)))
-            self._put(_Close(CloseCode.UNSUPPORTED_PROTOCOL_VERSION))
-            self._closing = True
+            self._say(unsupported_version_message(hello.protocol_version))
+            self._close_after_queued(CloseCode.UNSUPPORTED_PROTOCOL_VERSION)
             return True
         presence = self._ports.hub.join(self)
         self._joined = True
         self._put(_CatchUp(hello.last_seq))
-        self._put(_Ready(presence))
+        self._say(presence)
         try:
             decisions = await self._ports.sessions.pending_decisions(
                 self._principal, self.match_id
@@ -400,7 +496,7 @@ class Connection:
     async def _command(self, command: CommandMessage) -> bool:
         """Send a game command through the match's session, and queue its answer."""
         if not self._joined:
-            self._put(_Ready(hello_first_message(command.cmd_id)))
+            self._say(hello_first_message(command.cmd_id))
             return True
         try:
             outcome = await self._ports.sessions.submit(
@@ -418,63 +514,34 @@ class Connection:
                     self.user_id,
                     exc_info=error,
                 )
-            self._put(_Ready(error_message(command.cmd_id, refusal)))
+            self._say(error_message(command.cmd_id, refusal))
             return True
-        self._put(_Ready(ack_message(command.cmd_id, outcome)))
+        self._say(ack_message(command.cmd_id, outcome))
         return True
 
     # --------------------------------------------------------------------- sender
 
-    async def _send(self) -> None:
-        """Send what the queue holds, in order, until a close request."""
-        while True:
-            item = await self._outbox.get()
-            if isinstance(item, _Close):
-                await self._socket.close(item.code, item.code.reason)
-                return
-            for message in await self._render(item):
-                await self._socket.send_text(message.model_dump_json())
-
-    async def _render(
-        self, item: _Ready | _CatchUp | _Published | _Decision
-    ) -> list[ServerMessage]:
+    async def _render(self, item: _CatchUp | _Published | _Decision) -> list[WireModel]:
         """Return the messages an item of the queue stands for now."""
+        messages: list[WireModel] = []
         match item:
-            case _Ready(message=message):
-                return [message]
             case _CatchUp(after=after):
-                return await self._feed.catch_up(after)
+                messages += await self._feed.catch_up(after)
             case _Published(events=events):
-                return await self._feed.events(events)
+                messages += await self._feed.events(events)
             case _:
-                return await self._feed.decision(item.decision)
+                messages += await self._feed.decision(item.decision)
+        return messages
 
-    # --------------------------------------------------------------------- helpers
+    # --------------------------------------------------------------------- hooks
 
-    def _put(self, item: _Outgoing) -> None:
-        """Queue an item, or close the connection if its queue is full."""
-        if self._aborted.is_set():
-            return
-        try:
-            self._outbox.put_nowait(item)
-        except asyncio.QueueFull:
-            _LOGGER.warning(
-                "match %s: the connection of %s fell %d items behind; it is closed, "
-                "and catches up when it reconnects",
-                self.match_id,
-                self.user_id,
-                self._outbox.maxsize,
-            )
-            self.abort(CloseCode.TRY_AGAIN_LATER)
+    def _leave(self) -> None:
+        """Let the hub forget the connection."""
+        self._ports.hub.leave(self)
 
-    async def _close(self, code: CloseCode) -> None:
-        """Close the socket with ``code``; a client that has gone needs nothing."""
-        with contextlib.suppress(WebSocketDisconnect, WebSocketDisconnected):
-            await self._socket.close(code, code.reason)
-
-    def _name(self) -> str:
-        """Name the connection in its tasks' names."""
-        return f"{self.user_id} in match {self.match_id}"
+    def _label(self) -> str:
+        """Name the connection: its match and its user."""
+        return f"match {self.match_id}: the connection of {self.user_id}"
 
 
 def _frame(message: Mapping[str, object]) -> str | bytes:
@@ -489,7 +556,8 @@ def _frame(message: Mapping[str, object]) -> str | bytes:
 def _failure(finished: list[asyncio.Task[None]]) -> BaseException | None:
     """Return what made a task of the connection fail, if one did.
 
-    :param finished: The reader and the sender, if they ended by themselves.
+    :param finished: The reader, the sender and the watchers, if they ended by
+        themselves.
     :return: The first one's exception; a client that left while the sender wrote to
         it is no failure.
     """

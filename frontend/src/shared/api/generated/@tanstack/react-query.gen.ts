@@ -4,27 +4,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { checkHealth, createGuestSession, listMyMatches, loadMatch, type Options, readMe, replayMatch, startMatch } from '../sdk.gen';
-import type { CheckHealthData, CheckHealthError, CheckHealthResponse, CreateGuestSessionData, CreateGuestSessionResponse, ListMyMatchesData, ListMyMatchesError, ListMyMatchesResponse, LoadMatchData, LoadMatchError, LoadMatchResponse, ReadMeData, ReadMeError, ReadMeResponse, ReplayMatchData, ReplayMatchError, ReplayMatchResponse, StartMatchData, StartMatchError, StartMatchResponse } from '../types.gen';
-
-/**
- * Start a guest session
- *
- * Creates a guest, a real user who plays unrated, and sets the `bg_session` cookie of its session: HttpOnly, SameSite=Lax, Secure outside local development, and as long-lived as the session (30 days). A request whose cookie already names a valid session creates nothing: it gets 200 and that session's user.
- */
-export const createGuestSessionMutation = (options?: Partial<Options<CreateGuestSessionData>>): UseMutationOptions<CreateGuestSessionResponse, DefaultError, Options<CreateGuestSessionData>> => {
-    const mutationOptions: UseMutationOptions<CreateGuestSessionResponse, DefaultError, Options<CreateGuestSessionData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await createGuestSession({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
+import { checkHealth, createGuestSession, listMyMatches, loadBotMatch, loadMatch, type Options, readBot, readMe, replayMatch, sendBotCommand, startBotMatch, startMatch, waitForDecisions } from '../sdk.gen';
+import type { CheckHealthData, CheckHealthError, CheckHealthResponse, CreateGuestSessionData, CreateGuestSessionResponse, ListMyMatchesData, ListMyMatchesError, ListMyMatchesResponse, LoadBotMatchData, LoadBotMatchError, LoadBotMatchResponse, LoadMatchData, LoadMatchError, LoadMatchResponse, ReadBotData, ReadBotError, ReadBotResponse, ReadMeData, ReadMeError, ReadMeResponse, ReplayMatchData, ReplayMatchError, ReplayMatchResponse, SendBotCommandData, SendBotCommandError, SendBotCommandResponse, StartBotMatchData, StartBotMatchError, StartBotMatchResponse, StartMatchData, StartMatchError, StartMatchResponse, WaitForDecisionsData, WaitForDecisionsError, WaitForDecisionsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -57,6 +38,123 @@ const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions
         params.query = options.query;
     }
     return [params];
+};
+
+export const waitForDecisionsQueryKey = (options?: Options<WaitForDecisionsData>) => createQueryKey('waitForDecisions', options);
+
+/**
+ * Wait for the decisions the bot owes
+ *
+ * Returns every decision the bot's seats owe now, in all its matches, with the match view and, for a play, the numbered legal plays. When it owes none, waits up to `wait` seconds for one, then returns an empty list. A token may have one waiting poll at a time.
+ */
+export const waitForDecisionsOptions = (options?: Options<WaitForDecisionsData>) => queryOptions<WaitForDecisionsResponse, WaitForDecisionsError, WaitForDecisionsResponse, ReturnType<typeof waitForDecisionsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await waitForDecisions({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: waitForDecisionsQueryKey(options)
+});
+
+/**
+ * Start a match against a built-in bot
+ *
+ * Starts a match between the bot (White) and a built-in bot, such as `bot-random`, to a number of points or for money. The first game starts at once; `Location` names the match.
+ */
+export const startBotMatchMutation = (options?: Partial<Options<StartBotMatchData>>): UseMutationOptions<StartBotMatchResponse, StartBotMatchError, Options<StartBotMatchData>> => {
+    const mutationOptions: UseMutationOptions<StartBotMatchResponse, StartBotMatchError, Options<StartBotMatchData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await startBotMatch({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const loadBotMatchQueryKey = (options: Options<LoadBotMatchData>) => createQueryKey('loadBotMatch', options);
+
+/**
+ * Load one of the bot's matches
+ *
+ * Returns one of the bot's matches as it stands; its phase says when it is over, after which no decision comes.
+ */
+export const loadBotMatchOptions = (options: Options<LoadBotMatchData>) => queryOptions<LoadBotMatchResponse, LoadBotMatchError, LoadBotMatchResponse, ReturnType<typeof loadBotMatchQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await loadBotMatch({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: loadBotMatchQueryKey(options)
+});
+
+/**
+ * Send a command for one of the bot's matches
+ *
+ * Sends one of the browser's game commands, with its `cmd_id` and the `turn_id` of the decision it answers, through the match's session. A `cmd_id` sent again gets the same `ack`, marked as a duplicate.
+ */
+export const sendBotCommandMutation = (options?: Partial<Options<SendBotCommandData>>): UseMutationOptions<SendBotCommandResponse, SendBotCommandError, Options<SendBotCommandData>> => {
+    const mutationOptions: UseMutationOptions<SendBotCommandResponse, SendBotCommandError, Options<SendBotCommandData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await sendBotCommand({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readBotQueryKey = (options?: Options<ReadBotData>) => createQueryKey('readBot', options);
+
+/**
+ * Read the bot behind a token
+ *
+ * Returns the bot user the token stands for, to check a token.
+ */
+export const readBotOptions = (options?: Options<ReadBotData>) => queryOptions<ReadBotResponse, ReadBotError, ReadBotResponse, ReturnType<typeof readBotQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readBot({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readBotQueryKey(options)
+});
+
+/**
+ * Start a guest session
+ *
+ * Creates a guest, a real user who plays unrated, and sets the `bg_session` cookie of its session: HttpOnly, SameSite=Lax, Secure outside local development, and as long-lived as the session (30 days). A request whose cookie already names a valid session creates nothing: it gets 200 and that session's user.
+ */
+export const createGuestSessionMutation = (options?: Partial<Options<CreateGuestSessionData>>): UseMutationOptions<CreateGuestSessionResponse, DefaultError, Options<CreateGuestSessionData>> => {
+    const mutationOptions: UseMutationOptions<CreateGuestSessionResponse, DefaultError, Options<CreateGuestSessionData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createGuestSession({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
 };
 
 export const checkHealthQueryKey = (options?: Options<CheckHealthData>) => createQueryKey('checkHealth', options);

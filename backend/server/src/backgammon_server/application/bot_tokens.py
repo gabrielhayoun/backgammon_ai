@@ -14,9 +14,16 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Final, Self
 
+from backgammon_server.application.identity import Principal
 from backgammon_server.application.ids import BotTokenId, TokenHash, UserId
 
-__all__ = ["LAST_USED_GRANULARITY", "BotToken", "IssuedToken", "NewToken"]
+__all__ = [
+    "LAST_USED_GRANULARITY",
+    "AuthenticatedBot",
+    "BotToken",
+    "IssuedToken",
+    "NewToken",
+]
 
 LAST_USED_GRANULARITY: Final = timedelta(minutes=1)
 """How old a token's last use must be before a request records a new one: a token that
@@ -129,3 +136,19 @@ class IssuedToken:
 
     token: BotToken
     secret: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AuthenticatedBot:
+    """Who presented a live bot token: the bot's principal, and which token it was.
+
+    :class:`~backgammon_server.application.verify_bot_token.VerifyBotToken` returns
+    it. The Bot API acts as the principal, and keys the token's limits by its id, which
+    is neither the secret nor its hash (BG-50).
+
+    :param principal: The bot's principal.
+    :param token_id: The id of the token it presented.
+    """
+
+    principal: Principal
+    token_id: BotTokenId

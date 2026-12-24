@@ -3,7 +3,9 @@
 A client sends a :data:`ClientMessage`: ``hello`` once it connects, then game
 commands. Every game command (:class:`GameCommand`) carries a ``cmd_id``, a UUIDv7 the
 client creates, so a command sent twice is applied once, and the ``turn_id`` of the
-decision it answers, so a late command is refused as stale (``STALE_TURN``).
+decision it answers, so a late command is refused as stale (``STALE_TURN``). The game
+commands alone make the union :data:`CommandMessage`, which the Bot API takes too, as a
+REST body and inside the bot socket's envelope (BG-50).
 
 The server sends a :data:`ServerMessage`: a ``snapshot`` or the missed ``event``
 messages after ``hello``, then the events of the match as they happen, an ``ack`` or an
@@ -52,6 +54,7 @@ from backgammon_protocol.vocabulary import (
     DecisionKind,
     DoubleResponse,
     ErrorCode,
+    Identifier,
     PlayId,
     PresenceStatus,
     Side,
@@ -64,6 +67,7 @@ __all__ = [
     "PROTOCOL_VERSION",
     "AckMessage",
     "ClientMessage",
+    "CommandMessage",
     "DecisionRequiredMessage",
     "ErrorMessage",
     "EventMessage",
@@ -79,12 +83,15 @@ __all__ = [
     "ServerMessage",
     "SnapshotMessage",
     "SubmitPlayMessage",
+    "check_decision_actions",
     "parse_client_message",
+    "parse_frame",
     "parse_server_message",
 ]
 
-PROTOCOL_VERSION: Final = 1
-"""The version of the message set, bumped by every breaking change (BG-19, Q003)."""
+PROTOCOL_VERSION: Final = 2
+"""The version of the message set, bumped by every breaking change (BG-19, Q003): 2
+since the Bot API added ``LIMIT_REACHED`` to the error codes (BG-50, Q003)."""
 
 # --------------------------------------------------------------------- client messages
 
@@ -179,6 +186,21 @@ type ClientMessage = Annotated[
     Field(discriminator="type"),
 ]
 """Every message a client sends, discriminated on ``type``."""
+
+type CommandMessage = Annotated[
+    RollMessage
+    | SubmitPlayMessage
+    | OfferDoubleMessage
+    | RespondDoubleMessage
+    | OfferResignMessage
+    | RespondResignMessage
+    | ReadyMessage,
+    Field(discriminator="type"),
+]
+"""Every game command, discriminated on ``type``: every client message but ``hello``.
+
+The Bot API takes one as the body of ``POST /api/v1/bot/matches/{match_id}/commands``,
+and inside the bot socket's ``command`` envelope (BG-50)."""
 
 # --------------------------------------------------------------------- server messages
 
@@ -291,21 +313,41 @@ class DecisionRequiredMessage(WireModel):
         if self.kind != "play" and self.graph is not None:
             msg = f"only a play decision carries a graph, not a {self.kind} decision"
             raise ValueError(msg)
-        allowed = DECISION_ACTIONS[self.kind]
-        repeated = sorted(
-            {action for action in self.actions if self.actions.count(action) > 1}
-        )
-        if repeated:
-            msg = f"a decision lists each action once; {repeated} appear twice"
-            raise ValueError(msg)
-        foreign = [action for action in self.actions if action not in allowed]
-        if foreign:
-            msg = f"a {self.kind} decision allows {list(allowed)}, not {foreign}"
-            raise ValueError(msg)
-        if allowed[0] not in self.actions:
-            msg = f"a {self.kind} decision always lists {allowed[0]!r}"
-            raise ValueError(msg)
+        check_decision_actions(self.kind, self.actions)
         return self
+
+
+def check_decision_actions(
+    kind: DecisionKind, actions: tuple[CommandType, ...]
+) -> None:
+    """Check that a decision of ``kind`` lists ``actions`` as the protocol allows.
+
+    Each action once, only those :data:`DECISION_ACTIONS` gives the kind, and always the
+    kind's own action, its first. The browser's ``decision_required`` and the Bot API's
+    ``decision`` share the rule (BG-50).
+
+    :param kind: What the side must decide.
+    :param actions: The command types the decision lists.
+    :raises ValueError: If ``actions`` breaks the rule; the message says how.
+
+    >>> check_decision_actions("double", ("respond_double",))
+    >>> check_decision_actions("double", ("roll",))
+    Traceback (most recent call last):
+    ...
+    ValueError: a double decision allows ['respond_double'], not ['roll']
+    """
+    allowed = DECISION_ACTIONS[kind]
+    repeated = sorted({action for action in actions if actions.count(action) > 1})
+    if repeated:
+        msg = f"a decision lists each action once; {repeated} appear twice"
+        raise ValueError(msg)
+    foreign = [action for action in actions if action not in allowed]
+    if foreign:
+        msg = f"a {kind} decision allows {list(allowed)}, not {foreign}"
+        raise ValueError(msg)
+    if allowed[0] not in actions:
+        msg = f"a {kind} decision always lists {allowed[0]!r}"
+        raise ValueError(msg)
 
 
 type ServerMessage = Annotated[
@@ -335,6 +377,20 @@ class _WithCommandId(BaseModel):
     cmd_id: CommandId
 
 
+class _WithCommand(BaseModel):
+    """Any JSON object whose ``command`` has a valid ``cmd_id``: a bot's envelope."""
+
+    model_config = ConfigDict(strict=True, extra="ignore")
+    command: _WithCommandId
+
+
+class _WithMatchId(BaseModel):
+    """Any JSON object with a valid ``match_id``: a bot's envelope."""
+
+    model_config = ConfigDict(strict=True, extra="ignore")
+    match_id: Identifier
+
+
 def parse_client_message(data: str | bytes) -> ClientMessage:
     """Read a frame a client sent.
 
@@ -343,7 +399,7 @@ def parse_client_message(data: str | bytes) -> ClientMessage:
     :raises InvalidMessageError: If the frame is not JSON, or not one of the client
         messages; the error carries the frame's ``cmd_id`` when it has a valid one.
     """
-    return _parse(_CLIENT_MESSAGES, data, "client message")
+    return parse_frame(_CLIENT_MESSAGES, data, "client message")
 
 
 def parse_server_message(data: str | bytes) -> ServerMessage:
@@ -354,11 +410,23 @@ def parse_server_message(data: str | bytes) -> ServerMessage:
     :raises InvalidMessageError: If the frame is not JSON, or not one of the server
         messages; the error carries the frame's ``cmd_id`` when it has a valid one.
     """
-    return _parse(_SERVER_MESSAGES, data, "server message")
+    return parse_frame(_SERVER_MESSAGES, data, "server message")
 
 
-def _parse[T](adapter: TypeAdapter[T], data: str | bytes, kind: str) -> T:
-    """Validate ``data`` in JSON mode, or raise :class:`InvalidMessageError`."""
+def parse_frame[T](adapter: TypeAdapter[T], data: str | bytes, kind: str) -> T:
+    """Validate a frame in JSON mode with ``adapter``, or explain why it is no message.
+
+    Every parser of the protocol reads frames this way: strict JSON mode, and an error
+    that names the frame's first problems and carries the ids still readable in it.
+
+    :param adapter: The union or model the frame must be.
+    :param data: The frame's JSON text.
+    :param kind: What the frame should be, for the message: ``client message``.
+    :return: The message.
+    :raises InvalidMessageError: If the frame is not JSON, or not a valid ``kind``; the
+        error carries a valid ``cmd_id`` of the frame, or of its ``command``, and a
+        valid ``match_id``, when it has them.
+    """
     try:
         return adapter.validate_json(data)
     except ValidationError as error:
@@ -368,12 +436,26 @@ def _parse[T](adapter: TypeAdapter[T], data: str | bytes, kind: str) -> T:
             for detail in error.errors(include_url=False)[:_PROBLEMS_SHOWN]
         ]
         message = f"not a valid {kind}: {'; '.join(problems)}"
-        raise InvalidMessageError(message, cmd_id=_command_id(data)) from error
+        raise InvalidMessageError(
+            message, cmd_id=_command_id(data), match_id=_match_id(data)
+        ) from error
 
 
 def _command_id(data: str | bytes) -> UUID | None:
-    """Return the frame's ``cmd_id`` if it has a valid one, ``None`` otherwise."""
+    """Return the frame's ``cmd_id``, or its command's, if valid; ``None`` otherwise."""
     try:
         return _WithCommandId.model_validate_json(data).cmd_id
+    except ValidationError:
+        pass
+    try:
+        return _WithCommand.model_validate_json(data).command.cmd_id
+    except ValidationError:
+        return None
+
+
+def _match_id(data: str | bytes) -> str | None:
+    """Return the frame's ``match_id`` if it has a valid one, ``None`` otherwise."""
+    try:
+        return _WithMatchId.model_validate_json(data).match_id
     except ValidationError:
         return None

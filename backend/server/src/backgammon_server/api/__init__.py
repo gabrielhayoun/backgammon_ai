@@ -29,6 +29,16 @@ The live channel of a match, ``/ws/matches/{match_id}`` (BG-24), is a WebSocket:
 - :mod:`~backgammon_server.api.commands`: frames to turn commands, and their answers;
 - :mod:`~backgammon_server.api.origins`: the pages that may open a socket.
 
+The Bot API (BG-50) lets outside bots play with a Bearer token the operator issued:
+
+- :mod:`~backgammon_server.api.bearer`: the token, and the bot behind it;
+- :mod:`~backgammon_server.api.bots`: its REST routes under ``/api/v1/bot``, and its
+  socket ``/ws/bot``;
+- :mod:`~backgammon_server.api.bot_channels`: :class:`BotChannels`, its live side;
+- :mod:`~backgammon_server.api.bot_feed`: the decisions each bot owes, as they arise,
+  which its socket and its waiting polls follow;
+- :mod:`~backgammon_server.api.bot_connection`: one bot's socket to all its matches.
+
 Beside them, :mod:`~backgammon_server.api.spa` serves the built single-page app from the
 same process (BG-29): its files, and ``index.html`` for its routes.
 
@@ -38,6 +48,22 @@ of its modules is importable from the package itself.
 """
 
 from backgammon_server.api.app import API_TITLE, RestUseCases, create_api
+from backgammon_server.api.bearer import (
+    BOT_SCHEME,
+    authenticate_bot,
+    bearer_secret,
+    bot_dependency,
+    count_call,
+)
+from backgammon_server.api.bot_channels import BotChannels, BotUseCases
+from backgammon_server.api.bot_connection import (
+    REFUSED_BOT_REASON,
+    TOKEN_CHECK_INTERVAL,
+    BotConnection,
+    BotConnectionPorts,
+)
+from backgammon_server.api.bot_feed import BotFeed, DecisionSubscriber
+from backgammon_server.api.bots import MAX_WAIT, bot_router, read_command_as_json
 from backgammon_server.api.channels import (
     ChannelUseCases,
     MatchChannels,
@@ -45,8 +71,10 @@ from backgammon_server.api.channels import (
     presence_of,
 )
 from backgammon_server.api.commands import (
-    CommandMessage,
     ack_message,
+    bot_ack_message,
+    bot_error_message,
+    bot_hello_first_message,
     error_message,
     hello_first_message,
     invalid_frame_message,
@@ -61,9 +89,11 @@ from backgammon_server.api.connection import (
     Connection,
     ConnectionPorts,
     FrameSocket,
+    SocketConnection,
 )
 from backgammon_server.api.cursors import decode_cursor, encode_cursor
 from backgammon_server.api.errors import (
+    BEARER_CHALLENGE,
     INTERNAL_ERROR_MESSAGE,
     NO_SESSION,
     Refusal,
@@ -71,6 +101,7 @@ from backgammon_server.api.errors import (
     code_for_status,
     documented_refusal,
     refusal_for,
+    retry_after_seconds,
 )
 from backgammon_server.api.feed import REPLAY_LIMIT, MatchFeed
 from backgammon_server.api.health import (
@@ -84,10 +115,13 @@ from backgammon_server.api.matches import matches_router
 from backgammon_server.api.origins import admits_origin
 from backgammon_server.api.paths import (
     API_PREFIX,
+    BOT_CHANNEL_PATH,
+    BOT_PREFIX,
     DOCS_URL,
     GUEST_SESSIONS_PATH,
     MATCH_CHANNEL_PATH,
     OPENAPI_URL,
+    bot_match_path,
     match_channel_path,
     match_path,
 )
@@ -111,6 +145,8 @@ from backgammon_server.api.views import (
     JSON_MEDIA_TYPE,
     MATCH_RESULTS,
     USER_KINDS,
+    bot_decision_view,
+    bot_new_match,
     history_view,
     new_match,
     replay_view,
@@ -124,6 +160,10 @@ __all__ = [
     "API_PREFIX",
     "API_TITLE",
     "ASSETS_DIRECTORY",
+    "BEARER_CHALLENGE",
+    "BOT_CHANNEL_PATH",
+    "BOT_PREFIX",
+    "BOT_SCHEME",
     "DATABASE_TIMEOUT",
     "DOCS_URL",
     "GUEST_SESSIONS_PATH",
@@ -133,20 +173,28 @@ __all__ = [
     "MATCH_CHANNEL_PATH",
     "MATCH_RESULTS",
     "MAX_FRAME_SIZE",
+    "MAX_WAIT",
     "NO_SESSION",
     "OPENAPI_URL",
+    "REFUSED_BOT_REASON",
     "REPLAY_LIMIT",
     "SEND_QUEUE_LIMIT",
     "SESSION_COOKIE_NAME",
     "SESSION_SCHEME",
+    "TOKEN_CHECK_INTERVAL",
     "USER_KINDS",
+    "BotChannels",
+    "BotConnection",
+    "BotConnectionPorts",
+    "BotFeed",
+    "BotUseCases",
     "ChannelHub",
     "ChannelUseCases",
     "CloseCode",
-    "CommandMessage",
     "Connection",
     "ConnectionPorts",
     "DatabaseProbe",
+    "DecisionSubscriber",
     "FrameSocket",
     "MatchChannels",
     "MatchFeed",
@@ -154,12 +202,24 @@ __all__ = [
     "RestUseCases",
     "SessionCookie",
     "SinglePageApp",
+    "SocketConnection",
     "ack_message",
     "add_error_handlers",
     "admits_origin",
     "authenticate",
+    "authenticate_bot",
+    "bearer_secret",
+    "bot_ack_message",
+    "bot_decision_view",
+    "bot_dependency",
+    "bot_error_message",
+    "bot_hello_first_message",
+    "bot_match_path",
+    "bot_new_match",
+    "bot_router",
     "code_for_status",
     "cookie_max_age",
+    "count_call",
     "create_api",
     "decode_cursor",
     "documented_refusal",
@@ -181,8 +241,10 @@ __all__ = [
     "optional_principal_dependency",
     "presence_of",
     "principal_dependency",
+    "read_command_as_json",
     "refusal_for",
     "replay_view",
+    "retry_after_seconds",
     "snapshot_view",
     "summary_view",
     "turn_command",

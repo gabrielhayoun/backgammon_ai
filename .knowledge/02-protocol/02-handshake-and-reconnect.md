@@ -48,7 +48,7 @@ The application's refusals are 4000 plus the HTTP status REST gives the same ref
 
 The first message on a connection is `hello`: the protocol version the client speaks and the `seq` of the last event it applied, 0 for none. A game command sent before it is answered with `INVALID_MESSAGE`, carrying its `cmd_id`, and is not run.
 
-A `hello` whose version is not 1 gets an `error` with `UNSUPPORTED_PROTOCOL_VERSION` and no command id, then the socket closes with 4426. `hello` keeps its shape in every version, so the refusal is always readable, and the close code is readable whatever the version.
+A `hello` whose version is not 2 gets an `error` with `UNSUPPORTED_PROTOCOL_VERSION` and no command id, then the socket closes with 4426. `hello` keeps its shape in every version, so the refusal is always readable, and the close code is readable whatever the version.
 
 Any other `hello` is answered in order:
 
@@ -63,7 +63,7 @@ sequenceDiagram
     participant C as Client
     participant S as Server
     C->>S: open /ws/matches/{id}, with the cookie and the page's Origin
-    C->>S: hello (protocol_version 1, last_seq 7)
+    C->>S: hello (protocol_version 2, last_seq 7)
     alt 200 events or fewer were missed
         S-->>C: event (seq 8), event (seq 9), ...
     else more were missed, or last_seq is beyond the log

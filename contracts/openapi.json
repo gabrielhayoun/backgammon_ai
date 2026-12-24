@@ -28,6 +28,311 @@
         "title": "AckMessage",
         "type": "object"
       },
+      "BotAckMessage": {
+        "additionalProperties": false,
+        "description": "A command was applied, or had been applied already.\n\nThe bot socket sends it, and ``POST /api/v1/bot/matches/{match_id}/commands``\nanswers it.",
+        "properties": {
+          "cmd_id": {
+            "$ref": "#/components/schemas/CommandId",
+            "description": "The command's id."
+          },
+          "duplicate": {
+            "description": "``true`` when the command had been applied already and changed nothing now.",
+            "title": "Duplicate",
+            "type": "boolean"
+          },
+          "match_id": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The command's match."
+          },
+          "type": {
+            "const": "ack",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "match_id",
+          "cmd_id",
+          "duplicate"
+        ],
+        "title": "BotAckMessage",
+        "type": "object"
+      },
+      "BotClientMessage": {
+        "discriminator": {
+          "mapping": {
+            "command": "#/components/schemas/BotCommandMessage",
+            "hello": "#/components/schemas/BotHelloMessage"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BotHelloMessage"
+          },
+          {
+            "$ref": "#/components/schemas/BotCommandMessage"
+          }
+        ]
+      },
+      "BotCommandMessage": {
+        "additionalProperties": false,
+        "description": "A game command for one of the bot's matches, on the bot socket.",
+        "properties": {
+          "command": {
+            "$ref": "#/components/schemas/CommandMessage",
+            "description": "The command, exactly as a browser sends it: its ``cmd_id`` and ``turn_id``."
+          },
+          "match_id": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The match the command acts on."
+          },
+          "type": {
+            "const": "command",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "match_id",
+          "command"
+        ],
+        "title": "BotCommandMessage",
+        "type": "object"
+      },
+      "BotDecision": {
+        "additionalProperties": false,
+        "description": "A decision one of the bot's seats owes, with what the bot needs to make it.\n\nThe Bot API sends it on the bot socket and lists it in :class:`BotDecisions`.",
+        "properties": {
+          "actions": {
+            "description": "The types of the commands the bot may send now, in canonical order.",
+            "items": {
+              "$ref": "#/components/schemas/CommandType"
+            },
+            "minItems": 1,
+            "title": "Actions",
+            "type": "array"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the decision times out, if it does; ``null`` otherwise.",
+            "title": "Deadline"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DecisionKind",
+            "description": "What the bot must decide."
+          },
+          "match_id": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The match that awaits the decision."
+          },
+          "plays": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PlayView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a play decision, every legal play in play-id order: the bot answers with the\nid of one in ``submit_play``. ``null`` otherwise.",
+            "title": "Plays"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side the bot plays in that match."
+          },
+          "state": {
+            "$ref": "#/components/schemas/MatchView",
+            "description": "The match as it stands."
+          },
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId",
+            "description": "The decision's id, which the answering command echoes; it is also the ``seq`` of\nthe last event folded into ``state``."
+          },
+          "type": {
+            "const": "decision",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "match_id",
+          "turn_id",
+          "side",
+          "kind",
+          "actions",
+          "state",
+          "plays",
+          "deadline"
+        ],
+        "title": "BotDecision",
+        "type": "object"
+      },
+      "BotDecisions": {
+        "additionalProperties": false,
+        "description": "The decisions the bot owes: what ``GET /api/v1/bot/decisions`` answers.",
+        "properties": {
+          "decisions": {
+            "description": "Every decision the bot's seats owe, oldest match first; none when the wait ran\nout.",
+            "items": {
+              "$ref": "#/components/schemas/BotDecision"
+            },
+            "title": "Decisions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "decisions"
+        ],
+        "title": "BotDecisions",
+        "type": "object"
+      },
+      "BotErrorMessage": {
+        "additionalProperties": false,
+        "description": "A command or a frame of the bot socket was refused.",
+        "properties": {
+          "cmd_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommandId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The refused command's id; ``null`` when the frame had no readable one."
+          },
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "Why it was refused."
+          },
+          "match_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Identifier"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The refused command's match; ``null`` when the frame named none."
+          },
+          "message": {
+            "description": "What was wrong, in words, for logs and developers.",
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "retry_after": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For ``LIMIT_REACHED``: the seconds to wait before sending again; ``null``\notherwise.",
+            "title": "Retry After"
+          },
+          "type": {
+            "const": "error",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "match_id",
+          "cmd_id",
+          "code",
+          "message",
+          "retry_after"
+        ],
+        "title": "BotErrorMessage",
+        "type": "object"
+      },
+      "BotHelloMessage": {
+        "additionalProperties": false,
+        "description": "The first message of a bot socket: the version of the protocol the bot speaks.\n\nA bot socket serves every match of its bot, so it names no ``last_seq``: the server\nanswers with every decision the bot owes now.",
+        "properties": {
+          "protocol_version": {
+            "description": "The version of the protocol the bot speaks.",
+            "minimum": 1,
+            "title": "Protocol Version",
+            "type": "integer"
+          },
+          "type": {
+            "const": "hello",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "protocol_version"
+        ],
+        "title": "BotHelloMessage",
+        "type": "object"
+      },
+      "BotMatchRequest": {
+        "additionalProperties": false,
+        "description": "Start a match against a built-in bot: ``POST /api/v1/bot/matches``.",
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/MatchFormat",
+            "description": "How the match is scored, as people's matches are."
+          },
+          "opponent": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The user id of a built-in bot, one that plays inside the server, such as\n``bot-random``."
+          }
+        },
+        "required": [
+          "opponent",
+          "format"
+        ],
+        "title": "BotMatchRequest",
+        "type": "object"
+      },
+      "BotServerMessage": {
+        "discriminator": {
+          "mapping": {
+            "ack": "#/components/schemas/BotAckMessage",
+            "decision": "#/components/schemas/BotDecision",
+            "error": "#/components/schemas/BotErrorMessage"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BotDecision"
+          },
+          {
+            "$ref": "#/components/schemas/BotAckMessage"
+          },
+          {
+            "$ref": "#/components/schemas/BotErrorMessage"
+          }
+        ]
+      },
       "CheckerCounts": {
         "additionalProperties": false,
         "description": "Where every checker is: each side's 26 counts, in that side's own pip numbers.\n\nWhite's point ``p`` is Black's point ``25 - p``; each side has its own bar (slot 25)\nand its own borne-off tray (slot 0).",
@@ -131,6 +436,43 @@
         "format": "uuid",
         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
         "type": "string"
+      },
+      "CommandMessage": {
+        "discriminator": {
+          "mapping": {
+            "offer_double": "#/components/schemas/OfferDoubleMessage",
+            "offer_resign": "#/components/schemas/OfferResignMessage",
+            "ready": "#/components/schemas/ReadyMessage",
+            "respond_double": "#/components/schemas/RespondDoubleMessage",
+            "respond_resign": "#/components/schemas/RespondResignMessage",
+            "roll": "#/components/schemas/RollMessage",
+            "submit_play": "#/components/schemas/SubmitPlayMessage"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RollMessage"
+          },
+          {
+            "$ref": "#/components/schemas/SubmitPlayMessage"
+          },
+          {
+            "$ref": "#/components/schemas/OfferDoubleMessage"
+          },
+          {
+            "$ref": "#/components/schemas/RespondDoubleMessage"
+          },
+          {
+            "$ref": "#/components/schemas/OfferResignMessage"
+          },
+          {
+            "$ref": "#/components/schemas/RespondResignMessage"
+          },
+          {
+            "$ref": "#/components/schemas/ReadyMessage"
+          }
+        ]
       },
       "CommandType": {
         "enum": [
@@ -408,6 +750,7 @@
           "NOT_AUTHENTICATED",
           "FORBIDDEN",
           "NOT_FOUND",
+          "LIMIT_REACHED",
           "INTERNAL_ERROR"
         ],
         "type": "string"
@@ -2007,6 +2350,12 @@
       }
     },
     "securitySchemes": {
+      "BotToken": {
+        "bearerFormat": "bgb_ and 43 URL-safe characters",
+        "description": "A bot token that the operator issued with `backgammon-bots issue`, sent as `Authorization: Bearer <token>`; never in a URL. The Bot API ignores cookies.",
+        "scheme": "bearer",
+        "type": "http"
+      },
       "SessionCookie": {
         "description": "The session cookie that POST /api/v1/guest-sessions sets: an opaque session id, HttpOnly and SameSite=Lax. Browsers send it by themselves.",
         "in": "cookie",
@@ -2016,12 +2365,443 @@
     }
   },
   "info": {
-    "description": "The REST API of the backgammon platform: guest sessions, starting a match, loading it, a guest's own history and the replay of a match. Live play goes through the WebSocket channel.\n\nA browser authenticates with the `bg_session` cookie that `POST /api/v1/guest-sessions` sets. Every refusal is an `ErrorResponse` whose `code` is stable.",
+    "description": "The REST API of the backgammon platform: guest sessions, starting a match, loading it, a guest's own history and the replay of a match, and the Bot API of outside bots. Live play goes through the WebSocket channels.\n\nA browser authenticates with the `bg_session` cookie that `POST /api/v1/guest-sessions` sets; an outside bot with the Bearer token the operator issued, under `/api/v1/bot`. Every refusal is an `ErrorResponse` whose `code` is stable.",
     "title": "Backgammon AI",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/bot/decisions": {
+      "get": {
+        "description": "Returns every decision the bot's seats owe now, in all its matches, with the match view and, for a play, the numbered legal plays. When it owes none, waits up to `wait` seconds for one, then returns an empty list. A token may have one waiting poll at a time.",
+        "operationId": "wait_for_decisions",
+        "parameters": [
+          {
+            "description": "Seconds to wait for a decision when none is owed now.",
+            "in": "query",
+            "name": "wait",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Seconds to wait for a decision when none is owed now.",
+              "maximum": 30,
+              "minimum": 0,
+              "title": "Wait",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotDecisions"
+                }
+              }
+            },
+            "description": "The decisions the bot owes; none when the wait ran out."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INVALID_MESSAGE`: `wait` is not a whole number from 0 to 30."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again. Also when another poll of the token is waiting."
+          }
+        },
+        "security": [
+          {
+            "BotToken": []
+          }
+        ],
+        "summary": "Wait for the decisions the bot owes",
+        "tags": [
+          "bots"
+        ]
+      }
+    },
+    "/api/v1/bot/matches": {
+      "post": {
+        "description": "Starts a match between the bot (White) and a built-in bot, such as `bot-random`, to a number of points or for money. The first game starts at once; `Location` names the match.",
+        "operationId": "start_bot_match",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotMatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchSnapshot"
+                }
+              }
+            },
+            "description": "The new match, between games, at `seq` 1.",
+            "headers": {
+              "Location": {
+                "description": "The path where the bot reads the match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`FORBIDDEN`: the token's bot may not play."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: the bot already plays as many matches as it may."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INVALID_MESSAGE`: the body is not a valid `BotMatchRequest`; or `NOT_FOUND`: the opponent is not a built-in bot."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again."
+          }
+        },
+        "security": [
+          {
+            "BotToken": []
+          }
+        ],
+        "summary": "Start a match against a built-in bot",
+        "tags": [
+          "bots"
+        ]
+      }
+    },
+    "/api/v1/bot/matches/{match_id}": {
+      "get": {
+        "description": "Returns one of the bot's matches as it stands; its phase says when it is over, after which no decision comes.",
+        "operationId": "load_bot_match",
+        "parameters": [
+          {
+            "description": "The match's id.",
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "description": "The match's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Match Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchSnapshot"
+                }
+              }
+            },
+            "description": "The match as it stands."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`FORBIDDEN`: the bot holds no seat in the match."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_FOUND`: no match has this id."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INVALID_MESSAGE`: the match id is not a valid identifier."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again."
+          }
+        },
+        "security": [
+          {
+            "BotToken": []
+          }
+        ],
+        "summary": "Load one of the bot's matches",
+        "tags": [
+          "bots"
+        ]
+      }
+    },
+    "/api/v1/bot/matches/{match_id}/commands": {
+      "post": {
+        "description": "Sends one of the browser's game commands, with its `cmd_id` and the `turn_id` of the decision it answers, through the match's session. A `cmd_id` sent again gets the same `ack`, marked as a duplicate.",
+        "operationId": "send_bot_command",
+        "parameters": [
+          {
+            "description": "The match's id.",
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "description": "The match's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Match Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommandMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotAckMessage"
+                }
+              }
+            },
+            "description": "The command was applied, or had been applied already (`duplicate`)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`FORBIDDEN`: the bot holds no seat in the match."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_FOUND`: no match has this id."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`STALE_TURN`: the decision has passed; or `WRONG_PHASE`, `WRONG_SIDE`, `CUBE_UNAVAILABLE`: the rules refuse the command."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INVALID_MESSAGE`: the body is not a valid `CommandMessage`, or the match id no identifier; or `UNKNOWN_PLAY`: no legal play has the id."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INTERNAL_ERROR`: the server is stopping; send the command again, with the same `cmd_id`."
+          }
+        },
+        "security": [
+          {
+            "BotToken": []
+          }
+        ],
+        "summary": "Send a command for one of the bot's matches",
+        "tags": [
+          "bots"
+        ]
+      }
+    },
+    "/api/v1/bot/me": {
+      "get": {
+        "description": "Returns the bot user the token stands for, to check a token.",
+        "operationId": "read_bot",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserView"
+                }
+              }
+            },
+            "description": "The bot behind the token."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again."
+          }
+        },
+        "security": [
+          {
+            "BotToken": []
+          }
+        ],
+        "summary": "Read the bot behind a token",
+        "tags": [
+          "bots"
+        ]
+      }
+    },
     "/api/v1/guest-sessions": {
       "post": {
         "description": "Creates a guest, a real user who plays unrated, and sets the `bg_session` cookie of its session: HttpOnly, SameSite=Lax, Secure outside local development, and as long-lived as the session (30 days). A request whose cookie already names a valid session creates nothing: it gets 200 and that session's user.",
@@ -2497,6 +3277,10 @@
     {
       "description": "A guest's own matches, and the replay of each.",
       "name": "history"
+    },
+    {
+      "description": "The Bot API: outside bots, with a Bearer token the operator issued, wait for their decisions, send commands and start matches against built-in bots.",
+      "name": "bots"
     }
   ]
 }

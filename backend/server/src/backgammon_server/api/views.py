@@ -10,6 +10,8 @@ them. They are pure, so each mapping is tested on its own:
 - :func:`summary_view`, :func:`history_view` and :func:`replay_view`: a line of a
   guest's history, a page of it, and a page of a replay (BG-44);
 - :func:`new_match`: a ``CreateMatchRequest``, as the application's ``NewMatch``;
+- :func:`bot_new_match` and :func:`bot_decision_view`: the Bot API's request to play
+  a built-in bot, and a decision a bot owes, as the protocol's ``BotDecision`` (BG-50);
 - :func:`wire_response`: any wire model, as a JSON response written by
   ``model_dump_json()``.
 
@@ -38,6 +40,7 @@ from backgammon_server.application import (
     MatchSummary,
     NewMatch,
     Opponent,
+    PendingDecision,
     Player,
     Principal,
     UserId,
@@ -48,6 +51,8 @@ __all__ = [
     "JSON_MEDIA_TYPE",
     "MATCH_RESULTS",
     "USER_KINDS",
+    "bot_decision_view",
+    "bot_new_match",
     "history_view",
     "new_match",
     "replay_view",
@@ -181,6 +186,31 @@ def new_match(request: wire.CreateMatchRequest, *, random_bot_id: UserId) -> New
     return NewMatch(
         settings=_settings(request.format),
         opponent=_opponent(request.opponent, random_bot_id),
+    )
+
+
+def bot_new_match(request: wire.BotMatchRequest) -> NewMatch:
+    """Return the match a bot asks for, as the application starts it (BG-50).
+
+    :param request: The request's body: a built-in bot's id, and a format as people
+        have.
+    :return: The settings and the opponent; the bot plays White.
+    """
+    return NewMatch(
+        settings=_settings(request.format),
+        opponent=AgainstBot(bot_id=UserId(request.opponent)),
+    )
+
+
+def bot_decision_view(decision: PendingDecision) -> wire.BotDecision:
+    """Return a decision a bot owes, as the Bot API sends it (BG-50).
+
+    :param decision: The decision, from the match's session.
+    :return: The decision with its match, the match view and, for a play, the
+        numbered legal plays.
+    """
+    return wire.bot_decision(
+        decision.match_id, decision.state, decision.side, turn_id=decision.turn_id
     )
 
 

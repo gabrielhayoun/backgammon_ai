@@ -59,6 +59,7 @@ from starlette.testclient import WebSocketTestSession
 from backgammon_engine import MatchState, Phase, Side
 from backgammon_protocol import (
     AckMessage,
+    CommandMessage,
     DecisionRequiredMessage,
     ErrorMessage,
     EventMessage,
@@ -69,7 +70,6 @@ from backgammon_protocol import (
     match_view,
     parse_client_message,
 )
-from backgammon_server.api.commands import CommandMessage
 from backgammon_server.api.feed import MatchFeed
 from backgammon_server.api.paths import match_channel_path
 from backgammon_server.api.sessions import SESSION_COOKIE_NAME

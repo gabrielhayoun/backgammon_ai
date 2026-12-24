@@ -118,7 +118,7 @@ describe("App", () => {
       server.accept();
     });
     expect(server.last.sent).toEqual([
-      { type: "hello", protocol_version: 1, last_seq: 9 },
+      { type: "hello", protocol_version: 2, last_seq: 9 },
     ]);
   });
 

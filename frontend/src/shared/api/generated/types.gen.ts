@@ -28,6 +28,213 @@ export type AckMessage = {
 };
 
 /**
+ * BotAckMessage
+ *
+ * A command was applied, or had been applied already.
+ *
+ * The bot socket sends it, and ``POST /api/v1/bot/matches/{match_id}/commands``
+ * answers it.
+ */
+export type BotAckMessage = {
+    /**
+     * The command's id.
+     */
+    cmd_id: CommandId;
+    /**
+     * Duplicate
+     *
+     * ``true`` when the command had been applied already and changed nothing now.
+     */
+    duplicate: boolean;
+    /**
+     * The command's match.
+     */
+    match_id: Identifier;
+    /**
+     * Type
+     */
+    type: 'ack';
+};
+
+export type BotClientMessage = ({
+    type: 'hello';
+} & BotHelloMessage) | ({
+    type: 'command';
+} & BotCommandMessage);
+
+/**
+ * BotCommandMessage
+ *
+ * A game command for one of the bot's matches, on the bot socket.
+ */
+export type BotCommandMessage = {
+    /**
+     * The command, exactly as a browser sends it: its ``cmd_id`` and ``turn_id``.
+     */
+    command: CommandMessage;
+    /**
+     * The match the command acts on.
+     */
+    match_id: Identifier;
+    /**
+     * Type
+     */
+    type: 'command';
+};
+
+/**
+ * BotDecision
+ *
+ * A decision one of the bot's seats owes, with what the bot needs to make it.
+ *
+ * The Bot API sends it on the bot socket and lists it in :class:`BotDecisions`.
+ */
+export type BotDecision = {
+    /**
+     * Actions
+     *
+     * The types of the commands the bot may send now, in canonical order.
+     */
+    actions: Array<CommandType>;
+    /**
+     * Deadline
+     *
+     * When the decision times out, if it does; ``null`` otherwise.
+     */
+    deadline: string | null;
+    /**
+     * What the bot must decide.
+     */
+    kind: DecisionKind;
+    /**
+     * The match that awaits the decision.
+     */
+    match_id: Identifier;
+    /**
+     * Plays
+     *
+     * For a play decision, every legal play in play-id order: the bot answers with the
+     * id of one in ``submit_play``. ``null`` otherwise.
+     */
+    plays: Array<PlayView> | null;
+    /**
+     * The side the bot plays in that match.
+     */
+    side: Side;
+    /**
+     * The match as it stands.
+     */
+    state: MatchView;
+    /**
+     * The decision's id, which the answering command echoes; it is also the ``seq`` of
+     * the last event folded into ``state``.
+     */
+    turn_id: TurnId;
+    /**
+     * Type
+     */
+    type: 'decision';
+};
+
+/**
+ * BotDecisions
+ *
+ * The decisions the bot owes: what ``GET /api/v1/bot/decisions`` answers.
+ */
+export type BotDecisions = {
+    /**
+     * Decisions
+     *
+     * Every decision the bot's seats owe, oldest match first; none when the wait ran
+     * out.
+     */
+    decisions: Array<BotDecision>;
+};
+
+/**
+ * BotErrorMessage
+ *
+ * A command or a frame of the bot socket was refused.
+ */
+export type BotErrorMessage = {
+    /**
+     * The refused command's id; ``null`` when the frame had no readable one.
+     */
+    cmd_id: CommandId | null;
+    /**
+     * Why it was refused.
+     */
+    code: ErrorCode;
+    /**
+     * The refused command's match; ``null`` when the frame named none.
+     */
+    match_id: Identifier | null;
+    /**
+     * Message
+     *
+     * What was wrong, in words, for logs and developers.
+     */
+    message: string;
+    /**
+     * Retry After
+     *
+     * For ``LIMIT_REACHED``: the seconds to wait before sending again; ``null``
+     * otherwise.
+     */
+    retry_after: number | null;
+    /**
+     * Type
+     */
+    type: 'error';
+};
+
+/**
+ * BotHelloMessage
+ *
+ * The first message of a bot socket: the version of the protocol the bot speaks.
+ *
+ * A bot socket serves every match of its bot, so it names no ``last_seq``: the server
+ * answers with every decision the bot owes now.
+ */
+export type BotHelloMessage = {
+    /**
+     * Protocol Version
+     *
+     * The version of the protocol the bot speaks.
+     */
+    protocol_version: number;
+    /**
+     * Type
+     */
+    type: 'hello';
+};
+
+/**
+ * BotMatchRequest
+ *
+ * Start a match against a built-in bot: ``POST /api/v1/bot/matches``.
+ */
+export type BotMatchRequest = {
+    /**
+     * How the match is scored, as people's matches are.
+     */
+    format: MatchFormat;
+    /**
+     * The user id of a built-in bot, one that plays inside the server, such as
+     * ``bot-random``.
+     */
+    opponent: Identifier;
+};
+
+export type BotServerMessage = ({
+    type: 'decision';
+} & BotDecision) | ({
+    type: 'ack';
+} & BotAckMessage) | ({
+    type: 'error';
+} & BotErrorMessage);
+
+/**
  * CheckerCounts
  *
  * Where every checker is: each side's 26 counts, in that side's own pip numbers.
@@ -98,6 +305,22 @@ export type ClientMessage = ({
  * A command's id: a UUIDv7 that the client creates before the first send, written in lower case with hyphens.
  */
 export type CommandId = string;
+
+export type CommandMessage = ({
+    type: 'roll';
+} & RollMessage) | ({
+    type: 'submit_play';
+} & SubmitPlayMessage) | ({
+    type: 'offer_double';
+} & OfferDoubleMessage) | ({
+    type: 'respond_double';
+} & RespondDoubleMessage) | ({
+    type: 'offer_resign';
+} & OfferResignMessage) | ({
+    type: 'respond_resign';
+} & RespondResignMessage) | ({
+    type: 'ready';
+} & ReadyMessage);
 
 export type CommandType = 'roll' | 'submit_play' | 'offer_double' | 'respond_double' | 'offer_resign' | 'respond_resign' | 'ready';
 
@@ -263,7 +486,7 @@ export type DieFace = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type DoubleResponse = 'take' | 'drop';
 
-export type ErrorCode = 'INVALID_MESSAGE' | 'UNSUPPORTED_PROTOCOL_VERSION' | 'STALE_TURN' | 'WRONG_PHASE' | 'WRONG_SIDE' | 'UNKNOWN_PLAY' | 'CUBE_UNAVAILABLE' | 'NOT_AUTHENTICATED' | 'FORBIDDEN' | 'NOT_FOUND' | 'INTERNAL_ERROR';
+export type ErrorCode = 'INVALID_MESSAGE' | 'UNSUPPORTED_PROTOCOL_VERSION' | 'STALE_TURN' | 'WRONG_PHASE' | 'WRONG_SIDE' | 'UNKNOWN_PLAY' | 'CUBE_UNAVAILABLE' | 'NOT_AUTHENTICATED' | 'FORBIDDEN' | 'NOT_FOUND' | 'LIMIT_REACHED' | 'INTERNAL_ERROR';
 
 /**
  * ErrorMessage
@@ -1396,6 +1619,220 @@ export type UserView = {
 };
 
 export type WinLevel = 'single' | 'gammon' | 'backgammon';
+
+export type WaitForDecisionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Wait
+         *
+         * Seconds to wait for a decision when none is owed now.
+         */
+        wait?: number;
+    };
+    url: '/api/v1/bot/decisions';
+};
+
+export type WaitForDecisionsErrors = {
+    /**
+     * `NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`.
+     */
+    401: ErrorResponse;
+    /**
+     * `INVALID_MESSAGE`: `wait` is not a whole number from 0 to 30.
+     */
+    422: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again. Also when another poll of the token is waiting.
+     */
+    429: ErrorResponse;
+};
+
+export type WaitForDecisionsError = WaitForDecisionsErrors[keyof WaitForDecisionsErrors];
+
+export type WaitForDecisionsResponses = {
+    /**
+     * The decisions the bot owes; none when the wait ran out.
+     */
+    200: BotDecisions;
+};
+
+export type WaitForDecisionsResponse = WaitForDecisionsResponses[keyof WaitForDecisionsResponses];
+
+export type StartBotMatchData = {
+    body: BotMatchRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bot/matches';
+};
+
+export type StartBotMatchErrors = {
+    /**
+     * `NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`.
+     */
+    401: ErrorResponse;
+    /**
+     * `FORBIDDEN`: the token's bot may not play.
+     */
+    403: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: the bot already plays as many matches as it may.
+     */
+    409: ErrorResponse;
+    /**
+     * `INVALID_MESSAGE`: the body is not a valid `BotMatchRequest`; or `NOT_FOUND`: the opponent is not a built-in bot.
+     */
+    422: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again.
+     */
+    429: ErrorResponse;
+};
+
+export type StartBotMatchError = StartBotMatchErrors[keyof StartBotMatchErrors];
+
+export type StartBotMatchResponses = {
+    /**
+     * The new match, between games, at `seq` 1.
+     */
+    201: MatchSnapshot;
+};
+
+export type StartBotMatchResponse = StartBotMatchResponses[keyof StartBotMatchResponses];
+
+export type LoadBotMatchData = {
+    body?: never;
+    path: {
+        /**
+         * Match Id
+         *
+         * The match's id.
+         */
+        match_id: string;
+    };
+    query?: never;
+    url: '/api/v1/bot/matches/{match_id}';
+};
+
+export type LoadBotMatchErrors = {
+    /**
+     * `NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`.
+     */
+    401: ErrorResponse;
+    /**
+     * `FORBIDDEN`: the bot holds no seat in the match.
+     */
+    403: ErrorResponse;
+    /**
+     * `NOT_FOUND`: no match has this id.
+     */
+    404: ErrorResponse;
+    /**
+     * `INVALID_MESSAGE`: the match id is not a valid identifier.
+     */
+    422: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again.
+     */
+    429: ErrorResponse;
+};
+
+export type LoadBotMatchError = LoadBotMatchErrors[keyof LoadBotMatchErrors];
+
+export type LoadBotMatchResponses = {
+    /**
+     * The match as it stands.
+     */
+    200: MatchSnapshot;
+};
+
+export type LoadBotMatchResponse = LoadBotMatchResponses[keyof LoadBotMatchResponses];
+
+export type SendBotCommandData = {
+    body: CommandMessage;
+    path: {
+        /**
+         * Match Id
+         *
+         * The match's id.
+         */
+        match_id: string;
+    };
+    query?: never;
+    url: '/api/v1/bot/matches/{match_id}/commands';
+};
+
+export type SendBotCommandErrors = {
+    /**
+     * `NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`.
+     */
+    401: ErrorResponse;
+    /**
+     * `FORBIDDEN`: the bot holds no seat in the match.
+     */
+    403: ErrorResponse;
+    /**
+     * `NOT_FOUND`: no match has this id.
+     */
+    404: ErrorResponse;
+    /**
+     * `STALE_TURN`: the decision has passed; or `WRONG_PHASE`, `WRONG_SIDE`, `CUBE_UNAVAILABLE`: the rules refuse the command.
+     */
+    409: ErrorResponse;
+    /**
+     * `INVALID_MESSAGE`: the body is not a valid `CommandMessage`, or the match id no identifier; or `UNKNOWN_PLAY`: no legal play has the id.
+     */
+    422: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again.
+     */
+    429: ErrorResponse;
+    /**
+     * `INTERNAL_ERROR`: the server is stopping; send the command again, with the same `cmd_id`.
+     */
+    503: ErrorResponse;
+};
+
+export type SendBotCommandError = SendBotCommandErrors[keyof SendBotCommandErrors];
+
+export type SendBotCommandResponses = {
+    /**
+     * The command was applied, or had been applied already (`duplicate`).
+     */
+    200: BotAckMessage;
+};
+
+export type SendBotCommandResponse = SendBotCommandResponses[keyof SendBotCommandResponses];
+
+export type ReadBotData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bot/me';
+};
+
+export type ReadBotErrors = {
+    /**
+     * `NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`.
+     */
+    401: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again.
+     */
+    429: ErrorResponse;
+};
+
+export type ReadBotError = ReadBotErrors[keyof ReadBotErrors];
+
+export type ReadBotResponses = {
+    /**
+     * The bot behind the token.
+     */
+    200: UserView;
+};
+
+export type ReadBotResponse = ReadBotResponses[keyof ReadBotResponses];
 
 export type CreateGuestSessionData = {
     body?: never;

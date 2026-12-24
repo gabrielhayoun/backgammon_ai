@@ -26,6 +26,11 @@ ROOTS: Final = (
     "ClientMessage",
     "ServerMessage",
     "MatchEvent",
+    "CommandMessage",
+    "BotClientMessage",
+    "BotServerMessage",
+    "BotDecisions",
+    "BotMatchRequest",
     "CreateMatchRequest",
     "MatchSnapshot",
     "UserView",
@@ -64,7 +69,14 @@ def test_the_export_holds_every_union_every_body_and_the_named_types() -> None:
 
 @pytest.mark.parametrize(
     ("union", "members"),
-    [("ClientMessage", 8), ("ServerMessage", 6), ("MatchEvent", 15)],
+    [
+        ("ClientMessage", 8),
+        ("ServerMessage", 6),
+        ("MatchEvent", 15),
+        ("CommandMessage", 7),
+        ("BotClientMessage", 2),
+        ("BotServerMessage", 3),
+    ],
 )
 def test_each_message_union_is_one_of_its_members_discriminated_on_type(
     union: str, members: int

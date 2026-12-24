@@ -17,6 +17,7 @@ from server_sockets import SocketRig, hello, roll
 from starlette.websockets import WebSocketDisconnect, WebSocketDisconnected
 
 from backgammon_protocol import (
+    PROTOCOL_VERSION,
     ErrorMessage,
     EventMessage,
     PresenceMessage,
@@ -214,7 +215,7 @@ async def test_frames_that_follow_a_refused_hello_are_ignored_until_the_close() 
     socket.flowing.clear()
     _, _, serving = await served(rig, socket)
 
-    socket.frame(hello(version=2))
+    socket.frame(hello(version=PROTOCOL_VERSION + 1))
     socket.frame(roll(turn_id=1))
     socket.frame(hello())
     await eventually(socket.incoming.empty)

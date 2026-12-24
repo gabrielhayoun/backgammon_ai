@@ -49,6 +49,7 @@ from backgammon_engine import (
 from backgammon_protocol import (
     PROTOCOL_VERSION,
     AckMessage,
+    CommandMessage,
     DecisionRequiredMessage,
     ErrorMessage,
     EventMessage,
@@ -68,7 +69,6 @@ from backgammon_protocol import (
 )
 from backgammon_server.api.app import create_api
 from backgammon_server.api.channels import MatchChannels
-from backgammon_server.api.commands import CommandMessage
 from backgammon_server.api.connection import SEND_QUEUE_LIMIT
 from backgammon_server.api.paths import match_channel_path
 from backgammon_server.api.sessions import SESSION_COOKIE_NAME, SessionCookie

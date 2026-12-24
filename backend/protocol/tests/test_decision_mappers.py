@@ -37,8 +37,15 @@ from backgammon_engine import (
     play_graph,
     starting_board,
 )
+from backgammon_protocol.bot import BotDecision
 from backgammon_protocol.errors import NoDecisionError
-from backgammon_protocol.mappers import ACTIONS, decision_message, play_graph_view
+from backgammon_protocol.mappers import (
+    ACTIONS,
+    bot_decision,
+    decision_message,
+    match_view,
+    play_graph_view,
+)
 from backgammon_protocol.messages import DecisionRequiredMessage
 
 DEADLINE: Final = datetime(2026, 12, 24, 12, 0, 30, tzinfo=UTC)
@@ -155,3 +162,48 @@ def test_every_command_a_seat_sends_has_a_command_type() -> None:
     sent_by_seats = {row.command for row in TRANSITIONS} - {CreateMatch, Forfeit}
 
     assert set(ACTIONS) == sent_by_seats
+
+
+# --------------------------------------------------------------------- the Bot API's
+
+
+def test_a_bot_s_play_decision_lists_the_plays_of_the_roll_s_graph_by_id() -> None:
+    decision = bot_decision("m-1", opened(), WHITE, turn_id=3, deadline=DEADLINE)
+
+    assert decision == BotDecision(
+        type="decision",
+        match_id="m-1",
+        turn_id=3,
+        side="white",
+        kind="play",
+        actions=("submit_play", "offer_resign"),
+        state=match_view(opened()),
+        plays=WHITES_OPENING_3_1.plays,
+        deadline=DEADLINE,
+    )
+    assert [play.id for play in WHITES_OPENING_3_1.plays] == list(
+        range(len(WHITES_OPENING_3_1.plays))
+    )
+
+
+def test_a_bot_s_turn_has_the_browser_s_actions_and_no_plays() -> None:
+    decision = bot_decision("m-1", black_to_roll(), BLACK, turn_id=4)
+    browser = decision_message(black_to_roll(), BLACK, turn_id=4)
+
+    assert (decision.kind, decision.actions, decision.plays) == (
+        browser.kind,
+        browser.actions,
+        None,
+    )
+    assert decision.state == match_view(black_to_roll())
+
+
+@pytest.mark.parametrize("side", [WHITE, BLACK])
+def test_a_finished_match_has_no_decision_for_a_bot_either(side: Side) -> None:
+    with pytest.raises(NoDecisionError, match="over"):
+        bot_decision("m-1", run(create(), Forfeit(side=WHITE)), side, turn_id=1)
+
+
+def test_a_bot_side_with_nothing_to_decide_has_no_decision() -> None:
+    with pytest.raises(NoDecisionError, match="nothing to decide"):
+        bot_decision("m-1", opened(), BLACK, turn_id=1)

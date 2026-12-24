@@ -6,6 +6,8 @@ knows HTTP. :func:`refusal_for` maps them, the most specific row first:
 =====================================================  ======  =====================
 Error                                                  Status  Code
 =====================================================  ======  =====================
+``InvalidBotTokenError``, ``RevokedBotTokenError``:    401     ``NOT_AUTHENTICATED``
+no valid bot token, with ``WWW-Authenticate: Bearer``
 ``AuthenticationError``: no cookie, or an unknown or   401     ``NOT_AUTHENTICATED``
 expired session
 ``PermissionDeniedError``: no role, or no seat         403     ``FORBIDDEN``
@@ -13,6 +15,10 @@ expired session
 ``UserNotFoundError``: only corrupt data causes it     500     ``INTERNAL_ERROR``
 ``NotFoundError``: no such match                       404     ``NOT_FOUND``
 ``StaleTurnError``                                     409     ``STALE_TURN``
+``RateLimitedError``: too many calls, with             429     ``LIMIT_REACHED``
+``Retry-After``
+``TooManyMatchesError``: too many matches in progress  409     ``LIMIT_REACHED``
+``MatchSessionClosedError``: the server is stopping    503     ``INTERNAL_ERROR``
 an engine refusal: the wrong phase or side, or no      409     its own code
 cube
 an unknown play                                        422     ``UNKNOWN_PLAY``
@@ -20,7 +26,9 @@ anything else, conflicts included                      500     ``INTERNAL_ERROR`
 =====================================================  ======  =====================
 
 Expected refusals carry the error's own message, which the application writes for its
-callers; a failure (500) carries :data:`INTERNAL_ERROR_MESSAGE` only, and is logged.
+callers; a failure (500) carries :data:`INTERNAL_ERROR_MESSAGE` only, and is logged. A
+refusal may carry headers too (:attr:`Refusal.headers`): the Bot API's 401 challenges
+for a Bearer token (RFC 6750), and a rate's 429 says when to call again (BG-50).
 The engine's codes come from the protocol's :func:`~backgammon_protocol.error_code`, so
 the socket (BG-24) and REST give the same code to the same error.
 
@@ -31,8 +39,9 @@ refuses by itself, such as an unknown path (404) or a method a route does not ac
 """
 
 import logging
+import math
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http import HTTPStatus
 from types import MappingProxyType
 from typing import Final
@@ -48,13 +57,19 @@ from backgammon_server.application import (
     ApplicationError,
     AuthenticationError,
     BotNotFoundError,
+    InvalidBotTokenError,
+    MatchSessionClosedError,
     NotFoundError,
     PermissionDeniedError,
+    RateLimitedError,
+    RevokedBotTokenError,
     StaleTurnError,
+    TooManyMatchesError,
     UserNotFoundError,
 )
 
 __all__ = [
+    "BEARER_CHALLENGE",
     "INTERNAL_ERROR_MESSAGE",
     "NO_SESSION",
     "Refusal",
@@ -62,7 +77,12 @@ __all__ = [
     "code_for_status",
     "documented_refusal",
     "refusal_for",
+    "retry_after_seconds",
 ]
+
+BEARER_CHALLENGE: Final = 'Bearer realm="bot"'
+"""The ``WWW-Authenticate`` value of the Bot API's 401: it asks for a Bearer token
+(RFC 6750)."""
 
 _LOGGER: Final = logging.getLogger(__name__)
 
@@ -84,15 +104,31 @@ class Refusal:
 
     :param status: The HTTP status of the answer.
     :param error: Its body: the stable code and a message.
+    :param retry_after: For a rate's ``LIMIT_REACHED``, the whole seconds to wait before
+        calling again; ``None`` otherwise.
+    :param challenge: For the Bot API's 401, the ``WWW-Authenticate`` value; ``None``
+        otherwise.
     """
 
     status: HTTPStatus
     error: ErrorResponse
+    retry_after: int | None = None
+    challenge: str | None = None
 
     @property
     def is_failure(self) -> bool:
-        """Whether the server failed (a 5xx), rather than refused a request it got."""
-        return self.status >= HTTPStatus.INTERNAL_SERVER_ERROR
+        """Whether the server failed (a 500), rather than refused a request it got."""
+        return self.status == HTTPStatus.INTERNAL_SERVER_ERROR
+
+    @property
+    def headers(self) -> dict[str, str]:
+        """The answer's headers: ``Retry-After``, ``WWW-Authenticate``, or none."""
+        headers: dict[str, str] = {}
+        if self.retry_after is not None:
+            headers["Retry-After"] = str(self.retry_after)
+        if self.challenge is not None:
+            headers["WWW-Authenticate"] = self.challenge
+        return headers
 
 
 _FAILURE: Final = Refusal(
@@ -103,12 +139,17 @@ _FAILURE: Final = Refusal(
 _APPLICATION_REFUSALS: Final[
     tuple[tuple[type[ApplicationError], HTTPStatus, ErrorCode], ...]
 ] = (
+    (InvalidBotTokenError, HTTPStatus.UNAUTHORIZED, "NOT_AUTHENTICATED"),
+    (RevokedBotTokenError, HTTPStatus.UNAUTHORIZED, "NOT_AUTHENTICATED"),
     (AuthenticationError, HTTPStatus.UNAUTHORIZED, "NOT_AUTHENTICATED"),
     (PermissionDeniedError, HTTPStatus.FORBIDDEN, "FORBIDDEN"),
     (BotNotFoundError, HTTPStatus.UNPROCESSABLE_CONTENT, "NOT_FOUND"),
     (UserNotFoundError, HTTPStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR"),
     (NotFoundError, HTTPStatus.NOT_FOUND, "NOT_FOUND"),
     (StaleTurnError, HTTPStatus.CONFLICT, "STALE_TURN"),
+    (RateLimitedError, HTTPStatus.TOO_MANY_REQUESTS, "LIMIT_REACHED"),
+    (TooManyMatchesError, HTTPStatus.CONFLICT, "LIMIT_REACHED"),
+    (MatchSessionClosedError, HTTPStatus.SERVICE_UNAVAILABLE, "INTERNAL_ERROR"),
 )
 """The application's errors the API expects, most specific first; any other
 application error, the conflicts included, is a failure."""
@@ -150,7 +191,7 @@ def refusal_for(error: Exception) -> Refusal:
     if isinstance(error, ApplicationError):
         for kind, status, code in _APPLICATION_REFUSALS:
             if isinstance(error, kind):
-                return _refusal(status, code, error)
+                return _with_headers(_refusal(status, code, error), error)
     elif isinstance(error, engine.EngineError):
         code = error_code(error)
         engine_status = _ENGINE_STATUSES.get(code)
@@ -196,17 +237,41 @@ def add_error_handlers(app: FastAPI) -> None:
     app.exception_handler(Exception)(_fail)
 
 
+def retry_after_seconds(error: RateLimitedError) -> int:
+    """Return how long a refused caller waits, in whole seconds, rounded up, from 1.
+
+    :param error: The refusal, with its exact wait.
+
+    >>> from datetime import timedelta
+    >>> busy = RateLimitedError("busy", retry_after=timedelta(seconds=2.1))
+    >>> retry_after_seconds(busy)
+    3
+    """
+    return max(1, math.ceil(error.retry_after.total_seconds()))
+
+
 def _refusal(status: HTTPStatus, code: ErrorCode, error: Exception) -> Refusal:
-    """Return the refusal of an expected error, or the failure for a 5xx."""
-    if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
+    """Return the refusal of an expected error, or the failure for a 500."""
+    if status == HTTPStatus.INTERNAL_SERVER_ERROR:
         return _FAILURE
     message = str(error) or f"the request was refused: {type(error).__name__}"
     return Refusal(status=status, error=ErrorResponse(code=code, message=message))
 
 
+def _with_headers(refusal: Refusal, error: ApplicationError) -> Refusal:
+    """Add what a client needs besides the body: a wait, or a Bearer challenge."""
+    if isinstance(error, RateLimitedError):
+        return replace(refusal, retry_after=retry_after_seconds(error))
+    if isinstance(error, InvalidBotTokenError | RevokedBotTokenError):
+        return replace(refusal, challenge=BEARER_CHALLENGE)
+    return refusal
+
+
 def _answer(refusal: Refusal) -> Response:
-    """Return the response of a refusal."""
-    return wire_response(refusal.error, status_code=refusal.status)
+    """Return the response of a refusal, with its headers."""
+    return wire_response(
+        refusal.error, status_code=refusal.status, headers=refusal.headers or None
+    )
 
 
 async def _refuse(request: Request, error: Exception) -> Response:

@@ -1,5 +1,7 @@
 """The application's errors: one hierarchy, grouped as the delivery layer maps it."""
 
+from datetime import timedelta
+
 import pytest
 
 from backgammon_server.application.errors import (
@@ -9,15 +11,18 @@ from backgammon_server.application.errors import (
     ConflictError,
     DuplicateCommandError,
     DuplicateIdError,
+    LimitReachedError,
     MatchNotFoundError,
     MatchSessionClosedError,
     NotAParticipantError,
     NotFoundError,
     PermissionDeniedError,
+    RateLimitedError,
     RoleRequiredError,
     SessionExpiredError,
     SessionNotFoundError,
     StaleTurnError,
+    TooManyMatchesError,
     UserNotFoundError,
     VersionConflictError,
 )
@@ -89,3 +94,32 @@ def test_a_stopped_match_session_has_an_error_of_its_own() -> None:
 
     assert issubclass(MatchSessionClosedError, ApplicationError)
     assert not issubclass(MatchSessionClosedError, groups)
+
+
+@pytest.mark.parametrize("error", [RateLimitedError, TooManyMatchesError])
+def test_each_abuse_limit_is_a_limit_reached_error_of_its_own(
+    error: type[ApplicationError],
+) -> None:
+    groups = (
+        AuthenticationError,
+        PermissionDeniedError,
+        NotFoundError,
+        ConflictError,
+        StaleTurnError,
+    )
+
+    assert issubclass(error, LimitReachedError)
+    assert issubclass(LimitReachedError, ApplicationError)
+    assert not issubclass(error, groups)
+
+
+def test_a_rate_limited_call_says_how_long_to_wait() -> None:
+    error = RateLimitedError("too many calls", retry_after=timedelta(seconds=3))
+
+    assert (error.retry_after, str(error)) == (timedelta(seconds=3), "too many calls")
+
+
+@pytest.mark.parametrize("wait", [timedelta(0), timedelta(seconds=-1)])
+def test_a_rate_limited_call_waits_a_positive_time(wait: timedelta) -> None:
+    with pytest.raises(ValueError, match="positive"):
+        RateLimitedError("too many calls", retry_after=wait)

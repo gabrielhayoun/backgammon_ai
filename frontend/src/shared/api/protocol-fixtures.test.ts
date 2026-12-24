@@ -7,7 +7,12 @@ import {
 } from "../../fixtures/protocol-fixtures";
 import { readAt, removeAt, replaceAt } from "../../test/json";
 import {
+  zBotClientMessage,
+  zBotDecisions,
+  zBotMatchRequest,
+  zBotServerMessage,
   zClientMessage,
+  zCommandMessage,
   zCreateMatchRequest,
   zDecisionRequiredMessage,
   zErrorResponse,
@@ -38,6 +43,13 @@ const SCHEMAS: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
   ["UserView", zUserView],
   ["HealthResponse", zHealthResponse],
   ["ErrorResponse", zErrorResponse],
+  // The Bot API's messages and bodies (BG-50): the browser never sends or reads
+  // them, but the contract it is generated from holds them.
+  ["CommandMessage", zCommandMessage],
+  ["BotClientMessage", zBotClientMessage],
+  ["BotServerMessage", zBotServerMessage],
+  ["BotDecisions", zBotDecisions],
+  ["BotMatchRequest", zBotMatchRequest],
 ]);
 
 const FIXTURES = PROTOCOL_FIXTURES.fixtures;
@@ -74,7 +86,7 @@ function valuesOf(schemaName: string): readonly unknown[] {
 
 describe("the golden protocol fixtures", () => {
   it("speak the protocol version the generated hello accepts", () => {
-    expect(PROTOCOL_FIXTURES.protocol_version).toBe(1);
+    expect(PROTOCOL_FIXTURES.protocol_version).toBe(2);
     expect(
       parseWire(zClientMessage, {
         type: "hello",

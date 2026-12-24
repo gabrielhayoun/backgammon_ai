@@ -14,9 +14,20 @@ from graph_fixtures import render
 from protocol_fixtures import FIXTURE_FILE, FORMAT, VERSION, fixture_file
 from pydantic import TypeAdapter
 
+from backgammon_protocol.bot import (
+    BotClientMessage,
+    BotDecisions,
+    BotMatchRequest,
+    BotServerMessage,
+)
 from backgammon_protocol.events import MatchEvent
 from backgammon_protocol.history import MatchHistory, MatchReplay
-from backgammon_protocol.messages import PROTOCOL_VERSION, ClientMessage, ServerMessage
+from backgammon_protocol.messages import (
+    PROTOCOL_VERSION,
+    ClientMessage,
+    CommandMessage,
+    ServerMessage,
+)
 from backgammon_protocol.rest import CreateMatchRequest, ErrorResponse, HealthResponse
 from backgammon_protocol.snapshot import MatchSnapshot, UserView
 from backgammon_protocol.vocabulary import DecisionKind
@@ -24,6 +35,11 @@ from backgammon_protocol.vocabulary import DecisionKind
 SCHEMAS: Final[dict[str, TypeAdapter[object]]] = {
     "ClientMessage": TypeAdapter[object](ClientMessage),
     "ServerMessage": TypeAdapter[object](ServerMessage),
+    "CommandMessage": TypeAdapter[object](CommandMessage),
+    "BotClientMessage": TypeAdapter[object](BotClientMessage),
+    "BotServerMessage": TypeAdapter[object](BotServerMessage),
+    "BotDecisions": TypeAdapter[object](BotDecisions),
+    "BotMatchRequest": TypeAdapter[object](BotMatchRequest),
     "CreateMatchRequest": TypeAdapter[object](CreateMatchRequest),
     "MatchSnapshot": TypeAdapter[object](MatchSnapshot),
     "MatchReplay": TypeAdapter[object](MatchReplay),
@@ -109,6 +125,12 @@ def test_the_fixtures_cover_every_message_event_decision_and_body() -> None:
     assert kinds == set(get_args(DecisionKind.__value__))
     assert {str(item["schema"]) for item in fixtures()} == set(SCHEMAS)
     assert any(message.get("graph") for message in server)
+    bot_server = values_of("BotServerMessage")
+    assert {value["type"] for value in values_of("BotClientMessage")} == tags_of(
+        BotClientMessage
+    )
+    assert {message["type"] for message in bot_server} == tags_of(BotServerMessage)
+    assert any(message.get("plays") for message in bot_server)
 
 
 def fixture_value(id_: str) -> dict[str, object]:

@@ -4,6 +4,19 @@
 import * as z from 'zod';
 
 /**
+ * BotHelloMessage
+ *
+ * The first message of a bot socket: the version of the protocol the bot speaks.
+ *
+ * A bot socket serves every match of its bot, so it names no ``last_seq``: the server
+ * answers with every decision the bot owes now.
+ */
+export const zBotHelloMessage = z.object({
+    protocol_version: z.int().gte(1),
+    type: z.literal('hello')
+});
+
+/**
  * A command's id: a UUIDv7 that the client creates before the first send, written in lower case with hyphens.
  */
 export const zCommandId = z.uuid().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -77,6 +90,7 @@ export const zErrorCode = z.enum([
     'NOT_AUTHENTICATED',
     'FORBIDDEN',
     'NOT_FOUND',
+    'LIMIT_REACHED',
     'INTERNAL_ERROR'
 ]);
 
@@ -127,6 +141,35 @@ export const zHelloMessage = z.object({
 
 export const zIdentifier = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
 
+/**
+ * BotAckMessage
+ *
+ * A command was applied, or had been applied already.
+ *
+ * The bot socket sends it, and ``POST /api/v1/bot/matches/{match_id}/commands``
+ * answers it.
+ */
+export const zBotAckMessage = z.object({
+    cmd_id: zCommandId,
+    duplicate: z.boolean(),
+    match_id: zIdentifier,
+    type: z.literal('ack')
+});
+
+/**
+ * BotErrorMessage
+ *
+ * A command or a frame of the bot socket was refused.
+ */
+export const zBotErrorMessage = z.object({
+    cmd_id: zCommandId.nullable(),
+    code: zErrorCode,
+    match_id: zIdentifier.nullable(),
+    message: z.string().min(1),
+    retry_after: z.int().gte(1).nullable(),
+    type: z.literal('error')
+});
+
 export const zMatchResult = z.enum(['won', 'lost']);
 
 export const zMatchStatus = z.enum(['in_progress', 'finished']);
@@ -155,6 +198,16 @@ export const zMatchFormat = z.discriminatedUnion('type', [
     zMatchToPoints,
     zMoneySession
 ]);
+
+/**
+ * BotMatchRequest
+ *
+ * Start a match against a built-in bot: ``POST /api/v1/bot/matches``.
+ */
+export const zBotMatchRequest = z.object({
+    format: zMatchFormat,
+    opponent: zIdentifier
+});
 
 export const zNodeId = z.int().gte(0);
 
@@ -663,6 +716,40 @@ export const zMatchView = z.object({
 });
 
 /**
+ * BotDecision
+ *
+ * A decision one of the bot's seats owes, with what the bot needs to make it.
+ *
+ * The Bot API sends it on the bot socket and lists it in :class:`BotDecisions`.
+ */
+export const zBotDecision = z.object({
+    actions: z.array(zCommandType).min(1),
+    deadline: z.iso.datetime({ offset: true }).nullable(),
+    kind: zDecisionKind,
+    match_id: zIdentifier,
+    plays: z.array(zPlayView).nullable(),
+    side: zSide,
+    state: zMatchView,
+    turn_id: zTurnId,
+    type: z.literal('decision')
+});
+
+/**
+ * BotDecisions
+ *
+ * The decisions the bot owes: what ``GET /api/v1/bot/decisions`` answers.
+ */
+export const zBotDecisions = z.object({
+    decisions: z.array(zBotDecision)
+});
+
+export const zBotServerMessage = z.discriminatedUnion('type', [
+    zBotDecision,
+    zBotAckMessage,
+    zBotErrorMessage
+]);
+
+/**
  * MatchSnapshot
  *
  * The whole match at a point of its log: what a client needs to show it.
@@ -698,6 +785,32 @@ export const zClientMessage = z.discriminatedUnion('type', [
     zOfferResignMessage,
     zRespondResignMessage,
     zReadyMessage
+]);
+
+export const zCommandMessage = z.discriminatedUnion('type', [
+    zRollMessage,
+    zSubmitPlayMessage,
+    zOfferDoubleMessage,
+    zRespondDoubleMessage,
+    zOfferResignMessage,
+    zRespondResignMessage,
+    zReadyMessage
+]);
+
+/**
+ * BotCommandMessage
+ *
+ * A game command for one of the bot's matches, on the bot socket.
+ */
+export const zBotCommandMessage = z.object({
+    command: zCommandMessage,
+    match_id: zIdentifier,
+    type: z.literal('command')
+});
+
+export const zBotClientMessage = z.discriminatedUnion('type', [
+    zBotHelloMessage,
+    zBotCommandMessage
 ]);
 
 /**
@@ -788,6 +901,47 @@ export const zServerMessage = z.discriminatedUnion('type', [
     zPresenceMessage,
     zDecisionRequiredMessage
 ]);
+
+export const zWaitForDecisionsQuery = z.object({
+    wait: z.int().gte(0).lte(30).optional().default(0)
+});
+
+/**
+ * The decisions the bot owes; none when the wait ran out.
+ */
+export const zWaitForDecisionsResponse = zBotDecisions;
+
+export const zStartBotMatchBody = zBotMatchRequest;
+
+/**
+ * The new match, between games, at `seq` 1.
+ */
+export const zStartBotMatchResponse = zMatchSnapshot;
+
+export const zLoadBotMatchPath = z.object({
+    match_id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
+});
+
+/**
+ * The match as it stands.
+ */
+export const zLoadBotMatchResponse = zMatchSnapshot;
+
+export const zSendBotCommandBody = zCommandMessage;
+
+export const zSendBotCommandPath = z.object({
+    match_id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
+});
+
+/**
+ * The command was applied, or had been applied already (`duplicate`).
+ */
+export const zSendBotCommandResponse = zBotAckMessage;
+
+/**
+ * The bot behind the token.
+ */
+export const zReadBotResponse = zUserView;
 
 /**
  * The cookie already names a valid session: its user.
