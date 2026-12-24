@@ -69,7 +69,7 @@ From the start, it makes a point with 3-1 (8/5 6/5), 4-2 (8/4 6/4), 6-1 (13/7 8/
 
 ## The cube and resignations
 
-PubEval cannot judge the cube. Until the cube strategy of M4, it follows the baseline rule of the M2 policy bots, in `backgammon_ai.policies.cube_baseline`: it never doubles, and it takes every double, as the random bot does. The heuristic bot shares the rule, whose content BG-32's spec settles. Resignation offers are answered by the rule every policy bot shares (see the [agent contracts](01-agent-contracts.md)); PubEval never offers to resign.
+PubEval cannot judge the cube. Until the cube strategy of M4, it follows the baseline rule of the M2 policy bots, in `backgammon_ai.policies.cube_baseline`: the rule the heuristic bot's spec settles. In a match it never doubles when a win already gives the match and doubles at once when the opponent's would; otherwise it doubles only a won race and drops only a lost one, by the Keith count (see the [heuristic bot](05-heuristic.md)). Resignation offers are answered by the rule every policy bot shares (see the [agent contracts](01-agent-contracts.md)); PubEval never offers to resign.
 
 ## Matching the reference
 
@@ -122,5 +122,5 @@ The ladder's gate, "PubEval beats Random with 95% confidence", passes by far: th
 - **The reference vectors**: every position's inputs, both scores and race flag; every request's play scores and choice, by id and by notation.
 - **By hand**: the start's array from each side, the bars and the trays, each count's five inputs, the last two inputs, races and contact (a checker on either bar, checkers face to face, a side with nothing left to move), and a play that breaks contact.
 - **Properties** on drawn positions and rolls: the scores equal those of the engine's `apply_play` boards, exactly; a flipped board seen by the other side gives the same array, whose counts add up to each side's checkers; the policy's choice is a legal play id, the first of the highest scores, and the same on a second call, from a fresh policy and from a pickled copy.
-- **The contract**: it never doubles and always takes, through the shared baseline; it answers resignations by the shared rule; a single play is play 0; a spawned worker of a `PolicyPool` decides as the policy does in-process.
+- **The contract**: its cube answers are the shared baseline's; it answers resignations by the shared rule; a single play is play 0; a spawned worker of a `PolicyPool` decides as the policy does in-process.
 - **The arena**: `pubeval` is registered and listed by `--help`; short runs through the command line, also with duplicate dice; 50 games against Random in the regular suite, whose win-rate interval starts above 50%.

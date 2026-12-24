@@ -11,7 +11,7 @@ from server_sessions import ScriptedPerson, assert_no_tasks_left, play_client_se
 
 from backgammon_ai.decisions import pending_decision
 from backgammon_ai.errors import PoolClosedError
-from backgammon_ai.policies import RandomPolicy
+from backgammon_ai.policies import HeuristicPolicy, RandomPolicy
 from backgammon_ai.policy_agent import PolicyAgent
 from backgammon_ai.pool import PolicyPool
 from backgammon_engine import MatchCreated, OpeningRolled, Phase, PlayId
@@ -193,7 +193,7 @@ def test_the_random_bot_thinks_in_the_pool_within_a_deadline_with_a_fallback() -
     assert isinstance(random_bot, PolicyAgent)
     assert random_bot.pool is pool
     assert isinstance(random_bot.policy, RandomPolicy)
-    assert isinstance(random_bot.fallback, RandomPolicy)
+    assert isinstance(random_bot.fallback, HeuristicPolicy)
     assert random_bot.deadline == BOT_DEADLINE == 5.0
 
 

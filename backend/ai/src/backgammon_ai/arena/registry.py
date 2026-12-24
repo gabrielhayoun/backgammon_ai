@@ -30,7 +30,7 @@ from backgammon_ai.agent import Agent
 from backgammon_ai.arena.errors import UnknownBotError
 from backgammon_ai.arena.seats import AgentSeat, PolicySeat, Seat
 from backgammon_ai.errors import InvalidConfigurationError
-from backgammon_ai.policies import PubEvalPolicy, RandomPolicy
+from backgammon_ai.policies import HeuristicPolicy, PubEvalPolicy, RandomPolicy
 from backgammon_ai.policy import Policy
 
 __all__ = [
@@ -93,7 +93,7 @@ class Registry:
         digits and hyphens that starts with a letter.
 
     >>> REGISTRY.names
-    ('random', 'pubeval')
+    ('random', 'heuristic', 'pubeval')
     >>> REGISTRY.get("random").summary
     'Plays a legal play picked at random; never doubles, always takes.'
     """
@@ -180,14 +180,22 @@ REGISTRY: Final = Registry(
             build=RandomPolicy,
         ),
         PolicyBot(
+            name="heuristic",
+            summary=(
+                "Plays the play a hand-written evaluation scores best; doubles only "
+                "in races."
+            ),
+            build=lambda _source: HeuristicPolicy(),
+        ),
+        PolicyBot(
             name="pubeval",
             summary=(
-                "Plays the play that Tesauro's PubEval scores best; never doubles, "
-                "always takes."
+                "Plays the play that Tesauro's PubEval scores best; doubles only in "
+                "races."
             ),
             build=lambda _source: PubEvalPolicy(),
         ),
     )
 )
-"""The built-in bots: the random bot and PubEval (BG-33). The heuristic (BG-32) and
-Claude (BG-34) bots join them as they land."""
+"""The built-in bots: the random bot, the heuristic bot (BG-32) and PubEval (BG-33).
+The Claude bot (BG-34) joins them when it lands."""

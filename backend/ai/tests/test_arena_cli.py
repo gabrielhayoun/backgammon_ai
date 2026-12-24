@@ -79,6 +79,10 @@ def test_the_help_lists_the_bots_and_the_person() -> None:
     assert "usage: backgammon-arena" in output
     # The names are padded to the longest one, which grows as bots join.
     assert re.search(r"^  random +Plays a legal play picked at random", output, re.M)
+    assert re.search(
+        r"^  heuristic +Plays the play a hand-written evaluation", output, re.M
+    )
+    assert re.search(r"^  pubeval +Plays the play that Tesauro's PubEval", output, re.M)
     assert re.search(r"^  human +You, at this terminal", output, re.M)
 
 

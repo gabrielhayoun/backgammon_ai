@@ -22,7 +22,7 @@ from backgammon_ai.arena.registry import (
 from backgammon_ai.arena.seats import AgentSeat, PolicySeat, Seat
 from backgammon_ai.decisions import Action, Decision, DecisionRequest, pending_decision
 from backgammon_ai.errors import InvalidConfigurationError
-from backgammon_ai.policies import RandomPolicy
+from backgammon_ai.policies import HeuristicPolicy, PubEvalPolicy, RandomPolicy
 from backgammon_ai.policy import Policy, policy_decision
 from backgammon_engine import MatchSettings, MatchState
 
@@ -57,12 +57,26 @@ def runner() -> Iterator[asyncio.Runner]:
         yield opened
 
 
-def test_the_random_bot_is_registered_with_a_summary() -> None:
-    bot = REGISTRY.get("random")
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        ("random", RandomPolicy),
+        ("heuristic", HeuristicPolicy),
+        ("pubeval", PubEvalPolicy),
+    ],
+)
+def test_the_built_in_bots_are_registered_with_a_summary(
+    name: str, kind: type[Policy]
+) -> None:
+    bot = REGISTRY.get(name)
 
-    assert REGISTRY.names[0] == "random"
     assert isinstance(bot, PolicyBot)
     assert bot.summary
+    assert isinstance(bot.build(random.Random(0)), kind)  # noqa: S311
+
+
+def test_the_built_in_bots_come_in_ladder_order() -> None:
+    assert REGISTRY.names[:3] == ("random", "heuristic", "pubeval")
 
 
 def test_a_registry_keeps_its_bots_in_order() -> None:
@@ -105,12 +119,12 @@ def test_a_name_must_be_typeable_on_a_command_line(name: str) -> None:
 
 
 def test_adding_a_bot_gives_a_new_registry_and_leaves_the_old_one_alone() -> None:
-    before = REGISTRY.names
+    built_in = REGISTRY.names
 
     added = REGISTRY.with_bot(scripted(0))
 
-    assert added.names == (*before, "play-0")
-    assert REGISTRY.names == before
+    assert added.names == (*built_in, "play-0")
+    assert REGISTRY.names == built_in
 
 
 def test_adding_a_name_twice_is_refused() -> None:
