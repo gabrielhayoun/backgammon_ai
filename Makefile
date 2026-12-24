@@ -10,7 +10,7 @@ FRONTEND := frontend
 NPM := npm --prefix $(FRONTEND)
 DOCS_OUT := docs/_build/html
 
-.PHONY: help setup dev test test-backend test-frontend lint lint-backend lint-frontend \
+.PHONY: help setup dev test test-backend test-properties test-frontend lint lint-backend lint-frontend \
 	format typecheck typecheck-backend typecheck-frontend check bench docs docs-serve \
 	validate-context format-context clean
 
@@ -30,6 +30,12 @@ test: test-backend test-frontend ## Run all unit tests
 test-backend: ## Run the Python tests with branch coverage (fails under 90%, or the engine under 100%)
 	uv run pytest --cov --cov-report=term-missing
 	uv run coverage report --include='*/backgammon_engine/*' --fail-under=100
+
+# Coverage tracing roughly doubles the cost of the property tests, and it does not need
+# 2,000 examples per property to reach every branch. CI therefore checks coverage with
+# the quick default profile (test-backend) and runs the strong profile here, untraced.
+test-properties: ## Run the Python tests at the ci Hypothesis profile (2,000 examples per property), without coverage
+	HYPOTHESIS_PROFILE=$${HYPOTHESIS_PROFILE:-ci} uv run pytest -q
 
 test-frontend: ## Run the frontend unit tests with the coverage gates (src/domain >= 95%)
 	$(NPM) run test:coverage
