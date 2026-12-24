@@ -16,6 +16,7 @@ It also provides:
 - `baseline_cube_action` and `baseline_double_response`, the cube rule the M2 policy bots share until the TD network's cube strategy;
 - `PolicyPool` and `PolicyAgent`, which run any policy in spawned worker processes, within a deadline, with a fallback policy, so a thinking bot never blocks the server;
 - `play_notation` and `find_play`, which write plays in backgammon notation and find the legal play a text names;
+- the Claude opponent (`backgammon_ai.llm`), behind the optional `llm` extra (`pip install "backgammon-ai[llm]"`): `ClaudeAgent` asks Claude, through the Anthropic SDK, for each play with a real choice, in one structured call with a cached system prompt, and the heuristic bot plays whenever Claude cannot; it needs `BG_ANTHROPIC_API_KEY`, and `BG_CLAUDE_KILL_SWITCH` turns it off (ADR-014);
 - the arena (`backgammon_ai.arena`) and its `backgammon-arena` command, which pit two registered bots against each other offline, with seeded dice, or let a person play one from the terminal:
 
   ```bash
@@ -23,8 +24,9 @@ It also provides:
   uv run backgammon-arena heuristic random --games 1000 --seed 1
   uv run backgammon-arena pubeval heuristic --games 1000 --seed 1 --duplicate
   uv run backgammon-arena human heuristic
+  BG_ANTHROPIC_API_KEY=... uv run backgammon-arena claude heuristic --games 2
   ```
 
-More arrives with milestone M2 and later: the Claude opponent behind an optional `llm` extra (M2); n-ply search (M3); the TD-Gammon network and its cube strategy (M4).
+More arrives with milestone M3 and later: n-ply search (M3); the TD-Gammon network and its cube strategy (M4); the Claude opponent in the product, with its budget (M5).
 
-See ADR-012 in `.knowledge/artifacts/architecture/` and the `.knowledge/03-ai/` chapter for the design.
+See ADR-012 and ADR-014 in `.knowledge/artifacts/architecture/` and the `.knowledge/03-ai/` chapter for the design.

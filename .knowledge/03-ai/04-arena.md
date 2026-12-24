@@ -149,7 +149,7 @@ Adding one is a new entry: the game loop never changes. The loop asks every bot 
 - an agent's seat runs the agent's `decide` on the event loop of one `asyncio.Runner` shared by the whole run, so an agent that keeps a network client bound to its loop always finds the same one. There is no deadline: an agent keeps its own timeouts;
 - a person's seat reads the terminal.
 
-Forced decisions are taken by the loop itself, so bots and people are only asked real choices. Tests run the command through `main(argv, registry=..., stdin=..., stdout=..., stderr=...)`, and add a bot with `REGISTRY.with_bot(...)`, as BG-34's fake-client run of `claude` will. The library underneath is public too: `play_series` plays a series and yields each game's record, and `summarize` sums records up, which the M4 gating reuses.
+Forced decisions are taken by the loop itself, so bots and people are only asked real choices. Tests run the command through `main(argv, registry=..., stdin=..., stdout=..., stderr=...)`, and add a bot with `REGISTRY.with_bot(...)`; the fake-client run of `claude` replaces the built-in entry instead, since a registry refuses a name twice (see the [Claude opponent](07-claude.md)). The library underneath is public too: `play_series` plays a series and yields each game's record, and `summarize` sums records up, which the M4 gating reuses.
 
 ```mermaid
 flowchart LR

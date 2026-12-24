@@ -11,9 +11,14 @@ classifiers = [
     "Topic :: Games/Entertainment :: Board Games",
     "Typing :: Typed",
 ]
-# The engine only, for now (ADR-002): numpy arrives with the policies that need it
-# (BG-33), and the Anthropic SDK through an `llm` extra (BG-34).
+# The engine only, for now (ADR-002): numpy arrives with the policies that need it.
 dependencies = ["backgammon-engine"]
+
+# The Claude opponent's Anthropic SDK (BG-34, ADR-014), which only backgammon_ai.llm
+# imports. New dependencies must have been released for at least two weeks: the upper
+# bound holds back the younger releases of BG-34's day, for Dependabot to widen.
+[project.optional-dependencies]
+llm = ["anthropic>=2.19.0,<2.20"]
 
 # The arena: bots against bots, or against a person, offline (BG-31).
 [project.scripts]

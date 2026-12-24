@@ -48,7 +48,10 @@ def test_ships_the_py_typed_marker_so_type_checkers_trust_it() -> None:
 
 
 def test_the_only_runtime_dependency_is_the_engine() -> None:
-    assert requires("backgammon-ai") == ["backgammon-engine"]
+    # The Anthropic SDK is optional: the llm extra's (BG-34).
+    required = [line for line in requires("backgammon-ai") or [] if "extra" not in line]
+
+    assert required == ["backgammon-engine"]
 
 
 @pytest.mark.parametrize(

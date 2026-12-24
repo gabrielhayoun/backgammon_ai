@@ -7,12 +7,19 @@ members = ["backend/*"]
 
 # New dependencies must have been released for at least two weeks. FastAPI (BG-23) needs
 # opentelemetry-api, whose 1.46.2 was not when it was added: drop this once it has.
-# testcontainers' Docker client (BG-35) needs urllib3, whose 2.8.1 was not either.
+# testcontainers' Docker client (BG-35) needs urllib3, whose 2.8.1 was not either, and
+# the Anthropic SDK (BG-34) needs jiter, whose 0.20 and 0.21 were not either.
 [tool.uv]
-constraint-dependencies = ["opentelemetry-api<1.46.2", "urllib3<2.8.1"]
+constraint-dependencies = ["jiter<0.20", "opentelemetry-api<1.46.2", "urllib3<2.8.1"]
+
+# The development environment installs the AI package with its llm extra, so that the
+# Claude agent's tests run (BG-34).
+[tool.uv.sources]
+backgammon-ai = { workspace = true }
 
 [dependency-groups]
 dev = [
+    "backgammon-ai[llm]",
     "conventional-pre-commit>=4",
     "deptry>=0.23",
     # Starlette's test client (BG-23); 2.18.2 was younger than two weeks when it was added.
@@ -189,16 +196,32 @@ forbidden_modules = ["random", "secrets", "time", "uuid"]
 allow_indirect_imports = true
 
 # The AI package depends on the engine (and numpy, with BG-33), never on the server's
-# stack (ADR-002, ADR-012). The Anthropic SDK arrives through the llm extra (BG-34),
-# which narrows the anthropic rule to everything but backgammon_ai.llm.
+# stack (ADR-002, ADR-012). The Anthropic SDK arrives through the llm extra (BG-34): the
+# two protected contracts below keep it inside backgammon_ai.llm (ADR-014).
 [[tool.importlinter.contracts]]
 name = "The AI package stays off the server: no protocol, server, web or database stack"
 type = "forbidden"
 source_modules = ["backgammon_ai"]
 forbidden_modules = [
-    "anthropic", "backgammon_protocol", "backgammon_server", "fastapi", "httpx",
-    "pydantic", "sqlalchemy", "starlette",
+    "backgammon_protocol", "backgammon_server", "fastapi", "httpx", "pydantic",
+    "sqlalchemy", "starlette",
 ]
+
+# Only the Claude agent's SDK adapter, in the llm extra's package, imports the Anthropic
+# SDK (ADR-014): the agent itself knows its port, not the SDK.
+[[tool.importlinter.contracts]]
+name = "Only the Claude agent's SDK adapter imports the Anthropic SDK"
+type = "protected"
+protected_modules = ["anthropic"]
+allowed_importers = ["backgammon_ai.llm.anthropic_client"]
+
+# The arena's registry builds the claude bot when the extra is installed (BG-34); the
+# server's composition root joins it when the product seats Claude (M5).
+[[tool.importlinter.contracts]]
+name = "Only the arena's registry imports the Claude agent's package"
+type = "protected"
+protected_modules = ["backgammon_ai.llm"]
+allowed_importers = ["backgammon_ai.arena.registry"]
 
 # The server's application imports the agent contract, and workers run policies: both
 # stay free of the process machinery, and policies never reach back into the pool.

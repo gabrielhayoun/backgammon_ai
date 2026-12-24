@@ -16,9 +16,15 @@ the arena's loop changes. A bot that ignores randomness ignores its source::
 
 The name ``human`` is reserved: on the command line it seats a person at the
 terminal instead of a bot.
+
+The Claude bot, ``claude``, is registered only when the ``llm`` extra is installed
+(BG-34): its package, :mod:`backgammon_ai.llm`, is imported when the bot is built, so
+the arena runs without the Anthropic SDK, and loads it only when ``claude`` plays.
 """
 
 import asyncio
+import importlib.util
+import os
 import random
 import re
 from collections.abc import Callable, Iterable
@@ -92,7 +98,7 @@ class Registry:
         reserved name ``human``, or if a name is not a lower-case word of letters,
         digits and hyphens that starts with a letter.
 
-    >>> REGISTRY.names
+    >>> REGISTRY.names[:3]
     ('random', 'heuristic', 'pubeval')
     >>> REGISTRY.get("random").summary
     'Plays a legal play picked at random; never doubles, always takes.'
@@ -172,6 +178,44 @@ def bot_seat(bot: Bot, *, source: random.Random, runner: asyncio.Runner) -> Seat
     return AgentSeat(bot.build(source), runner)
 
 
+def _claude_bots() -> tuple[AgentBot, ...]:
+    """Return the Claude bot when the ``llm`` extra is installed, else no bot.
+
+    Finding the Anthropic SDK does not import it: :func:`_build_claude` does, when
+    the bot is built.
+    """
+    installed = importlib.util.find_spec("anthropic") is not None
+    summary = "Asks Claude to choose each play (needs BG_ANTHROPIC_API_KEY)."
+    claude = AgentBot(name="claude", summary=summary, build=_build_claude)
+    return (claude,) if installed else ()
+
+
+def _build_claude(_source: random.Random) -> Agent:
+    """Build the Claude agent from the environment, or say why it cannot play.
+
+    The arena refuses an unavailable Claude rather than let the heuristic bot play
+    under its name: a measurement must measure Claude.
+
+    :raises InvalidConfigurationError: If no API key is set, or the kill switch is
+        on; the message names the variable.
+    """
+    from backgammon_ai.llm import (  # noqa: PLC0415 - the optional llm extra
+        Availability,
+        claude_agent_from_environ,
+    )
+
+    agent = claude_agent_from_environ(os.environ)
+    match agent.availability:
+        case Availability.NO_API_KEY:
+            msg = "the claude bot needs an Anthropic API key: set BG_ANTHROPIC_API_KEY"
+            raise InvalidConfigurationError(msg)
+        case Availability.SWITCHED_OFF:
+            msg = "the claude bot is switched off: BG_CLAUDE_KILL_SWITCH is on"
+            raise InvalidConfigurationError(msg)
+        case _:
+            return agent
+
+
 REGISTRY: Final = Registry(
     (
         PolicyBot(
@@ -195,7 +239,8 @@ REGISTRY: Final = Registry(
             ),
             build=lambda _source: PubEvalPolicy(),
         ),
+        *_claude_bots(),
     )
 )
-"""The built-in bots: the random bot, the heuristic bot (BG-32) and PubEval (BG-33).
-The Claude bot (BG-34) joins them when it lands."""
+"""The built-in bots: the random bot, the heuristic bot (BG-32), PubEval (BG-33), and
+the Claude bot (BG-34) when the ``llm`` extra is installed."""
