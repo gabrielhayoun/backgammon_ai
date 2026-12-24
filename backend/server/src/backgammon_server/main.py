@@ -13,16 +13,26 @@ the FastAPI app and its settings (BG-23), the WebSocket hub that listens to the 
 :func:`create_app` is what uvicorn serves (``uvicorn backgammon_server.main:create_app
 --factory``): it reads the ``BG_`` settings, builds the server, and puts the REST API of
 :mod:`backgammon_server.api` over its use cases.
+
+Every command of a match goes through its match session (BG-22), which asks the
+built-in bots' agents for their decisions: one process pool runs their policies, and
+:func:`shutdown_application` closes the sessions and the pool when the server stops.
 """
 
 import os
-from collections.abc import Mapping
+import random
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 
 from fastapi import FastAPI
 
+from backgammon_ai.agent import Agent
+from backgammon_ai.policies import RandomPolicy
+from backgammon_ai.policy_agent import PolicyAgent
+from backgammon_ai.pool import PolicyPool
 from backgammon_server.api import SessionCookie, create_api
 from backgammon_server.application import (
     Clock,
@@ -31,14 +41,17 @@ from backgammon_server.application import (
     GetMatchSnapshot,
     HandleTurnCommand,
     IdSource,
+    MatchSessions,
     ResolvePrincipal,
     Role,
+    SessionPorts,
     StartMatch,
     User,
     UserId,
     UserKind,
 )
 from backgammon_server.infrastructure.clock import SystemClock
+from backgammon_server.infrastructure.decisions import LocalDecisionBus
 from backgammon_server.infrastructure.dice import SecureDiceSource
 from backgammon_server.infrastructure.events import LocalEventBus
 from backgammon_server.infrastructure.ids import RandomIdSource
@@ -46,15 +59,24 @@ from backgammon_server.infrastructure.memory import InMemoryDatabase
 from backgammon_server.infrastructure.settings import Settings
 
 __all__ = [
+    "BOT_DEADLINE",
     "RANDOM_BOT_ID",
     "Application",
     "build_application",
+    "built_in_agents",
     "built_in_bots",
     "create_app",
+    "shutdown_application",
 ]
 
 RANDOM_BOT_ID: Final = UserId("bot-random")
 """The user id of the built-in Random bot, which the playable slice plays against."""
+
+BOT_DEADLINE: Final = 5.0
+"""Seconds a built-in bot may think in the process pool before its fallback decides.
+
+A decision takes milliseconds once a worker runs; the first one also pays for a
+worker's start, about 0.2 s and more under load (ADR-012)."""
 
 
 def built_in_bots(created_at: datetime) -> tuple[User, ...]:
@@ -75,9 +97,27 @@ def built_in_bots(created_at: datetime) -> tuple[User, ...]:
     return (random_bot,)
 
 
+def built_in_agents(pool: PolicyPool) -> Mapping[UserId, Agent]:
+    """Return the agents that decide for the built-in bots, thinking in ``pool``.
+
+    The Random bot's fallback is another random policy until the heuristic bot
+    arrives (BG-32): it decides in microseconds, in-process, when the pool cannot.
+
+    :param pool: The process pool every bot shares.
+    """
+    # The bots' choices are game play, not secrets: Python's generator is enough.
+    random_bot = PolicyAgent(
+        RandomPolicy(random.Random()),  # noqa: S311
+        pool=pool,
+        fallback=RandomPolicy(random.Random()),  # noqa: S311
+        deadline=BOT_DEADLINE,
+    )
+    return {RANDOM_BOT_ID: random_bot}
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Application:
-    """The wired server: its use cases, and the event bus that delivery listens to.
+    """The wired server: its use cases, its match sessions, and the buses of delivery.
 
     :param create_guest: Creates a guest and its session.
     :param resolve_principal: Turns a session id into a principal.
@@ -85,6 +125,11 @@ class Application:
     :param handle_turn_command: Carries out every seat's action.
     :param get_match_snapshot: Reads a match.
     :param events: The bus the use cases publish to; delivery adds its listeners.
+    :param decisions: The bus the match sessions tell client seats through; delivery
+        adds its listeners.
+    :param match_sessions: The single writer of each active match: delivery sends
+        every turn command through it, rather than to ``handle_turn_command``.
+    :param pool: The process pool the built-in bots think in.
     """
 
     create_guest: CreateGuest
@@ -93,6 +138,9 @@ class Application:
     handle_turn_command: HandleTurnCommand
     get_match_snapshot: GetMatchSnapshot
     events: LocalEventBus
+    decisions: LocalDecisionBus
+    match_sessions: MatchSessions
+    pool: PolicyPool
 
 
 def build_application(
@@ -115,6 +163,20 @@ def build_application(
     database = InMemoryDatabase(users=built_in_bots(the_clock.now()))
     events = LocalEventBus()
     unit_of_work = database.unit_of_work
+    handle_turn_command = HandleTurnCommand(
+        unit_of_work=unit_of_work, publisher=events, dice=the_dice, clock=the_clock
+    )
+    decisions = LocalDecisionBus()
+    pool = PolicyPool()
+    match_sessions = MatchSessions(
+        ports=SessionPorts(
+            handle_turn_command=handle_turn_command,
+            unit_of_work=unit_of_work,
+            notifier=decisions,
+            ids=the_ids,
+        ),
+        agents=built_in_agents(pool),
+    )
     return Application(
         create_guest=CreateGuest(
             unit_of_work=unit_of_work, clock=the_clock, ids=the_ids
@@ -123,33 +185,62 @@ def build_application(
         start_match=StartMatch(
             unit_of_work=unit_of_work, publisher=events, clock=the_clock, ids=the_ids
         ),
-        handle_turn_command=HandleTurnCommand(
-            unit_of_work=unit_of_work,
-            publisher=events,
-            dice=the_dice,
-            clock=the_clock,
-        ),
+        handle_turn_command=handle_turn_command,
         get_match_snapshot=GetMatchSnapshot(unit_of_work=unit_of_work),
         events=events,
+        decisions=decisions,
+        match_sessions=match_sessions,
+        pool=pool,
     )
 
 
-def create_app(environ: Mapping[str, str] | None = None) -> FastAPI:
+async def shutdown_application(application: Application) -> None:
+    """Stop the server's match sessions, then the workers of its pool.
+
+    Senders still waiting get ``MatchSessionClosedError``, and bots still thinking are
+    cancelled; a worker stuck in a policy is killed. Call it once the server stops
+    taking requests, for example at the end of the web app's lifespan; calling it
+    again does nothing.
+
+    :param application: The application :func:`build_application` built.
+    """
+    await application.match_sessions.close()
+    application.pool.close()
+
+
+def create_app(
+    environ: Mapping[str, str] | None = None, *, application: Application | None = None
+) -> FastAPI:
     """Build the web app that uvicorn serves, with ``--factory``.
 
     It reads the settings, builds the server (:func:`build_application`), and puts the
     REST API over its use cases. The session cookie is Secure unless the settings turn
-    that off for local development; ``random`` names the built-in Random bot.
+    that off for local development; ``random`` names the built-in Random bot. When the
+    server stops, the app's lifespan shuts the application down
+    (:func:`shutdown_application`): its match sessions, then its pool's workers.
 
     :param environ: The environment the ``BG_`` settings come from; the process's own
+        unless given.
+    :param application: The server to serve; a new one from :func:`build_application`
         unless given.
     :return: The app.
     :raises SettingsError: If a setting is not valid, or insecure cookies are asked for
         outside local development.
     """
     settings = Settings.from_environ(os.environ if environ is None else environ)
+    served = build_application() if application is None else application
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        """Serve, then shut the application down when the server stops."""
+        try:
+            yield
+        finally:
+            await shutdown_application(served)
+
     return create_api(
-        build_application(),
+        served,
         session_cookie=SessionCookie(secure=settings.cookie_secure),
         random_bot_id=RANDOM_BOT_ID,
+        lifespan=lifespan,
     )
