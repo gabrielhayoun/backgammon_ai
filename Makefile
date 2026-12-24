@@ -11,6 +11,18 @@ FRONTEND := frontend
 NPM := npm --prefix $(FRONTEND)
 DOCS_OUT := docs/_build/html
 
+# The backend's PostgreSQL tests run postgres:17.11 with testcontainers (BG-35). Its
+# reaper container (Ryuk) would mount the Docker socket, so it stays off: the tests stop
+# their container themselves.
+export TESTCONTAINERS_RYUK_DISABLED := true
+
+# A disposable PostgreSQL for development (BG-35); BG-37 moves it into Docker Compose.
+# DB_PORT changes the port it listens on, on 127.0.0.1 only.
+DB_IMAGE := postgres:17.11
+DB_CONTAINER := backgammon-ai-db
+DB_PORT ?= 55432
+DB_URL = postgresql://backgammon:backgammon@127.0.0.1:$(DB_PORT)/backgammon
+
 # The browser suite's Linux image (BG-17): the official Playwright image at the exact
 # @playwright/test version, read from package.json when a target needs it, so that its
 # browsers always match the test runner. It runs as linux/amd64, like GitHub's runners,
@@ -170,6 +182,31 @@ docs: ## Build the documentation site (warnings are errors)
 
 docs-serve: docs ## Build the docs and serve them on http://localhost:8001
 	uv run python -m http.server 8001 --directory $(DOCS_OUT)
+
+# The container is removed when it stops (--rm) and mounts nothing, so its data goes
+# with it. pg_isready asks over TCP, which the image's first, temporary server does not
+# listen on: a ready answer comes from the server that stays.
+.PHONY: db-up db-down db-migrate
+db-up: ## Start a disposable PostgreSQL 17 on 127.0.0.1:55432 (DB_PORT changes it) and print its BG_DATABASE_URL
+	docker run --rm --detach --name $(DB_CONTAINER) --publish 127.0.0.1:$(DB_PORT):5432 \
+		--env POSTGRES_USER=backgammon --env POSTGRES_PASSWORD=backgammon \
+		--env POSTGRES_DB=backgammon $(DB_IMAGE)
+	@for attempt in $$(seq 60); do \
+		docker exec $(DB_CONTAINER) pg_isready --quiet --host 127.0.0.1 \
+			--username backgammon --dbname backgammon && break; \
+		sleep 1; \
+	done
+	@docker exec $(DB_CONTAINER) pg_isready --quiet --host 127.0.0.1 \
+		--username backgammon --dbname backgammon \
+		|| { echo 'PostgreSQL did not start: see docker logs $(DB_CONTAINER)' >&2; exit 1; }
+	@echo 'PostgreSQL is up. Point the server and the migrations at it with:'
+	@echo '  export BG_DATABASE_URL=$(DB_URL)'
+
+db-down: ## Stop the PostgreSQL that db-up started; it is removed, with its data
+	docker stop $(DB_CONTAINER)
+
+db-migrate: ## Apply the database migrations to BG_DATABASE_URL (refuses when it is unset)
+	uv run backgammon-db upgrade head
 
 validate-context: ## Validate the .claude/context coding-standards packs (needs xmllint)
 	uv run python .claude/tools/context/validate_context.py

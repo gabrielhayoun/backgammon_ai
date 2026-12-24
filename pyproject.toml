@@ -7,8 +7,9 @@ members = ["backend/*"]
 
 # New dependencies must have been released for at least two weeks. FastAPI (BG-23) needs
 # opentelemetry-api, whose 1.46.2 was not when it was added: drop this once it has.
+# testcontainers' Docker client (BG-35) needs urllib3, whose 2.8.1 was not either.
 [tool.uv]
-constraint-dependencies = ["opentelemetry-api<1.46.2"]
+constraint-dependencies = ["opentelemetry-api<1.46.2", "urllib3<2.8.1"]
 
 [dependency-groups]
 dev = [
@@ -24,6 +25,7 @@ dev = [
     "pytest>=8.4",
     "pytest-cov>=7",
     "ruff>=0.14",
+    "testcontainers>=4.15.0,<4.16",
 ]
 docs = [
     "furo>=2025.9",
@@ -82,10 +84,11 @@ warn_required_dynamic_aliases = true
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["backend"]
-# --doctest-modules runs the examples in the docstrings (Y413).
+# --doctest-modules runs the examples in the docstrings (Y413). It imports every module,
+# but Alembic's env.py runs the migrations when imported, so only Alembic may (BG-35).
 addopts = [
     "--import-mode=importlib", "--strict-markers", "--strict-config", "-ra",
-    "--doctest-modules",
+    "--doctest-modules", "--ignore-glob=*/migrations/env.py",
 ]
 # importlib mode keeps test folders off sys.path; this lets the engine's tests import
 # their shared Hypothesis strategies (`import strategies`).
@@ -218,6 +221,18 @@ name = "Only the server's composition root imports its delivery layer"
 type = "protected"
 protected_modules = ["backgammon_server.api"]
 allowed_importers = ["backgammon_server.main"]
+
+# PostgreSQL stays behind the ports (ADR-009): SQLAlchemy, Alembic and psycopg are imported
+# by the adapters, and by the composition root that wires them (BG-36). Direct imports
+# only: the contract export imports the composition root, which imports the adapters.
+[[tool.importlinter.contracts]]
+name = "Only the server's adapters and composition root import the database stack"
+type = "forbidden"
+source_modules = [
+    "backgammon_server.api", "backgammon_server.application", "backgammon_server.contracts",
+]
+forbidden_modules = ["alembic", "psycopg", "sqlalchemy"]
+allow_indirect_imports = true
 
 # FastAPI and the wire protocol stay in the delivery layer (ADR-002): the adapters know
 # neither the web nor the wire.

@@ -12,8 +12,11 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make setup` | Installs everything: `uv sync`, `npm ci` and the git hooks |
 | `make dev` | Starts the frontend dev server on `http://localhost:3000` (the backend server arrives in M2) |
 | `make api` | Runs the backend API on `http://localhost:8000`, with reload and the development settings (`BG_ENV=development`, `BG_COOKIE_SECURE=false`); its browsable documentation is at `/api/v1/docs` |
+| `make db-up` | Starts a disposable PostgreSQL 17 (`postgres:17.11`) on `127.0.0.1:55432` (`DB_PORT` changes the port) and prints the `BG_DATABASE_URL` to export |
+| `make db-migrate` | Applies the database migrations to `BG_DATABASE_URL` (`backgammon-db upgrade head`); it refuses when the variable is unset |
+| `make db-down` | Stops the database `make db-up` started, which removes it with its data |
 | `make test` | Runs all the unit tests, backend and frontend |
-| `make test-backend` | Runs pytest with branch coverage, and fails under 90% overall or under 100% for the engine |
+| `make test-backend` | Runs pytest with branch coverage, and fails under 90% overall or under 100% for the engine; the PostgreSQL tests need Docker (see "The database and its tests") |
 | `make test-properties` | Runs pytest at the `ci` Hypothesis profile (2,000 examples per property) without coverage; CI runs it after `make test-backend`. `PYTEST_ARGS` adds pytest arguments, such as one package's folder |
 | `make test-frontend` | Runs Vitest with the coverage gates (`src/domain` at least 95%, `src/shared` at least 90% of lines and functions) |
 | `make e2e` | Runs the Playwright browser suite on this machine, on Chromium, Firefox, WebKit and an iPhone profile; the visual comparisons are skipped there, with a message |
@@ -42,7 +45,6 @@ Targets that arrive later:
 | Target | Arrives in | What it will do |
 |---|---|---|
 | `make docker-up` | M2 | Starts the stack with Docker Compose |
-| `make db-migrate` | M3 | Applies the Alembic database migrations |
 
 ### Browser tests and visual baselines
 
@@ -70,6 +72,15 @@ How to work with them:
 - **Before a pull request**, `make check-types` (part of `make check`) confirms that the committed files are what the sources generate. The backend's tests also fail when `contracts/openapi.json` is out of date.
 - **In CI**, the "Contract drift" job runs `make check-types` whenever the protocol, the server, `contracts/`, the generator's configuration or pin, the generated files or `uv.lock` change, and `ci-ok` needs it. A red job shows the difference; run `make gen-types` and commit.
 - **When Dependabot upgrades `@hey-api/openapi-ts`**, the job fails on its pull request: check out its branch, run `make gen-types`, review the regenerated client and commit it there.
+
+### The database and its tests
+
+From M3 the server can keep its data in PostgreSQL (`ADR-009-persistence-and-contract-tests.md` in `.knowledge/artifacts/architecture/`). The adapters live in `backend/server/src/backgammon_server/infrastructure/postgres/`, with the Alembic migrations in its `migrations/` folder.
+
+- **The tests.** The repository contract suite runs against the in-memory store and against PostgreSQL, and a few more tests (migrations, races, stored rows) need PostgreSQL too. They start `postgres:17.11` with testcontainers: one container per test run, started by the first test that needs it, and a fresh database per test. Without Docker they are skipped, each saying why; when `CI` is set, as on GitHub's runners, they fail instead, so CI never stops testing PostgreSQL unnoticed.
+- **No socket in a container.** testcontainers' reaper (Ryuk) would mount the Docker socket, so it stays off: the Makefile exports `TESTCONTAINERS_RYUK_DISABLED=true`, the tests turn it off themselves, and the test run stops its container. A run killed before its end leaves a container labelled `backgammon-ai.tests`: `docker ps --filter label=backgammon-ai.tests` shows it, and `docker stop` removes it.
+- **A database to try things on.** `make db-up` starts a disposable PostgreSQL on `127.0.0.1:55432` and prints the URL to export as `BG_DATABASE_URL`; `make db-migrate` migrates it; `docker exec -it backgammon-ai-db psql -U backgammon` opens a shell on it; `make db-down` removes it with its data.
+- **A new migration.** Change the tables in `infrastructure/postgres/tables.py`, then write a revision: `uv run backgammon-db revision -m "add the history" --rev-id 0002` writes it from the template, and `--autogenerate`, against a migrated `make db-up` database, fills in what changed. A test checks that the migrated schema and the tables agree. Stored events are never rewritten: an event whose shape changes gets a new schema version in the storage codec, and an upcaster.
 
 ## Branches
 
