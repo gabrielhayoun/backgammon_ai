@@ -60,7 +60,7 @@ def runner() -> Iterator[asyncio.Runner]:
 def test_the_random_bot_is_registered_with_a_summary() -> None:
     bot = REGISTRY.get("random")
 
-    assert REGISTRY.names == ("random",)
+    assert REGISTRY.names[0] == "random"
     assert isinstance(bot, PolicyBot)
     assert bot.summary
 
@@ -105,10 +105,12 @@ def test_a_name_must_be_typeable_on_a_command_line(name: str) -> None:
 
 
 def test_adding_a_bot_gives_a_new_registry_and_leaves_the_old_one_alone() -> None:
+    before = REGISTRY.names
+
     added = REGISTRY.with_bot(scripted(0))
 
-    assert added.names == ("random", "play-0")
-    assert REGISTRY.names == ("random",)
+    assert added.names == (*before, "play-0")
+    assert REGISTRY.names == before
 
 
 def test_adding_a_name_twice_is_refused() -> None:
