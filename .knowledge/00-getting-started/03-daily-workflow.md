@@ -27,7 +27,9 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make e2e-update` | Regenerates the changed and missing visual baselines in the Linux image and copies them into `frontend/e2e/__screenshots__/` |
 | `make e2e-image` | Builds the Linux image alone: the official Playwright image at the exact `@playwright/test` version, with the frontend in it |
 | `make e2e-docker-run`, `make e2e-update-run` | Like `make e2e-docker` and `make e2e-update`, without the build: they use the image already built. The E2E workflow builds it with its layer cache, then calls them |
-| `make e2e-image-tag` | Prints the image's Playwright version and tag as `name=value` lines; the E2E workflow builds the image from them |
+| `make e2e-image-tag` | Prints the browser image's Playwright version and tag, and the app image's tag, as `name=value` lines; the E2E workflow builds the images from them |
+| `make e2e-stack` | Builds the app image and the browser runner, then plays real games in the four browser profiles against the production image with PostgreSQL (`compose.e2e.yaml`), and copies the report into `frontend/stack-results/` (see "The stack suite") |
+| `make e2e-stack-build`, `make e2e-stack-run` | The two halves of `make e2e-stack`: build the two images, and run the suite with them already built. The E2E workflow builds the images with its layer cache, then calls the second |
 | `make lint` | Runs the linters and format checks: ruff, import-linter, deptry, ESLint and Prettier |
 | `make format` | Formats and auto-fixes the Python and TypeScript code |
 | `make typecheck` | Runs mypy in strict mode and the TypeScript compiler |
@@ -107,6 +109,16 @@ Things to know:
 - **On pull requests**, CI runs the same suite in the same image; the "Continuous integration" section below says when, and how to read a failure.
 
 `frontend/README.md` describes the specs, the baseline matrix and the determinism settings.
+
+### The stack suite: real games in real browsers
+
+The playground suite above checks the board alone. The stack suite (`frontend/e2e/stack/`, BG-30) plays the platform: a guest against the Random bot, a connection that drops in the middle of a turn, a command that reaches the server twice, a turn played with the keyboard alone, a hot-seat game, and axe on the game room. It runs on the same four profiles, against the production image with PostgreSQL, so the page, its API and its match socket come from one origin, as in production.
+
+- **To run it**, `make e2e-stack`. It builds the app image (`backgammon-ai-app:e2e`) and the runner (the playground suite's Linux image), starts `compose.e2e.yaml` laid over `compose.yaml` (an empty database in memory, no port on your machine), runs the browsers in a container that shares the app's network, copies the report and the traces of failures into `frontend/stack-results/` and removes the stack, whatever the result. Open the report with `npx --prefix frontend playwright show-report frontend/stack-results/report`. It needs Docker Compose 2.24.4 or later.
+- **Two checkouts at once**: `E2E_STACK_PROJECT`, `E2E_APP_IMAGE` and `E2E_IMAGE` name the Compose project and the two images; change them so that checkouts never share containers or tags (`make e2e-stack E2E_STACK_PROJECT=bg-e2e-other`).
+- **Against a stack that is already running**, for a quick loop: start it (`make docker-up`) and run `E2E_BASE_URL=http://localhost:3000 npm --prefix frontend run e2e:stack`, which uses the browsers installed on this machine. Add `-- --project=chromium` or a spec's name to narrow it. On macOS, Playwright's Firefox may not start; the Linux image is the reference.
+- **Any dice.** The Random bot's dice, and yours, are the server's random dice. The specs never assume a roll: they play the first checker the board names `can move` onto the first place it names `highlighted`, and they resign to end a game early (the Random bot accepts a resignation worth as much as it could still win). The full match is played by hand before a milestone closes (the BG-30 plan records it).
+- **When a test fails**, open its trace (`npx playwright show-trace frontend/stack-results/traces/<test>/trace.zip`): it shows each step, the page and the network. The relay in `e2e/support/match-socket.ts` records every WebSocket frame of the test.
 
 ### The wire contract and the generated client
 
@@ -192,7 +204,7 @@ The PRD and the blueprint cover the whole platform, so daily work usually starts
 1. `make check` is green. It is the same gate CI runs under the required `ci-ok` check.
 2. The tests came first and cover the change; the coverage gates are part of `make test`.
 3. If you changed documentation, an ADR or a page under `.knowledge/` that the site copies, `make docs` passes.
-4. If you changed the board, a theme preset, a fixture or the playground, `make e2e-docker` passes, with any baselines you updated (`make e2e-update`) in the pull request. The E2E check runs the same suite on the pull request.
+4. If you changed the board, a theme preset, a fixture or the playground, `make e2e-docker` passes, with any baselines you updated (`make e2e-update`) in the pull request. If you changed what a player does in the game room, the match socket or the server's play, `make e2e-stack` passes. The E2E check runs both suites on the pull request.
 5. From M2: if you changed `backgammon_protocol`, you ran `make gen-types` and committed the regenerated files.
 6. A new cross-cutting decision has its ADR, and the knowledge pages and their indexes are up to date.
 7. The pull request uses the template, links its ticket, and cites the standard IDs it relies on.
@@ -205,17 +217,17 @@ GitHub Actions runs two workflows on pull requests, and both call the same `make
 | Workflow | Runs on | What it runs | Required |
 |---|---|---|---|
 | `ci.yml` | Every pull request and every push to `main`; each job only when its files changed (`contracts/` counts for both the backend and the frontend) | Backend: lint, types, the tests with coverage, then `make test-properties`. Frontend: lint, types, the tests with coverage, the build. Agent context: `make validate-context` | Yes: the `ci-ok` check |
-| `e2e.yml` | Pull requests that change `frontend/` (Markdown aside), `contracts/fixtures/`, the `Makefile` or the workflow; the nightly run | The browser suite in the Linux image; at night, also the properties at 100,000 examples and the benchmark | Not yet |
+| `e2e.yml` | Pull requests that change `frontend/` (Markdown aside), `contracts/fixtures/`, the server's or the protocol's code (`backend/server/src/`, `backend/protocol/src/`), the stack's files (`Dockerfile`, `.dockerignore`, `compose.yaml`, `compose.e2e.yaml`), the `Makefile` or the workflow; the nightly run | The browser suite in the Linux image, then the stack suite against the production image; at night, also the properties at 100,000 examples and the benchmark | Not yet |
 
 ### The browser suite on pull requests
 
-The E2E job builds the Linux image once, reusing the layers cached by earlier runs, then runs `make e2e-docker-run`: the whole suite in the image, screenshots included, as `make e2e-docker` does on your machine (four workers and one retry, since the image sets `CI`). Expect about 10 to 25 minutes. Pull requests that change none of its paths do not start it, so they spend no minutes on it. The check is not required yet, since it must first prove itself on GitHub's runners (the BG-18 spec, Q010, says when it should be), but a red run blocks the merge by convention.
+The E2E job builds the Linux image and the app image once each, reusing the layers cached by earlier runs, then runs `make e2e-docker-run`: the whole playground suite in the image, screenshots included, as `make e2e-docker` does on your machine (four workers and one retry, since the image sets `CI`). It then runs `make e2e-stack-run`, the stack suite, even when the first suite failed, so that one run shows both reports. Expect about 15 to 35 minutes, the cold build of the app image included. Pull requests that change none of its paths do not start it, so they spend no minutes on it. The check is not required yet, since it must first prove itself on GitHub's runners (the BG-18 spec, Q010, says when it should be), but a red run blocks the merge by convention.
 
 ### Reading a failed browser run
 
 1. Open the failed run from the pull request's checks. The end of the "Browser suite" log lists the failed tests, and the flaky ones: tests that failed once and passed on their retry, which leave the run green.
-2. Download the `playwright-report` artefact from the run's page, or with `gh run download <run-id> -n playwright-report -D <folder>`. It holds the HTML report and the raw `test-results`, and is kept for 7 days.
-3. Open the report: `cd frontend && npx playwright show-report <folder>/playwright-report`. Each failure shows its error and its trace; a screenshot failure also shows the expected, actual and diff images.
+2. Download the `playwright-report` artefact from the run's page, or with `gh run download <run-id> -n playwright-report -D <folder>`. It holds the playground suite's HTML report and raw `test-results`, and the stack suite's `stack-results` (its `report` and `traces`); it is kept for 7 days.
+3. Open the report: `cd frontend && npx playwright show-report <folder>/playwright-report` (or `<folder>/stack-results/report`). Each failure shows its error and its trace; a screenshot failure also shows the expected, actual and diff images.
 4. If the difference is the change you meant, regenerate the baselines (`make e2e-update`), look at them and commit them in the pull request. Otherwise, fix the code.
 
 ### The nightly run

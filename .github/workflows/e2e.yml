@@ -2,17 +2,28 @@ name: E2E
 
 # The browser suite (BG-17) in its Linux image, on pull requests and in the nightly run,
 # which adds the Python properties at 100,000 examples and the move-generation benchmark
-# (BG-18). Not part of the required ci-ok check (ci.yml); the BG-18 spec, Q010, says when
-# it should become required.
+# (BG-18). The same job also plays the stack suite (BG-30): real games against the
+# production image with PostgreSQL (compose.e2e.yaml). Not part of the required ci-ok
+# check (ci.yml); the BG-18 spec, Q010, says when it should become required.
 
 on:
   pull_request:
-    # What the image and the suite read. Other pull requests do not start this workflow,
-    # so they cost no minutes; Markdown in frontend/ is documentation, never tested.
+    # What the two suites read: the frontend and the fixtures (the playground suite), and
+    # for the stack suite (BG-30 Q009) the server and wire code that browsers talk to,
+    # with the image's and the stack's files. Engine, AI and lockfile changes are left to
+    # their unit and property tests, which saves Actions minutes on this private
+    # repository; the nightly run plays everything. Other pull requests do not start this
+    # workflow, so they cost no minutes; Markdown is documentation, never tested.
     paths:
       - 'frontend/**'
       - '!frontend/**/*.md'
       - 'contracts/fixtures/**'
+      - 'backend/server/src/**'
+      - 'backend/protocol/src/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'compose.yaml'
+      - 'compose.e2e.yaml'
       - 'Makefile'
       - '.github/workflows/e2e.yml'
   schedule:
@@ -49,9 +60,11 @@ jobs:
     # Pull requests and manual runs always; scheduled runs once NIGHTLY_ENABLED is "true".
     if: github.event_name != 'schedule' || vars.NIGHTLY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    # About 10 to 25 minutes expected: the build, then 249 tests with four workers and
-    # one retry (BG-17 Q017, Q019), which took 9 minutes under emulation on a laptop.
-    timeout-minutes: 45
+    # About 15 to 35 minutes expected: the two builds, then the playground suite (249
+    # tests with four workers and one retry, BG-17 Q017, Q019, which took 9 minutes under
+    # emulation on a laptop), then the stack suite (44 tests, a few minutes, and a cold
+    # build of the app image the first time, BG-30 Q009).
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -77,9 +90,31 @@ jobs:
           cache-from: type=gha,scope=e2e-image
           # The cache only saves time: failing to write it must not fail the run.
           cache-to: type=gha,scope=e2e-image,mode=max,ignore-error=true
+      - name: Build the app image once, with its layers cached, for the stack suite
+        if: inputs.task != 'baselines'
+        uses: docker/build-push-action@v7
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: 'false'
+        with:
+          # The production image, as `make e2e-stack-build` builds it through Compose: the
+          # root .dockerignore filters the context. No build secret: it is optional.
+          context: .
+          file: Dockerfile
+          target: server
+          platforms: linux/amd64
+          tags: ${{ steps.image.outputs.app_tag }}
+          load: true
+          cache-from: type=gha,scope=app-image
+          cache-to: type=gha,scope=app-image,mode=max,ignore-error=true
       - name: Run the whole suite in the image, screenshots included
+        id: playground
         if: inputs.task != 'baselines'
         run: make e2e-docker-run
+      - name: Play the stack suite against the production image with PostgreSQL
+        # Also after a failed playground suite, so that one run shows both reports; not
+        # when the builds failed, which skipped the playground suite.
+        if: ${{ !cancelled() && steps.playground.conclusion != 'skipped' }}
+        run: make e2e-stack-run
       - name: Regenerate the visual baselines in the image
         if: inputs.task == 'baselines'
         run: make e2e-update-run
@@ -100,6 +135,7 @@ jobs:
           path: |
             frontend/playwright-report
             frontend/test-results
+            frontend/stack-results
           # Nothing to upload when the build failed before the suite ran.
           if-no-files-found: ignore
           # Long enough to look at a failure; storage is billed by the hour.

@@ -21,7 +21,9 @@ repos:
         types: [text]
       - id: check-yaml
         name: check yaml
-        entry: uv run check-yaml
+        # --unsafe parses without building objects, so that Compose's own tags (`!reset`
+        # in compose.e2e.yaml) are accepted; the syntax is still checked.
+        entry: uv run check-yaml --unsafe
         language: system
         types: [yaml]
       - id: check-toml

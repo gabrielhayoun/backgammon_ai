@@ -9,4 +9,5 @@ frontend/dist
 frontend/coverage
 frontend/playwright-report
 frontend/test-results
+frontend/stack-results
 **/.DS_Store

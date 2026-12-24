@@ -351,7 +351,7 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 
 - `ci.yml` runs path-filtered backend, frontend and context-validation jobs (plus a contract-drift job from M2), rolled up into one required `ci-ok` check. The jobs call the same `make` targets as a developer does.
 - `docs.yml` builds the Sphinx site with warnings as errors and publishes it to GitHub Pages.
-- From M1, `e2e.yml` runs the Playwright tests on pull requests and every night; the nightly run also raises the property tests to 100,000 examples.
+- From M1, `e2e.yml` runs the Playwright tests on pull requests and every night; the nightly run also raises the property tests to 100,000 examples. From M2 it also plays the stack suite: real games in four browser profiles against the production image with PostgreSQL (`compose.e2e.yaml`).
 - Dependabot keeps the dependencies current.
 - Observability (structured logs and metrics) arrives in M6.
 

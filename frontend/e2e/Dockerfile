@@ -3,7 +3,8 @@
 # Playwright image at the exact @playwright/test version, so its browsers match the test
 # runner; the Makefile reads the version from frontend/package.json. Build it from the
 # repository root (`make e2e-image`); frontend/e2e/Dockerfile.dockerignore limits what is
-# sent to the frontend and the shared fixtures.
+# sent to the frontend and the shared fixtures. The stack suite (BG-30) runs from this
+# same image, as the `e2e` service of compose.e2e.yaml, with its own command and config.
 ARG PLAYWRIGHT_VERSION
 FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble
 
