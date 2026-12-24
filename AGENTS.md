@@ -53,7 +53,7 @@ This file gives AI agents (and humans) the context, defaults and standards for t
 | Area | Stack |
 |---|---|
 | Backend | Python 3.13, uv workspace; FastAPI, Pydantic v2, SQLAlchemy 2 + Alembic arrive in M2/M3 |
-| Frontend | React 19 + TypeScript (strict), Vite, React Compiler |
+| Frontend | React 19 + TypeScript (strict), Vite, React Compiler, Tailwind CSS 4, Zod 4 |
 | Database | PostgreSQL 17+ (from M3) |
 | AI | numpy (built-in bots, TD training), Anthropic SDK (Claude opponent), MCP Python SDK |
 | Testing | pytest + Hypothesis, Vitest + Testing Library; Playwright from M1 |

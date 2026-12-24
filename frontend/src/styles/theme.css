@@ -1,0 +1,50 @@
+/*
+ * Theme colours for Tailwind (ADR-008).
+ *
+ * A ThemeProvider (src/shared/theme) sets one `--theme-*` variable per ThemeV1 colour
+ * token on the element it renders. This block maps each one to a Tailwind colour, so
+ * `bg-ui-surface`, `text-ui-text-muted` or `fill-points-odd` paint with the active theme.
+ * `inline` makes the utilities use the variables directly, so they resolve against the
+ * nearest provider, and providers can be nested or shown side by side.
+ *
+ * Tailwind's default palette is removed: a colour that is not a token does not compile.
+ * src/app/tailwind-theme.test.ts keeps this list in step with COLOR_TOKENS.
+ */
+@theme inline {
+  --color-*: initial;
+
+  --color-ui-surface: var(--theme-ui-surface);
+  --color-ui-text: var(--theme-ui-text);
+  --color-ui-text-muted: var(--theme-ui-text-muted);
+  --color-ui-accent: var(--theme-ui-accent);
+  --color-ui-on-accent: var(--theme-ui-on-accent);
+  --color-ui-border: var(--theme-ui-border);
+  --color-ui-focus: var(--theme-ui-focus);
+
+  --color-board-frame: var(--theme-board-frame);
+  --color-board-bed: var(--theme-board-bed);
+  --color-board-bar: var(--theme-board-bar);
+  --color-board-tray: var(--theme-board-tray);
+  --color-board-highlight: var(--theme-board-highlight);
+
+  --color-points-odd: var(--theme-points-odd);
+  --color-points-even: var(--theme-points-even);
+
+  --color-checkers-white-fill: var(--theme-checkers-white-fill);
+  --color-checkers-white-edge: var(--theme-checkers-white-edge);
+  --color-checkers-white-marker-color: var(--theme-checkers-white-marker-color);
+  --color-checkers-black-fill: var(--theme-checkers-black-fill);
+  --color-checkers-black-edge: var(--theme-checkers-black-edge);
+  --color-checkers-black-marker-color: var(--theme-checkers-black-marker-color);
+
+  --color-dice-white-face: var(--theme-dice-white-face);
+  --color-dice-white-pip: var(--theme-dice-white-pip);
+  --color-dice-white-edge: var(--theme-dice-white-edge);
+  --color-dice-black-face: var(--theme-dice-black-face);
+  --color-dice-black-pip: var(--theme-dice-black-pip);
+  --color-dice-black-edge: var(--theme-dice-black-edge);
+
+  --color-cube-face: var(--theme-cube-face);
+  --color-cube-text: var(--theme-cube-text);
+  --color-cube-edge: var(--theme-cube-edge);
+}

@@ -1,12 +1,14 @@
 import babel from "@rolldown/plugin-babel";
+import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 // https://vite.dev/config/ and https://vitest.dev/config/
 export default defineConfig({
-  // plugin-react v6 has no `babel` option: React Compiler runs through
-  // @rolldown/plugin-babel with the preset that plugin-react exports.
-  plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
+  // Tailwind v4 compiles src/styles/global.css (ADR-008). plugin-react v6 has no `babel`
+  // option: React Compiler runs through @rolldown/plugin-babel with the preset that
+  // plugin-react exports.
+  plugins: [tailwindcss(), react(), babel({ presets: [reactCompilerPreset()] })],
   server: {
     port: 3000,
     strictPort: true,
@@ -19,6 +21,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
+    // Vitest blanks CSS by default; the theme mapping test reads theme.css as text.
+    css: { include: [/src\/styles\/theme\.css/] },
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
