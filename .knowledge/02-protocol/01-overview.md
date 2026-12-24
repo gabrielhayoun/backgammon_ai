@@ -12,13 +12,14 @@ flowchart LR
     protocol["backgammon_protocol: models, mappers, schema"]
     api["server api/: REST and WebSocket"]
     app["server application/: use cases"]
-    schema["contracts/openapi.json (BG-25)"]
+    schema["contracts/openapi.json"]
     client["TypeScript client and Zod schemas"]
     protocol --> engine
     api --> protocol
     api --> app
     app --> engine
     protocol -. "JSON Schema export" .-> schema
+    api -. "OpenAPI document" .-> schema
     schema -. "code generation" .-> client
 ```
 
@@ -106,11 +107,19 @@ The engine's enums map through explicit tables (`SIDES`, `PHASES`, `WIN_LEVELS`,
 
 `json_schemas(ref_template=...)` returns every schema definition by name: the unions `ClientMessage`, `ServerMessage` and `MatchEvent` (each a `oneOf` with a `discriminator` on `type`), the REST bodies, and every model and named type they use, 71 in all. Each closed set and id is a named definition (`Side`, `Phase`, `CommandId`, `TurnId`), so the generated TypeScript has named types to brand. Field docstrings become the schema's descriptions, and the generated code's comments.
 
-`export_json_schema()` writes them as one JSON Schema document (draft 2020-12) with sorted keys: the same text in every run, every process and every hash seed, which a test checks in two fresh processes. BG-25 calls `json_schemas(ref_template="#/components/schemas/{model}")` and merges the result into `contracts/openapi.json`, which it commits; the protocol commits no schema file of its own.
+`export_json_schema()` writes them as one JSON Schema document (draft 2020-12) with sorted keys: the same text in every run, every process and every hash seed, which a test checks in two fresh processes. The server's `export-contracts` command calls `json_schemas(ref_template="#/components/schemas/{model}")` and merges the result into `contracts/openapi.json` (next section); the protocol commits no schema file of its own.
+
+## The contract file and the TypeScript client
+
+`contracts/openapi.json` is the whole wire contract in one document (ADR-006, BG-25): the REST API's OpenAPI document, as the server serves it at `/api/v1/openapi.json`, with every schema of `json_schemas()` added to its components, so the WebSocket unions `ClientMessage`, `ServerMessage` and `MatchEvent` and everything they use sit beside the REST bodies, 71 schemas in all. A schema both define must be the same, or the export fails; the protocol's rule that every key is present, with no default, keeps FastAPI's copy and the protocol's identical. OpenAPI has no channels: this chapter says which socket carries which union.
+
+From that document, `@hey-api/openapi-ts`, pinned exactly, generates the frontend's client into `frontend/src/shared/api/generated/`: a type and a Zod schema per wire type, an SDK whose responses are parsed with Zod, and TanStack Query options. Both are committed and never edited by hand; `make gen-types` regenerates them, and `make check-types` (in `make check`, and CI's "Contract drift" job) fails when they differ from what the sources generate. After any change to a model of this package, run `make gen-types` and commit the result with the change.
+
+The generated Zod schemas check what the models check, required keys, `null` only where allowed, types without coercion, formats, ranges, closed sets and discriminators, with one difference: an object drops a field it does not know instead of refusing it. The browser therefore tolerates a new optional field, while the Python models, and the bots built on them, refuse it; the compatibility rules above still count it as breaking. Vitest checks that every golden fixture parses with the generated schema it names and loses nothing.
 
 ## The golden fixtures
 
-`contracts/fixtures/protocol-messages.json` holds examples of every client message, every server message, every match event, every decision kind and every REST body: a snapshot, a graph (ADR-003's 6-1 example) and 48 fixtures in all. They are generated from real engine states, driven by commands through the decider and mapped by the protocol's mappers, so every example is one the server can send. Each fixture names the schema its value validates against; pytest checks every value against its model now, and Vitest will check them against the generated Zod schemas (BG-25). `contracts/README.md` describes the format.
+`contracts/fixtures/protocol-messages.json` holds examples of every client message, every server message, every match event, every decision kind and every REST body: a snapshot, a graph (ADR-003's 6-1 example) and 48 fixtures in all. They are generated from real engine states, driven by commands through the decider and mapped by the protocol's mappers, so every example is one the server can send. Each fixture names the schema its value validates against; pytest checks every value against its model, and Vitest checks them against the generated Zod schemas (BG-25). `contracts/README.md` describes the format.
 
 The file is never edited by hand. A test fails when it differs from what the generator writes now; check the change (a breaking one bumps the version), then regenerate it from the repository root:
 

@@ -180,7 +180,7 @@ Keep secrets out of committed files: the server reads only its process environme
 │   ├── engine/           # backgammon_engine: pure rules (M1); training follows
 │   ├── protocol/         # backgammon_protocol: the wire contract (Pydantic models, mappers)
 │   └── server/           # backgammon_server: use cases, ports, in-memory adapters, main.py (M2)
-├── contracts/            # Shared golden fixtures (fixtures/); generated OpenAPI joins in M2
+├── contracts/            # Golden fixtures (fixtures/) and the generated wire contract (openapi.json)
 ├── docs/                 # Sphinx site (conf.py mirrors .knowledge pages at build time)
 ├── frontend/             # React + TypeScript app (Vite)
 ├── AGENTS.md             # This file
@@ -191,7 +191,6 @@ Keep secrets out of committed files: the server reads only its process environme
 
 Planned additions:
 - `sdk/` (Python bot SDK and MCP server, M3–M4);
-- `contracts/openapi.json`, the generated wire contract (M2);
 - `Dockerfile` and the `compose*.yaml` files (M2).
 
 ---
@@ -246,12 +245,14 @@ make help              # list every target
 make setup             # install dependencies and git hooks
 make dev               # frontend dev server (http://localhost:3000)
 make api               # backend API with reload (http://localhost:8000, docs at /api/v1/docs)
-make check             # lint, types, tests, context (CI also runs make test-properties)
+make check             # lint, types, tests, context, contract drift (CI also runs make test-properties)
 make test              # all unit tests (make test-backend / make test-frontend)
 make test-properties   # Python tests at 2,000 Hypothesis examples each, no coverage
 make lint              # linters and format checks (make lint-backend / make lint-frontend)
 make format            # auto-format Python and TypeScript
 make typecheck         # mypy --strict and tsc
+make gen-types         # export contracts/openapi.json and regenerate the TypeScript client
+make check-types       # fail if regenerating would change them (CI's contract-drift job)
 make docs              # build the docs site (make docs-serve to preview on :8001)
 make bench             # move-generation benchmark: reference vs fast generator
 make e2e               # Playwright browser suite here (screenshots compare only in the image)

@@ -21,6 +21,10 @@ The package follows the layers of ADR-002:
   `/api/v1/openapi.json`.
 - `main.py`: the composition root, wired by hand; `create_app()` is the factory uvicorn
   serves (`make api` runs it on port 8000).
+- `contracts.py`: the `export-contracts` command (BG-25), on top of the composition root:
+  it reads the served app's OpenAPI document, adds every schema of the wire protocol,
+  WebSocket unions included, and writes `contracts/openapi.json`, from which
+  `make gen-types` generates the TypeScript client.
 
 Each command is one unit of work: load the match's snapshot and newer events, decide with
 the engine, append the events with the expected version together with the new snapshot,

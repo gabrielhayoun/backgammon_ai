@@ -39,6 +39,11 @@ backgammon-protocol = { workspace = true }
 [tool.deptry.per_rule_ignores]
 DEP002 = ["uvicorn"]
 
+# `make gen-types` runs it from the repository root to write contracts/openapi.json, the
+# document the TypeScript client is generated from (ADR-006, BG-25).
+[project.scripts]
+export-contracts = "backgammon_server.contracts:main"
+
 [build-system]
 requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"

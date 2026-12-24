@@ -1,0 +1,2064 @@
+{
+  "components": {
+    "schemas": {
+      "AckMessage": {
+        "additionalProperties": false,
+        "description": "A command was applied, or had been applied already.",
+        "properties": {
+          "cmd_id": {
+            "$ref": "#/components/schemas/CommandId",
+            "description": "The command's id."
+          },
+          "duplicate": {
+            "description": "``true`` when the command had been applied already and changed nothing now.",
+            "title": "Duplicate",
+            "type": "boolean"
+          },
+          "type": {
+            "const": "ack",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "cmd_id",
+          "duplicate"
+        ],
+        "title": "AckMessage",
+        "type": "object"
+      },
+      "CheckerCounts": {
+        "additionalProperties": false,
+        "description": "Where every checker is: each side's 26 counts, in that side's own pip numbers.\n\nWhite's point ``p`` is Black's point ``25 - p``; each side has its own bar (slot 25)\nand its own borne-off tray (slot 0).",
+        "properties": {
+          "black": {
+            "$ref": "#/components/schemas/SlotCounts",
+            "description": "Black's checkers, in Black's numbering."
+          },
+          "white": {
+            "$ref": "#/components/schemas/SlotCounts",
+            "description": "White's checkers, in White's numbering."
+          }
+        },
+        "required": [
+          "white",
+          "black"
+        ],
+        "title": "CheckerCounts",
+        "type": "object"
+      },
+      "CheckerMoveView": {
+        "additionalProperties": false,
+        "description": "One checker moved by one die, in the mover's own pip numbers.",
+        "properties": {
+          "die": {
+            "$ref": "#/components/schemas/DieFace",
+            "description": "The die the move uses; when bearing off it can be higher than the distance."
+          },
+          "from": {
+            "description": "Where the checker starts: a point (1 to 24) or the bar (25).",
+            "maximum": 25,
+            "minimum": 1,
+            "title": "From",
+            "type": "integer"
+          },
+          "hit": {
+            "description": "Whether the move sends an opposing blot to the bar.",
+            "title": "Hit",
+            "type": "boolean"
+          },
+          "to": {
+            "description": "Where it ends: a point (1 to 24) or off the board (0).",
+            "maximum": 24,
+            "minimum": 0,
+            "title": "To",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "die",
+          "hit"
+        ],
+        "title": "CheckerMoveView",
+        "type": "object"
+      },
+      "ClientMessage": {
+        "discriminator": {
+          "mapping": {
+            "hello": "#/components/schemas/HelloMessage",
+            "offer_double": "#/components/schemas/OfferDoubleMessage",
+            "offer_resign": "#/components/schemas/OfferResignMessage",
+            "ready": "#/components/schemas/ReadyMessage",
+            "respond_double": "#/components/schemas/RespondDoubleMessage",
+            "respond_resign": "#/components/schemas/RespondResignMessage",
+            "roll": "#/components/schemas/RollMessage",
+            "submit_play": "#/components/schemas/SubmitPlayMessage"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/HelloMessage"
+          },
+          {
+            "$ref": "#/components/schemas/RollMessage"
+          },
+          {
+            "$ref": "#/components/schemas/SubmitPlayMessage"
+          },
+          {
+            "$ref": "#/components/schemas/OfferDoubleMessage"
+          },
+          {
+            "$ref": "#/components/schemas/RespondDoubleMessage"
+          },
+          {
+            "$ref": "#/components/schemas/OfferResignMessage"
+          },
+          {
+            "$ref": "#/components/schemas/RespondResignMessage"
+          },
+          {
+            "$ref": "#/components/schemas/ReadyMessage"
+          }
+        ]
+      },
+      "CommandId": {
+        "description": "A command's id: a UUIDv7 that the client creates before the first send, written in lower case with hyphens.",
+        "format": "uuid",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+        "type": "string"
+      },
+      "CommandType": {
+        "enum": [
+          "roll",
+          "submit_play",
+          "offer_double",
+          "respond_double",
+          "offer_resign",
+          "respond_resign",
+          "ready"
+        ],
+        "type": "string"
+      },
+      "CrawfordStatus": {
+        "enum": [
+          "none",
+          "crawford",
+          "post_crawford"
+        ],
+        "type": "string"
+      },
+      "CreateMatchRequest": {
+        "additionalProperties": false,
+        "description": "Start a match: against whom, and how it is scored.",
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/MatchFormat",
+            "description": "How the match is scored."
+          },
+          "opponent": {
+            "$ref": "#/components/schemas/Opponent",
+            "description": "Who plays against the user: the Random bot, or the user on the same device."
+          }
+        },
+        "required": [
+          "opponent",
+          "format"
+        ],
+        "title": "CreateMatchRequest",
+        "type": "object"
+      },
+      "CubeDroppedEvent": {
+        "additionalProperties": false,
+        "description": "The double was dropped: the game is over, and the doubler wins it.\n\n``side`` is the side that dropped.",
+        "properties": {
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side the event concerns; each event says which."
+          },
+          "type": {
+            "const": "cube_dropped",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "side"
+        ],
+        "title": "CubeDroppedEvent",
+        "type": "object"
+      },
+      "CubeOfferedEvent": {
+        "additionalProperties": false,
+        "description": "The side on turn doubled, before rolling. ``side`` is the doubler.",
+        "properties": {
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side the event concerns; each event says which."
+          },
+          "type": {
+            "const": "cube_offered",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "side"
+        ],
+        "title": "CubeOfferedEvent",
+        "type": "object"
+      },
+      "CubeTakenEvent": {
+        "additionalProperties": false,
+        "description": "The double was taken: the cube is worth twice as much, and the taker owns it.\n\n``side`` is the taker.",
+        "properties": {
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side the event concerns; each event says which."
+          },
+          "type": {
+            "const": "cube_taken",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "side"
+        ],
+        "title": "CubeTakenEvent",
+        "type": "object"
+      },
+      "CubeView": {
+        "additionalProperties": false,
+        "description": "The doubling cube: the value it shows and the side that owns it.",
+        "properties": {
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Side"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The side that owns the cube, or ``null`` while it is centred."
+          },
+          "value": {
+            "description": "The value shown: 1, 2, 4, 8 and so on.",
+            "minimum": 1,
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "owner"
+        ],
+        "title": "CubeView",
+        "type": "object"
+      },
+      "DecisionKind": {
+        "enum": [
+          "turn",
+          "play",
+          "double",
+          "resignation",
+          "next_game"
+        ],
+        "type": "string"
+      },
+      "DecisionRequiredMessage": {
+        "additionalProperties": false,
+        "description": "The side that must act, what it must decide, and what it may send now.\n\nOnly that side receives it. A play decision carries the legal-move graph of the\nroll; the client walks it and submits the id of the leaf it reaches (ADR-003).",
+        "properties": {
+          "actions": {
+            "description": "The types of the commands the side may send now, in canonical order.",
+            "items": {
+              "$ref": "#/components/schemas/CommandType"
+            },
+            "minItems": 1,
+            "title": "Actions",
+            "type": "array"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the decision times out, if it does; ``null`` otherwise.",
+            "title": "Deadline"
+          },
+          "graph": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayGraphView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The legal-move graph of the roll, for a play decision; ``null`` otherwise."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DecisionKind",
+            "description": "What the side must decide."
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side that must act; in hot-seat, one client holds both."
+          },
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId",
+            "description": "The decision's id, which the answering command echoes."
+          },
+          "type": {
+            "const": "decision_required",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "turn_id",
+          "side",
+          "kind",
+          "actions",
+          "graph",
+          "deadline"
+        ],
+        "title": "DecisionRequiredMessage",
+        "type": "object"
+      },
+      "DiceRolledEvent": {
+        "additionalProperties": false,
+        "description": "The side on turn rolled its dice.",
+        "properties": {
+          "dice": {
+            "description": "The dice, as rolled.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "$ref": "#/components/schemas/DieFace"
+              },
+              {
+                "$ref": "#/components/schemas/DieFace"
+              }
+            ],
+            "title": "Dice",
+            "type": "array"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side that rolled."
+          },
+          "type": {
+            "const": "dice_rolled",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "side",
+          "dice"
+        ],
+        "title": "DiceRolledEvent",
+        "type": "object"
+      },
+      "DieFace": {
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "type": "integer"
+      },
+      "DoubleResponse": {
+        "enum": [
+          "take",
+          "drop"
+        ],
+        "type": "string"
+      },
+      "ErrorCode": {
+        "enum": [
+          "INVALID_MESSAGE",
+          "UNSUPPORTED_PROTOCOL_VERSION",
+          "STALE_TURN",
+          "WRONG_PHASE",
+          "WRONG_SIDE",
+          "UNKNOWN_PLAY",
+          "CUBE_UNAVAILABLE",
+          "NOT_AUTHENTICATED",
+          "FORBIDDEN",
+          "NOT_FOUND",
+          "INTERNAL_ERROR"
+        ],
+        "type": "string"
+      },
+      "ErrorMessage": {
+        "additionalProperties": false,
+        "description": "A command or a frame was refused.",
+        "properties": {
+          "cmd_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommandId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The refused command's id; ``null`` when the frame had no readable one."
+          },
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "Why it was refused."
+          },
+          "message": {
+            "description": "What was wrong, in words, for logs and developers.",
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "const": "error",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "cmd_id",
+          "code",
+          "message"
+        ],
+        "title": "ErrorMessage",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "additionalProperties": false,
+        "description": "Why a request was refused.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "A stable code, which a client maps to a message for the user."
+          },
+          "message": {
+            "description": "What was wrong, in words, for logs and developers.",
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "EventMessage": {
+        "additionalProperties": false,
+        "description": "One event of the match's log, and the match after it.",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/MatchEvent",
+            "description": "What happened."
+          },
+          "seq": {
+            "description": "The event's position in the match's log, from 1, without gaps.",
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MatchView",
+            "description": "The match after the event: the client shows it as it is (Q006)."
+          },
+          "type": {
+            "const": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "seq",
+          "event",
+          "state"
+        ],
+        "title": "EventMessage",
+        "type": "object"
+      },
+      "GameStartedEvent": {
+        "additionalProperties": false,
+        "description": "A new game of the match started; its opening roll follows.",
+        "properties": {
+          "crawford": {
+            "$ref": "#/components/schemas/CrawfordStatus",
+            "description": "Where the game stands under the Crawford rule."
+          },
+          "number": {
+            "description": "The game's number in the match, from 1.",
+            "minimum": 1,
+            "title": "Number",
+            "type": "integer"
+          },
+          "score": {
+            "$ref": "#/components/schemas/ScoreView",
+            "description": "The score before the game."
+          },
+          "type": {
+            "const": "game_started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "number",
+          "score",
+          "crawford"
+        ],
+        "title": "GameStartedEvent",
+        "type": "object"
+      },
+      "GameView": {
+        "additionalProperties": false,
+        "description": "One game: the position, the side on turn, the cube and the dice.",
+        "properties": {
+          "board": {
+            "$ref": "#/components/schemas/CheckerCounts",
+            "description": "The position."
+          },
+          "cube": {
+            "$ref": "#/components/schemas/CubeView",
+            "description": "The doubling cube."
+          },
+          "dice": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "$ref": "#/components/schemas/DieFace"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DieFace"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The dice to play, as rolled, or ``null`` before the roll. After the opening roll\nthey are White's die then Black's, and the side on turn plays both.",
+            "title": "Dice"
+          },
+          "position_id": {
+            "$ref": "#/components/schemas/PositionId",
+            "description": "GNU Backgammon's Position ID of ``board`` with ``turn`` on roll."
+          },
+          "turn": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side on turn: it rolls, plays, doubles and resigns. While a double or a\nresignation is pending, it is the side that offered it, and its opponent answers."
+          }
+        },
+        "required": [
+          "board",
+          "turn",
+          "cube",
+          "dice",
+          "position_id"
+        ],
+        "title": "GameView",
+        "type": "object"
+      },
+      "GameWonEvent": {
+        "additionalProperties": false,
+        "description": "A game ended, by bearing off, by a dropped double or by a resignation.",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/WinLevel",
+            "description": "How much it was won by."
+          },
+          "points": {
+            "description": "What the winner scores.",
+            "minimum": 1,
+            "title": "Points",
+            "type": "integer"
+          },
+          "type": {
+            "const": "game_won",
+            "title": "Type",
+            "type": "string"
+          },
+          "winner": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side that won it."
+          }
+        },
+        "required": [
+          "type",
+          "winner",
+          "level",
+          "points"
+        ],
+        "title": "GameWonEvent",
+        "type": "object"
+      },
+      "GraphEdgeView": {
+        "additionalProperties": false,
+        "description": "One checker move from a node, and the node the move leads to.",
+        "properties": {
+          "die": {
+            "$ref": "#/components/schemas/DieFace",
+            "description": "The die the move uses; when bearing off it can be higher than the distance."
+          },
+          "from": {
+            "description": "Where the checker starts: a point (1 to 24) or the bar (25).",
+            "maximum": 25,
+            "minimum": 1,
+            "title": "From",
+            "type": "integer"
+          },
+          "hit": {
+            "description": "Whether the move sends an opposing blot to the bar.",
+            "title": "Hit",
+            "type": "boolean"
+          },
+          "target": {
+            "$ref": "#/components/schemas/NodeId",
+            "description": "The node the move leads to; its id is higher than the id of the node the edge\nleaves."
+          },
+          "to": {
+            "description": "Where it ends: a point (1 to 24) or off the board (0).",
+            "maximum": 24,
+            "minimum": 0,
+            "title": "To",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "die",
+          "hit",
+          "target"
+        ],
+        "title": "GraphEdgeView",
+        "type": "object"
+      },
+      "GraphNodeView": {
+        "additionalProperties": false,
+        "description": "A partial way to play the roll: the dice still to play, and the moves on.",
+        "properties": {
+          "dice_left": {
+            "description": "The dice still to play, the higher first; a double repeats its number. Empty at\na leaf: the turn is over, and a die that cannot be played is lost.",
+            "items": {
+              "$ref": "#/components/schemas/DieFace"
+            },
+            "maxItems": 4,
+            "title": "Dice Left",
+            "type": "array"
+          },
+          "edges": {
+            "description": "The legal moves from here, in decreasing order of starting point and then die;\nnone at a leaf.",
+            "items": {
+              "$ref": "#/components/schemas/GraphEdgeView"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "id": {
+            "$ref": "#/components/schemas/NodeId",
+            "description": "The node's id: its index in the graph's nodes."
+          },
+          "play_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The id of the leaf's play; ``null`` for a node that is not a leaf."
+          }
+        },
+        "required": [
+          "id",
+          "dice_left",
+          "play_id",
+          "edges"
+        ],
+        "title": "GraphNodeView",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "additionalProperties": false,
+        "description": "The server is up.",
+        "properties": {
+          "status": {
+            "const": "ok",
+            "description": "Always ``ok``: a server that is down does not answer.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "HelloMessage": {
+        "additionalProperties": false,
+        "description": "The first message of a connection: the version spoken and the last event seen.\n\nThe server answers with the events missed since ``last_seq``, or a snapshot when\ntoo many were missed, then re-sends the pending decision (ADR-005).",
+        "properties": {
+          "last_seq": {
+            "description": "The ``seq`` of the last event the client applied; 0 for none.",
+            "minimum": 0,
+            "title": "Last Seq",
+            "type": "integer"
+          },
+          "protocol_version": {
+            "description": "The version of the protocol the client speaks.",
+            "minimum": 1,
+            "title": "Protocol Version",
+            "type": "integer"
+          },
+          "type": {
+            "const": "hello",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "protocol_version",
+          "last_seq"
+        ],
+        "title": "HelloMessage",
+        "type": "object"
+      },
+      "Identifier": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_-]+$",
+        "type": "string"
+      },
+      "MatchCreatedEvent": {
+        "additionalProperties": false,
+        "description": "A match was created; it starts between games, before its first one.",
+        "properties": {
+          "black": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "Who plays Black: the seat's id, the same as White's in hot-seat."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SettingsView",
+            "description": "How the match is played."
+          },
+          "type": {
+            "const": "match_created",
+            "title": "Type",
+            "type": "string"
+          },
+          "white": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "Who plays White: the seat's id."
+          }
+        },
+        "required": [
+          "type",
+          "settings",
+          "white",
+          "black"
+        ],
+        "title": "MatchCreatedEvent",
+        "type": "object"
+      },
+      "MatchEvent": {
+        "discriminator": {
+          "mapping": {
+            "cube_dropped": "#/components/schemas/CubeDroppedEvent",
+            "cube_offered": "#/components/schemas/CubeOfferedEvent",
+            "cube_taken": "#/components/schemas/CubeTakenEvent",
+            "dice_rolled": "#/components/schemas/DiceRolledEvent",
+            "game_started": "#/components/schemas/GameStartedEvent",
+            "game_won": "#/components/schemas/GameWonEvent",
+            "match_created": "#/components/schemas/MatchCreatedEvent",
+            "match_forfeited": "#/components/schemas/MatchForfeitedEvent",
+            "match_won": "#/components/schemas/MatchWonEvent",
+            "opening_rolled": "#/components/schemas/OpeningRolledEvent",
+            "play_made": "#/components/schemas/PlayMadeEvent",
+            "resign_accepted": "#/components/schemas/ResignAcceptedEvent",
+            "resign_offered": "#/components/schemas/ResignOfferedEvent",
+            "resign_rejected": "#/components/schemas/ResignRejectedEvent",
+            "turn_passed": "#/components/schemas/TurnPassedEvent"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MatchCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/GameStartedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/OpeningRolledEvent"
+          },
+          {
+            "$ref": "#/components/schemas/DiceRolledEvent"
+          },
+          {
+            "$ref": "#/components/schemas/PlayMadeEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TurnPassedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CubeOfferedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CubeTakenEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CubeDroppedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ResignOfferedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ResignAcceptedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ResignRejectedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/GameWonEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MatchWonEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MatchForfeitedEvent"
+          }
+        ]
+      },
+      "MatchForfeitedEvent": {
+        "additionalProperties": false,
+        "description": "A side gave the match up: the match is over, and its opponent wins it.\n\n``side`` is the side that forfeited.",
+        "properties": {
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side the event concerns; each event says which."
+          },
+          "type": {
+            "const": "match_forfeited",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "side"
+        ],
+        "title": "MatchForfeitedEvent",
+        "type": "object"
+      },
+      "MatchFormat": {
+        "discriminator": {
+          "mapping": {
+            "match": "#/components/schemas/MatchToPoints",
+            "money": "#/components/schemas/MoneySession"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MatchToPoints"
+          },
+          {
+            "$ref": "#/components/schemas/MoneySession"
+          }
+        ]
+      },
+      "MatchSnapshot": {
+        "additionalProperties": false,
+        "description": "The whole match at a point of its log: what a client needs to show it.\n\nThe ``snapshot`` message carries one after a reconnect that missed too many events,\nand the REST endpoints that start and load a match return one.",
+        "properties": {
+          "match_id": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The match's id, chosen by the server."
+          },
+          "seats": {
+            "$ref": "#/components/schemas/SeatsView",
+            "description": "Who sits on each side."
+          },
+          "seq": {
+            "description": "The ``seq`` of the last event folded into ``state``; the next event the client\napplies is ``seq + 1``.",
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MatchView",
+            "description": "The match after that event."
+          }
+        },
+        "required": [
+          "match_id",
+          "seq",
+          "seats",
+          "state"
+        ],
+        "title": "MatchSnapshot",
+        "type": "object"
+      },
+      "MatchToPoints": {
+        "additionalProperties": false,
+        "description": "A match to a number of points, played with the Crawford rule.",
+        "properties": {
+          "length": {
+            "description": "The points a side needs to win the match.",
+            "maximum": 64,
+            "minimum": 1,
+            "title": "Length",
+            "type": "integer"
+          },
+          "type": {
+            "const": "match",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "length"
+        ],
+        "title": "MatchToPoints",
+        "type": "object"
+      },
+      "MatchView": {
+        "additionalProperties": false,
+        "description": "A match: its settings, its phase, the score and the game being played.\n\nA client shows this view as it is; the server sends a new one with every event.",
+        "properties": {
+          "crawford": {
+            "$ref": "#/components/schemas/CrawfordStatus",
+            "description": "Where the current or last game stands under the Crawford rule."
+          },
+          "game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The game in progress or just ended; ``null`` before the first game, and while\na new game waits for its opening roll."
+          },
+          "game_number": {
+            "description": "The number of the current or last game, from 1; 0 before the first game.",
+            "minimum": 0,
+            "title": "Game Number",
+            "type": "integer"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/Phase",
+            "description": "The phase the match is in."
+          },
+          "resignation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WinLevel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The level offered while a resignation is pending, ``null`` otherwise."
+          },
+          "score": {
+            "$ref": "#/components/schemas/ScoreView",
+            "description": "The points each side has won."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SettingsView",
+            "description": "How the match is played."
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Side"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The side that won the match once it is over, ``null`` before."
+          }
+        },
+        "required": [
+          "settings",
+          "phase",
+          "score",
+          "game_number",
+          "crawford",
+          "game",
+          "resignation",
+          "winner"
+        ],
+        "title": "MatchView",
+        "type": "object"
+      },
+      "MatchWonEvent": {
+        "additionalProperties": false,
+        "description": "A side reached the match's length: the match is over.",
+        "properties": {
+          "type": {
+            "const": "match_won",
+            "title": "Type",
+            "type": "string"
+          },
+          "winner": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side that won the match."
+          }
+        },
+        "required": [
+          "type",
+          "winner"
+        ],
+        "title": "MatchWonEvent",
+        "type": "object"
+      },
+      "MoneySession": {
+        "additionalProperties": false,
+        "description": "A money session: games scored one by one, with or without the Jacoby rule.",
+        "properties": {
+          "jacoby": {
+            "description": "Whether gammons and backgammons count as single games while the cube is\ncentred.",
+            "title": "Jacoby",
+            "type": "boolean"
+          },
+          "type": {
+            "const": "money",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "jacoby"
+        ],
+        "title": "MoneySession",
+        "type": "object"
+      },
+      "NodeId": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "OfferDoubleMessage": {
+        "additionalProperties": false,
+        "description": "Double: offer the opponent the cube at twice its value, before rolling.",
+        "properties": {
+          "cmd_id": {
+            "$ref": "#/components/schemas/CommandId",
+            "description": "The command's id, a UUIDv7 created by the client and kept when it is resent."
+          },
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId",
+            "description": "The ``turn_id`` of the decision the command answers."
+          },
+          "type": {
+            "const": "offer_double",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "cmd_id",
+          "turn_id"
+        ],
+        "title": "OfferDoubleMessage",
+        "type": "object"
+      },
+      "OfferResignMessage": {
+        "additionalProperties": false,
+        "description": "Offer to resign, on one's own turn, at a level.",
+        "properties": {
+          "cmd_id": {
+            "$ref": "#/components/schemas/CommandId",
+            "description": "The command's id, a UUIDv7 created by the client and kept when it is resent."
+          },
+          "level": {
+            "$ref": "#/components/schemas/WinLevel",
+            "description": "What the side concedes: a single game, a gammon or a backgammon."
+          },
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId",
+            "description": "The ``turn_id`` of the decision the command answers."
+          },
+          "type": {
+            "const": "offer_resign",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "cmd_id",
+          "turn_id",
+          "level"
+        ],
+        "title": "OfferResignMessage",
+        "type": "object"
+      },
+      "OpeningRolledEvent": {
+        "additionalProperties": false,
+        "description": "Each side rolled one die to decide who moves first.",
+        "properties": {
+          "dice": {
+            "description": "The opening roll: White's die, then Black's.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "$ref": "#/components/schemas/DieFace"
+              },
+              {
+                "$ref": "#/components/schemas/DieFace"
+              }
+            ],
+            "title": "Dice",
+            "type": "array"
+          },
+          "opener": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Side"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The side with the higher die, which moves first and plays both dice; ``null``\nwhen the dice tie, which starts nothing."
+          },
+          "type": {
+            "const": "opening_rolled",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "dice",
+          "opener"
+        ],
+        "title": "OpeningRolledEvent",
+        "type": "object"
+      },
+      "Opponent": {
+        "enum": [
+          "random",
+          "hot_seat"
+        ],
+        "type": "string"
+      },
+      "Phase": {
+        "enum": [
+          "turn_start",
+          "awaiting_play",
+          "cube_offered",
+          "resign_offered",
+          "game_over",
+          "match_over"
+        ],
+        "type": "string"
+      },
+      "PlayGraphView": {
+        "additionalProperties": false,
+        "description": "The legal-move graph of a roll: its nodes and the legal play of each leaf.",
+        "properties": {
+          "nodes": {
+            "description": "The nodes, in id order: the root first, the leaves last.",
+            "items": {
+              "$ref": "#/components/schemas/GraphNodeView"
+            },
+            "minItems": 1,
+            "title": "Nodes",
+            "type": "array"
+          },
+          "plays": {
+            "description": "The legal plays, in play-id order: the canonical plays, greatest first.",
+            "items": {
+              "$ref": "#/components/schemas/PlayView"
+            },
+            "minItems": 1,
+            "title": "Plays",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes",
+          "plays"
+        ],
+        "title": "PlayGraphView",
+        "type": "object"
+      },
+      "PlayId": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "PlayMadeEvent": {
+        "additionalProperties": false,
+        "description": "The side on turn played its dice.",
+        "properties": {
+          "moves": {
+            "description": "The canonical play, in the mover's own pip numbers: the moves the match records,\nwhich may come in another order than the player entered them.",
+            "items": {
+              "$ref": "#/components/schemas/CheckerMoveView"
+            },
+            "maxItems": 4,
+            "title": "Moves",
+            "type": "array"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side that played."
+          },
+          "type": {
+            "const": "play_made",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "side",
+          "moves"
+        ],
+        "title": "PlayMadeEvent",
+        "type": "object"
+      },
+      "PlayView": {
+        "additionalProperties": false,
+        "description": "A legal play: its id and its canonical moves.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PlayId",
+            "description": "The play's id: what a client submits in ``submit_play``."
+          },
+          "moves": {
+            "description": "The play's moves, in the order the match records them; none for a roll that\nallows no move.",
+            "items": {
+              "$ref": "#/components/schemas/CheckerMoveView"
+            },
+            "maxItems": 4,
+            "title": "Moves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "moves"
+        ],
+        "title": "PlayView",
+        "type": "object"
+      },
+      "PositionId": {
+        "pattern": "^[A-Za-z0-9+/]{13}[AQgw]$",
+        "type": "string"
+      },
+      "PresenceMessage": {
+        "additionalProperties": false,
+        "description": "Which seats are connected, sent whenever that changes and after ``hello``.",
+        "properties": {
+          "black": {
+            "$ref": "#/components/schemas/PresenceStatus",
+            "description": "Whether Black's player is connected."
+          },
+          "type": {
+            "const": "presence",
+            "title": "Type",
+            "type": "string"
+          },
+          "white": {
+            "$ref": "#/components/schemas/PresenceStatus",
+            "description": "Whether White's player is connected."
+          }
+        },
+        "required": [
+          "type",
+          "white",
+          "black"
+        ],
+        "title": "PresenceMessage",
+        "type": "object"
+      },
+      "PresenceStatus": {
+        "enum": [
+          "online",
+          "offline"
+        ],
+        "type": "string"
+      },
+      "ReadyMessage": {
+        "additionalProperties": false,
+        "description": "Be ready for the next game: the server rolls its opening.",
+        "properties": {
+          "cmd_id": {
+            "$ref": "#/components/schemas/CommandId",
+            "description": "The command's id, a UUIDv7 created by the client and kept when it is resent."
+          },
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId",
+            "description": "The ``turn_id`` of the decision the command answers."
+          },
+          "type": {
+            "const": "ready",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "cmd_id",
+          "turn_id"
+        ],
+        "title": "ReadyMessage",
+        "type": "object"
+      },
+      "ResignAcceptedEvent": {
+        "additionalProperties": false,
+        "description": "The resignation was accepted: the game is over.\n\n``side`` is the side that accepted, which wins the game.",
+        "properties": {
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side the event concerns; each event says which."
+          },
+          "type": {
+            "const": "resign_accepted",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "side"
+        ],
+        "title": "ResignAcceptedEvent",
+        "type": "object"
+      },
+      "ResignOfferedEvent": {
+        "additionalProperties": false,
+        "description": "The side on turn offered to resign.",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/WinLevel",
+            "description": "What it concedes: a single game, a gammon or a backgammon."
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The resigning side."
+          },
+          "type": {
+            "const": "resign_offered",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "side",
+          "level"
+        ],
+        "title": "ResignOfferedEvent",
+        "type": "object"
+      },
+      "ResignRejectedEvent": {
+        "additionalProperties": false,
+        "description": "The resignation was rejected: play goes on where it stopped.\n\n``side`` is the side that rejected.",
+        "properties": {
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side the event concerns; each event says which."
+          },
+          "type": {
+            "const": "resign_rejected",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "side"
+        ],
+        "title": "ResignRejectedEvent",
+        "type": "object"
+      },
+      "RespondDoubleMessage": {
+        "additionalProperties": false,
+        "description": "Answer a double: take it, or drop it and concede the game.",
+        "properties": {
+          "cmd_id": {
+            "$ref": "#/components/schemas/CommandId",
+            "description": "The command's id, a UUIDv7 created by the client and kept when it is resent."
+          },
+          "response": {
+            "$ref": "#/components/schemas/DoubleResponse",
+            "description": "``take`` to play on at twice the stake, ``drop`` to concede."
+          },
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId",
+            "description": "The ``turn_id`` of the decision the command answers."
+          },
+          "type": {
+            "const": "respond_double",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "cmd_id",
+          "turn_id",
+          "response"
+        ],
+        "title": "RespondDoubleMessage",
+        "type": "object"
+      },
+      "RespondResignMessage": {
+        "additionalProperties": false,
+        "description": "Answer a resignation.",
+        "properties": {
+          "accept": {
+            "description": "``true`` to win the game at the level offered, ``false`` to play on.",
+            "title": "Accept",
+            "type": "boolean"
+          },
+          "cmd_id": {
+            "$ref": "#/components/schemas/CommandId",
+            "description": "The command's id, a UUIDv7 created by the client and kept when it is resent."
+          },
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId",
+            "description": "The ``turn_id`` of the decision the command answers."
+          },
+          "type": {
+            "const": "respond_resign",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "cmd_id",
+          "turn_id",
+          "accept"
+        ],
+        "title": "RespondResignMessage",
+        "type": "object"
+      },
+      "RollMessage": {
+        "additionalProperties": false,
+        "description": "Roll the dice, at the start of the turn; the server draws them.",
+        "properties": {
+          "cmd_id": {
+            "$ref": "#/components/schemas/CommandId",
+            "description": "The command's id, a UUIDv7 created by the client and kept when it is resent."
+          },
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId",
+            "description": "The ``turn_id`` of the decision the command answers."
+          },
+          "type": {
+            "const": "roll",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "cmd_id",
+          "turn_id"
+        ],
+        "title": "RollMessage",
+        "type": "object"
+      },
+      "ScoreView": {
+        "additionalProperties": false,
+        "description": "The points each side has won so far in the match.",
+        "properties": {
+          "black": {
+            "description": "Black's points.",
+            "minimum": 0,
+            "title": "Black",
+            "type": "integer"
+          },
+          "white": {
+            "description": "White's points.",
+            "minimum": 0,
+            "title": "White",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "white",
+          "black"
+        ],
+        "title": "ScoreView",
+        "type": "object"
+      },
+      "SeatsView": {
+        "additionalProperties": false,
+        "description": "Who sits on each side; in hot-seat, one user holds both seats.",
+        "properties": {
+          "black": {
+            "$ref": "#/components/schemas/UserView",
+            "description": "The user who plays Black."
+          },
+          "white": {
+            "$ref": "#/components/schemas/UserView",
+            "description": "The user who plays White."
+          }
+        },
+        "required": [
+          "white",
+          "black"
+        ],
+        "title": "SeatsView",
+        "type": "object"
+      },
+      "ServerMessage": {
+        "discriminator": {
+          "mapping": {
+            "ack": "#/components/schemas/AckMessage",
+            "decision_required": "#/components/schemas/DecisionRequiredMessage",
+            "error": "#/components/schemas/ErrorMessage",
+            "event": "#/components/schemas/EventMessage",
+            "presence": "#/components/schemas/PresenceMessage",
+            "snapshot": "#/components/schemas/SnapshotMessage"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SnapshotMessage"
+          },
+          {
+            "$ref": "#/components/schemas/EventMessage"
+          },
+          {
+            "$ref": "#/components/schemas/AckMessage"
+          },
+          {
+            "$ref": "#/components/schemas/ErrorMessage"
+          },
+          {
+            "$ref": "#/components/schemas/PresenceMessage"
+          },
+          {
+            "$ref": "#/components/schemas/DecisionRequiredMessage"
+          }
+        ]
+      },
+      "SettingsView": {
+        "additionalProperties": false,
+        "description": "How a match is played: its length, its rules, its cube limit and its variant.",
+        "properties": {
+          "crawford": {
+            "description": "Whether the Crawford rule applies; matches only.",
+            "title": "Crawford",
+            "type": "boolean"
+          },
+          "jacoby": {
+            "description": "Whether the Jacoby rule applies; money sessions only.",
+            "title": "Jacoby",
+            "type": "boolean"
+          },
+          "length": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The points a side needs to win the match, or ``null`` for a money session.",
+            "title": "Length"
+          },
+          "max_cube": {
+            "description": "The highest value the cube may reach, a power of two; 1 turns doubling off.",
+            "minimum": 1,
+            "title": "Max Cube",
+            "type": "integer"
+          },
+          "variant": {
+            "description": "The name of the variant played, such as ``standard``.",
+            "minLength": 1,
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "length",
+          "crawford",
+          "jacoby",
+          "max_cube",
+          "variant"
+        ],
+        "title": "SettingsView",
+        "type": "object"
+      },
+      "Side": {
+        "enum": [
+          "white",
+          "black"
+        ],
+        "type": "string"
+      },
+      "SlotCounts": {
+        "items": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxItems": 26,
+        "minItems": 26,
+        "type": "array"
+      },
+      "SnapshotMessage": {
+        "additionalProperties": false,
+        "description": "The whole match, after a reconnect that missed too many events, or a resync.",
+        "properties": {
+          "snapshot": {
+            "$ref": "#/components/schemas/MatchSnapshot",
+            "description": "The match, at the ``seq`` it names."
+          },
+          "type": {
+            "const": "snapshot",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "snapshot"
+        ],
+        "title": "SnapshotMessage",
+        "type": "object"
+      },
+      "SubmitPlayMessage": {
+        "additionalProperties": false,
+        "description": "Play the dice: choose a legal play by the id of its leaf in the turn's graph.",
+        "properties": {
+          "cmd_id": {
+            "$ref": "#/components/schemas/CommandId",
+            "description": "The command's id, a UUIDv7 created by the client and kept when it is resent."
+          },
+          "play_id": {
+            "$ref": "#/components/schemas/PlayId",
+            "description": "The id of the leaf the client reached."
+          },
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId",
+            "description": "The ``turn_id`` of the decision the command answers."
+          },
+          "type": {
+            "const": "submit_play",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "cmd_id",
+          "turn_id",
+          "play_id"
+        ],
+        "title": "SubmitPlayMessage",
+        "type": "object"
+      },
+      "TurnId": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "TurnPassedEvent": {
+        "additionalProperties": false,
+        "description": "A turn ended without a play, because the roll allowed no move.\n\n``side`` is the side whose turn ended; its opponent's turn starts.",
+        "properties": {
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side the event concerns; each event says which."
+          },
+          "type": {
+            "const": "turn_passed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "side"
+        ],
+        "title": "TurnPassedEvent",
+        "type": "object"
+      },
+      "UserKind": {
+        "enum": [
+          "guest",
+          "registered",
+          "bot"
+        ],
+        "type": "string"
+      },
+      "UserView": {
+        "additionalProperties": false,
+        "description": "A user as others see them: a guest, an account or a bot.",
+        "properties": {
+          "display_name": {
+            "description": "The name the user is shown under.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The user's id, chosen by the server."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/UserKind",
+            "description": "Whether the user is a guest, has an account, or is a bot."
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "kind"
+        ],
+        "title": "UserView",
+        "type": "object"
+      },
+      "WinLevel": {
+        "enum": [
+          "single",
+          "gammon",
+          "backgammon"
+        ],
+        "type": "string"
+      }
+    },
+    "securitySchemes": {
+      "SessionCookie": {
+        "description": "The session cookie that POST /api/v1/guest-sessions sets: an opaque session id, HttpOnly and SameSite=Lax. Browsers send it by themselves.",
+        "in": "cookie",
+        "name": "bg_session",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "description": "The REST API of the backgammon platform: guest sessions, starting a match and loading it. Live play goes through the WebSocket channel.\n\nA browser authenticates with the `bg_session` cookie that `POST /api/v1/guest-sessions` sets. Every refusal is an `ErrorResponse` whose `code` is stable.",
+    "title": "Backgammon AI",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/guest-sessions": {
+      "post": {
+        "description": "Creates a guest, a real user who plays unrated, and sets the `bg_session` cookie of its session: HttpOnly, SameSite=Lax, Secure outside local development, and as long-lived as the session (30 days). A request whose cookie already names a valid session creates nothing: it gets 200 and that session's user.",
+        "operationId": "create_guest_session",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserView"
+                }
+              }
+            },
+            "description": "The cookie already names a valid session: its user."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserView"
+                }
+              }
+            },
+            "description": "The new guest; `Set-Cookie` carries its session."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {}
+        ],
+        "summary": "Start a guest session",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "description": "Answers `{\"status\": \"ok\"}` while the server runs. It needs no session.",
+        "operationId": "check_health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "The server is up."
+          }
+        },
+        "summary": "Check that the server is up",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/matches": {
+      "post": {
+        "description": "Starts a match against the Random bot (the user plays White) or in hot-seat (the user plays both sides), to a number of points with the Crawford rule, or for money with or without the Jacoby rule. The match starts between games; `Location` names it.",
+        "operationId": "start_match",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchSnapshot"
+                }
+              }
+            },
+            "description": "The new match, between games, at `seq` 1.",
+            "headers": {
+              "Location": {
+                "description": "The path that loads the new match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`FORBIDDEN`: the user may not start a match: it is a bot, or lacks the player role."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INVALID_MESSAGE`: the body is not a valid `CreateMatchRequest`; or `NOT_FOUND`: the opponent names no bot."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Start a match",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/v1/matches/{match_id}": {
+      "get": {
+        "description": "Returns the match as it stands: its seats, and its state after its last event, whose `seq` the snapshot carries.",
+        "operationId": "load_match",
+        "parameters": [
+          {
+            "description": "The match's id.",
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "description": "The match's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Match Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchSnapshot"
+                }
+              }
+            },
+            "description": "The match as it stands."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`FORBIDDEN`: the user holds no seat in the match and is not an admin."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_FOUND`: no match has this id."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INVALID_MESSAGE`: the match id is not a valid identifier."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Load a match",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "description": "Returns the user behind the session cookie.",
+        "operationId": "read_me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserView"
+                }
+              }
+            },
+            "description": "The user behind the session."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Read the current user",
+        "tags": [
+          "sessions"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "description": "Whether the server is up.",
+      "name": "health"
+    },
+    {
+      "description": "Guest sessions and the current user.",
+      "name": "sessions"
+    },
+    {
+      "description": "Starting a match, and loading it.",
+      "name": "matches"
+    }
+  ]
+}

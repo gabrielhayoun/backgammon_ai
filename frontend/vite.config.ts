@@ -46,6 +46,8 @@ export default defineConfig({
         "src/fixtures/**",
         "src/main.tsx",
         "src/dev/**/main.tsx",
+        // The generated API client (BG-25): tested through the contract, never by hand.
+        "src/shared/api/generated/**",
       ],
       // Gates from AGENTS.md, enforced by `npm run test:coverage` (plain `npm run test`
       // skips coverage to stay fast). src/shared counts lines and functions only: the

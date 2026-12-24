@@ -22,6 +22,9 @@ A dev-only playground shows every board fixture in every preset (see
 - Tailwind CSS 4 through `@tailwindcss/vite`, with the theme tokens as its only colours
   (see [Themes](#themes))
 - Zod 4 for runtime validation, starting with the theme schema
+- `@hey-api/openapi-ts` (pinned exactly) for the API client generated from
+  `contracts/openapi.json`: SDK, Zod schemas and TanStack Query 5 options (see
+  [API client](#api-client))
 - npm, Node 24 (see `.node-version` at the repository root)
 
 ## Scripts
@@ -41,6 +44,7 @@ Run them from `frontend/`, after `npm ci`.
 | `npm run test:watch`    | Run the unit tests in watch mode                            |
 | `npm run test:coverage` | Run the unit tests with V8 coverage                         |
 | `npm run e2e`           | Run the browser suite (see [Browser tests](#browser-tests)) |
+| `npm run gen:api`       | Regenerate the API client (see [API client](#api-client))   |
 
 ## Layering
 
@@ -125,7 +129,8 @@ The browser suite runs in Node, where Vite's glob import does not exist, so
 least 95% for lines, branches, functions and statements, and `src/shared` at least 90%
 for lines and functions. The React Compiler adds memo-cache statements and branches to
 components that no behaviour can reach, so they are reported for `src/shared` but not
-gated. `npm run test` skips coverage to stay fast.
+gated. The generated API client is left out. `npm run test` skips coverage to stay
+fast.
 
 ## Board
 
@@ -284,6 +289,43 @@ The client never implements backgammon rules. After each roll the server sends a
 of the legal moves. The UI walks that graph for clicks, drags, undo and confirm, then
 submits the id of the chosen leaf. If the UI seems to need a rule, the server is
 missing a field.
+
+## API client
+
+The server's Pydantic models are the only definition of the wire (ADR-006, BG-25).
+`make gen-types`, from the repository root, exports them to `contracts/openapi.json`,
+then runs `npm run gen:api`, which generates the client into
+`src/shared/api/generated/` with `@hey-api/openapi-ts` (configured in
+`openapi-ts.config.ts`):
+
+| File                           | What it holds                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `types.gen.ts`                 | A type per schema and per operation; the message unions stay discriminated on `type`              |
+| `zod.gen.ts`                   | A Zod schema per type (`zServerMessage`, `zClientMessage`, `zCommandId`, …) and per response      |
+| `sdk.gen.ts`                   | `checkHealth`, `createGuestSession`, `readMe`, `startMatch`, `loadMatch`; responses parsed by Zod |
+| `@tanstack/react-query.gen.ts` | Query options and keys for the reads, mutation options for the writes                             |
+| `client.gen.ts`, `client/`     | The fetch client, bundled: no runtime package                                                     |
+
+- **Never edit the folder by hand**, and commit it with the contract. `make check-types`
+  (part of `make check`, and CI's "Contract drift" job) regenerates both into a
+  temporary folder and fails when they differ. ESLint, Prettier and coverage leave the
+  folder out.
+- **The folder is a TypeScript project of its own**, `tsconfig.generated.json`: the
+  bundled client does not satisfy `exactOptionalPropertyTypes`, so that project turns
+  it off, and the app reads the project's declarations with every option on.
+- **Values from the wire are parsed, never cast** (TY405, TZ103): `parseWire` from
+  `src/shared/api` takes a generated schema and a value, and returns the value or its
+  issues (`path: message`). The generated object schemas drop a field they do not know
+  instead of refusing it, so a field that a newer server adds does not break an older
+  page; a missing field, a wrong type or an unknown `type` is refused.
+- **Ids are branded in `src/shared/api`, never in the folder** (TY107): `MatchId`,
+  `UserId`, `CommandId`, `TurnId` and `PlayId`, whose guards (`isMatchId`, …) and
+  mappers (`toMatchId`, …) use the generated schemas.
+- **The session cookie** needs nothing from the client: the browser sends it on
+  same-origin requests, so configure no `auth`.
+- **Vitest reads the golden protocol fixtures** (`contracts/fixtures/protocol-messages.json`,
+  loaded by `src/fixtures/protocol-fixtures.ts`) with the generated schema each one
+  names, and checks that copies broken on purpose are refused.
 
 ## Themes
 

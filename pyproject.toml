@@ -159,13 +159,14 @@ type = "forbidden"
 source_modules = ["backgammon_server.application"]
 forbidden_modules = ["anthropic", "backgammon_protocol", "fastapi", "httpx", "pydantic", "sqlalchemy", "starlette", "uvicorn"]
 
-# The server's layers (ADR-002): the composition root on top; the delivery layer and the
-# adapters, which never import each other, in the middle; the application at the bottom.
+# The server's layers (ADR-002): the composition root on top, under the contract export
+# that reads the app it builds (BG-25); the delivery layer and the adapters, which never
+# import each other, in the middle; the application at the bottom.
 [[tool.importlinter.contracts]]
-name = "The server's layers: main, then api or infrastructure, then application"
+name = "The server's layers: contracts, main, then api or infrastructure, then application"
 type = "layers"
 containers = ["backgammon_server"]
-layers = ["main", "api | infrastructure", "application"]
+layers = ["contracts", "main", "api | infrastructure", "application"]
 
 # Only the composition root wires the adapters into the use cases.
 [[tool.importlinter.contracts]]
