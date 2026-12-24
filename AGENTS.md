@@ -235,8 +235,9 @@ Prerequisites and the commands that get a working environment
 make help              # list every target
 make setup             # install dependencies and git hooks
 make dev               # frontend dev server (http://localhost:3000)
-make check             # everything CI runs
+make check             # lint, types, tests, context (CI also runs make test-properties)
 make test              # all unit tests (make test-backend / make test-frontend)
+make test-properties   # Python tests at 2,000 Hypothesis examples each, no coverage
 make lint              # linters and format checks (make lint-backend / make lint-frontend)
 make format            # auto-format Python and TypeScript
 make typecheck         # mypy --strict and tsc

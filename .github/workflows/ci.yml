@@ -51,8 +51,6 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    env:
-      HYPOTHESIS_PROFILE: ci # 2,000 examples per property (backend/engine/tests/conftest.py)
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -62,7 +60,10 @@ jobs:
         run: uv sync --locked
       - run: make lint-backend
       - run: make typecheck-backend
-      - run: make test-backend
+      - name: Tests with the coverage gates (quick Hypothesis profile)
+        run: make test-backend
+      - name: Property tests at 2,000 examples each (ci profile, no coverage)
+        run: make test-properties
 
   frontend:
     name: Frontend (eslint, prettier, tsc, vitest, build)
