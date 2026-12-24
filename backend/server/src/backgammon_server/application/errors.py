@@ -1,0 +1,118 @@
+"""The application's errors, in one hierarchy rooted in :class:`ApplicationError`.
+
+The use cases raise them for what the application decides; the delivery layer maps them
+to statuses and error codes (BG-23, BG-24), coarsely by group or one by one:
+
+- :class:`AuthenticationError`: no valid session stands behind the request;
+- :class:`PermissionDeniedError`: the principal may not do this, for lack of a role or
+  of a seat;
+- :class:`NotFoundError`: a match, a bot or a user does not exist;
+- :class:`StaleTurnError`: a command acts on a decision that has already been taken
+  (``STALE_TURN``, ADR-005);
+- :class:`ConflictError`: a write conflicts with what the store has committed: another
+  command was recorded first, or an id is taken. The repository ports raise them, and
+  :class:`~backgammon_server.application.handle_turn_command.HandleTurnCommand` answers
+  them itself.
+
+The engine's own refusals (``IllegalCommandError`` and its subclasses, and
+``UnknownPlayError``) are not wrapped: they reach the caller unchanged, after the unit
+of work has rolled back, so that each keeps its precise type.
+"""
+
+from backgammon_server.application.ids import TurnId
+
+__all__ = [
+    "ApplicationError",
+    "AuthenticationError",
+    "BotNotFoundError",
+    "ConflictError",
+    "DuplicateCommandError",
+    "DuplicateIdError",
+    "MatchNotFoundError",
+    "NotAParticipantError",
+    "NotFoundError",
+    "PermissionDeniedError",
+    "RoleRequiredError",
+    "SessionExpiredError",
+    "SessionNotFoundError",
+    "StaleTurnError",
+    "UserNotFoundError",
+    "VersionConflictError",
+]
+
+
+class ApplicationError(Exception):
+    """Base class of every error the application raises on purpose."""
+
+
+class AuthenticationError(ApplicationError):
+    """No valid session stands behind the request."""
+
+
+class SessionNotFoundError(AuthenticationError):
+    """The session id names no session, or a session whose user is gone."""
+
+
+class SessionExpiredError(AuthenticationError):
+    """The session has expired."""
+
+
+class PermissionDeniedError(ApplicationError):
+    """The principal may not do what it asks."""
+
+
+class RoleRequiredError(PermissionDeniedError):
+    """The principal lacks a role the use case requires, or is of the wrong kind."""
+
+
+class NotAParticipantError(PermissionDeniedError):
+    """The principal holds no seat in the match, and no role that lets it in."""
+
+
+class NotFoundError(ApplicationError):
+    """Something the use case needs does not exist."""
+
+
+class MatchNotFoundError(NotFoundError):
+    """No match has this id."""
+
+
+class BotNotFoundError(NotFoundError):
+    """No bot has this id: no user at all, or a user that is not a bot."""
+
+
+class UserNotFoundError(NotFoundError):
+    """No user has this id."""
+
+
+class StaleTurnError(ApplicationError):
+    """The command acts on a decision that has already been taken (``STALE_TURN``).
+
+    :param current: The match's turn id now: the one its next command must carry.
+    :param received: The turn id the command carried.
+    """
+
+    def __init__(self, *, current: TurnId, received: TurnId) -> None:
+        """Keep both turn ids, and name them in the message."""
+        self.current = current
+        self.received = received
+        super().__init__(
+            f"the command acts on turn {received}, but the match is at turn "
+            f"{current}: it was meant for a decision that has already been taken"
+        )
+
+
+class ConflictError(ApplicationError):
+    """A write conflicts with what the store has committed."""
+
+
+class VersionConflictError(ConflictError):
+    """Events were appended after an expected version that is not the match's."""
+
+
+class DuplicateCommandError(ConflictError):
+    """The match has already recorded a command with this id."""
+
+
+class DuplicateIdError(ConflictError):
+    """A user, a session or a match with this id is already stored."""

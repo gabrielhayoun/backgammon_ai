@@ -9,6 +9,7 @@ resolution-markers = [
 [manifest]
 members = [
     "backgammon-engine",
+    "backgammon-server",
 ]
 
 [manifest.dependency-groups]
@@ -140,6 +141,17 @@ wheels = [
 name = "backgammon-engine"
 version = "0.1.0"
 source = { editable = "backend/engine" }
+
+[[package]]
+name = "backgammon-server"
+version = "0.1.0"
+source = { editable = "backend/server" }
+dependencies = [
+    { name = "backgammon-engine" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "backgammon-engine", editable = "backend/engine" }]
 
 [[package]]
 name = "beautifulsoup4"

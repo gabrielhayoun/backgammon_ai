@@ -1,0 +1,370 @@
+"""In-memory storage with real transactions: a database, and units of work over it.
+
+:class:`InMemoryDatabase` holds the committed data: users, sessions, match rows and each
+match's log of events. Each unit of work stages its writes, reads them back before the
+committed data, and hides them from every other unit of work until it commits. The
+commit checks the staged writes against what has been committed meanwhile, as a
+database's unique constraints would, and applies them all or none:
+
+- a user, a session or a match may only be added under an id nobody has taken;
+- a match's events must start right after its committed version, so that two units of
+  work appending after the same version cannot both commit;
+- a match records each command id once.
+
+The repositories hand out frozen values and tuples only, so nothing outside can change
+the committed data. Every method runs to completion without awaiting, so within one
+event loop each call is atomic. The repository contract suite in the server's tests
+holds this store, and the PostgreSQL one of M3, to the promises of the ports.
+"""
+
+from collections.abc import Iterable, Sequence
+from datetime import datetime
+from types import TracebackType
+from typing import Self
+
+from backgammon_engine import Event
+from backgammon_server.application.errors import (
+    ConflictError,
+    DuplicateCommandError,
+    DuplicateIdError,
+    MatchNotFoundError,
+    VersionConflictError,
+)
+from backgammon_server.application.identity import Session, User
+from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
+from backgammon_server.application.matches import MatchRecord, RecordedEvent
+
+__all__ = [
+    "InMemoryDatabase",
+    "InMemoryMatchRepository",
+    "InMemorySessionRepository",
+    "InMemoryUnitOfWork",
+    "InMemoryUserRepository",
+]
+
+
+class _Tables:
+    """The data a unit of work works on: committed, or staged by one unit of work."""
+
+    __slots__ = ("events", "matches", "new_matches", "sessions", "users")
+
+    def __init__(self) -> None:
+        """Start empty."""
+        self.users: dict[UserId, User] = {}
+        self.sessions: dict[SessionId, Session] = {}
+        self.matches: dict[MatchId, MatchRecord] = {}
+        self.new_matches: set[MatchId] = set()
+        self.events: dict[MatchId, list[RecordedEvent]] = {}
+
+    def version(self, match_id: MatchId) -> int:
+        """Return the ``seq`` of the match's last event here, 0 without any."""
+        events = self.events.get(match_id)
+        return events[-1].seq if events else 0
+
+    def command_ids(self, match_id: MatchId) -> set[CmdId]:
+        """Return the command ids of the match's events here."""
+        events = self.events.get(match_id, [])
+        return {event.cmd_id for event in events if event.cmd_id is not None}
+
+
+class InMemoryDatabase:
+    """The committed data of every in-memory repository, shared by units of work.
+
+    :param users: The users it starts with, such as the built-in bots.
+    """
+
+    __slots__ = ("_committed",)
+
+    def __init__(self, *, users: Iterable[User] = ()) -> None:
+        """Start with ``users`` and nothing else."""
+        self._committed = _Tables()
+        self._committed.users.update((user.id, user) for user in users)
+
+    def unit_of_work(self) -> "InMemoryUnitOfWork":
+        """Open a new unit of work over the database."""
+        return InMemoryUnitOfWork(self._committed)
+
+
+class InMemoryUserRepository:
+    """The users, as one unit of work sees them."""
+
+    __slots__ = ("_committed", "_staged")
+
+    def __init__(self, committed: _Tables, staged: _Tables) -> None:
+        """Read ``staged`` before ``committed``, and write to ``staged``."""
+        self._committed = committed
+        self._staged = staged
+
+    async def add(self, user: User) -> None:
+        """Stage a new user.
+
+        :param user: The user.
+        :raises DuplicateIdError: If a user with this id exists.
+        """
+        if user.id in self._staged.users or user.id in self._committed.users:
+            msg = f"a user with id {user.id} already exists"
+            raise DuplicateIdError(msg)
+        self._staged.users[user.id] = user
+
+    async def get(self, user_id: UserId) -> User | None:
+        """Return the user, or ``None``.
+
+        :param user_id: The user.
+        """
+        return self._staged.users.get(user_id) or self._committed.users.get(user_id)
+
+
+class InMemorySessionRepository:
+    """The sessions, as one unit of work sees them."""
+
+    __slots__ = ("_committed", "_staged")
+
+    def __init__(self, committed: _Tables, staged: _Tables) -> None:
+        """Read ``staged`` before ``committed``, and write to ``staged``."""
+        self._committed = committed
+        self._staged = staged
+
+    async def add(self, session: Session) -> None:
+        """Stage a new session.
+
+        :param session: The session.
+        :raises DuplicateIdError: If a session with this id exists.
+        """
+        taken = self._staged.sessions.keys() | self._committed.sessions.keys()
+        if session.id in taken:
+            msg = "a session with this id already exists"
+            raise DuplicateIdError(msg)
+        self._staged.sessions[session.id] = session
+
+    async def get(self, session_id: SessionId) -> Session | None:
+        """Return the session, or ``None``.
+
+        :param session_id: The session.
+        """
+        staged = self._staged.sessions.get(session_id)
+        return staged or self._committed.sessions.get(session_id)
+
+
+class InMemoryMatchRepository:
+    """The matches, their logs and their commands, as one unit of work sees them."""
+
+    __slots__ = ("_committed", "_staged")
+
+    def __init__(self, committed: _Tables, staged: _Tables) -> None:
+        """Read ``staged`` before ``committed``, and write to ``staged``."""
+        self._committed = committed
+        self._staged = staged
+
+    async def add(self, match: MatchRecord) -> None:
+        """Stage a new match's row.
+
+        :param match: The row.
+        :raises DuplicateIdError: If a match with this id exists.
+        """
+        if self._exists(match.match_id):
+            msg = f"a match with id {match.match_id} already exists"
+            raise DuplicateIdError(msg)
+        self._staged.matches[match.match_id] = match
+        self._staged.new_matches.add(match.match_id)
+
+    async def get(self, match_id: MatchId) -> MatchRecord | None:
+        """Return the match's row, or ``None``.
+
+        :param match_id: The match.
+        """
+        staged = self._staged.matches.get(match_id)
+        return staged or self._committed.matches.get(match_id)
+
+    async def update(self, match: MatchRecord) -> None:
+        """Stage a new row for an existing match.
+
+        :param match: The row.
+        :raises MatchNotFoundError: If the match does not exist.
+        """
+        if not self._exists(match.match_id):
+            msg = f"no match has id {match.match_id}"
+            raise MatchNotFoundError(msg)
+        self._staged.matches[match.match_id] = match
+
+    async def append(
+        self,
+        match_id: MatchId,
+        events: Sequence[Event],
+        *,
+        expected_version: int,
+        cmd_id: CmdId | None,
+        recorded_at: datetime,
+    ) -> tuple[RecordedEvent, ...]:
+        """Stage events after the match's version, numbered from the next ``seq``.
+
+        :param match_id: The match.
+        :param events: The events; at least one.
+        :param expected_version: The version they were decided on.
+        :param cmd_id: The command that caused them.
+        :param recorded_at: When they are recorded.
+        :return: The events as recorded.
+        :raises ValueError: If ``events`` is empty.
+        :raises MatchNotFoundError: If the match does not exist.
+        :raises VersionConflictError: If the match is at another version.
+        :raises DuplicateCommandError: If the match has recorded ``cmd_id``.
+        """
+        if not events:
+            msg = "an append records at least one event"
+            raise ValueError(msg)
+        if not self._exists(match_id):
+            msg = f"no match has id {match_id}, so nothing can be appended to it"
+            raise MatchNotFoundError(msg)
+        version = self._staged.version(match_id) or self._committed.version(match_id)
+        if expected_version != version:
+            msg = (
+                f"match {match_id} is at version {version}, not {expected_version}: "
+                "another command was recorded first"
+            )
+            raise VersionConflictError(msg)
+        taken = self._staged.command_ids(match_id) | self._committed.command_ids(
+            match_id
+        )
+        if cmd_id in taken:
+            msg = f"match {match_id} has already recorded command {cmd_id}"
+            raise DuplicateCommandError(msg)
+        recorded = tuple(
+            RecordedEvent(
+                seq=version + offset,
+                event=event,
+                cmd_id=cmd_id,
+                recorded_at=recorded_at,
+            )
+            for offset, event in enumerate(events, start=1)
+        )
+        self._staged.events.setdefault(match_id, []).extend(recorded)
+        return recorded
+
+    async def events(
+        self, match_id: MatchId, *, after: int = 0
+    ) -> tuple[RecordedEvent, ...]:
+        """Return the match's events after ``seq`` ``after``, in order.
+
+        :param match_id: The match.
+        :param after: The last ``seq`` the caller has.
+        """
+        return tuple(event for event in self._log(match_id) if event.seq > after)
+
+    async def command_events(
+        self, match_id: MatchId, cmd_id: CmdId
+    ) -> tuple[RecordedEvent, ...]:
+        """Return the events ``cmd_id`` recorded in the match, in order.
+
+        :param match_id: The match.
+        :param cmd_id: The command.
+        """
+        return tuple(event for event in self._log(match_id) if event.cmd_id == cmd_id)
+
+    def _exists(self, match_id: MatchId) -> bool:
+        """Tell whether the unit of work sees the match's row."""
+        return match_id in self._staged.matches or match_id in self._committed.matches
+
+    def _log(self, match_id: MatchId) -> list[RecordedEvent]:
+        """Return the match's log as the unit of work sees it, committed then staged."""
+        committed = self._committed.events.get(match_id, [])
+        return committed + self._staged.events.get(match_id, [])
+
+
+class InMemoryUnitOfWork:
+    """One command's transaction over the in-memory repositories.
+
+    Build it with :meth:`InMemoryDatabase.unit_of_work`.
+
+    :param committed: The database's committed data.
+    """
+
+    __slots__ = ("_committed", "_matches", "_sessions", "_staged", "_users")
+
+    def __init__(self, committed: _Tables) -> None:
+        """Open a unit of work with nothing staged."""
+        self._committed = committed
+        self._staged = _Tables()
+        self._bind()
+
+    @property
+    def matches(self) -> InMemoryMatchRepository:
+        """The matches, their logs and their commands."""
+        return self._matches
+
+    @property
+    def users(self) -> InMemoryUserRepository:
+        """The users."""
+        return self._users
+
+    @property
+    def sessions(self) -> InMemorySessionRepository:
+        """The sessions."""
+        return self._sessions
+
+    async def commit(self) -> None:
+        """Apply every staged write, or none of them.
+
+        :raises DuplicateIdError: If an id was taken meanwhile.
+        :raises VersionConflictError: If another unit of work appended to one of the
+            matches first, recording the same command id or another one.
+        """
+        try:
+            self._check()
+        except ConflictError:
+            await self.rollback()
+            raise
+        committed, staged = self._committed, self._staged
+        committed.users.update(staged.users)
+        committed.sessions.update(staged.sessions)
+        committed.matches.update(staged.matches)
+        for match_id, events in staged.events.items():
+            committed.events.setdefault(match_id, []).extend(events)
+        await self.rollback()
+
+    async def rollback(self) -> None:
+        """Drop every staged write."""
+        self._staged = _Tables()
+        self._bind()
+
+    async def __aenter__(self) -> Self:
+        """Start the unit of work."""
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        """Drop whatever was not committed; let any exception through."""
+        await self.rollback()
+
+    def _bind(self) -> None:
+        """Point the repositories at the committed data and the current stage."""
+        self._users = InMemoryUserRepository(self._committed, self._staged)
+        self._sessions = InMemorySessionRepository(self._committed, self._staged)
+        self._matches = InMemoryMatchRepository(self._committed, self._staged)
+
+    def _check(self) -> None:
+        """Raise if a staged write conflicts with what was committed meanwhile.
+
+        A command id taken meanwhile always comes with events appended meanwhile, so
+        the version check catches it too.
+        """
+        committed, staged = self._committed, self._staged
+        taken = (
+            staged.users.keys() & committed.users.keys()
+            or staged.sessions.keys() & committed.sessions.keys()
+            or staged.new_matches & committed.matches.keys()
+        )
+        if taken:
+            msg = "an id was taken by another unit of work, which committed first"
+            raise DuplicateIdError(msg)
+        for match_id, events in staged.events.items():
+            version = committed.version(match_id)
+            if events[0].seq != version + 1:
+                msg = (
+                    f"match {match_id} reached version {version} before this unit of "
+                    f"work committed the events it appended after version "
+                    f"{events[0].seq - 1}"
+                )
+                raise VersionConflictError(msg)

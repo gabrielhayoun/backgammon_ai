@@ -1,0 +1,627 @@
+"""The repository contract suite: what every store behind the ports must do.
+
+The suite runs once per backend of ``server_stores.BACKENDS``: the in-memory store now,
+PostgreSQL from M3 (spec BG-21, Q019). It uses the ports only. A store may refuse a
+write when it is made or when its unit of work commits, so the tests that expect a
+refusal run the writes and the commit together, through :func:`write_and_commit`.
+"""
+
+from collections.abc import Awaitable, Callable
+from datetime import timedelta
+
+import pytest
+from server_builders import ALICE, BOB, NOW, created, run_async
+from server_stores import BACKENDS, StoreBackend, every_event, states_of_every_phase
+
+from backgammon_engine import Event, MatchCreated, MatchState, SeatId
+from backgammon_server.application.errors import (
+    ConflictError,
+    DuplicateCommandError,
+    DuplicateIdError,
+    MatchNotFoundError,
+    VersionConflictError,
+)
+from backgammon_server.application.identity import Session
+from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
+from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
+from backgammon_server.application.ports import UnitOfWork, UnitOfWorkFactory
+
+type Write = Callable[[UnitOfWork], Awaitable[object]]
+"""A write made through a unit of work's repositories."""
+
+MATCH = MatchId("m-1")
+OTHER_MATCH = MatchId("m-2")
+LATER = NOW + timedelta(minutes=1)
+CREATION: Event = MatchCreated(
+    settings=created().settings, white=SeatId("alice"), black=SeatId("bob")
+)
+STATES = states_of_every_phase()
+
+
+@pytest.fixture(params=BACKENDS, ids=lambda backend: backend.name)
+def store(request: pytest.FixtureRequest) -> StoreBackend:
+    backend: StoreBackend = request.param
+    return backend
+
+
+# --------------------------------------------------------------------- helpers
+
+
+def a_record(
+    match_id: MatchId = MATCH, state: MatchState | None = None, version: int = 1
+) -> MatchRecord:
+    return MatchRecord(
+        match_id=match_id,
+        seats=Seats(white=ALICE.id, black=BOB.id),
+        state=created() if state is None else state,
+        version=version,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+
+
+def a_session(session_id: str = "s-1") -> Session:
+    return Session(
+        id=SessionId(session_id),
+        user_id=ALICE.id,
+        created_at=NOW,
+        expires_at=NOW + timedelta(days=30),
+    )
+
+
+def appending(
+    events: tuple[Event, ...],
+    *,
+    after: int,
+    cmd_id: str | None = None,
+    match_id: MatchId = MATCH,
+) -> Write:
+    """Return the write that appends ``events`` after version ``after``."""
+
+    async def append(uow: UnitOfWork) -> tuple[RecordedEvent, ...]:
+        return await uow.matches.append(
+            match_id,
+            events,
+            expected_version=after,
+            cmd_id=None if cmd_id is None else CmdId(cmd_id),
+            recorded_at=LATER,
+        )
+
+    return append
+
+
+def starting(match_id: MatchId = MATCH) -> tuple[Write, Write]:
+    """Return the writes that create a match, as ``StartMatch`` makes them."""
+
+    async def add(uow: UnitOfWork) -> None:
+        await uow.matches.add(a_record(match_id))
+
+    return add, appending((CREATION,), after=0, match_id=match_id)
+
+
+async def write_and_commit(uow: UnitOfWork, *writes: Write) -> None:
+    """Make the writes through ``uow``, then commit it."""
+    for write in writes:
+        await write(uow)
+    await uow.commit()
+
+
+async def commit_writes(unit_of_work: UnitOfWorkFactory, *writes: Write) -> None:
+    """Make the writes in a new unit of work, and commit it."""
+    async with unit_of_work() as uow:
+        await write_and_commit(uow, *writes)
+
+
+async def log(
+    unit_of_work: UnitOfWorkFactory, match_id: MatchId = MATCH
+) -> tuple[RecordedEvent, ...]:
+    """Read a match's whole committed log."""
+    async with unit_of_work() as uow:
+        return await uow.matches.events(match_id)
+
+
+def seqs(events: tuple[RecordedEvent, ...]) -> list[int]:
+    return [event.seq for event in events]
+
+
+def cmd_ids(events: tuple[RecordedEvent, ...]) -> list[str | None]:
+    return [event.cmd_id for event in events]
+
+
+# --------------------------------------------------------------------- users
+
+
+@run_async
+async def test_a_user_reads_back_as_it_was_stored(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, lambda uow: uow.users.add(ALICE))
+
+        async with unit_of_work() as uow:
+            assert await uow.users.get(ALICE.id) == ALICE
+            assert await uow.users.get(UserId("nobody")) is None
+
+
+@run_async
+async def test_a_user_id_is_stored_once(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, lambda uow: uow.users.add(ALICE))
+
+        with pytest.raises(DuplicateIdError):
+            await commit_writes(unit_of_work, lambda uow: uow.users.add(ALICE))
+        with pytest.raises(DuplicateIdError):
+            await commit_writes(
+                unit_of_work,
+                lambda uow: uow.users.add(BOB),
+                lambda uow: uow.users.add(BOB),
+            )
+
+
+# --------------------------------------------------------------------- sessions
+
+
+@run_async
+async def test_a_session_reads_back_as_it_was_stored(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, lambda uow: uow.sessions.add(a_session()))
+
+        async with unit_of_work() as uow:
+            assert await uow.sessions.get(SessionId("s-1")) == a_session()
+            assert await uow.sessions.get(SessionId("nope")) is None
+
+
+@run_async
+async def test_a_session_id_is_stored_once(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, lambda uow: uow.sessions.add(a_session()))
+
+        with pytest.raises(DuplicateIdError):
+            await commit_writes(unit_of_work, lambda uow: uow.sessions.add(a_session()))
+        with pytest.raises(DuplicateIdError):
+            await commit_writes(
+                unit_of_work,
+                lambda uow: uow.sessions.add(a_session("s-2")),
+                lambda uow: uow.sessions.add(a_session("s-2")),
+            )
+
+
+# --------------------------------------------------------------------- match rows
+
+
+@run_async
+async def test_a_new_match_reads_back_with_its_row_and_its_creation(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *starting())
+
+        async with unit_of_work() as uow:
+            assert await uow.matches.get(MATCH) == a_record()
+            assert await uow.matches.events(MATCH) == (
+                RecordedEvent(seq=1, event=CREATION, cmd_id=None, recorded_at=LATER),
+            )
+
+
+@run_async
+async def test_an_unknown_match_has_no_row_no_events_and_no_commands(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work, unit_of_work() as uow:
+        assert await uow.matches.get(MATCH) is None
+        assert await uow.matches.events(MATCH) == ()
+        assert await uow.matches.command_events(MATCH, CmdId("c-1")) == ()
+
+
+@run_async
+async def test_a_match_id_is_stored_once(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *starting())
+
+        with pytest.raises(DuplicateIdError):
+            await commit_writes(unit_of_work, lambda uow: uow.matches.add(a_record()))
+        with pytest.raises(DuplicateIdError):
+            await commit_writes(
+                unit_of_work,
+                lambda uow: uow.matches.add(a_record(OTHER_MATCH)),
+                lambda uow: uow.matches.add(a_record(OTHER_MATCH)),
+            )
+
+
+@run_async
+async def test_updating_a_match_replaces_its_row(store: StoreBackend) -> None:
+    newer = a_record(state=STATES["AWAITING_PLAY"], version=4)
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *starting())
+
+        async with unit_of_work() as uow:
+            await uow.matches.update(newer)
+            assert await uow.matches.get(MATCH) == newer
+            await uow.commit()
+
+        async with unit_of_work() as uow:
+            assert await uow.matches.get(MATCH) == newer
+
+
+@run_async
+async def test_updating_an_unknown_match_fails(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        with pytest.raises(MatchNotFoundError):
+            await commit_writes(
+                unit_of_work, lambda uow: uow.matches.update(a_record())
+            )
+
+
+# --------------------------------------------------------------------- appends
+
+
+@run_async
+async def test_appends_number_a_matchs_events_from_one_without_gaps(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *starting())
+        async with unit_of_work() as uow:
+            recorded = await appending(every_event()[1:4], after=1, cmd_id="c-1")(uow)
+            await uow.commit()
+
+        assert recorded == tuple(
+            RecordedEvent(seq=seq, event=event, cmd_id=CmdId("c-1"), recorded_at=LATER)
+            for seq, event in zip((2, 3, 4), every_event()[1:4], strict=True)
+        )
+        assert seqs(await log(unit_of_work)) == [1, 2, 3, 4]
+
+
+@run_async
+async def test_the_events_after_a_seq_are_the_tail_of_the_log(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(
+            unit_of_work,
+            *starting(),
+            appending(every_event()[1:4], after=1, cmd_id="c-1"),
+        )
+
+        async with unit_of_work() as uow:
+            assert seqs(await uow.matches.events(MATCH, after=0)) == [1, 2, 3, 4]
+            assert seqs(await uow.matches.events(MATCH, after=2)) == [3, 4]
+            assert seqs(await uow.matches.events(MATCH, after=4)) == []
+
+
+@pytest.mark.parametrize("expected_version", [0, 2, 7])
+@run_async
+async def test_appending_after_another_version_than_the_matchs_conflicts(
+    store: StoreBackend, expected_version: int
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *starting())
+
+        with pytest.raises(VersionConflictError):
+            await commit_writes(
+                unit_of_work,
+                appending(every_event()[1:2], after=expected_version, cmd_id="c-1"),
+            )
+        assert seqs(await log(unit_of_work)) == [1]
+
+
+@run_async
+async def test_appending_to_an_unknown_match_fails(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        with pytest.raises(MatchNotFoundError):
+            await commit_writes(unit_of_work, appending((CREATION,), after=0))
+
+
+@run_async
+async def test_appending_no_events_is_a_programming_error(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *starting())
+
+        with pytest.raises(ValueError, match="at least one event"):
+            await commit_writes(unit_of_work, appending((), after=1))
+
+
+# --------------------------------------------------------------------- command ids
+
+
+@run_async
+async def test_a_match_records_each_command_id_once(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(
+            unit_of_work,
+            *starting(),
+            appending(every_event()[1:2], after=1, cmd_id="c-1"),
+        )
+
+        with pytest.raises(DuplicateCommandError):
+            await commit_writes(
+                unit_of_work, appending(every_event()[2:3], after=2, cmd_id="c-1")
+            )
+        with pytest.raises(DuplicateCommandError):
+            await commit_writes(
+                unit_of_work,
+                appending(every_event()[2:3], after=2, cmd_id="c-2"),
+                appending(every_event()[3:4], after=3, cmd_id="c-2"),
+            )
+        assert seqs(await log(unit_of_work)) == [1, 2]
+
+
+@run_async
+async def test_a_command_id_of_one_match_is_free_in_another(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(
+            unit_of_work,
+            *starting(MATCH),
+            *starting(OTHER_MATCH),
+            appending(every_event()[1:2], after=1, cmd_id="c-1"),
+            appending(every_event()[1:2], after=1, cmd_id="c-1", match_id=OTHER_MATCH),
+        )
+
+        assert cmd_ids(await log(unit_of_work, OTHER_MATCH)) == [None, "c-1"]
+
+
+@run_async
+async def test_events_without_a_command_id_never_conflict(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *starting())
+
+        for version in (1, 2):
+            await commit_writes(
+                unit_of_work, appending(every_event()[1:2], after=version)
+            )
+
+        assert seqs(await log(unit_of_work)) == [1, 2, 3]
+
+
+@run_async
+async def test_a_commands_events_are_those_it_recorded(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *starting())
+        async with unit_of_work() as uow:
+            first = await appending(every_event()[1:3], after=1, cmd_id="c-1")(uow)
+            assert await uow.matches.command_events(MATCH, CmdId("c-1")) == first
+            await uow.commit()
+        async with unit_of_work() as uow:
+            second = await appending(every_event()[3:4], after=3, cmd_id="c-2")(uow)
+            await uow.commit()
+
+        async with unit_of_work() as uow:
+            assert await uow.matches.command_events(MATCH, CmdId("c-1")) == first
+            assert await uow.matches.command_events(MATCH, CmdId("c-2")) == second
+            assert await uow.matches.command_events(MATCH, CmdId("c-3")) == ()
+
+
+# --------------------------------------------------------------------- units of work
+
+
+@run_async
+async def test_a_unit_of_work_reads_its_own_writes(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work, unit_of_work() as uow:
+        await uow.users.add(ALICE)
+        await uow.sessions.add(a_session())
+        for write in starting():
+            await write(uow)
+
+        assert await uow.users.get(ALICE.id) == ALICE
+        assert await uow.sessions.get(SessionId("s-1")) == a_session()
+        assert await uow.matches.get(MATCH) == a_record()
+        assert seqs(await uow.matches.events(MATCH)) == [1]
+
+
+@run_async
+async def test_no_other_unit_of_work_sees_writes_before_their_commit(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        async with unit_of_work() as writer:
+            await writer.users.add(ALICE)
+            for write in starting():
+                await write(writer)
+
+            async with unit_of_work() as reader:
+                assert await reader.users.get(ALICE.id) is None
+                assert await reader.matches.get(MATCH) is None
+                assert await reader.matches.events(MATCH) == ()
+
+            await writer.commit()
+
+        async with unit_of_work() as reader:
+            assert await reader.users.get(ALICE.id) == ALICE
+            assert seqs(await reader.matches.events(MATCH)) == [1]
+
+
+@run_async
+async def test_leaving_without_a_commit_rolls_back(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        async with unit_of_work() as uow:
+            await uow.users.add(ALICE)
+            for write in starting():
+                await write(uow)
+
+        async with unit_of_work() as uow:
+            assert await uow.users.get(ALICE.id) is None
+            assert await uow.matches.get(MATCH) is None
+
+
+@run_async
+async def test_an_exception_rolls_back_and_goes_through(store: StoreBackend) -> None:
+    async def fail(uow: UnitOfWork) -> None:
+        await uow.users.add(ALICE)
+        raise RuntimeError("boom")
+
+    async with store.open() as unit_of_work:
+        with pytest.raises(RuntimeError, match="boom"):
+            await commit_writes(unit_of_work, fail)
+
+        async with unit_of_work() as uow:
+            assert await uow.users.get(ALICE.id) is None
+
+
+@run_async
+async def test_a_rollback_drops_what_was_not_committed(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        async with unit_of_work() as uow:
+            await uow.users.add(ALICE)
+            await uow.commit()
+            await uow.users.add(BOB)
+            await uow.rollback()
+            await uow.commit()
+
+        async with unit_of_work() as uow:
+            assert await uow.users.get(ALICE.id) == ALICE
+            assert await uow.users.get(BOB.id) is None
+
+
+@run_async
+async def test_a_unit_of_work_goes_on_after_a_commit(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        async with unit_of_work() as uow:
+            await uow.users.add(ALICE)
+            await uow.commit()
+            await uow.users.add(BOB)
+            await uow.commit()
+
+        async with unit_of_work() as uow:
+            assert await uow.users.get(BOB.id) == BOB
+
+
+@run_async
+async def test_two_writers_after_one_version_cannot_both_commit(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *starting())
+
+        async with unit_of_work() as first, unit_of_work() as second:
+            for writer in (first, second):
+                assert seqs(await writer.matches.events(MATCH)) == [1]
+            await write_and_commit(
+                first, appending(every_event()[1:2], after=1, cmd_id="c-1")
+            )
+            with pytest.raises(VersionConflictError):
+                await write_and_commit(
+                    second, appending(every_event()[2:3], after=1, cmd_id="c-2")
+                )
+
+        assert cmd_ids(await log(unit_of_work)) == [None, "c-1"]
+
+
+@run_async
+async def test_two_writers_of_one_command_cannot_both_commit(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *starting())
+
+        async with unit_of_work() as first, unit_of_work() as second:
+            for writer in (first, second):
+                await appending(every_event()[1:2], after=1, cmd_id="c-1")(writer)
+            await first.commit()
+            with pytest.raises(ConflictError):
+                await second.commit()
+
+        assert seqs(await log(unit_of_work)) == [1, 2]
+
+
+@pytest.mark.parametrize("table", ["users", "sessions", "matches"])
+@run_async
+async def test_two_writers_of_one_id_cannot_both_commit(
+    store: StoreBackend, table: str
+) -> None:
+    writes: dict[str, Write] = {
+        "users": lambda uow: uow.users.add(ALICE),
+        "sessions": lambda uow: uow.sessions.add(a_session()),
+        "matches": lambda uow: uow.matches.add(a_record()),
+    }
+    async with (
+        store.open() as unit_of_work,
+        unit_of_work() as first,
+        unit_of_work() as second,
+    ):
+        await writes[table](first)
+        await writes[table](second)
+        await first.commit()
+        with pytest.raises(DuplicateIdError):
+            await second.commit()
+
+
+@run_async
+async def test_a_failed_commit_writes_nothing_of_the_unit_of_work(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *starting())
+
+        async with unit_of_work() as rival, unit_of_work() as loser:
+            await loser.users.add(ALICE)
+            await loser.sessions.add(a_session())
+            for write in starting(OTHER_MATCH):
+                await write(loser)
+            await loser.matches.update(a_record(version=2, state=STATES["TURN_START"]))
+            await appending(every_event()[1:2], after=1, cmd_id="c-2")(loser)
+            await write_and_commit(
+                rival, appending(every_event()[2:3], after=1, cmd_id="c-1")
+            )
+            with pytest.raises(VersionConflictError):
+                await loser.commit()
+
+        async with unit_of_work() as uow:
+            assert await uow.users.get(ALICE.id) is None
+            assert await uow.sessions.get(SessionId("s-1")) is None
+            assert await uow.matches.get(OTHER_MATCH) is None
+            assert await uow.matches.get(MATCH) == a_record()
+            assert cmd_ids(await uow.matches.events(MATCH)) == [None, "c-1"]
+
+
+@run_async
+async def test_a_failed_commit_leaves_its_unit_of_work_empty(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *starting())
+        async with unit_of_work() as rival, unit_of_work() as loser:
+            await appending(every_event()[1:2], after=1, cmd_id="c-2")(loser)
+            await write_and_commit(
+                rival, appending(every_event()[2:3], after=1, cmd_id="c-1")
+            )
+            with pytest.raises(VersionConflictError):
+                await loser.commit()
+
+            await write_and_commit(loser, lambda uow: uow.users.add(BOB))
+
+        async with unit_of_work() as uow:
+            assert await uow.users.get(BOB.id) == BOB
+            assert cmd_ids(await uow.matches.events(MATCH)) == [None, "c-1"]
+
+
+# --------------------------------------------------------------------- round trips
+
+
+@run_async
+async def test_every_event_type_reads_back_equal(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(
+            unit_of_work,
+            *starting(),
+            appending(every_event(), after=1, cmd_id="c-1"),
+        )
+
+        read = await log(unit_of_work)
+
+        assert tuple(recorded.event for recorded in read[1:]) == every_event()
+        assert [type(recorded.event) for recorded in read[1:]] == [
+            type(event) for event in every_event()
+        ]
+
+
+@pytest.mark.parametrize("phase", list(STATES))
+@run_async
+async def test_states_of_every_phase_read_back_equal(
+    store: StoreBackend, phase: str
+) -> None:
+    record = a_record(state=STATES[phase], version=9)
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, lambda uow: uow.matches.add(record))
+
+        async with unit_of_work() as uow:
+            assert await uow.matches.get(MATCH) == record

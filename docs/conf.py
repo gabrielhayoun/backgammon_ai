@@ -73,7 +73,10 @@ myst_heading_anchors = 3
 
 # -- API reference (sphinx-autoapi) --------------------------------------------------
 autoapi_type = "python"
-autoapi_dirs = [str(REPO_ROOT / "backend" / "engine" / "src")]
+autoapi_dirs = [
+    str(REPO_ROOT / "backend" / "engine" / "src"),
+    str(REPO_ROOT / "backend" / "server" / "src"),
+]
 autoapi_root = "reference"
 autoapi_add_toctree_entry = False  # index.md lists it under its own "Reference" caption
 autoapi_options = [

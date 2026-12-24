@@ -138,6 +138,81 @@ A command sent again with the same `cmd_id` gets the same `ack` again, and one w
 - **Training.** `backgammon_training` trains the network by self-play, offline. A new model is promoted only if it beats the champion with 95% confidence over 10,000 duplicate-dice games, and the champion's weights are committed for `backgammon_ai` to load. Recorded matches can feed analysis and training too.
 - **Contracts.** The Pydantic models are exported to `contracts/openapi.json`, from which the TypeScript client and its Zod validators are generated. CI fails if they drift ([ADR-006](ADR-006-contract-codegen.md)).
 
+## The server's application layer
+
+`backgammon_server` (from M2) follows the layers of [ADR-002](ADR-002-layering-and-package-boundaries.md). Its `application/` package holds the use cases and the ports they need, written as `typing.Protocol`s; `infrastructure/` holds the adapters that implement the ports; `main.py`, the composition root, wires them by hand. import-linter enforces the direction: the application imports no web or database framework, no protocol model and no adapter, and draws no random number, makes no id and reads no clock itself; only `main.py` imports the adapters.
+
+```mermaid
+flowchart LR
+    subgraph application ["application: use cases and ports"]
+        usecases["CreateGuest, ResolvePrincipal,<br/>StartMatch, HandleTurnCommand,<br/>GetMatchSnapshot"]
+        ports["Ports: a UnitOfWork over the match, user<br/>and session repositories, EventPublisher,<br/>DiceSource, Clock, IdSource"]
+        usecases --> ports
+    end
+    subgraph infrastructure ["infrastructure: adapters"]
+        memory["InMemoryDatabase<br/>and its units of work"]
+        sources["SecureDiceSource, SystemClock,<br/>RandomIdSource"]
+        bus["LocalEventBus"]
+    end
+    main["main.py: build_application"]
+    engine["backgammon_engine"]
+    usecases --> engine
+    memory -.->|implements| ports
+    sources -.->|implements| ports
+    bus -.->|implements| ports
+    main --> usecases
+    main --> memory
+    main --> sources
+    main --> bus
+```
+
+### Use cases
+
+| Use case | What it does | Who may call it |
+|---|---|---|
+| `CreateGuest` | Creates a guest user and its session, in one unit of work | Anyone |
+| `ResolvePrincipal` | Turns a session id into the principal of its user; refuses unknown and expired sessions | Anyone with a session id |
+| `StartMatch` | Creates a match against a bot or in hot-seat, and records `MatchCreated` | A person with the player role |
+| `HandleTurnCommand` | Carries out every seat's action: start the next game, roll, play, double, take or drop, resign, accept or reject | A participant with the player role |
+| `GetMatchSnapshot` | Returns the players, the state, the version and the turn id of a match | A participant or an admin |
+
+The use cases see engine values and the application's own values only: ids are `NewType`s, and commands and results are frozen dataclasses. Each checks its `Principal` (a guest, a registered player or a bot, with the player, bot-owner or admin roles) before anything else, so a browser, a built-in bot and later an MCP client meet the same rules. Bots are users: a match against a bot seats the bot's user, and the bot acts with its own principal. A match is created between games; `StartNextGame` starts each game, the first included.
+
+### One command, one unit of work
+
+```mermaid
+sequenceDiagram
+    participant S as A seat, through the api or a MatchSession
+    participant U as HandleTurnCommand
+    participant W as Unit of work
+    participant D as Dice source
+    participant P as Event publisher
+    S->>U: TurnCommand (cmd_id, turn_id, action)
+    U->>W: load the snapshot and the newer events
+    U->>U: check the seat, the cmd_id and the turn_id
+    U->>D: draw the dice the action needs
+    U->>U: decide with the engine, fold the events
+    U->>W: append after the expected version, save the snapshot
+    U->>W: commit
+    U->>P: publish the events, numbered by seq
+    U-->>S: TurnOutcome (events, state, version)
+```
+
+- **The match's storage.** A match is a row, holding its seats and the latest snapshot of its state with the version it was folded to, and a log of events numbered from 1 without gaps, each with the id of the command that caused it. The row is written in the same unit of work as the events; loading a match folds any newer events onto its snapshot.
+- **Turn ids.** The turn id of a decision is the match's version when the decision is issued: the `seq` of its last event. A command that carries any other turn id is refused with `StaleTurnError` (`STALE_TURN`).
+- **Command ids.** A command id the match has already recorded returns the events it recorded, marked as a duplicate: nothing is written, drawn or published. This check comes before the turn id's, so a retry whose turn has passed is still recognised.
+- **Conflicts.** The store refuses an append after another version than the match's, or with a command id the match has recorded, either at the append or at the commit. `HandleTurnCommand` then runs the command once more: the rerun sees the new version, so it answers with the duplicate or with `STALE_TURN`.
+- **Dice.** They are drawn from the dice source after the checks, recorded by the engine in `OpeningRolled` or `DiceRolled`, committed, and only then published. Tied opening rolls are drawn again within the same command. Dice drawn for a command the engine refuses are never stored or shown.
+- **Errors.** The application's errors fall into four groups (authentication, permission, not found, conflict) plus `StaleTurnError`; the engine's refusals pass through unchanged. The delivery layer maps both to statuses and error codes (BG-23, BG-24).
+
+### Adapters and the contract suite
+
+- **In memory, with real transactions.** In M2 every adapter lives in the process. The units of work of `InMemoryDatabase` stage their writes, read them back, hide them from others until the commit, and check them at the commit against what was committed meanwhile (free ids, the expected version, unique command ids), applying all of them or none.
+- **Sources.** `SecureDiceSource` draws dice with the `secrets` module; `SeededDiceSource` repeats its dice for a seed, for tests and reproducible runs only. `SystemClock` tells the time in UTC, and `RandomIdSource` makes UUID ids and 256-bit session ids.
+- **Delivery.** `LocalEventBus` hands each commit's events to its listeners, inside the process (ADR-005).
+- **One contract suite.** A repository contract suite in `backend/server/tests/` states what every store must do. It runs against the in-memory store now and will run unchanged against PostgreSQL in M3 (ADR-009, planned).
+- **Wiring.** `build_application()` in `main.py` builds all of it and seeds the database with the built-in Random bot.
+
 ## Runtime and deployment view
 
 ### Development

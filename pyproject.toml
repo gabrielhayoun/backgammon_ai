@@ -31,7 +31,7 @@ docs = [
 [tool.ruff]
 line-length = 88 # PY406
 target-version = "py313"
-src = ["backend/engine/src"]
+src = ["backend/engine/src", "backend/server/src"]
 extend-exclude = [".agents", ".claude", "docs/_build", "docs/knowledge", "frontend"]
 
 [tool.ruff.lint]
@@ -70,13 +70,13 @@ addopts = [
 ]
 # importlib mode keeps test folders off sys.path; this lets the engine's tests import
 # their shared Hypothesis strategies (`import strategies`).
-pythonpath = ["backend/engine/tests"]
+pythonpath = ["backend/engine/tests", "backend/server/tests"]
 xfail_strict = true
 filterwarnings = ["error"]
 
 [tool.coverage.run]
 branch = true
-source_pkgs = ["backgammon_engine"]
+source_pkgs = ["backgammon_engine", "backgammon_server"]
 
 [tool.coverage.report]
 fail_under = 90
@@ -87,7 +87,7 @@ exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError"]
 # --------------------------------------------------------------------------- import-linter
 # Layer and purity contracts (ADR-002). Add a contract whenever a package or layer appears.
 [tool.importlinter]
-root_packages = ["backgammon_engine"]
+root_packages = ["backgammon_engine", "backgammon_server"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -103,3 +103,37 @@ name = "The engine draws no random numbers and reads no clock"
 type = "forbidden"
 source_modules = ["backgammon_engine"]
 forbidden_modules = ["datetime", "random", "secrets", "time", "uuid"]
+
+# The server's use cases see engine types and their own values only (ADR-002): no web or
+# database framework, and no protocol model, which stays in the delivery layer.
+[[tool.importlinter.contracts]]
+name = "The server's application layer imports no framework, database or protocol model"
+type = "forbidden"
+source_modules = ["backgammon_server.application"]
+forbidden_modules = ["anthropic", "backgammon_protocol", "fastapi", "httpx", "pydantic", "sqlalchemy", "starlette", "uvicorn"]
+
+# The server's layers (ADR-002): the composition root on top; the delivery layer and the
+# adapters, which never import each other, in the middle; the application at the bottom.
+# The api layer arrives with BG-23, so it is optional until then.
+[[tool.importlinter.contracts]]
+name = "The server's layers: main, then api or infrastructure, then application"
+type = "layers"
+containers = ["backgammon_server"]
+layers = ["main", "(api) | infrastructure", "application"]
+
+# Only the composition root wires the adapters into the use cases.
+[[tool.importlinter.contracts]]
+name = "Only the server's composition root imports its adapters"
+type = "protected"
+protected_modules = ["backgammon_server.infrastructure"]
+allowed_importers = ["backgammon_server.main"]
+
+# Dice, ids and time reach the use cases through ports (ADR-004), so the application
+# itself draws no random numbers, makes no ids and reads no clock. Only its own imports
+# count: the AI package it will use for the Agent protocol may seed its policies.
+[[tool.importlinter.contracts]]
+name = "The server's application draws no random numbers, makes no ids and reads no clock"
+type = "forbidden"
+source_modules = ["backgammon_server.application"]
+forbidden_modules = ["random", "secrets", "time", "uuid"]
+allow_indirect_imports = true
