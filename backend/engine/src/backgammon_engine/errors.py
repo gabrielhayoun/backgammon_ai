@@ -6,8 +6,9 @@ catch all of them with one ``except`` clause, or a single kind precisely:
 - :class:`InvalidValueError` and its subclasses report a value object built from data
   that breaks one of its invariants. They are also :class:`ValueError` instances, so
   generic validation code (Pydantic validators, for example) handles them too.
-- :class:`UnknownVariantError` reports a registry lookup that found nothing. It is
-  also a :class:`LookupError`.
+- :class:`UnknownVariantError` and :class:`UnknownPlayError` report a lookup that
+  found nothing: no variant under a name, no play under an id. They are also
+  :class:`LookupError` instances.
 - :class:`IllegalMoveError` reports a checker move that the rules forbid in the
   position where it is played. It is also a :class:`ValueError`.
 """
@@ -20,6 +21,7 @@ __all__ = [
     "InvalidBoardError",
     "InvalidCubeError",
     "InvalidDiceError",
+    "InvalidGraphError",
     "InvalidMoveError",
     "InvalidPointError",
     "InvalidSettingsError",
@@ -28,6 +30,7 @@ __all__ = [
     "InvalidVariantError",
     "NegativeCountError",
     "SharedPointError",
+    "UnknownPlayError",
     "UnknownVariantError",
 ]
 
@@ -92,8 +95,20 @@ class DicePhaseError(InvalidStateError):
     """Dice are present while no play is awaited, or missing while one is."""
 
 
+class InvalidGraphError(InvalidValueError):
+    """A legal-move graph's nodes, edges and plays do not fit together.
+
+    A node's id is not its place in the list, an edge leads back or nowhere, a node
+    cannot be reached, or the leaves do not match the plays.
+    """
+
+
 class UnknownVariantError(EngineError, LookupError):
     """No variant is registered under the requested name."""
+
+
+class UnknownPlayError(EngineError, LookupError):
+    """A play id names no leaf of the legal-move graph it is looked up in."""
 
 
 class IllegalMoveError(EngineError, ValueError):

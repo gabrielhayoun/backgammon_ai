@@ -14,10 +14,15 @@ from backgammon_engine import (
     Cube,
     Dice,
     GameState,
+    GraphEdge,
+    GraphNode,
     MatchSettings,
     MatchState,
+    NodeId,
     Phase,
     Play,
+    PlayGraph,
+    PlayId,
     Point,
     Score,
     Side,
@@ -29,6 +34,7 @@ MODULES += ["side", "state", "variants"]
 
 SETTINGS = MatchSettings(length=5, crawford=True, jacoby=False, max_cube=64)
 GAME = GameState(board=starting_board(), turn=Side.WHITE)
+LEAF = GraphNode(id=NodeId(0), play_id=PlayId(0))
 VALUE_OBJECTS = [
     pytest.param(Dice(3, 1), id="Dice"),
     pytest.param(
@@ -45,6 +51,15 @@ VALUE_OBJECTS = [
         MatchState(settings=SETTINGS, phase=Phase.TURN_START, game=GAME),
         id="MatchState",
     ),
+    pytest.param(
+        GraphEdge(
+            move=CheckerMove(from_point=Point(8), to_point=Point(5), die=3),
+            target=NodeId(1),
+        ),
+        id="GraphEdge",
+    ),
+    pytest.param(LEAF, id="GraphNode"),
+    pytest.param(PlayGraph(nodes=(LEAF,), plays=(Play(),)), id="PlayGraph"),
 ]
 
 
@@ -89,6 +104,14 @@ def test_the_ticket_value_objects_are_exported_from_the_package(name: str) -> No
         "position_key",
         "PositionKey",
         "IllegalMoveError",
+        "play_graph",
+        "PlayGraph",
+        "GraphNode",
+        "GraphEdge",
+        "NodeId",
+        "PlayId",
+        "InvalidGraphError",
+        "UnknownPlayError",
     ],
 )
 def test_the_move_generation_names_are_exported_from_the_package(name: str) -> None:

@@ -10,6 +10,7 @@ from backgammon_engine.errors import (
     InvalidBoardError,
     InvalidCubeError,
     InvalidDiceError,
+    InvalidGraphError,
     InvalidMoveError,
     InvalidPointError,
     InvalidSettingsError,
@@ -18,6 +19,7 @@ from backgammon_engine.errors import (
     InvalidVariantError,
     NegativeCountError,
     SharedPointError,
+    UnknownPlayError,
     UnknownVariantError,
 )
 
@@ -35,11 +37,12 @@ VALUE_ERRORS = [
     InvalidSettingsError,
     InvalidStateError,
     DicePhaseError,
+    InvalidGraphError,
 ]
 
 
 @pytest.mark.parametrize(
-    "error", [*VALUE_ERRORS, UnknownVariantError, IllegalMoveError]
+    "error", [*VALUE_ERRORS, UnknownVariantError, UnknownPlayError, IllegalMoveError]
 )
 def test_every_engine_error_can_be_caught_as_an_engine_error(
     error: type[EngineError],
@@ -56,9 +59,12 @@ def test_errors_raised_while_building_a_value_are_value_errors(
     assert issubclass(error, ValueError)
 
 
-def test_an_unknown_variant_is_a_lookup_error_not_a_value_error() -> None:
-    assert issubclass(UnknownVariantError, LookupError)
-    assert not issubclass(UnknownVariantError, ValueError)
+@pytest.mark.parametrize("error", [UnknownVariantError, UnknownPlayError])
+def test_an_unknown_name_or_id_is_a_lookup_error_not_a_value_error(
+    error: type[EngineError],
+) -> None:
+    assert issubclass(error, LookupError)
+    assert not issubclass(error, ValueError)
 
 
 @pytest.mark.parametrize(
