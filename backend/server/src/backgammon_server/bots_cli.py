@@ -1,0 +1,224 @@
+"""The ``backgammon-bots`` command: the operator's tool for outside bots (BG-49).
+
+The operator is whoever runs the server (ADR-010). Being able to run this command where
+the server runs, against its database, is the credential: no HTTP request can register a
+bot or issue a token. The commands::
+
+    backgammon-bots create NAME            # register an outside bot; prints its id
+    backgammon-bots issue BOT [--label L]  # issue a token: printed once, never again
+    backgammon-bots list                   # the bots, and their tokens by prefix
+    backgammon-bots revoke PREFIX          # the server refuses the token at once
+
+They work on the database ``BG_DATABASE_URL`` names, and refuse without it: the
+in-memory store lives inside the server's process, which no command can reach.
+
+``issue`` writes the token alone on standard output, and its advice on standard error,
+so that ``TOKEN=$(backgammon-bots issue ID)`` captures just the secret. Nothing else
+ever shows a token: ``list`` shows prefixes, and no message repeats what the operator
+typed, since a token pasted by mistake would land in a terminal's scrollback. Status 0
+means done, 1 a refusal (the message is on standard error), 2 a mistake in the
+arguments.
+
+The composition root wires the use cases
+(:func:`~backgammon_server.main.build_operator`); this module owns the arguments, the
+output and the status.
+"""
+
+import argparse
+import asyncio
+import os
+import sys
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Final
+
+from backgammon_server.application import ApplicationError, DuplicateIdError, UserId
+from backgammon_server.main import (
+    Operator,
+    Settings,
+    SettingsError,
+    StorageError,
+    build_operator,
+    close_operator,
+    database_for,
+)
+
+__all__ = ["PROGRAM", "build_parser", "execute", "main"]
+
+PROGRAM: Final = "backgammon-bots"
+"""The command's name, which prefixes its messages."""
+
+_NO_DATABASE: Final = (
+    "BG_DATABASE_URL is not set. These commands change the server's database, and a "
+    "server without one keeps everything in memory, inside its own process, where no "
+    "command can reach it. Locally, run `make db-up`, export the URL it prints, and "
+    "run `make db-migrate`; in the Compose stack, run the command in the app "
+    f"container: `docker compose exec app {PROGRAM} ...`."
+)
+_STORAGE_HINT: Final = (
+    "check BG_DATABASE_URL, and that `backgammon-db upgrade head` has run"
+)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Return the command line's parser: one sub-command for each operator action."""
+    parser = argparse.ArgumentParser(
+        prog=PROGRAM,
+        description=(
+            "Register outside bots and manage their Bearer tokens. The commands work "
+            "on the database BG_DATABASE_URL names."
+        ),
+    )
+    commands = parser.add_subparsers(dest="command", required=True, metavar="command")
+    create = commands.add_parser(
+        "create", help="register an outside bot and print its id"
+    )
+    create.add_argument("name", nargs="+", help="the name other players see")
+    issue = commands.add_parser(
+        "issue",
+        help="issue a token for a bot: printed once, and only its hash is stored",
+    )
+    issue.add_argument("bot", help="the bot's id, as `create` and `list` print it")
+    issue.add_argument("--label", "-l", help="what to call the token, such as laptop")
+    commands.add_parser("list", help="list the bots and their tokens by prefix")
+    revoke = commands.add_parser(
+        "revoke", help="revoke a token: the server refuses it from then on"
+    )
+    revoke.add_argument("prefix", help="the token's prefix, as `list` shows it")
+    return parser
+
+
+def main(
+    argv: Sequence[str] | None = None, *, environ: Mapping[str, str] | None = None
+) -> int:
+    """Run one command against the database of ``BG_DATABASE_URL``.
+
+    :param argv: The arguments; the command line's by default.
+    :param environ: The environment to read the ``BG_`` settings from; the process's by
+        default.
+    :return: The exit status: 0 when done, 1 when the command was refused.
+    :raises SystemExit: With status 2 when the arguments make no command, and with 0
+        after ``--help``.
+    """
+    arguments = build_parser().parse_args(argv)
+    try:
+        settings = Settings.from_environ(os.environ if environ is None else environ)
+    except SettingsError as error:
+        return _refuse(str(error))
+    if settings.database_url is None:
+        return _refuse(_NO_DATABASE)
+    return asyncio.run(_on_database(settings, arguments))
+
+
+async def execute(operator: Operator, arguments: argparse.Namespace) -> int:
+    """Carry out a parsed command with the operator's use cases.
+
+    :param operator: The operator's use cases.
+    :param arguments: What :func:`build_parser` parsed.
+    :return: The exit status: 0 when done, 1 when the command was refused.
+    """
+    try:
+        match arguments.command:
+            case "create":
+                await _create(operator, " ".join(arguments.name))
+            case "issue":
+                await _issue(operator, arguments.bot, arguments.label)
+            case "list":
+                await _list(operator)
+            case _:
+                await _revoke(operator, arguments.prefix)
+    except DuplicateIdError as error:
+        return _refuse(f"{error}; run the command again")
+    except ApplicationError as error:
+        return _refuse(str(error))
+    return 0
+
+
+async def _on_database(settings: Settings, arguments: argparse.Namespace) -> int:
+    """Open the settings' database, run the command, and close it."""
+    try:
+        operator = build_operator(database=database_for(settings))
+    except SettingsError as error:
+        return _refuse(str(error))
+    try:
+        return await execute(operator, arguments)
+    except StorageError as error:
+        return _refuse(f"{error}; {_STORAGE_HINT}")
+    finally:
+        await close_operator(operator)
+
+
+async def _create(operator: Operator, name: str) -> None:
+    """Register the bot and say how to issue it a token."""
+    bot = await operator.register_bot.execute(name)
+    print(f'Created the bot "{bot.display_name}" with id {bot.id}.')
+    print(f"Issue it a token with: {PROGRAM} issue {bot.id}")
+
+
+async def _issue(operator: Operator, bot_id: str, label: str | None) -> None:
+    """Issue the token: the secret alone on standard output, the advice beside it."""
+    issued = await operator.issue_bot_token.execute(UserId(bot_id), label=label)
+    token = issued.token
+    named = "" if token.label is None else f' label "{token.label}",'
+    print(
+        f"Token issued for bot {token.bot_id},{named} prefix {token.prefix}.",
+        file=sys.stderr,
+        flush=True,
+    )
+    print(issued.secret, flush=True)
+    print(
+        "Copy the token above now: it is shown once, and only its SHA-256 hash is "
+        "stored.\n"
+        f"Revoke it with: {PROGRAM} revoke {token.prefix}",
+        file=sys.stderr,
+        flush=True,
+    )
+
+
+async def _list(operator: Operator) -> None:
+    """Print each bot, and under it its tokens: their prefix, never a secret."""
+    entries = await operator.list_bots.execute()
+    for entry in entries:
+        line = f"{entry.bot.id}  {entry.bot.display_name}"
+        if entry.built_in:
+            line += "  (built-in: plays inside the server, holds no token)"
+        elif not entry.tokens:
+            line += "  (no token yet)"
+        print(line)
+        for token in entry.tokens:
+            used = "never" if token.last_used_at is None else _when(token.last_used_at)
+            state = (
+                "active"
+                if token.revoked_at is None
+                else f"revoked {_when(token.revoked_at)}"
+            )
+            print(
+                f"    {token.prefix}  {token.label or '-'}  "
+                f"created {_when(token.created_at)}  last used {used}  {state}"
+            )
+    if all(entry.built_in for entry in entries):
+        print(
+            "No outside bot is registered yet. Register one with: "
+            f"{PROGRAM} create NAME"
+        )
+
+
+async def _revoke(operator: Operator, prefix: str) -> None:
+    """Revoke the token, and say that the server refuses it from now on."""
+    token = await operator.revoke_bot_token.execute(prefix)
+    named = "" if token.label is None else f' (label "{token.label}")'
+    print(
+        f"Revoked {token.prefix}{named} of bot {token.bot_id}: "
+        "the server refuses it from now on."
+    )
+
+
+def _when(moment: datetime) -> str:
+    """Write a time as the listing shows it: UTC, to the minute."""
+    return moment.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _refuse(message: str) -> int:
+    """Print a refusal on standard error and return the status 1."""
+    print(f"{PROGRAM}: {message}", file=sys.stderr)
+    return 1

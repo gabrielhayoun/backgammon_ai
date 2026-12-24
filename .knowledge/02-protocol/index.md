@@ -11,3 +11,6 @@ Every client and server message, every match event, the match view, the legal-mo
 
 ## 04-rest-api.md - REST API
 The endpoints under `/api/v1` (health, guest sessions, the current user, starting and loading a match), the session cookie and its attributes, who may do what, every refusal and its code, the OpenAPI document, the `BG_` settings, and how to run the API locally.
+
+## 05-bot-tokens.md - Bot Tokens and the Operator's Command
+How an outside bot gets in without accounts: the token's format and its hashed storage, the `backgammon-bots` commands the operator uses to register bots and to issue, list and revoke their tokens (locally and in the Compose stack), the verifier the Bot API calls, and where the Bot API and the Python SDK use it.

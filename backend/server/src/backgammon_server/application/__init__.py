@@ -8,6 +8,10 @@ infrastructure implements and the composition root wires in.
 The use cases, one class each:
 
 - :class:`CreateGuest` and :class:`ResolvePrincipal`: who acts;
+- :class:`VerifyBotToken`: the bot behind a presented token, for the Bot API; and the
+  operator's own use cases, wired into the server's command line and no route:
+  :class:`RegisterBot`, :class:`IssueBotToken`, :class:`ListBots` and
+  :class:`RevokeBotToken` (BG-49);
 - :class:`StartMatch`: a match against a bot, or in hot-seat;
 - :class:`HandleTurnCommand`: every seat's action, as one unit of work;
 - :class:`GetMatchSnapshot`: the match as it stands;
@@ -44,6 +48,12 @@ from backgammon_server.application.actions import (
     TurnOutcome,
     acting_side,
 )
+from backgammon_server.application.bot_tokens import (
+    LAST_USED_GRANULARITY,
+    BotToken,
+    IssuedToken,
+    NewToken,
+)
 from backgammon_server.application.catch_up import (
     CatchUp,
     FoldedEvent,
@@ -59,14 +69,18 @@ from backgammon_server.application.errors import (
     ApplicationError,
     AuthenticationError,
     BotNotFoundError,
+    BotTokenNotFoundError,
     ConflictError,
     DuplicateCommandError,
     DuplicateIdError,
+    InvalidBotNameError,
+    InvalidBotTokenError,
     MatchNotFoundError,
     MatchSessionClosedError,
     NotAParticipantError,
     NotFoundError,
     PermissionDeniedError,
+    RevokedBotTokenError,
     RoleRequiredError,
     SessionExpiredError,
     SessionNotFoundError,
@@ -103,9 +117,11 @@ from backgammon_server.application.identity import (
     UserKind,
 )
 from backgammon_server.application.ids import (
+    BotTokenId,
     CmdId,
     MatchId,
     SessionId,
+    TokenHash,
     TurnId,
     UserId,
 )
@@ -127,11 +143,20 @@ from backgammon_server.application.matches import (
     RecordedEvent,
     Seats,
 )
+from backgammon_server.application.operator_bots import (
+    MAX_NAME_LENGTH,
+    BotEntry,
+    IssueBotToken,
+    ListBots,
+    RegisterBot,
+    RevokeBotToken,
+)
 from backgammon_server.application.participation import (
     GetParticipation,
     Participation,
 )
 from backgammon_server.application.ports import (
+    BotTokenRepository,
     Clock,
     DecisionNotifier,
     DiceSource,
@@ -139,6 +164,7 @@ from backgammon_server.application.ports import (
     IdSource,
     MatchRepository,
     SessionRepository,
+    TokenSource,
     UnitOfWork,
     UnitOfWorkFactory,
     UserRepository,
@@ -161,12 +187,15 @@ from backgammon_server.application.start_match import (
     Opponent,
     StartMatch,
 )
+from backgammon_server.application.verify_bot_token import VerifyBotToken
 
 __all__ = [
     "DEFAULT_IDLE_TIMEOUT",
     "DEFAULT_PAGE_SIZE",
     "DEFAULT_REPLAY_LIMIT",
     "DEFAULT_SESSION_LIFETIME",
+    "LAST_USED_GRANULARITY",
+    "MAX_NAME_LENGTH",
     "MAX_OPENING_ROLLS",
     "MAX_PAGE_SIZE",
     "MAX_REPLAY_LIMIT",
@@ -177,7 +206,12 @@ __all__ = [
     "AnswerResignation",
     "ApplicationError",
     "AuthenticationError",
+    "BotEntry",
     "BotNotFoundError",
+    "BotToken",
+    "BotTokenId",
+    "BotTokenNotFoundError",
+    "BotTokenRepository",
     "CatchUp",
     "ChoosePlay",
     "ClientSeat",
@@ -202,6 +236,11 @@ __all__ = [
     "HistoryPage",
     "HotSeat",
     "IdSource",
+    "InvalidBotNameError",
+    "InvalidBotTokenError",
+    "IssueBotToken",
+    "IssuedToken",
+    "ListBots",
     "ListMyMatches",
     "LoadedMatch",
     "MatchId",
@@ -218,6 +257,7 @@ __all__ = [
     "MatchSummary",
     "MissedEvents",
     "NewMatch",
+    "NewToken",
     "NotAParticipantError",
     "NotFoundError",
     "Opponent",
@@ -227,8 +267,11 @@ __all__ = [
     "Player",
     "Principal",
     "RecordedEvent",
+    "RegisterBot",
     "Resign",
     "ResolvePrincipal",
+    "RevokeBotToken",
+    "RevokedBotTokenError",
     "Role",
     "RoleRequiredError",
     "RollDice",
@@ -243,6 +286,8 @@ __all__ = [
     "StaleTurnError",
     "StartMatch",
     "StartNextGame",
+    "TokenHash",
+    "TokenSource",
     "TurnAction",
     "TurnCommand",
     "TurnId",
@@ -254,6 +299,7 @@ __all__ = [
     "UserKind",
     "UserNotFoundError",
     "UserRepository",
+    "VerifyBotToken",
     "VersionConflictError",
     "acting_seats",
     "acting_side",

@@ -1,0 +1,182 @@
+"""The composition root's bot wiring: the verifier in the application, the operator's
+use cases beside it, and no way in over HTTP (spec BG-49, F011, S004, U008)."""
+
+import asyncio
+import dataclasses
+from datetime import timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from server_api import SECURE_BASE_URL
+from server_builders import NOW, run_async
+from server_fakes import CountingIds, ManualClock
+
+from backgammon_server.application import (
+    BotNotFoundError,
+    IssueBotToken,
+    ListBots,
+    RegisterBot,
+    RevokeBotToken,
+    RevokedBotTokenError,
+    UserKind,
+    VerifyBotToken,
+)
+from backgammon_server.infrastructure.memory import InMemoryDatabase
+from backgammon_server.infrastructure.postgres import PostgresDatabase
+from backgammon_server.infrastructure.tokens import RandomTokenSource
+from backgammon_server.main import (
+    RANDOM_BOT_ID,
+    Application,
+    Operator,
+    build_application,
+    build_operator,
+    close_operator,
+    create_app,
+    start_application,
+)
+
+OPERATOR_USE_CASES = (RegisterBot, IssueBotToken, ListBots, RevokeBotToken)
+
+
+@run_async
+async def test_the_applications_verifier_and_the_operator_share_one_store() -> None:
+    clock, ids = ManualClock(NOW), CountingIds()
+    application = build_application(clock=clock, ids=ids)
+    await start_application(application)
+    operator = build_operator(database=application.database, clock=clock, ids=ids)
+
+    bot = await operator.register_bot.execute("Sparring Partner")
+    issued = await operator.issue_bot_token.execute(bot.id, label="laptop")
+
+    assert isinstance(application.verify_bot_token, VerifyBotToken)
+    principal = await application.verify_bot_token.execute(issued.secret)
+    assert (principal.user_id, principal.kind) == (bot.id, UserKind.BOT)
+
+    await operator.revoke_bot_token.execute(issued.token.prefix)
+    with pytest.raises(RevokedBotTokenError):
+        await application.verify_bot_token.execute(issued.secret)
+
+
+@run_async
+async def test_the_applications_tokens_are_the_ones_it_is_given() -> None:
+    clock, ids = ManualClock(NOW), CountingIds()
+    tokens = RandomTokenSource()
+    application = build_application(clock=clock, ids=ids, tokens=tokens)
+    operator = build_operator(
+        database=application.database, clock=clock, ids=ids, tokens=tokens
+    )
+    bot = await operator.register_bot.execute("Sparring Partner")
+
+    issued = await operator.issue_bot_token.execute(bot.id)
+
+    principal = await application.verify_bot_token.execute(issued.secret)
+    assert principal.user_id == bot.id
+
+
+@run_async
+async def test_the_operator_cannot_issue_a_token_to_a_built_in_bot() -> None:
+    operator = build_operator(database=InMemoryDatabase(), clock=ManualClock(NOW))
+    await operator.register_bot.execute("Sparring Partner")
+
+    with pytest.raises(BotNotFoundError, match="built-in"):
+        await operator.issue_bot_token.execute(RANDOM_BOT_ID)
+
+    entries = await operator.list_bots.execute()
+    assert [(entry.bot.display_name, entry.built_in) for entry in entries] == [
+        ("Sparring Partner", False)
+    ]
+
+
+@run_async
+async def test_by_default_the_operator_uses_random_ids_and_the_system_clock() -> None:
+    operator = build_operator(database=InMemoryDatabase())
+
+    bot = await operator.register_bot.execute("Sparring Partner")
+    issued = await operator.issue_bot_token.execute(bot.id)
+
+    assert len(bot.id) == 36
+    assert issued.secret.startswith("bgb_")
+    assert abs(issued.token.created_at - bot.created_at) < timedelta(seconds=5)
+
+
+@run_async
+async def test_closing_the_operator_disposes_of_its_postgresql_database() -> None:
+    disposed: list[bool] = []
+
+    class Disposable(PostgresDatabase):
+        async def dispose(self) -> None:
+            disposed.append(True)
+            await super().dispose()
+
+    database = Disposable("postgresql://backgammon@localhost/games")
+    operator = build_operator(database=database)
+
+    await close_operator(operator)
+
+    assert isinstance(operator, Operator)
+    assert disposed == [True]
+
+
+@run_async
+async def test_closing_an_operator_over_memory_does_nothing() -> None:
+    await close_operator(build_operator(database=InMemoryDatabase()))
+
+
+def test_the_application_holds_no_operator_use_case() -> None:
+    held = {field.name: field.type for field in dataclasses.fields(Application)}
+
+    assert "verify_bot_token" in held
+    for name, kind in held.items():
+        assert kind not in OPERATOR_USE_CASES, name
+
+
+def test_the_operator_holds_no_verifier_and_the_application_no_operator() -> None:
+    operator_fields = {field.name for field in dataclasses.fields(Operator)}
+
+    assert operator_fields == {
+        "register_bot",
+        "issue_bot_token",
+        "list_bots",
+        "revoke_bot_token",
+        "database",
+    }
+
+
+def test_no_route_of_the_app_mentions_bots_or_tokens() -> None:
+    app = create_app({})
+
+    paths = {getattr(route, "path", "") for route in app.routes}
+    paths |= set(app.openapi()["paths"])
+
+    for path in paths:
+        assert "bot" not in path.lower(), path
+        assert "token" not in path.lower(), path
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("POST", "/api/v1/bots"),
+        ("GET", "/api/v1/bots"),
+        ("POST", "/api/v1/bots/user-1/tokens"),
+        ("DELETE", "/api/v1/bots/user-1/tokens/bgb_abcdefgh"),
+        ("POST", "/api/v1/bot-tokens"),
+        ("POST", "/api/v1/me/bots"),
+        ("PUT", "/api/v1/bots/user-1"),
+    ],
+)
+def test_no_request_of_a_guest_can_register_a_bot_or_issue_a_token(
+    method: str, path: str
+) -> None:
+    application = build_application()
+    app = create_app({}, application=application)
+    with TestClient(app, base_url=SECURE_BASE_URL) as client:
+        assert client.post("/api/v1/guest-sessions").status_code == 201
+
+        response = client.request(method, path, json={"display_name": "Mine"})
+
+    assert response.status_code in {404, 405}
+    operator = build_operator(database=application.database)
+    entries = asyncio.run(operator.list_bots.execute())
+    assert [entry.bot.id for entry in entries] == [RANDOM_BOT_ID]
+    assert all(entry.tokens == () for entry in entries)

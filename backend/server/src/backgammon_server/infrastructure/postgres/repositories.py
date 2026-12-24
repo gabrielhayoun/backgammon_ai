@@ -1,4 +1,4 @@
-"""The PostgreSQL repositories: users, sessions, and matches with their logs (ADR-009).
+"""The PostgreSQL repositories: users, sessions, bot tokens and matches (ADR-009).
 
 Each repository belongs to one unit of work. It reads through the unit of work's
 ``AsyncSession``, its staged writes first, and it stages its writes, which the commit
@@ -19,7 +19,9 @@ from sqlalchemy import ColumnElement, Executable, and_, func, or_, select, tuple
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backgammon_engine import Event, MatchDecider, MatchState, Phase
+from backgammon_server.application.bot_tokens import BotToken
 from backgammon_server.application.errors import (
+    BotTokenNotFoundError,
     DuplicateCommandError,
     DuplicateIdError,
     MatchNotFoundError,
@@ -30,8 +32,15 @@ from backgammon_server.application.history import (
     HistoryEntry,
     newest_first,
 )
-from backgammon_server.application.identity import Session, User
-from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
+from backgammon_server.application.identity import Session, User, UserKind
+from backgammon_server.application.ids import (
+    BotTokenId,
+    CmdId,
+    MatchId,
+    SessionId,
+    TokenHash,
+    UserId,
+)
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
 from backgammon_server.infrastructure.postgres import tables
 from backgammon_server.infrastructure.postgres.errors import storage_errors
@@ -47,11 +56,13 @@ from backgammon_server.infrastructure.postgres.rows import (
     recorded_event_of,
     session_of,
     snapshot_of,
+    token_of,
     user_of,
 )
 from backgammon_server.infrastructure.postgres.stage import Stage, StagedAppend
 
 __all__ = [
+    "PostgresBotTokenRepository",
     "PostgresMatchRepository",
     "PostgresSessionRepository",
     "PostgresUserRepository",
@@ -98,6 +109,20 @@ class PostgresUserRepository:
         )
         return user_of(rows[0]) if rows else None
 
+    async def bots(self) -> tuple[User, ...]:
+        """Return the users of kind bot, oldest first by creation time, then id."""
+        rows = await _rows(
+            self._session,
+            select(tables.users).where(tables.users.c.kind == UserKind.BOT.value),
+        )
+        bots = {user.id: user for user in map(user_of, rows)}
+        bots.update(
+            (user.id, user)
+            for user in self._stage.users.values()
+            if user.kind is UserKind.BOT
+        )
+        return tuple(sorted(bots.values(), key=lambda user: (user.created_at, user.id)))
+
 
 class PostgresSessionRepository:
     """The sessions, as one unit of work sees them."""
@@ -137,6 +162,112 @@ class PostgresSessionRepository:
             select(tables.sessions).where(tables.sessions.c.id == session_id),
         )
         return session_of(rows[0]) if rows else None
+
+
+class PostgresBotTokenRepository:
+    """The bot tokens, as one unit of work sees them.
+
+    Revoking and using a token are staged apart from the token, and the commit writes
+    each as an update of its own column, so a use never undoes a revocation.
+    """
+
+    __slots__ = ("_session", "_stage")
+
+    def __init__(self, session: AsyncSession, stage: Stage) -> None:
+        """Read through ``session`` after ``stage``, and write to ``stage``."""
+        self._session = session
+        self._stage = stage
+
+    async def add(self, token: BotToken) -> None:
+        """Stage a new token.
+
+        :param token: The token.
+        :raises DuplicateIdError: If a token with this id, prefix or hash exists, now or
+            at the commit; the message never shows the prefix or the hash.
+        """
+        clash = or_(
+            tables.bot_tokens.c.id == token.id,
+            tables.bot_tokens.c.prefix == token.prefix,
+            tables.bot_tokens.c.token_hash == token.token_hash,
+        )
+        rows = await _rows(self._session, select(tables.bot_tokens).where(clash))
+        for other in (*self._stage.bot_tokens.values(), *map(token_of, rows)):
+            if (taken := token.conflict_with(other)) is not None:
+                raise DuplicateIdError(taken)
+        self._stage.bot_tokens[token.id] = token
+
+    async def by_hash(self, token_hash: TokenHash) -> BotToken | None:
+        """Return the token with this digest, or ``None``.
+
+        :param token_hash: The digest.
+        """
+        for token in self._stage.bot_tokens.values():
+            if token.token_hash == token_hash:
+                return self._seen(token)
+        return await self._stored(tables.bot_tokens.c.token_hash == token_hash)
+
+    async def by_prefix(self, prefix: str) -> BotToken | None:
+        """Return the token with this display prefix, or ``None``.
+
+        :param prefix: The display prefix.
+        """
+        for token in self._stage.bot_tokens.values():
+            if token.prefix == prefix:
+                return self._seen(token)
+        return await self._stored(tables.bot_tokens.c.prefix == prefix)
+
+    async def all(self) -> tuple[BotToken, ...]:
+        """Return every token, oldest first by creation time, then id."""
+        rows = await _rows(self._session, select(tables.bot_tokens))
+        tokens = {token.id: token for token in map(token_of, rows)}
+        tokens.update(self._stage.bot_tokens)
+        seen = (self._seen(token) for token in tokens.values())
+        return tuple(sorted(seen, key=lambda token: (token.created_at, token.id)))
+
+    async def revoke(self, token_id: BotTokenId, *, at: datetime) -> None:
+        """Stage the revocation of a token; the first revocation time stays.
+
+        :param token_id: The token.
+        :param at: When it was revoked.
+        :raises BotTokenNotFoundError: If the token does not exist.
+        """
+        await self._require(token_id)
+        self._stage.token_revocations.setdefault(token_id, at)
+
+    async def touch(self, token_id: BotTokenId, *, at: datetime) -> None:
+        """Stage a use of a token; the latest time stays.
+
+        :param token_id: The token.
+        :param at: When it was used.
+        :raises BotTokenNotFoundError: If the token does not exist.
+        """
+        await self._require(token_id)
+        staged = self._stage.token_uses.get(token_id)
+        self._stage.token_uses[token_id] = at if staged is None else max(staged, at)
+
+    async def _stored(self, condition: ColumnElement[bool]) -> BotToken | None:
+        """Return the stored token that meets the condition, as this unit sees it.
+
+        Its own revocation and use are applied.
+        """
+        rows = await _rows(self._session, select(tables.bot_tokens).where(condition))
+        return self._seen(token_of(rows[0])) if rows else None
+
+    def _seen(self, token: BotToken) -> BotToken:
+        """Return the token with this unit of work's own revocation and use applied."""
+        return token.with_changes(
+            revoked_at=self._stage.token_revocations.get(token.id),
+            used_at=self._stage.token_uses.get(token.id),
+        )
+
+    async def _require(self, token_id: BotTokenId) -> None:
+        """Raise if the unit of work sees no token with this id."""
+        exists = token_id in self._stage.bot_tokens or await _found(
+            self._session, tables.bot_tokens.c.id == token_id
+        )
+        if not exists:
+            msg = f"no bot token has id {token_id}"
+            raise BotTokenNotFoundError(msg)
 
 
 class PostgresMatchRepository:

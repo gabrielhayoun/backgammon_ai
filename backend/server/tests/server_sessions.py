@@ -43,6 +43,7 @@ from backgammon_server.application.match_sessions import (
     MatchSessions,
 )
 from backgammon_server.application.ports import (
+    BotTokenRepository,
     DiceSource,
     MatchRepository,
     SessionRepository,
@@ -263,6 +264,10 @@ class _MeteredUnitOfWork:
     @property
     def sessions(self) -> SessionRepository:
         return self._inner.sessions
+
+    @property
+    def bot_tokens(self) -> BotTokenRepository:
+        return self._inner.bot_tokens
 
     async def commit(self) -> None:
         await self._meter.committing()

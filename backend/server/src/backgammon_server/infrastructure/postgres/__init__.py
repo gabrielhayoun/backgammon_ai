@@ -26,6 +26,7 @@ from backgammon_server.infrastructure.postgres.database import (
 from backgammon_server.infrastructure.postgres.errors import StorageError
 from backgammon_server.infrastructure.postgres.readers import CodecError
 from backgammon_server.infrastructure.postgres.repositories import (
+    PostgresBotTokenRepository,
     PostgresMatchRepository,
     PostgresSessionRepository,
     PostgresUserRepository,
@@ -35,6 +36,7 @@ from backgammon_server.infrastructure.postgres.unit_of_work import PostgresUnitO
 __all__ = [
     "CodecError",
     "InvalidDatabaseUrlError",
+    "PostgresBotTokenRepository",
     "PostgresDatabase",
     "PostgresMatchRepository",
     "PostgresSessionRepository",

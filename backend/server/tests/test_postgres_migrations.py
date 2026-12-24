@@ -2,6 +2,7 @@
 
 Revision ``0002`` adds the flag of the unfinished matches (spec BG-36, U007, I002).
 Revision ``0003`` adds the history read model and backfills it (spec BG-44, U007, I002).
+Revision ``0004`` adds the bot tokens (spec BG-49, U009, I003).
 
 The first tests need no database: Alembic writes the migrations' SQL instead of running
 it (``--sql``), and the command refuses what it cannot run. The others migrate real
@@ -36,10 +37,11 @@ from backgammon_server.infrastructure.postgres.tables import metadata
 TABLES: Final = ("users", "sessions", "matches", "match_events", "match_commands")
 """The tables of the baseline revision, in the order it creates them."""
 
-TABLES_AT_HEAD: Final = (*TABLES, "match_history")
-"""The tables of the latest revision: the baseline's and the history read model."""
+TABLES_AT_HEAD: Final = (*TABLES, "match_history", "bot_tokens")
+"""The tables of the latest revision: the baseline's, the history read model and the
+bot tokens."""
 
-HEAD: Final = "0003"
+HEAD: Final = "0004"
 """The latest revision."""
 
 INSERT_MATCH: Final = (
@@ -183,6 +185,32 @@ def test_revision_0003_downgrades_to_the_unfinished_flag(
     assert "SET version_num='0002' WHERE alembic_version.version_num = '0003'" in sql
 
 
+def test_revision_0004_creates_the_bot_tokens_with_unique_hash_and_prefix(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["upgrade", "0003:0004", "--sql"], environ={})
+
+    sql = " ".join(capsys.readouterr().out.split())
+    assert "CREATE TABLE bot_tokens (" in sql
+    assert "token_hash TEXT NOT NULL" in sql
+    assert "revoked_at TIMESTAMP WITH TIME ZONE," in sql
+    assert "CONSTRAINT pk_bot_tokens PRIMARY KEY (id)" in sql
+    assert "CONSTRAINT uq_bot_tokens_prefix UNIQUE (prefix)" in sql
+    assert "CONSTRAINT uq_bot_tokens_token_hash UNIQUE (token_hash)" in sql
+    assert "FOREIGN KEY" not in sql
+    assert "SET version_num='0004' WHERE alembic_version.version_num = '0003'" in sql
+
+
+def test_revision_0004_downgrades_to_the_history_read_model(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["downgrade", "0004:0003", "--sql"], environ={})
+
+    sql = " ".join(capsys.readouterr().out.split())
+    assert "DROP TABLE bot_tokens;" in sql
+    assert "SET version_num='0003' WHERE alembic_version.version_num = '0004'" in sql
+
+
 def test_migrating_without_a_database_url_is_refused_naming_the_variable(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -234,6 +262,7 @@ def test_the_migrations_ship_inside_the_package() -> None:
     assert (migrations / "versions" / "0001_baseline.py").is_file()
     assert (migrations / "versions" / "0002_unfinished_matches.py").is_file()
     assert (migrations / "versions" / "0003_match_history.py").is_file()
+    assert (migrations / "versions" / "0004_bot_tokens.py").is_file()
 
 
 def test_a_revision_from_the_template_follows_the_head(tmp_path: Path) -> None:
@@ -247,14 +276,14 @@ def test_a_revision_from_the_template_follows_the_head(tmp_path: Path) -> None:
     config = Config()
     config.set_main_option("script_location", str(scripts))
 
-    command.revision(config, message="add the history", rev_id="0004")
+    command.revision(config, message="add the history", rev_id="0005")
 
-    revision = ScriptDirectory.from_config(config).get_revision("0004")
+    revision = ScriptDirectory.from_config(config).get_revision("0005")
     assert revision is not None
     assert revision.down_revision == HEAD
-    source = (scripts / "versions" / "0004_add_the_history.py").read_text()
-    compile(source, "0004_add_the_history.py", "exec")
-    assert "revision: str = '0004'" in source
+    source = (scripts / "versions" / "0005_add_the_history.py").read_text()
+    compile(source, "0005_add_the_history.py", "exec")
+    assert "revision: str = '0005'" in source
     assert f"down_revision: str | None = '{HEAD}'" in source
 
 
@@ -423,3 +452,32 @@ def test_revision_0003_gives_each_stored_match_its_history_rows(
     assert "match_history" not in table_names(empty_database_url)
     with psycopg.connect(empty_database_url) as connection:
         assert connection.execute("SELECT count(*) FROM matches").fetchone() == (4,)
+
+
+def test_revision_0004_keeps_the_matches_and_drops_only_the_tokens(
+    empty_database_url: str,
+) -> None:
+    config = alembic_config(postgres_url(empty_database_url))
+    command.upgrade(config, "0003")
+    with psycopg.connect(empty_database_url, autocommit=True) as connection:
+        connection.execute(
+            "INSERT INTO matches (id, white_user_id, black_user_id, version, "
+            "snapshot, snapshot_schema_version, finished, created_at, updated_at) "
+            "VALUES ('m-1', 'alice', 'bob', 3, '{}', 1, false, now(), now())"
+        )
+
+    command.upgrade(config, "0004")
+
+    with psycopg.connect(empty_database_url, autocommit=True) as connection:
+        connection.execute(
+            "INSERT INTO bot_tokens (id, bot_id, prefix, token_hash, created_at) "
+            "VALUES ('t-1', 'bot-1', 'bgb_abcdefgh', 'digest', now())"
+        )
+        assert connection.execute("SELECT count(*) FROM bot_tokens").fetchone() == (1,)
+
+    command.downgrade(config, "0003")
+
+    assert "bot_tokens" not in table_names(empty_database_url)
+    assert revision_of(empty_database_url) == "0003"
+    with psycopg.connect(empty_database_url) as connection:
+        assert connection.execute("SELECT count(*) FROM matches").fetchone() == (1,)

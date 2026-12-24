@@ -8,6 +8,9 @@ checks that both agree.
   roles are the application's enum values, which the reads check; the schema does not
   list them.
 - ``sessions``: the guests' browser sessions.
+- ``bot_tokens``: the Bearer tokens the operator issued to outside bots (BG-49): the
+  SHA-256 hash of each secret, never the secret, with a unique display prefix and when
+  the token was issued, last used and revoked.
 - ``matches``: each match's seats, version and snapshot (JSON), with GNU Backgammon's
   Position ID and Match ID beside it, and whether the match is over (``finished``); the
   partial index ``ix_matches_unfinished`` lists the others (BG-36).
@@ -39,12 +42,14 @@ from sqlalchemy import (
     MetaData,
     Table,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 __all__ = [
     "NAMING_CONVENTION",
+    "bot_tokens",
     "match_commands",
     "match_events",
     "match_history",
@@ -90,6 +95,22 @@ sessions: Final = Table(
     CheckConstraint("expires_at > created_at", name="window"),
 )
 """The guests' browser sessions."""
+
+bot_tokens: Final = Table(
+    "bot_tokens",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("bot_id", Text, nullable=False),
+    Column("label", Text, nullable=True),
+    Column("prefix", Text, nullable=False),
+    Column("token_hash", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("last_used_at", DateTime(timezone=True), nullable=True),
+    Column("revoked_at", DateTime(timezone=True), nullable=True),
+    UniqueConstraint("prefix"),
+    UniqueConstraint("token_hash"),
+)
+"""The bot tokens: their hashes, and when they were used and revoked."""
 
 matches: Final = Table(
     "matches",

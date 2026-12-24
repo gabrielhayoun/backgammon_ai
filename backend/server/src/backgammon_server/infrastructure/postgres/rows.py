@@ -10,9 +10,17 @@ snapshots go through the storage codec; a snapshot that cannot be read gives ``N
 from collections.abc import Mapping, Sequence
 
 from backgammon_engine import MatchState, Phase, Score, Side
+from backgammon_server.application.bot_tokens import BotToken
 from backgammon_server.application.history import HistoryEntry
 from backgammon_server.application.identity import Role, Session, User, UserKind
-from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
+from backgammon_server.application.ids import (
+    BotTokenId,
+    CmdId,
+    MatchId,
+    SessionId,
+    TokenHash,
+    UserId,
+)
 from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
 from backgammon_server.infrastructure.postgres.codec import (
     SNAPSHOT_SCHEMA_VERSION,
@@ -47,6 +55,8 @@ __all__ = [
     "session_of",
     "session_row",
     "snapshot_of",
+    "token_of",
+    "token_row",
     "user_of",
     "user_row",
 ]
@@ -117,6 +127,53 @@ def session_of(row: Row) -> Session:
         user_id=UserId(as_text(field(row, "user_id", where), f"{where}.user_id")),
         created_at=as_moment(field(row, "created_at", where), f"{where}.created_at"),
         expires_at=as_moment(field(row, "expires_at", where), f"{where}.expires_at"),
+    )
+
+
+def token_row(token: BotToken) -> dict[str, object]:
+    """Return the ``bot_tokens`` row of ``token``: its hash, never a secret.
+
+    :param token: The token.
+    """
+    return {
+        "id": token.id,
+        "bot_id": token.bot_id,
+        "label": token.label,
+        "prefix": token.prefix,
+        "token_hash": token.token_hash,
+        "created_at": token.created_at,
+        "last_used_at": token.last_used_at,
+        "revoked_at": token.revoked_at,
+    }
+
+
+def token_of(row: Row) -> BotToken:
+    """Return the token a ``bot_tokens`` row holds.
+
+    :param row: The row.
+    :raises CodecError: If a column cannot be read.
+    """
+    where = "a bot_tokens row"
+    label = as_optional_text(field(row, "label", where), f"{where}.label")
+    last_used_at = field(row, "last_used_at", where)
+    revoked_at = field(row, "revoked_at", where)
+    return BotToken(
+        id=BotTokenId(as_text(field(row, "id", where), f"{where}.id")),
+        bot_id=UserId(as_text(field(row, "bot_id", where), f"{where}.bot_id")),
+        label=label,
+        prefix=as_text(field(row, "prefix", where), f"{where}.prefix"),
+        token_hash=TokenHash(
+            as_text(field(row, "token_hash", where), f"{where}.token_hash")
+        ),
+        created_at=as_moment(field(row, "created_at", where), f"{where}.created_at"),
+        last_used_at=(
+            None
+            if last_used_at is None
+            else as_moment(last_used_at, f"{where}.last_used_at")
+        ),
+        revoked_at=(
+            None if revoked_at is None else as_moment(revoked_at, f"{where}.revoked_at")
+        ),
     )
 
 

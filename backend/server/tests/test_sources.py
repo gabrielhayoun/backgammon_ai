@@ -78,6 +78,16 @@ def test_user_and_match_ids_are_distinct_uuid4_strings() -> None:
     assert all(str(uuid.UUID(made_id)) == made_id for made_id in made)
 
 
+def test_bot_token_ids_are_distinct_uuid4_strings_and_no_secret() -> None:
+    ids: IdSource = RandomIdSource()
+
+    made = [ids.new_bot_token_id() for _ in range(50)]
+
+    assert len(set(made)) == 50
+    assert all(uuid.UUID(made_id).version == 4 for made_id in made)
+    assert not any(made_id.startswith("bgb_") for made_id in made)
+
+
 def test_session_ids_are_long_url_safe_and_distinct() -> None:
     ids: IdSource = RandomIdSource()
     url_safe = set(string.ascii_letters + string.digits + "-_")

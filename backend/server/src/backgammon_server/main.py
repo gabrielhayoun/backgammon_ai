@@ -13,6 +13,14 @@ name, and puts the REST API of :mod:`backgammon_server.api` over its use cases, 
 the matches' live channels, which listen to the buses, and a health check that asks the
 database whether it answers.
 
+The server's operator, whoever runs it, has a command line of its own
+(:mod:`backgammon_server.bots_cli`): :func:`build_operator` wires the use cases that
+register outside bots and issue and revoke their tokens over the same store. They are
+not part of :class:`Application`, so no route can reach them; the application holds only
+the verifier of a presented token, which the Bot API will call (BG-49, ADR-010). The
+command line may not import an adapter, so this module re-exports the settings and the
+storage error it needs.
+
 The app's lifespan starts the server before it takes requests
 (:func:`start_application`): it seeds the built-in bots, then resumes the matches that
 wait on a bot, whose decisions a restart interrupted (BG-36). Every command of a match
@@ -53,16 +61,22 @@ from backgammon_server.application import (
     GetParticipation,
     HandleTurnCommand,
     IdSource,
+    IssueBotToken,
+    ListBots,
     ListMyMatches,
     MatchSessions,
+    RegisterBot,
     ResolvePrincipal,
+    RevokeBotToken,
     Role,
     SessionPorts,
     StartMatch,
+    TokenSource,
     UnitOfWorkFactory,
     User,
     UserId,
     UserKind,
+    VerifyBotToken,
 )
 from backgammon_server.infrastructure.clock import SystemClock
 from backgammon_server.infrastructure.decisions import LocalDecisionBus
@@ -76,15 +90,22 @@ from backgammon_server.infrastructure.postgres import (
     StorageError,
 )
 from backgammon_server.infrastructure.settings import Settings, SettingsError
+from backgammon_server.infrastructure.tokens import RandomTokenSource
 
 __all__ = [
     "BOT_DEADLINE",
     "RANDOM_BOT_ID",
     "Application",
     "Database",
+    "Operator",
+    "Settings",
+    "SettingsError",
+    "StorageError",
     "build_application",
+    "build_operator",
     "built_in_agents",
     "built_in_bots",
+    "close_operator",
     "create_app",
     "database_for",
     "database_probe",
@@ -193,6 +214,8 @@ class Application:
 
     :param create_guest: Creates a guest and its session.
     :param resolve_principal: Turns a session id into a principal.
+    :param verify_bot_token: Turns a presented bot token into the bot's principal; the
+        Bot API calls it (BG-50).
     :param start_match: Starts a match against a bot or in hot-seat.
     :param handle_turn_command: Carries out every seat's action.
     :param get_match_snapshot: Reads a match.
@@ -212,6 +235,7 @@ class Application:
 
     create_guest: CreateGuest
     resolve_principal: ResolvePrincipal
+    verify_bot_token: VerifyBotToken
     start_match: StartMatch
     handle_turn_command: HandleTurnCommand
     get_match_snapshot: GetMatchSnapshot
@@ -227,13 +251,14 @@ class Application:
     bots: tuple[User, ...]
 
 
-def build_application(
+def build_application(  # noqa: PLR0913
     *,
     database: Database | None = None,
     dice: DiceSource | None = None,
     clock: Clock | None = None,
     ids: IdSource | None = None,
     agents: Mapping[UserId, Agent] | None = None,
+    tokens: TokenSource | None = None,
 ) -> Application:
     """Build the server over a store: the adapters, then the use cases.
 
@@ -248,12 +273,15 @@ def build_application(
     :param ids: The id source; random ids unless given.
     :param agents: The agent of each bot user that decides in the server; the built-in
         bots', thinking in the application's pool, unless given, as tests do.
+    :param tokens: The bot token source, which hashes what a bot presents; the real
+        one unless given.
     :return: Every use case, wired to the same database and buses.
     """
     the_database = InMemoryDatabase() if database is None else database
     the_dice = SecureDiceSource() if dice is None else dice
     the_clock = SystemClock() if clock is None else clock
     the_ids = RandomIdSource() if ids is None else ids
+    the_tokens = RandomTokenSource() if tokens is None else tokens
     events = LocalEventBus()
     unit_of_work = the_database.unit_of_work
     handle_turn_command = HandleTurnCommand(
@@ -275,6 +303,9 @@ def build_application(
             unit_of_work=unit_of_work, clock=the_clock, ids=the_ids
         ),
         resolve_principal=ResolvePrincipal(unit_of_work=unit_of_work, clock=the_clock),
+        verify_bot_token=VerifyBotToken(
+            unit_of_work=unit_of_work, clock=the_clock, tokens=the_tokens
+        ),
         start_match=StartMatch(
             unit_of_work=unit_of_work, publisher=events, clock=the_clock, ids=the_ids
         ),
@@ -291,6 +322,76 @@ def build_application(
         database=the_database,
         bots=built_in_bots(the_clock.now()),
     )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Operator:
+    """The operator's use cases, over the store: what the command line calls.
+
+    The operator is whoever runs the server (ADR-010). These use cases take no principal
+    and are not in :class:`Application`, which delivery receives: no route reaches them.
+
+    :param register_bot: Registers an outside bot as a user of kind bot.
+    :param issue_bot_token: Issues a bot a Bearer token, whose secret comes back once.
+    :param list_bots: Lists the bots with their tokens.
+    :param revoke_bot_token: Revokes a token by its display prefix.
+    :param database: Where the server keeps its data.
+    """
+
+    register_bot: RegisterBot
+    issue_bot_token: IssueBotToken
+    list_bots: ListBots
+    revoke_bot_token: RevokeBotToken
+    database: Database
+
+
+def build_operator(
+    *,
+    database: Database,
+    clock: Clock | None = None,
+    ids: IdSource | None = None,
+    tokens: TokenSource | None = None,
+) -> Operator:
+    """Build the operator's use cases over a store.
+
+    Building connects to nothing. A PostgreSQL database must be created, used and closed
+    (:func:`close_operator`) inside one event loop.
+
+    :param database: The server's store; only a PostgreSQL one outlives the command.
+    :param clock: The clock; the system's, in UTC, unless given.
+    :param ids: The id source; random ids unless given.
+    :param tokens: The bot token source; the real one unless given.
+    :return: The use cases, all over ``database``.
+    """
+    the_clock = SystemClock() if clock is None else clock
+    the_ids = RandomIdSource() if ids is None else ids
+    the_tokens = RandomTokenSource() if tokens is None else tokens
+    unit_of_work = database.unit_of_work
+    built_in = frozenset(bot.id for bot in built_in_bots(the_clock.now()))
+    return Operator(
+        register_bot=RegisterBot(
+            unit_of_work=unit_of_work, clock=the_clock, ids=the_ids
+        ),
+        issue_bot_token=IssueBotToken(
+            unit_of_work=unit_of_work,
+            clock=the_clock,
+            ids=the_ids,
+            tokens=the_tokens,
+            built_in=built_in,
+        ),
+        list_bots=ListBots(unit_of_work=unit_of_work, built_in=built_in),
+        revoke_bot_token=RevokeBotToken(unit_of_work=unit_of_work, clock=the_clock),
+        database=database,
+    )
+
+
+async def close_operator(operator: Operator) -> None:
+    """Close the operator's database connections, once its use cases are done.
+
+    :param operator: The operator :func:`build_operator` built.
+    """
+    if isinstance(operator.database, PostgresDatabase):
+        await operator.database.dispose()
 
 
 async def seed_users(

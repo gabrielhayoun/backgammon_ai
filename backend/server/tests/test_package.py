@@ -21,6 +21,9 @@ from backgammon_server.application import (
     AgentSeat,
     AnswerDouble,
     AnswerResignation,
+    BotEntry,
+    BotToken,
+    BotTokenId,
     ChoosePlay,
     ClientSeat,
     CmdId,
@@ -28,6 +31,7 @@ from backgammon_server.application import (
     FoldedEvent,
     GuestSession,
     HotSeat,
+    IssuedToken,
     LoadedMatch,
     MatchId,
     MatchRecord,
@@ -35,6 +39,7 @@ from backgammon_server.application import (
     MatchSnapshot,
     MissedEvents,
     NewMatch,
+    NewToken,
     Participation,
     PendingDecision,
     Player,
@@ -46,6 +51,7 @@ from backgammon_server.application import (
     Session,
     SessionId,
     StartNextGame,
+    TokenHash,
     TurnCommand,
     TurnId,
     TurnOutcome,
@@ -54,6 +60,7 @@ from backgammon_server.application import (
 MODULES = [
     "access",
     "actions",
+    "bot_tokens",
     "catch_up",
     "create_guest",
     "errors",
@@ -68,11 +75,13 @@ MODULES = [
     "match_session",
     "match_sessions",
     "matches",
+    "operator_bots",
     "participation",
     "ports",
     "resolve_principal",
     "seats",
     "start_match",
+    "verify_bot_token",
 ]
 
 SEATS = Seats(white=ALICE.id, black=RANDOM.id)
@@ -102,9 +111,21 @@ SESSION = Session(
     created_at=NOW,
     expires_at=NOW + timedelta(days=1),
 )
+TOKEN = BotToken(
+    id=BotTokenId("t-1"),
+    bot_id=RANDOM.id,
+    label=None,
+    prefix="bgb_abcdefgh",
+    token_hash=TokenHash("digest"),
+    created_at=NOW,
+)
 VALUE_OBJECTS = [
     ALICE,
     SESSION,
+    TOKEN,
+    NewToken(secret="s", prefix="p", token_hash=TokenHash("h")),  # noqa: S106
+    IssuedToken(token=TOKEN, secret="s"),  # noqa: S106
+    BotEntry(bot=RANDOM, tokens=(TOKEN,), built_in=True),
     Principal.of(ALICE),
     SEATS,
     Player.of(ALICE),

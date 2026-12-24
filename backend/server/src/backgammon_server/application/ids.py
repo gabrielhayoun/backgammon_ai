@@ -1,4 +1,4 @@
-"""The ids of the application: users, sessions, matches, commands and turns.
+"""The ids of the application: users, sessions, bot tokens, matches, commands and turns.
 
 Each id is a :class:`typing.NewType`, so mypy keeps them apart at no runtime cost
 (PY105). User, session, match and command ids are opaque strings: they cross the wire
@@ -12,7 +12,15 @@ both imports the engine's as ``GnubgMatchId``.
 
 from typing import NewType
 
-__all__ = ["CmdId", "MatchId", "SessionId", "TurnId", "UserId"]
+__all__ = [
+    "BotTokenId",
+    "CmdId",
+    "MatchId",
+    "SessionId",
+    "TokenHash",
+    "TurnId",
+    "UserId",
+]
 
 UserId = NewType("UserId", str)
 """A user: a guest, a registered player or a bot. Bots are users too, so seats, history
@@ -20,6 +28,12 @@ and ratings work the same way for everyone."""
 
 SessionId = NewType("SessionId", str)
 """A browser session: the opaque, unguessable value of the session cookie."""
+
+BotTokenId = NewType("BotTokenId", str)
+"""A bot token: the row's own id, which is not a secret and not the token itself."""
+
+TokenHash = NewType("TokenHash", str)
+"""The SHA-256 digest of a bot token, in lower-case hexadecimal: all a store keeps."""
 
 MatchId = NewType("MatchId", str)
 """A match on the platform."""
