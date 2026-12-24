@@ -15,6 +15,18 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Majors the toolchain cannot take yet (PRs #13 to #16 were closed for this):
+      # eslint-plugin-jsx-a11y supports ESLint 9 only, typescript-eslint supports
+      # TypeScript below 6.1, and @types/node must match the Node major in .node-version.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
