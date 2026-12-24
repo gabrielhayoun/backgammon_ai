@@ -420,8 +420,15 @@ LOGGER: Final = "backgammon_ai.policy_agent"
 
 @pytest.fixture(scope="module")
 def pool() -> Iterator[PolicyPool]:
-    """Return a one-worker pool shared by the module's tests."""
+    """Return a one-worker pool shared by the module's tests, its worker started.
+
+    A worker's start-up counts against a decision's deadline, and on a busy machine
+    it alone can outlast the deadline the budget test measures, so the fixture makes
+    one untimed decision first.
+    """
     with PolicyPool(workers=1) as one:
+        warm_up = RandomPolicy(random.Random(0))  # noqa: S311 - not a secret
+        asyncio.run(one.decide(warm_up, to_play(HEAVY, Dice(5, 2)), deadline=60.0))
         yield one
 
 
