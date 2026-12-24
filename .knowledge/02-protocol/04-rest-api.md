@@ -107,7 +107,7 @@ The server describes the API in an OpenAPI 3.1 document at `/api/v1/openapi.json
 - the session cookie as the `SessionCookie` security scheme, required by every operation but the health check and the guest session, where it is optional;
 - the protocol's schemas, one per model, exactly as `backgammon_protocol.json_schemas()` writes them, so the WebSocket unions can join them in one document.
 
-BG-25 exports this document to `contracts/openapi.json` and generates the TypeScript client from it (ADR-006).
+`make gen-types` exports this document to `contracts/openapi.json`, with the WebSocket unions added to its schemas, and generates the TypeScript client from it (ADR-006); the [overview](01-overview.md) describes both. The operation ids name the client's functions (`checkHealth`, `createGuestSession`, `readMe`, `startMatch`, `loadMatch`), so renaming one is a contract change.
 
 ## Settings
 

@@ -26,5 +26,8 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  /* The generated API client is its own project: the app reads its declarations */
+  "exclude": ["src/shared/api/generated"],
+  "references": [{ "path": "./tsconfig.generated.json" }]
 }

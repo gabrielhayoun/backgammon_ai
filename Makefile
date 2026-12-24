@@ -134,7 +134,33 @@ typecheck-backend: ## mypy --strict on each Python package (code, tests, benchma
 typecheck-frontend: ## TypeScript compiler, no emit
 	$(NPM) run typecheck
 
-check: lint typecheck test validate-context ## Everything CI runs; keep it green before every PR
+# The wire contract (ADR-006, BG-25): the server exports contracts/openapi.json, and
+# @hey-api/openapi-ts generates the TypeScript client from it into GENERATED_API; both
+# are committed, never edited by hand. check-types regenerates both into a temporary
+# folder (the generator's config reads GEN_API_INPUT and GEN_API_OUTPUT) and compares
+# them with the working tree, which it never writes to.
+CONTRACT := contracts/openapi.json
+GENERATED_API := $(FRONTEND)/src/shared/api/generated
+
+.PHONY: gen-types check-types
+gen-types: ## Export contracts/openapi.json, then regenerate the TypeScript client from it
+	uv run export-contracts $(CONTRACT)
+	$(NPM) run gen:api
+
+check-types: ## Fail if regenerating would change contracts/openapi.json or the generated client
+	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
+	uv run export-contracts "$$tmp/openapi.json" && \
+	GEN_API_INPUT="$$tmp/openapi.json" GEN_API_OUTPUT="$$tmp/generated" $(NPM) run gen:api && \
+	status=0 && \
+	{ diff -ru $(CONTRACT) "$$tmp/openapi.json" || status=1; } && \
+	{ diff -ru $(GENERATED_API) "$$tmp/generated" || status=1; } && \
+	if [ $$status -ne 0 ]; then \
+		echo 'Contract drift: $(CONTRACT) or $(GENERATED_API) is not what the sources generate (diff above: - committed, + regenerated). Run make gen-types and commit the result; never edit these files by hand (ADR-006).' >&2; \
+		exit 1; \
+	fi && \
+	echo 'The contract and the generated client are up to date.'
+
+check: lint typecheck test validate-context check-types ## Everything CI runs; keep it green before every PR
 
 bench: ## Time the move generators on a fixed, seeded workload (never part of check)
 	uv run python backend/engine/benchmarks/movegen_benchmark.py

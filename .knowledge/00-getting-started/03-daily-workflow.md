@@ -25,7 +25,9 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make lint` | Runs the linters and format checks: ruff, import-linter, deptry, ESLint and Prettier |
 | `make format` | Formats and auto-fixes the Python and TypeScript code |
 | `make typecheck` | Runs mypy in strict mode and the TypeScript compiler |
-| `make check` | Lint, type checks, tests and context validation; CI runs the same plus `make test-properties` |
+| `make gen-types` | Exports the wire contract to `contracts/openapi.json`, then regenerates the TypeScript client in `frontend/src/shared/api/generated/` from it |
+| `make check-types` | Regenerates both into a temporary folder and fails, showing the difference, when the committed files differ; it never writes in the working tree |
+| `make check` | Lint, type checks, tests, context validation and `make check-types`; CI runs the same plus `make test-properties` |
 | `make bench` | Times the reference and the fast move generators on a fixed, seeded workload of random games and prints a table; never part of `make check` |
 | `make docs` | Builds the Sphinx site, with warnings treated as errors |
 | `make docs-serve` | Builds the site and serves it on `http://localhost:8001` |
@@ -39,7 +41,6 @@ Targets that arrive later:
 
 | Target | Arrives in | What it will do |
 |---|---|---|
-| `make gen-types` | M2 | Exports `contracts/openapi.json` and regenerates the TypeScript client |
 | `make docker-up` | M2 | Starts the stack with Docker Compose |
 | `make db-migrate` | M3 | Applies the Alembic database migrations |
 
@@ -55,6 +56,20 @@ Targets that arrive later:
 - **On pull requests**, CI runs the same suite in the same image; the "Continuous integration" section below says when, and how to read a failure.
 
 `frontend/README.md` describes the specs, the baseline matrix and the determinism settings.
+
+### The wire contract and the generated client
+
+The Pydantic models of `backgammon_protocol` are the only definition of what crosses the network (ADR-006). Two generated artefacts carry them to TypeScript, and both are committed and never edited by hand:
+
+- `contracts/openapi.json`: the REST API's OpenAPI document with every schema of the wire protocol, the WebSocket unions included, written by the server's `export-contracts` command;
+- `frontend/src/shared/api/generated/`: the typed SDK, the Zod schemas and the TanStack Query options, written from that document by `@hey-api/openapi-ts`, pinned exactly in `frontend/package.json` and configured in `frontend/openapi-ts.config.ts`.
+
+How to work with them:
+
+- **After changing a protocol model, a REST route or the generator's configuration**, run `make gen-types`, look at the diff of both artefacts, and commit them with the change. A second run changes nothing.
+- **Before a pull request**, `make check-types` (part of `make check`) confirms that the committed files are what the sources generate. The backend's tests also fail when `contracts/openapi.json` is out of date.
+- **In CI**, the "Contract drift" job runs `make check-types` whenever the protocol, the server, `contracts/`, the generator's configuration or pin, the generated files or `uv.lock` change, and `ci-ok` needs it. A red job shows the difference; run `make gen-types` and commit.
+- **When Dependabot upgrades `@hey-api/openapi-ts`**, the job fails on its pull request: check out its branch, run `make gen-types`, review the regenerated client and commit it there.
 
 ## Branches
 
