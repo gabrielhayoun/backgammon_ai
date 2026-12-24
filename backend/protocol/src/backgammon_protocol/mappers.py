@@ -62,6 +62,7 @@ from backgammon_protocol.graph import (
     PlayGraphView,
     PlayView,
 )
+from backgammon_protocol.history import ReplayFrame
 from backgammon_protocol.messages import DecisionRequiredMessage, EventMessage
 from backgammon_protocol.snapshot import (
     CheckerCounts,
@@ -99,6 +100,7 @@ __all__ = [
     "match_snapshot",
     "match_view",
     "play_graph_view",
+    "replay_frame",
     "settings_view",
 ]
 
@@ -385,6 +387,21 @@ def event_message(
     return EventMessage(
         type="event", seq=seq, event=match_event(event), state=match_view(state)
     )
+
+
+def replay_frame(
+    seq: int, event: engine.Event, state: engine.MatchState
+) -> ReplayFrame:
+    """Return the frame of one event of the match's log, for a replay.
+
+    The same event and view as :func:`event_message`, without the message's ``type``.
+
+    :param seq: The event's position in the log, from 1.
+    :param event: The event.
+    :param state: The match after the event: the fold of the log up to ``seq``.
+    :return: The frame.
+    """
+    return ReplayFrame(seq=seq, event=match_event(event), state=match_view(state))
 
 
 # --------------------------------------------------------------------- decisions

@@ -24,10 +24,12 @@ from backgammon_server.application.actions import (
     TurnOutcome,
 )
 from backgammon_server.application.create_guest import CreateGuest
+from backgammon_server.application.get_match_replay import GetMatchReplay
 from backgammon_server.application.get_match_snapshot import GetMatchSnapshot
 from backgammon_server.application.handle_turn_command import HandleTurnCommand
 from backgammon_server.application.identity import Principal
 from backgammon_server.application.ids import CmdId, MatchId, TurnId
+from backgammon_server.application.list_my_matches import ListMyMatches
 from backgammon_server.application.loading import load_match
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
 from backgammon_server.application.ports import DiceSource, UnitOfWorkFactory
@@ -87,6 +89,8 @@ class Harness:
             clock=self.clock,
         )
         self.get_match_snapshot = GetMatchSnapshot(unit_of_work=self.unit_of_work)
+        self.list_my_matches = ListMyMatches(unit_of_work=self.unit_of_work)
+        self.get_match_replay = GetMatchReplay(unit_of_work=self.unit_of_work)
 
     async def hot_seat(self, settings: MatchSettings = FIVE_POINTS) -> MatchId:
         """Start a hot-seat match for Alice."""

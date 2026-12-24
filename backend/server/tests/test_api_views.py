@@ -1,28 +1,62 @@
 """Application values to wire values, and wire bodies to responses (BG-23, U005)."""
 
+from datetime import timedelta
 from typing import get_args
 
 import pytest
-from server_builders import ALICE, BOB, RANDOM, created
+from server_builders import (
+    ALICE,
+    BOB,
+    MONEY_JACOBY,
+    NOW,
+    RANDOM,
+    THREE_POINTS,
+    created,
+    match_over,
+    run,
+    turn_start,
+)
 
 import backgammon_protocol as wire
-from backgammon_engine import MatchSettings
+from backgammon_engine import (
+    Dice,
+    MatchSettings,
+    MatchState,
+    OpeningRolled,
+    Side,
+    StartGame,
+)
+from backgammon_server.api.cursors import encode_cursor
 from backgammon_server.api.views import (
     JSON_MEDIA_TYPE,
+    MATCH_RESULTS,
     USER_KINDS,
+    history_view,
     new_match,
+    replay_view,
     snapshot_view,
+    summary_view,
     user_view,
     wire_response,
 )
 from backgammon_server.application import (
     AgainstBot,
+    FoldedEvent,
+    HistoryCursor,
+    HistoryEntry,
+    HistoryPage,
     HotSeat,
     MatchId,
+    MatchRecord,
+    MatchReplay,
+    MatchResult,
     MatchSnapshot,
+    MatchSummary,
     NewMatch,
     Player,
     Principal,
+    RecordedEvent,
+    Seats,
     User,
     UserId,
     UserKind,
@@ -133,3 +167,134 @@ def test_a_wire_response_writes_the_model_as_the_protocol_writes_it() -> None:
 
 def test_a_wire_response_answers_200_by_default() -> None:
     assert wire_response(wire.HealthResponse(status="ok")).status_code == 200
+
+
+# ------------------------------------------------------------------------- history
+
+ALICE_VIEW = wire.UserView(id="alice", display_name="Alice", kind="guest")
+RANDOM_VIEW = wire.UserView(id="bot-random", display_name="Bot-Random", kind="bot")
+
+
+def a_summary(
+    sides: frozenset[Side], state: MatchState, *, updated: timedelta = timedelta(0)
+) -> MatchSummary:
+    record = MatchRecord(
+        match_id=MatchId("m-1"),
+        seats=Seats(white=ALICE.id, black=RANDOM.id),
+        state=state,
+        version=5,
+        created_at=NOW,
+        updated_at=NOW + updated,
+    )
+    return MatchSummary(
+        entry=HistoryEntry.of(record),
+        white=Player.of(ALICE),
+        black=Player.of(RANDOM),
+        sides=sides,
+    )
+
+
+def test_every_result_of_a_match_has_its_own_wire_name() -> None:
+    assert set(MATCH_RESULTS) == set(MatchResult)
+    assert sorted(MATCH_RESULTS.values()) == sorted(
+        get_args(wire.MatchResult.__value__)
+    )
+
+
+def test_a_won_match_to_points_shows_its_opponent_score_winner_and_times() -> None:
+    state = match_over()
+    summary = a_summary(frozenset({Side.WHITE}), state, updated=timedelta(minutes=30))
+
+    view = summary_view(summary)
+
+    assert view == wire.MatchSummary(
+        match_id="m-1",
+        seats=wire.SeatsView(white=ALICE_VIEW, black=RANDOM_VIEW),
+        opponent=RANDOM_VIEW,
+        format=wire.MatchToPoints(type="match", length=5),
+        score=wire.ScoreView(white=state.score.white, black=state.score.black),
+        status="finished",
+        winner="white",
+        result="won",
+        started_at=NOW,
+        finished_at=NOW + timedelta(minutes=30),
+    )
+
+
+def test_a_hot_seat_money_session_in_progress_has_no_opponent_result_or_end() -> None:
+    summary = a_summary(frozenset(Side), created(MONEY_JACOBY))
+
+    view = summary_view(summary)
+
+    assert view.opponent is None
+    assert view.format == wire.MoneySession(type="money", jacoby=True)
+    assert (view.status, view.winner, view.result, view.finished_at) == (
+        "in_progress",
+        None,
+        None,
+        None,
+    )
+
+
+def test_a_lost_match_shows_the_black_seat_s_side_of_it() -> None:
+    summary = a_summary(frozenset({Side.BLACK}), match_over())
+
+    view = summary_view(summary)
+
+    assert (view.result, view.winner, view.opponent) == ("lost", "white", ALICE_VIEW)
+
+
+def test_a_page_of_the_history_carries_the_opaque_cursor_of_the_next_page() -> None:
+    summary = a_summary(frozenset({Side.WHITE}), created(THREE_POINTS))
+    cursor = HistoryCursor(started_at=NOW, match_id=MatchId("m-1"))
+
+    view = history_view(HistoryPage(matches=(summary,), next_cursor=cursor))
+    last = history_view(HistoryPage(matches=(), next_cursor=None))
+
+    assert view.matches == (summary_view(summary),)
+    assert view.next_cursor == encode_cursor(cursor)
+    assert last == wire.MatchHistory(matches=(), next_cursor=None)
+
+
+def test_a_replay_maps_each_frame_with_the_protocols_mapper() -> None:
+    opening = OpeningRolled(dice=Dice(6, 1), opener=Side.WHITE)
+    state = run(created(), StartGame(opening=Dice(6, 1)))
+    frame = FoldedEvent(
+        recorded=RecordedEvent(seq=4, event=opening, cmd_id=None, recorded_at=NOW),
+        state=state,
+    )
+    replay = MatchReplay(
+        match_id=MatchId("m-1"),
+        white=Player.of(ALICE),
+        black=Player.of(RANDOM),
+        state=turn_start(),
+        version=9,
+        frames=(frame,),
+        next_after=4,
+    )
+
+    view = replay_view(replay)
+
+    assert view == wire.MatchReplay(
+        match_id="m-1",
+        seats=wire.SeatsView(white=ALICE_VIEW, black=RANDOM_VIEW),
+        settings=wire.settings_view(turn_start().settings),
+        status="in_progress",
+        version=9,
+        frames=(wire.replay_frame(4, opening, state),),
+        next_after=4,
+    )
+
+
+def test_a_replay_of_a_finished_match_says_so() -> None:
+    replay = MatchReplay(
+        match_id=MatchId("m-1"),
+        white=Player.of(ALICE),
+        black=Player.of(RANDOM),
+        state=match_over(),
+        version=9,
+        frames=(),
+        next_after=None,
+    )
+
+    assert replay_view(replay).status == "finished"

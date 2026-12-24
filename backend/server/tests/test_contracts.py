@@ -36,10 +36,12 @@ OPERATION_IDS = {
     "read_me",
     "start_match",
     "load_match",
+    "list_my_matches",
+    "replay_match",
 }
-"""BG-23's operations, whose ids name the generated client's functions."""
+"""The operations, whose ids name the generated client's functions (BG-23, BG-44)."""
 
-UNIONS = ("ClientMessage", "ServerMessage", "MatchEvent")
+UNIONS = ("ClientMessage", "ServerMessage")
 """The WebSocket unions, which only the exported document holds."""
 
 REST: dict[str, JsonValue] = {
@@ -239,6 +241,18 @@ def test_the_websocket_unions_join_the_document_discriminated_on_type(
     assert union not in served["components"]["schemas"]
 
 
+def test_the_match_events_union_is_in_both_documents_since_the_replay_returns_them(
+    document: dict[str, JsonValue], served: dict[str, Any]
+) -> None:
+    schema = schemas_of(document)["MatchEvent"]
+
+    assert schema == served["components"]["schemas"]["MatchEvent"]
+    assert isinstance(schema, dict)
+    discriminator = schema["discriminator"]
+    assert isinstance(discriminator, dict)
+    assert discriminator["propertyName"] == "type"
+
+
 def test_every_reference_resolves_to_a_schema(document: dict[str, JsonValue]) -> None:
     schemas = schemas_of(document)
 
@@ -261,7 +275,7 @@ def test_the_command_writes_the_canonical_document(
     assert path.read_text(encoding="utf-8") == render_document(openapi_document())
     schema_count = len(json_schemas(ref_template=SCHEMA_REF_TEMPLATE))
     assert capsys.readouterr().out == (
-        f"Wrote {path}: 5 paths, {schema_count} schemas.\n"
+        f"Wrote {path}: 7 paths, {schema_count} schemas.\n"
     )
 
 

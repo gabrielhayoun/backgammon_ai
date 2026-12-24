@@ -1,4 +1,4 @@
-"""The application's values as table rows and back (spec BG-35, U010).
+"""The application's values as table rows and back (spec BG-35, U010; BG-44, U006).
 
 Rows are built here as PostgreSQL would hand them back: JSON columns through
 ``json.dumps`` and ``json.loads``, times in whatever zone the session uses.
@@ -12,6 +12,7 @@ from server_builders import ADMIN, ALICE, BOB, NOW, OWNER, RANDOM, SPECTATOR, a_
 from server_stores import every_event, states_of_every_phase
 
 from backgammon_engine import Event, MatchState, Phase
+from backgammon_server.application.history import HistoryEntry
 from backgammon_server.application.identity import Session, User
 from backgammon_server.application.ids import CmdId, MatchId, SessionId
 from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
@@ -24,7 +25,10 @@ from backgammon_server.infrastructure.postgres.codec import (
 from backgammon_server.infrastructure.postgres.readers import CodecError
 from backgammon_server.infrastructure.postgres.rows import (
     command_row,
+    entry_of,
     event_row,
+    history_result,
+    history_rows,
     match_row,
     record_of,
     recorded_event_of,
@@ -246,3 +250,104 @@ def test_a_commands_row_spans_its_first_and_last_event() -> None:
         "first_seq": 4,
         "last_seq": 6,
     }
+
+
+# --------------------------------------------------------------------- history
+
+
+def test_a_match_has_one_history_row_for_each_user_holding_a_seat() -> None:
+    record = a_record(STATES["five-point match"])
+
+    rows = history_rows(record)
+
+    assert [row["user_id"] for row in rows] == ["alice", "bot-random"]
+    assert {row["match_id"] for row in rows} == {"m-1"}
+    assert rows[0] == {
+        "match_id": "m-1",
+        "user_id": "alice",
+        "white_user_id": "alice",
+        "black_user_id": "bot-random",
+        "length": 5,
+        "jacoby": False,
+        "white_score": 0,
+        "black_score": 0,
+        "winner": None,
+        "started_at": NOW,
+        "updated_at": NOW + timedelta(minutes=5),
+    }
+
+
+def test_a_hot_seat_match_has_a_single_history_row() -> None:
+    record = MatchRecord(
+        match_id=MATCH,
+        seats=Seats(white=ALICE.id, black=ALICE.id),
+        state=STATES["money game with Jacoby"],
+        version=3,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+
+    (row,) = history_rows(record)
+
+    assert (row["user_id"], row["length"], row["jacoby"]) == ("alice", None, True)
+
+
+def test_a_finished_matchs_history_row_holds_the_score_and_the_winner() -> None:
+    record = a_record(STATES["MATCH_OVER"])
+    winner = record.state.winner
+    assert winner is not None
+
+    (row, _) = history_rows(record)
+
+    assert row["winner"] == winner.value
+    assert (row["white_score"], row["black_score"]) == (
+        record.state.score.white,
+        record.state.score.black,
+    )
+
+
+def test_a_history_result_holds_what_changes_with_the_match() -> None:
+    record = a_record(STATES["MATCH_OVER"])
+
+    assert history_result(record) == {
+        "white_score": record.state.score.white,
+        "black_score": record.state.score.black,
+        "winner": None if record.state.winner is None else record.state.winner.value,
+        "updated_at": NOW + timedelta(minutes=5),
+    }
+
+
+@pytest.mark.parametrize("phase", list(STATES))
+def test_a_history_entry_reads_back_from_its_row(phase: str) -> None:
+    record = a_record(STATES[phase])
+
+    for row in history_rows(record):
+        assert entry_of(row) == HistoryEntry.of(record)
+
+
+def test_an_entry_reads_a_time_in_utc_whatever_the_zone_it_was_stored_in() -> None:
+    (row, _) = history_rows(a_record(STATES["TURN_START"]))
+    row = {**row, "started_at": NOW.astimezone(EAST)}
+
+    assert entry_of(row).started_at == NOW
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"winner": "both"},
+        {"white_score": "3"},
+        {"jacoby": 1},
+        {"length": "5"},
+        {"started_at": "2026-12-24"},
+        {"match_id": None},
+    ],
+    ids=["winner", "score", "flag", "length", "time", "id"],
+)
+def test_a_history_row_the_application_cannot_read_is_refused(
+    change: dict[str, object],
+) -> None:
+    (row, _) = history_rows(a_record(STATES["TURN_START"]))
+
+    with pytest.raises(CodecError):
+        entry_of({**row, **change})

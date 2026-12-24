@@ -13,7 +13,14 @@ from server_api import api_for
 from server_harness import Harness
 
 import backgammon_server
-from backgammon_protocol import IDENTIFIER_PATTERN, MAX_IDENTIFIER_LENGTH, json_schemas
+from backgammon_protocol import (
+    IDENTIFIER_PATTERN,
+    MAX_CURSOR_LENGTH,
+    MAX_HISTORY_PAGE,
+    MAX_IDENTIFIER_LENGTH,
+    MAX_REPLAY_PAGE,
+    json_schemas,
+)
 
 type Document = dict[str, Any]
 
@@ -25,6 +32,8 @@ OPERATIONS = {
     ("/api/v1/me", "get"): "read_me",
     ("/api/v1/matches", "post"): "start_match",
     ("/api/v1/matches/{match_id}", "get"): "load_match",
+    ("/api/v1/me/matches", "get"): "list_my_matches",
+    ("/api/v1/matches/{match_id}/replay", "get"): "replay_match",
 }
 
 RESPONSES = {
@@ -39,6 +48,18 @@ RESPONSES = {
     },
     ("/api/v1/matches/{match_id}", "get"): {
         "200": "MatchSnapshot",
+        "401": "ErrorResponse",
+        "403": "ErrorResponse",
+        "404": "ErrorResponse",
+        "422": "ErrorResponse",
+    },
+    ("/api/v1/me/matches", "get"): {
+        "200": "MatchHistory",
+        "401": "ErrorResponse",
+        "422": "ErrorResponse",
+    },
+    ("/api/v1/matches/{match_id}/replay", "get"): {
+        "200": "MatchReplay",
         "401": "ErrorResponse",
         "403": "ErrorResponse",
         "404": "ErrorResponse",
@@ -80,7 +101,7 @@ def test_the_document_is_openapi_3_1_with_the_server_s_title_and_version(
     assert document["info"]["version"] == backgammon_server.__version__
 
 
-def test_the_document_has_the_five_operations_with_stable_ids(
+def test_the_document_has_the_seven_operations_with_stable_ids(
     document: Document,
 ) -> None:
     found = {
@@ -104,9 +125,11 @@ def test_each_operation_has_the_tag_of_its_resource(document: Document) -> None:
         "read_me": ["sessions"],
         "start_match": ["matches"],
         "load_match": ["matches"],
+        "list_my_matches": ["history"],
+        "replay_match": ["history"],
     }
     names = [tag["name"] for tag in document["tags"]]
-    assert names == ["health", "sessions", "matches"]
+    assert names == ["health", "sessions", "matches", "history"]
 
 
 @pytest.mark.parametrize(("key", "statuses"), RESPONSES.items(), ids=str)
@@ -150,6 +173,34 @@ def test_a_match_id_is_an_identifier_of_the_protocol(document: Document) -> None
     assert parameter["schema"]["maxLength"] == MAX_IDENTIFIER_LENGTH
 
 
+def test_the_history_pages_are_bounded_by_the_protocol_s_limits(
+    document: Document,
+) -> None:
+    history = {
+        parameter["name"]: parameter["schema"]
+        for parameter in operation(document, "/api/v1/me/matches", "get")["parameters"]
+    }
+    replay = {
+        parameter["name"]: parameter["schema"]
+        for parameter in operation(
+            document, "/api/v1/matches/{match_id}/replay", "get"
+        )["parameters"]
+    }
+
+    assert (history["limit"]["minimum"], history["limit"]["maximum"]) == (
+        1,
+        MAX_HISTORY_PAGE,
+    )
+    assert history["limit"]["default"] == 20
+    assert history["cursor"]["anyOf"][0]["maxLength"] == MAX_CURSOR_LENGTH
+    assert (replay["limit"]["minimum"], replay["limit"]["maximum"]) == (
+        1,
+        MAX_REPLAY_PAGE,
+    )
+    assert (replay["after"]["minimum"], replay["after"]["default"]) == (0, 0)
+    assert replay["limit"]["default"] == 250
+
+
 def test_the_session_cookie_is_the_only_security_scheme(document: Document) -> None:
     schemes = document["components"]["securitySchemes"]
 
@@ -173,6 +224,8 @@ def test_each_operation_asks_for_the_session_it_needs(document: Document) -> Non
         "read_me": SESSION,
         "start_match": SESSION,
         "load_match": SESSION,
+        "list_my_matches": SESSION,
+        "replay_match": SESSION,
     }
 
 

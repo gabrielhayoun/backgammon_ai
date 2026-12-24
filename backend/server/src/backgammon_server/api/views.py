@@ -7,6 +7,8 @@ them. They are pure, so each mapping is tested on its own:
 - :func:`user_view`: a principal or a seat's player, as a ``UserView``;
 - :func:`snapshot_view`: the application's match snapshot, as the protocol's, whose
   ``seq`` is the match's version;
+- :func:`summary_view`, :func:`history_view` and :func:`replay_view`: a line of a
+  guest's history, a page of it, and a page of a replay (BG-44);
 - :func:`new_match`: a ``CreateMatchRequest``, as the application's ``NewMatch``;
 - :func:`wire_response`: any wire model, as a JSON response written by
   ``model_dump_json()``.
@@ -24,11 +26,16 @@ from typing import Final
 from fastapi import Response
 
 import backgammon_protocol as wire
-from backgammon_engine import MatchSettings
+from backgammon_engine import MatchSettings, Phase
+from backgammon_server.api.cursors import encode_cursor
 from backgammon_server.application import (
     AgainstBot,
+    HistoryPage,
     HotSeat,
+    MatchReplay,
+    MatchResult,
     MatchSnapshot,
+    MatchSummary,
     NewMatch,
     Opponent,
     Player,
@@ -39,9 +46,13 @@ from backgammon_server.application import (
 
 __all__ = [
     "JSON_MEDIA_TYPE",
+    "MATCH_RESULTS",
     "USER_KINDS",
+    "history_view",
     "new_match",
+    "replay_view",
     "snapshot_view",
+    "summary_view",
     "user_view",
     "wire_response",
 ]
@@ -58,6 +69,12 @@ USER_KINDS: Final[Mapping[UserKind, wire.UserKind]] = MappingProxyType(
 )
 """The wire's name of each kind of user: renaming a kind in the application fails a
 test instead of changing the wire."""
+
+
+MATCH_RESULTS: Final[Mapping[MatchResult, wire.MatchResult]] = MappingProxyType(
+    {MatchResult.WON: "won", MatchResult.LOST: "lost"}
+)
+"""The wire's name of each result of a match for the user who held one seat."""
 
 
 def user_view(user: Principal | Player) -> wire.UserView:
@@ -83,6 +100,71 @@ def snapshot_view(snapshot: MatchSnapshot) -> wire.MatchSnapshot:
     )
     return wire.match_snapshot(
         snapshot.match_id, snapshot.version, seats, snapshot.state
+    )
+
+
+def _seats_view(white: Player, black: Player) -> wire.SeatsView:
+    """Return who sits on each side, as the wire shows them."""
+    return wire.SeatsView(white=user_view(white), black=user_view(black))
+
+
+def summary_view(summary: MatchSummary) -> wire.MatchSummary:
+    """Return a line of a user's history: the match as that user sees it.
+
+    :param summary: The match's history entry, its players and the user's sides.
+    :return: The line: opponent, format, score, status and result, and the times.
+    """
+    entry = summary.entry
+    match_format: wire.MatchToPoints | wire.MoneySession = (
+        wire.MoneySession(type="money", jacoby=entry.jacoby)
+        if entry.length is None
+        else wire.MatchToPoints(type="match", length=entry.length)
+    )
+    return wire.MatchSummary(
+        match_id=entry.match_id,
+        seats=_seats_view(summary.white, summary.black),
+        opponent=None if summary.opponent is None else user_view(summary.opponent),
+        format=match_format,
+        score=wire.ScoreView(white=entry.score.white, black=entry.score.black),
+        status="finished" if summary.finished else "in_progress",
+        winner=None if entry.winner is None else wire.SIDES[entry.winner],
+        result=None if summary.result is None else MATCH_RESULTS[summary.result],
+        started_at=entry.started_at,
+        finished_at=summary.finished_at,
+    )
+
+
+def history_view(page: HistoryPage) -> wire.MatchHistory:
+    """Return a page of a user's history, with the opaque cursor of the next page.
+
+    :param page: The page the use case read.
+    """
+    cursor = page.next_cursor
+    return wire.MatchHistory(
+        matches=tuple(summary_view(summary) for summary in page.matches),
+        next_cursor=None if cursor is None else encode_cursor(cursor),
+    )
+
+
+def replay_view(replay: MatchReplay) -> wire.MatchReplay:
+    """Return a page of a match's replay, its frames built by the protocol's mapper.
+
+    :param replay: The page the use case read.
+    :return: The match's seats and settings, whether it is over, its version, the
+        frames, and where the next page starts.
+    """
+    over = replay.state.phase is Phase.MATCH_OVER
+    return wire.MatchReplay(
+        match_id=replay.match_id,
+        seats=_seats_view(replay.white, replay.black),
+        settings=wire.settings_view(replay.state.settings),
+        status="finished" if over else "in_progress",
+        version=replay.version,
+        frames=tuple(
+            wire.replay_frame(frame.recorded.seq, frame.recorded.event, frame.state)
+            for frame in replay.frames
+        ),
+        next_after=replay.next_after,
     )
 
 

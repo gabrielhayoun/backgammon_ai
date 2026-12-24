@@ -1,6 +1,6 @@
 # REST API
 
-Everything that is not live play goes through a REST API under `/api/v1` (ADR-005, in `.knowledge/artifacts/architecture/`): a browser becomes a guest, reads who it is, starts a match and loads it. Live play goes through the match's WebSocket, as the [handshake and reconnect](02-handshake-and-reconnect.md) page describes. Every body is one of the protocol's models, listed in the [message reference](03-message-reference.md); the server's `backgammon_server.api` package serves them, as a thin layer over the use cases (ADR-002).
+Everything that is not live play goes through a REST API under `/api/v1` (ADR-005, in `.knowledge/artifacts/architecture/`): a browser becomes a guest, reads who it is, starts a match, loads it, lists its own matches and replays them. Live play goes through the match's WebSocket, as the [handshake and reconnect](02-handshake-and-reconnect.md) page describes. Every body is one of the protocol's models, listed in the [message reference](03-message-reference.md); the server's `backgammon_server.api` package serves them, as a thin layer over the use cases (ADR-002).
 
 ## Endpoints
 
@@ -11,6 +11,8 @@ Everything that is not live play goes through a REST API under `/api/v1` (ADR-00
 | `GET /api/v1/me` | Required | None | 200 `UserView`; 401 |
 | `POST /api/v1/matches` | Required | `CreateMatchRequest` | 201 `MatchSnapshot` and `Location`; 401, 403, 422 |
 | `GET /api/v1/matches/{match_id}` | Required | None | 200 `MatchSnapshot`; 401, 403, 404, 422 |
+| `GET /api/v1/me/matches` | Required | None; query `limit`, `cursor` | 200 `MatchHistory`; 401, 422 |
+| `GET /api/v1/matches/{match_id}/replay` | Required | None; query `after`, `limit` | 200 `MatchReplay`; 401, 403, 404, 422 |
 
 Every refusal is an `ErrorResponse`: a stable `code` and a `message` (see [refusals](#refusals)).
 
@@ -45,7 +47,8 @@ Every protected endpoint turns the cookie into the user behind it, the request's
 
 - no cookie, an unknown session or an expired one: 401 `NOT_AUTHENTICATED`;
 - starting a match needs a person with the player role: a bot, or a user without the role, gets 403 `FORBIDDEN`;
-- loading a match needs a seat in it, or the admin role: anyone else gets 403 `FORBIDDEN`. Watch-only access arrives with M5's live AI arena, for bot-against-bot matches only.
+- loading a match needs a seat in it, or the admin role: anyone else gets 403 `FORBIDDEN`. Watch-only access arrives with M5's live AI arena, for bot-against-bot matches only;
+- the history lists the principal's own matches and nobody else's, and a replay needs a seat in the match: no role reads another guest's matches, the admin role included (ADR-010).
 
 ## Starting and loading a match
 
@@ -80,15 +83,84 @@ The answer is 201 with the new match's `MatchSnapshot` and `Location: /api/v1/ma
 
 `GET /api/v1/matches/{match_id}` answers the same snapshot as the match stands: its seats, and its state after its last event, whose `seq` it carries. A match id is an identifier of the protocol: letters, digits, `-` and `_`, at most 64 characters.
 
+## History and replay
+
+A guest's history belongs to its session cookie (ADR-010): another browser, a cleared cookie or an expired session is another guest, with an empty history and no way to reach the old one.
+
+### The history
+
+`GET /api/v1/me/matches` lists the matches where the user holds a seat, newest first by the time they started: the matches against the Random bot, which count for the guest who played them, and the hot-seat matches. It answers a `MatchHistory`.
+
+```json
+{
+  "matches": [
+    {
+      "match_id": "8d9ee65b-5676-4102-b4bc-f3613fe03b28",
+      "seats": {
+        "white": { "id": "03529a28-2ac8-45ba-b08d-dcda60a0edd7", "display_name": "Guest EDD7", "kind": "guest" },
+        "black": { "id": "bot-random", "display_name": "Random", "kind": "bot" }
+      },
+      "opponent": { "id": "bot-random", "display_name": "Random", "kind": "bot" },
+      "format": { "type": "match", "length": 5 },
+      "score": { "white": 5, "black": 2 },
+      "status": "finished",
+      "winner": "white",
+      "result": "won",
+      "started_at": "2026-12-24T12:00:00Z",
+      "finished_at": "2026-12-24T12:31:07Z"
+    }
+  ],
+  "next_cursor": "MjAyNi0xMi0yNFQxMjowMDowMCswMDowMHw4ZDllZTY1Yi01Njc2LTQxMDItYmM0Yi1mMzYxM2ZlMDNiMjg"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `opponent` | The user on the other side; `null` in hot-seat, where the guest plays both sides |
+| `format` | The request's format: `{ "type": "match", "length": n }` or `{ "type": "money", "jacoby": boolean }` |
+| `score` | The points each side has won so far |
+| `status` | `in_progress` or `finished` |
+| `winner` | The side that won, `null` while the match is played |
+| `result` | `won` or `lost` for the guest's side; `null` while the match is played, and in hot-seat, where `winner` says which side won |
+| `started_at`, `finished_at` | When the match was created and, once it is over, when it ended (`null` before) |
+
+Pages are keyset pages. `limit` is 1 to 100 and defaults to 20. `next_cursor` is `null` on the last page; otherwise send it back, as it is, as `cursor`: it is opaque, and a text this API did not write is a 422. A match that starts between two requests shifts nothing, because the cursor names the last match of the page by its start time and id, which never change. A new guest gets `{ "matches": [], "next_cursor": null }`.
+
+### The replay
+
+`GET /api/v1/matches/{match_id}/replay` returns the match's events in `seq` order, each with the match view after it, so that a scrubber shows any moment without a rule of its own (ADR-003). It answers a `MatchReplay`:
+
+```text
+{
+  "match_id": "8d9ee65b-5676-4102-b4bc-f3613fe03b28",
+  "seats": { "white": { ... }, "black": { ... } },
+  "settings": { "length": 5, "crawford": true, "jacoby": false, "max_cube": 64, "variant": "standard" },
+  "status": "finished",
+  "version": 312,
+  "frames": [
+    { "seq": 1, "event": { "type": "match_created", ... }, "state": { ...the match view after the event... } },
+    { "seq": 2, "event": { "type": "game_started", ... }, "state": { ... } }
+  ],
+  "next_after": 250
+}
+```
+
+- A **frame** is an `event` message of the socket without its `type`: the same event and match view, so a viewer applies live and replayed events alike. The first frame of every match is its `match_created` event, whose state is the match before its first game; the last frame's state is the match as `GET /api/v1/matches/{match_id}` serves it, the same `seq` included.
+- A match **in progress** replays the events it has so far, with `status` `in_progress`; `version` is the `seq` of its last event now.
+- A replay is **paged**, because a log has no bound: a page holds `limit` frames (1 to 500, default 250) after the `seq` `after` (default 0). While `next_after` is not `null`, ask again with `after` set to it; past the end, a page has no frames. Every page folds the whole log on the server.
+- Only a holder of a seat reads a replay: a bot's seat counts, a stranger, an admin included, gets 403. An unknown match is 404.
+
+The win-probability chart of the replay arrives with the TD network in M4, as an optional field of each frame; the scrubber needs nothing more.
+
 ## Refusals
 
 | Status | Code | When |
 |---|---|---|
 | 401 | `NOT_AUTHENTICATED` | No session cookie, or its session is unknown or has expired |
-| 403 | `FORBIDDEN` | The user may not start this match, or holds no seat in the match it loads |
+| 403 | `FORBIDDEN` | The user may not start this match, or holds no seat in the match it loads or replays |
 | 404 | `NOT_FOUND` | No match has this id, or no endpoint is served at the path |
 | 405 | `INVALID_MESSAGE` | The endpoint does not accept this method; `Allow` lists the ones it does |
-| 422 | `INVALID_MESSAGE` | The body or the match id is not valid: malformed JSON, a missing or unknown field, a wrong type (the models are strict: `"5"` is not a length), a value out of range |
+| 422 | `INVALID_MESSAGE` | The body, the match id or a query parameter is not valid: malformed JSON, a missing or unknown field, a wrong type (the models are strict: `"5"` is not a length), a value out of range, a `cursor` this API did not write |
 | 422 | `NOT_FOUND` | The opponent names no bot |
 | 500 | `INTERNAL_ERROR` | The server failed; the message reveals nothing, and the failure is logged |
 
@@ -104,12 +176,12 @@ The same errors map to the same codes on the WebSocket channel: `STALE_TURN` and
 
 The server describes the API in an OpenAPI 3.1 document at `/api/v1/openapi.json`, and serves Swagger UI at `/api/v1/docs` to browse and try it. The document holds:
 
-- the five operations, with stable ids (`check_health`, `create_guest_session`, `read_me`, `start_match`, `load_match`) and the tags `health`, `sessions` and `matches`;
+- the seven operations, with stable ids (`check_health`, `create_guest_session`, `read_me`, `start_match`, `load_match`, `list_my_matches`, `replay_match`) and the tags `health`, `sessions`, `matches` and `history`;
 - every status above with its body, refusals included, as `ErrorResponse`;
 - the session cookie as the `SessionCookie` security scheme, required by every operation but the health check and the guest session, where it is optional;
 - the protocol's schemas, one per model, exactly as `backgammon_protocol.json_schemas()` writes them, so the WebSocket unions can join them in one document.
 
-`make gen-types` exports this document to `contracts/openapi.json`, with the WebSocket unions added to its schemas, and generates the TypeScript client from it (ADR-006); the [overview](01-overview.md) describes both. The operation ids name the client's functions (`checkHealth`, `createGuestSession`, `readMe`, `startMatch`, `loadMatch`), so renaming one is a contract change.
+`make gen-types` exports this document to `contracts/openapi.json`, with the WebSocket unions added to its schemas, and generates the TypeScript client from it (ADR-006); the [overview](01-overview.md) describes both. The operation ids name the client's functions (`checkHealth`, `createGuestSession`, `readMe`, `startMatch`, `loadMatch`, `listMyMatches`, `replayMatch`), so renaming one is a contract change.
 
 ## Settings
 

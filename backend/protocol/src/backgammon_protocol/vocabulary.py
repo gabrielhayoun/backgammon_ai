@@ -33,6 +33,8 @@ __all__ = [
     "DoubleResponse",
     "ErrorCode",
     "Identifier",
+    "MatchResult",
+    "MatchStatus",
     "NodeId",
     "Opponent",
     "Phase",
@@ -79,6 +81,12 @@ type PresenceStatus = Literal["online", "offline"]
 type Opponent = Literal["random", "hot_seat"]
 """Who plays against the user who starts a match: the Random bot, or the same user on
 the same device (hot-seat)."""
+
+type MatchStatus = Literal["in_progress", "finished"]
+"""Whether a match is still being played, or a side has won it."""
+
+type MatchResult = Literal["won", "lost"]
+"""How a finished match ended for the user who held one of its seats."""
 
 type DoubleResponse = Literal["take", "drop"]
 """The answer to a double: play on at twice the stake, or concede the game."""

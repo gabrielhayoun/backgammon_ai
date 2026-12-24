@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Final
 
-from sqlalchemy import ColumnElement, Executable, and_, func, or_, select
+from sqlalchemy import ColumnElement, Executable, and_, func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backgammon_engine import Event, MatchDecider, MatchState, Phase
@@ -24,6 +24,11 @@ from backgammon_server.application.errors import (
     DuplicateIdError,
     MatchNotFoundError,
     VersionConflictError,
+)
+from backgammon_server.application.history import (
+    HistoryCursor,
+    HistoryEntry,
+    newest_first,
 )
 from backgammon_server.application.identity import Session, User
 from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
@@ -37,6 +42,7 @@ from backgammon_server.infrastructure.postgres.readers import (
     as_text,
 )
 from backgammon_server.infrastructure.postgres.rows import (
+    entry_of,
     record_of,
     recorded_event_of,
     session_of,
@@ -330,6 +336,51 @@ class PostgresMatchRepository:
             else:
                 found.pop(record.match_id, None)
         return tuple(sorted(found, key=lambda match_id: (found[match_id], match_id)))
+
+    async def history(
+        self, user_id: UserId, *, limit: int, before: HistoryCursor | None = None
+    ) -> tuple[HistoryEntry, ...]:
+        """Return the user's matches, newest first, from the history read model.
+
+        The user's rows come through ``ix_match_history_user_started``, newest first,
+        before the cursor. The unit of work's staged matches then replace their stored
+        entries, as its commit would; a staged match may take a place in the page or
+        push another out of it, so the query reads one row more for each of them.
+
+        :param user_id: The user whose seats to look for.
+        :param limit: The most entries to return; at least 1.
+        :param before: The previous page's last match.
+        :raises ValueError: If ``limit`` is below 1.
+        """
+        if limit < 1:
+            msg = f"a history page lists at least one match, not {limit}"
+            raise ValueError(msg)
+        staged = [
+            record
+            for record in (
+                *self._stage.new_matches.values(),
+                *self._stage.updated_matches.values(),
+            )
+            if user_id in (record.seats.white, record.seats.black)
+        ]
+        history = tables.match_history
+        statement = select(history).where(history.c.user_id == user_id)
+        if before is not None:
+            statement = statement.where(
+                tuple_(history.c.started_at, history.c.match_id)
+                < tuple_(before.started_at, before.match_id)
+            )
+        statement = statement.order_by(
+            history.c.started_at.desc(), history.c.match_id.desc()
+        ).limit(limit + len(staged))
+        entries = {
+            entry.match_id: entry
+            for entry in (
+                entry_of(row) for row in await _rows(self._session, statement)
+            )
+        }
+        entries.update((record.match_id, HistoryEntry.of(record)) for record in staged)
+        return newest_first(entries.values(), before=before, limit=limit)
 
     async def _exists(self, match_id: MatchId) -> bool:
         """Tell whether the unit of work sees the match's row, staged or stored."""

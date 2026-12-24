@@ -145,7 +145,7 @@ A command sent again with the same `cmd_id` gets the same `ack` again, and one w
 ```mermaid
 flowchart LR
     subgraph application ["application: use cases and ports"]
-        usecases["CreateGuest, ResolvePrincipal,<br/>StartMatch, HandleTurnCommand,<br/>GetMatchSnapshot"]
+        usecases["CreateGuest, ResolvePrincipal,<br/>StartMatch, HandleTurnCommand,<br/>GetMatchSnapshot, ListMyMatches,<br/>GetMatchReplay"]
         ports["Ports: a UnitOfWork over the match, user<br/>and session repositories, EventPublisher,<br/>DiceSource, Clock, IdSource"]
         usecases --> ports
     end
@@ -178,6 +178,8 @@ flowchart LR
 | `StartMatch` | Creates a match against a bot or in hot-seat, and records `MatchCreated` | A person with the player role |
 | `HandleTurnCommand` | Carries out every seat's action: start the next game, roll, play, double, take or drop, resign, accept or reject | A participant with the player role |
 | `GetMatchSnapshot` | Returns the players, the state, the version and the turn id of a match | A participant or an admin |
+| `ListMyMatches` | Lists the principal's own matches, newest first, page by page, each with its opponent, format, score, status and result from the principal's side | Anyone with a session: the principal's own, never another's |
+| `GetMatchReplay` | Folds a match's log and returns a page of its events, each with the match after it | A participant: a seat in the match, no role |
 
 The use cases see engine values and the application's own values only: ids are `NewType`s, and commands and results are frozen dataclasses. Each checks its `Principal` (a guest, a registered player or a bot, with the player, bot-owner or admin roles) before anything else, so a browser, a built-in bot and later an MCP client meet the same rules. Bots are users: a match against a bot seats the bot's user, and the bot acts with its own principal. A match is created between games; `StartNextGame` starts each game, the first included.
 
@@ -212,13 +214,15 @@ sequenceDiagram
 
 - **In memory, with real transactions.** In M2 every adapter lives in the process. The units of work of `InMemoryDatabase` stage their writes, read them back, hide them from others until the commit, and check them at the commit against what was committed meanwhile (free ids, the expected version, unique command ids), applying all of them or none.
 - **PostgreSQL** (from M3, [ADR-009](ADR-009-persistence-and-contract-tests.md)). `PostgresDatabase`, in `infrastructure/postgres/`, holds an async SQLAlchemy engine over psycopg 3; its units of work implement the same ports, with the same semantics. Each owns one `AsyncSession`, stages its writes, reads them back first, and writes them all at the commit in one transaction; the keys refuse what other units of work committed meanwhile, so the first to commit wins, and the database's errors become the ports' errors.
-  - **Tables.** `users` (guests and bots), `sessions`, `matches` (the seats, the version, the snapshot as JSON, GNU Backgammon's Position ID and Match ID, and whether the match is over, `finished`, derived from the snapshot, with a partial index of the unfinished matches), `match_events` (keyed by `(match_id, seq)`) and `match_commands` (keyed by `(match_id, cmd_id)`, one row per command with the range of the log it wrote).
+  - **Tables.** `users` (guests and bots), `sessions`, `matches` (the seats, the version, the snapshot as JSON, GNU Backgammon's Position ID and Match ID, and whether the match is over, `finished`, derived from the snapshot, with a partial index of the unfinished matches), `match_history` (the history read model, below), `match_events` (keyed by `(match_id, seq)`) and `match_commands` (keyed by `(match_id, cmd_id)`, one row per command with the range of the log it wrote).
   - **Stored formats.** A storage codec writes each event as its type, a schema version and a JSON payload, and each snapshot as JSON with its own schema version; a snapshot that cannot be read is rebuilt from the log.
   - **Migrations.** Alembic's revisions ship in the package; `backgammon-db` runs Alembic's commands against `BG_DATABASE_URL`, and `make db-migrate` runs `backgammon-db upgrade head`.
 - **Sources.** `SecureDiceSource` draws dice with the `secrets` module; `SeededDiceSource` repeats its dice for a seed, for tests and reproducible runs only. `SystemClock` tells the time in UTC, and `RandomIdSource` makes UUID ids and 256-bit session ids.
 - **Delivery.** `LocalEventBus` hands each commit's events to its listeners, inside the process (ADR-005).
 - **One contract suite.** A repository contract suite in `backend/server/tests/` states what every store must do, and runs unchanged against both: in memory, and against PostgreSQL 17 in a container that testcontainers starts once per test session, with a fresh database per test (ADR-009). Without Docker, a local run skips the PostgreSQL tests and says why; in CI it fails them.
 - **Unfinished matches.** `MatchRepository.unfinished` lists the matches that are not over, all of them or one user's, oldest first; both stores implement it, and the contract suite checks it.
+- **The history read model** (BG-44, ADR-004 and ADR-009). `MatchRepository.history` lists the matches where a user holds a seat, newest first by start time and id, after a keyset cursor, at most `limit` of them: one `HistoryEntry` per match with its seats, length, Jacoby flag, score, winner and times. In PostgreSQL the entries are the table `match_history`, one row for each user who holds a seat (a hot-seat match has one), with the index `ix_match_history_user_started` on `(user_id, started_at, match_id)`, so a user's page is one range scan that reads no snapshot. The rows are staged with the match and written in the same commit: inserted with a new match, their score, winner and last write updated with each changed one, so they never disagree with it. The in-memory store derives the same entries from its match rows, and the contract suite holds both to the same answers; revision `0003` backfills the rows of the matches already stored.
+- **Replays.** `GetMatchReplay` folds the match's log with the engine (`fold_events`, as the live channel does) and returns a page of frames, each an event and the match after it; the last frame is the stored snapshot, which a gate test checks on both stores and a Hypothesis property checks on generated matches. A page holds at most 500 frames, because a log has no bound; every page folds the whole log, which a long money session makes slower, and checkpoints of the state could bound later.
 - **Wiring.** `build_application()` in `main.py` builds all of it over one store: the PostgreSQL database that `BG_DATABASE_URL` names, or, without it, the in-memory database, which loses everything when the server stops, as a warning says at startup; the URL is never logged. `start_application()` then seeds the built-in bots, each added only if the store does not hold it, so a restart finds the same users, and sweeps the match sessions (below). `shutdown_application()` disposes of the database last, once the sessions and the pool are closed.
 
 ### Match sessions and seats
@@ -260,14 +264,14 @@ sequenceDiagram
 flowchart LR
     browser["Browser"]
     subgraph api ["api: REST API v1 and match channels"]
-        routes["Routers: health,<br/>guest sessions and me, matches"]
+        routes["Routers: health, guest sessions<br/>and me, matches, history"]
         channels["MatchChannels: handshake,<br/>fan-out, presence"]
         connections["Connections: reader, sender,<br/>bounded queue, feed"]
         sessions["Session cookie<br/>and principal"]
         views["Views: application values<br/>to protocol models"]
         errors["Refusals: errors to<br/>statuses and codes"]
     end
-    usecases["application: CreateGuest, ResolvePrincipal,<br/>StartMatch, GetMatchSnapshot,<br/>GetParticipation, CatchUp"]
+    usecases["application: CreateGuest, ResolvePrincipal,<br/>StartMatch, GetMatchSnapshot, ListMyMatches,<br/>GetMatchReplay, GetParticipation, CatchUp"]
     matchsessions["application: MatchSessions"]
     buses["infrastructure: event bus<br/>and decision bus"]
     protocol["backgammon_protocol"]
@@ -292,7 +296,7 @@ flowchart LR
     main --> buses
 ```
 
-- **Endpoints.** `GET /api/v1/health`, which answers 503 when the database does not answer within three seconds, for the Compose health check; `POST /api/v1/guest-sessions`, which creates a guest and its session (or returns the user of a valid one); `GET /api/v1/me`; `POST /api/v1/matches`, against the Random bot or in hot-seat; and `GET /api/v1/matches/{match_id}`, the match's snapshot.
+- **Endpoints.** `GET /api/v1/health`, which answers 503 when the database does not answer within three seconds, for the Compose health check; `POST /api/v1/guest-sessions`, which creates a guest and its session (or returns the user of a valid one); `GET /api/v1/me`; `POST /api/v1/matches`, against the Random bot or in hot-seat; `GET /api/v1/matches/{match_id}`, the match's snapshot; `GET /api/v1/me/matches`, the principal's own matches, newest first, page by page with an opaque keyset cursor; and `GET /api/v1/matches/{match_id}/replay`, the match's events with the match after each, in pages of at most 500 frames. A guest lists only its own matches, and only a holder of a seat replays one: no role, the admin's included, reads another guest's (ADR-010).
 - **Sessions.** A browser carries one opaque cookie, `bg_session`, whose value is its session's id: HttpOnly, SameSite=Lax, `Path=/` so that the WebSocket channel gets it too, Secure unless local development turns it off, and as long-lived as its session. Protected routes resolve it with `ResolvePrincipal`; no cookie, an unknown session or an expired one is 401. The WebSocket channel (BG-24) reuses the same cookie and resolution.
 - **Refusals.** One table maps the application's error groups and the engine's refusals to a status and a stable code (`NOT_AUTHENTICATED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `STALE_TURN` 409, and so on); invalid requests are 422 `INVALID_MESSAGE`; anything unexpected is 500 `INTERNAL_ERROR` with a message that reveals nothing, and is logged. Every refusal is an `ErrorResponse`.
 - **Bodies and the contract.** Responses are the protocol's models, written by `model_dump_json()`; FastAPI validates requests with the same strict models. The OpenAPI document at `/api/v1/openapi.json` holds exactly the protocol's schemas, one per model, which BG-25 exports to `contracts/openapi.json` ([ADR-006](ADR-006-contract-codegen.md)).

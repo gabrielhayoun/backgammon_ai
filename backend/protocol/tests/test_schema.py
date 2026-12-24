@@ -29,6 +29,8 @@ ROOTS: Final = (
     "CreateMatchRequest",
     "MatchSnapshot",
     "UserView",
+    "MatchHistory",
+    "MatchReplay",
     "HealthResponse",
     "ErrorResponse",
 )

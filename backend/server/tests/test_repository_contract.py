@@ -22,6 +22,7 @@ from backgammon_server.application.errors import (
     MatchNotFoundError,
     VersionConflictError,
 )
+from backgammon_server.application.history import HistoryCursor, HistoryEntry
 from backgammon_server.application.identity import Session
 from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
 from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
@@ -721,6 +722,179 @@ async def test_a_unit_of_work_lists_its_own_writes_and_no_others_before_the_comm
             await writer.commit()
 
             assert await reader.matches.unfinished() == ("m-2", "m-3")
+
+
+# --------------------------------------------------------------------- history
+
+
+def entries(*records: MatchRecord) -> tuple[HistoryEntry, ...]:
+    """Return the history entries of the rows, in the order given."""
+    return tuple(HistoryEntry.of(record) for record in records)
+
+
+def ids_of(found: tuple[HistoryEntry, ...]) -> list[str]:
+    """Return the match ids of the entries."""
+    return [entry.match_id for entry in found]
+
+
+@run_async
+async def test_a_user_without_matches_has_an_empty_history(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *adding(a_match("m-1")))
+
+        async with unit_of_work() as uow:
+            assert await uow.matches.history(UserId("nobody"), limit=10) == ()
+
+
+@run_async
+async def test_the_history_lists_the_matches_newest_first_by_start_then_by_id(
+    store: StoreBackend,
+) -> None:
+    rows = (
+        a_match("m-old", minutes=-5, phase="MATCH_OVER"),
+        a_match("m-b", minutes=2, phase="GAME_OVER, between games"),
+        a_match("m-a", minutes=2, phase="CUBE_OFFERED"),
+        a_match("m-new", minutes=9, phase="five-point match"),
+        a_match("m-money", minutes=1, phase="money game with Jacoby"),
+    )
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *adding(*rows))
+
+        async with unit_of_work() as uow:
+            found = await uow.matches.history(ALICE.id, limit=10)
+
+    assert ids_of(found) == ["m-new", "m-b", "m-a", "m-money", "m-old"]
+    assert found == entries(rows[3], rows[1], rows[2], rows[4], rows[0])
+
+
+@run_async
+async def test_a_users_history_is_the_matches_where_it_holds_a_seat_once_each(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(
+            unit_of_work,
+            *adding(
+                a_match("m-1", minutes=1, seats=(ALICE.id, BOB.id)),
+                a_match("m-2", minutes=2, seats=(BOB.id, ALICE.id)),
+                a_match("m-3", minutes=3, seats=(BOB.id, BOB.id)),
+                a_match("m-4", minutes=4, seats=(ALICE.id, ALICE.id)),
+                a_match("m-5", minutes=5, phase="MATCH_OVER"),
+            ),
+        )
+
+        async with unit_of_work() as uow:
+            alice = await uow.matches.history(ALICE.id, limit=10)
+            bob = await uow.matches.history(BOB.id, limit=10)
+
+    assert ids_of(alice) == ["m-5", "m-4", "m-2", "m-1"]
+    assert ids_of(bob) == ["m-5", "m-3", "m-2", "m-1"]
+
+
+@run_async
+async def test_a_cursor_pages_the_history_without_a_gap_or_a_repeat(
+    store: StoreBackend,
+) -> None:
+    rows = tuple(a_match(f"m-{n}", minutes=n // 2) for n in range(7))
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *adding(*rows))
+
+        pages: list[list[str]] = []
+        before: HistoryCursor | None = None
+        while True:
+            async with unit_of_work() as uow:
+                page = await uow.matches.history(ALICE.id, limit=3, before=before)
+            if not page:
+                break
+            pages.append(ids_of(page))
+            before = page[-1].cursor
+
+    assert pages == [["m-6", "m-5", "m-4"], ["m-3", "m-2", "m-1"], ["m-0"]]
+
+
+@run_async
+async def test_a_match_started_between_two_pages_shifts_neither(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(
+            unit_of_work,
+            *adding(a_match("m-1", minutes=1), a_match("m-2", minutes=2)),
+        )
+        async with unit_of_work() as uow:
+            (first,) = await uow.matches.history(ALICE.id, limit=1)
+
+        await commit_writes(unit_of_work, *adding(a_match("m-3", minutes=3)))
+
+        async with unit_of_work() as uow:
+            second = await uow.matches.history(ALICE.id, limit=5, before=first.cursor)
+
+    assert first.match_id == "m-2"
+    assert ids_of(second) == ["m-1"]
+
+
+@run_async
+async def test_a_history_page_lists_at_least_one_match(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work, unit_of_work() as uow:
+        with pytest.raises(ValueError, match="at least one"):
+            await uow.matches.history(ALICE.id, limit=0)
+
+
+@run_async
+async def test_an_entry_follows_its_match_when_the_match_is_updated(
+    store: StoreBackend,
+) -> None:
+    playing = a_match("m-1", phase="five-point match")
+    over = replace(playing, state=STATES["MATCH_OVER"], updated_at=LATER)
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *adding(playing))
+        async with unit_of_work() as uow:
+            (before,) = await uow.matches.history(ALICE.id, limit=5)
+
+        await commit_writes(unit_of_work, lambda uow: uow.matches.update(over))
+
+        async with unit_of_work() as uow:
+            (after,) = await uow.matches.history(ALICE.id, limit=5)
+            (for_bob,) = await uow.matches.history(BOB.id, limit=5)
+
+    assert before == entries(playing)[0]
+    assert before.winner is None
+    assert after == for_bob == entries(over)[0]
+    assert after.winner is not None
+    assert after.started_at == before.started_at
+    assert after.updated_at == LATER
+
+
+@run_async
+async def test_a_unit_of_work_lists_its_own_matches_and_no_others_before_the_commit(
+    store: StoreBackend,
+) -> None:
+    older = a_match("m-1", minutes=1)
+    newer = a_match("m-3", minutes=3)
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *adding(older, newer))
+
+        async with unit_of_work() as writer, unit_of_work() as reader:
+            added = a_match("m-2", minutes=2)
+            ended = replace(newer, state=STATES["MATCH_OVER"], updated_at=LATER)
+            await writer.matches.add(added)
+            await writer.matches.update(ended)
+
+            assert await writer.matches.history(ALICE.id, limit=2) == entries(
+                ended, added
+            )
+            assert await writer.matches.history(
+                ALICE.id, limit=5, before=HistoryEntry.of(ended).cursor
+            ) == entries(added, older)
+            assert await reader.matches.history(ALICE.id, limit=5) == entries(
+                newer, older
+            )
+
+            await writer.commit()
+
+            assert await reader.matches.history(ALICE.id, limit=5) == entries(
+                ended, added, older
+            )
 
 
 # --------------------------------------------------------------------- round trips

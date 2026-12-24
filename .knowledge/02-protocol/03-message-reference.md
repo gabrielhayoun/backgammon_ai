@@ -239,6 +239,10 @@ The routes, their statuses and the session cookie are on the [REST API](04-rest-
 | `CreateMatchRequest` | `opponent` (`random` or `hot_seat`); `format`: `{ "type": "match", "length": 1 to 64 }` or `{ "type": "money", "jacoby": boolean }` | `POST /api/v1/matches` |
 | `MatchSnapshot` | See [the match view](#the-match-view) | The answer to starting and to loading a match |
 | `UserView` | `id`, `display_name` (1 to 64 characters), `kind` (`guest`, `registered` or `bot`) | `POST /api/v1/guest-sessions`, `GET /api/v1/me`, and the seats |
+| `MatchHistory` | `matches`: up to 100 `MatchSummary`; `next_cursor`: an opaque text, or `null` on the last page | `GET /api/v1/me/matches` |
+| `MatchSummary` | `match_id`, `seats`, `opponent` (`null` in hot-seat), `format` (as in `CreateMatchRequest`), `score`, `status`, `winner`, `result`, `started_at`, `finished_at` | The lines of a `MatchHistory` |
+| `MatchReplay` | `match_id`, `seats`, `settings`, `status`, `version`, `frames`: up to 500 `ReplayFrame`; `next_after`: a `seq`, or `null` on the last page | `GET /api/v1/matches/{match_id}/replay` |
+| `ReplayFrame` | `seq`, `event` (a [match event](#match-events)), `state` (a [match view](#the-match-view)): an `event` message without its `type` | The frames of a `MatchReplay` |
 | `HealthResponse` | `status`: `ok` | `GET /api/v1/health` |
 | `ErrorResponse` | `code`, `message` | Every refused request |
 
@@ -265,4 +269,6 @@ Each is a named type of the JSON Schema, and of the generated TypeScript.
 | `PresenceStatus` | `online`, `offline` |
 | `UserKind` | `guest`, `registered`, `bot` |
 | `Opponent` | `random`, `hot_seat` |
+| `MatchStatus` | `in_progress`, `finished` |
+| `MatchResult` | `won`, `lost` |
 | `ErrorCode` | The codes of [error codes](#error-codes) |

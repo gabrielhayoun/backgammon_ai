@@ -48,10 +48,12 @@ from backgammon_server.application import (
     Clock,
     CreateGuest,
     DiceSource,
+    GetMatchReplay,
     GetMatchSnapshot,
     GetParticipation,
     HandleTurnCommand,
     IdSource,
+    ListMyMatches,
     MatchSessions,
     ResolvePrincipal,
     Role,
@@ -194,6 +196,8 @@ class Application:
     :param start_match: Starts a match against a bot or in hot-seat.
     :param handle_turn_command: Carries out every seat's action.
     :param get_match_snapshot: Reads a match.
+    :param list_my_matches: Lists a guest's own matches, newest first (BG-44).
+    :param get_match_replay: Reads a page of a match's replay (BG-44).
     :param get_participation: Returns a participant's place in its match.
     :param catch_up: Tells a participant what it missed.
     :param events: The bus the use cases publish to; delivery adds its listeners.
@@ -211,6 +215,8 @@ class Application:
     start_match: StartMatch
     handle_turn_command: HandleTurnCommand
     get_match_snapshot: GetMatchSnapshot
+    list_my_matches: ListMyMatches
+    get_match_replay: GetMatchReplay
     get_participation: GetParticipation
     catch_up: CatchUp
     events: LocalEventBus
@@ -274,6 +280,8 @@ def build_application(
         ),
         handle_turn_command=handle_turn_command,
         get_match_snapshot=GetMatchSnapshot(unit_of_work=unit_of_work),
+        list_my_matches=ListMyMatches(unit_of_work=unit_of_work),
+        get_match_replay=GetMatchReplay(unit_of_work=unit_of_work),
         get_participation=GetParticipation(unit_of_work=unit_of_work),
         catch_up=CatchUp(unit_of_work=unit_of_work),
         events=events,

@@ -14,8 +14,10 @@ role, and the routes hold no rule.
 - :mod:`~backgammon_server.api.paths`: where everything lives, under ``/api/v1`` and
   ``/ws``;
 - one router per resource: :mod:`~backgammon_server.api.health`,
-  :mod:`~backgammon_server.api.identity` (guest sessions and the current user) and
-  :mod:`~backgammon_server.api.matches`.
+  :mod:`~backgammon_server.api.identity` (guest sessions and the current user),
+  :mod:`~backgammon_server.api.matches` and :mod:`~backgammon_server.api.history`
+  (a guest's own matches, and the replay of each; its page cursors are
+  :mod:`~backgammon_server.api.cursors`).
 
 The live channel of a match, ``/ws/matches/{match_id}`` (BG-24), is a WebSocket:
 
@@ -60,6 +62,7 @@ from backgammon_server.api.connection import (
     ConnectionPorts,
     FrameSocket,
 )
+from backgammon_server.api.cursors import decode_cursor, encode_cursor
 from backgammon_server.api.errors import (
     INTERNAL_ERROR_MESSAGE,
     NO_SESSION,
@@ -75,6 +78,7 @@ from backgammon_server.api.health import (
     DatabaseProbe,
     health_router,
 )
+from backgammon_server.api.history import history_router
 from backgammon_server.api.identity import identity_router
 from backgammon_server.api.matches import matches_router
 from backgammon_server.api.origins import admits_origin
@@ -105,9 +109,13 @@ from backgammon_server.api.spa import (
 )
 from backgammon_server.api.views import (
     JSON_MEDIA_TYPE,
+    MATCH_RESULTS,
     USER_KINDS,
+    history_view,
     new_match,
+    replay_view,
     snapshot_view,
+    summary_view,
     user_view,
     wire_response,
 )
@@ -123,6 +131,7 @@ __all__ = [
     "INTERNAL_ERROR_MESSAGE",
     "JSON_MEDIA_TYPE",
     "MATCH_CHANNEL_PATH",
+    "MATCH_RESULTS",
     "MAX_FRAME_SIZE",
     "NO_SESSION",
     "OPENAPI_URL",
@@ -152,10 +161,14 @@ __all__ = [
     "code_for_status",
     "cookie_max_age",
     "create_api",
+    "decode_cursor",
     "documented_refusal",
+    "encode_cursor",
     "error_message",
     "health_router",
     "hello_first_message",
+    "history_router",
+    "history_view",
     "identify",
     "identity_router",
     "invalid_frame_message",
@@ -169,7 +182,9 @@ __all__ = [
     "presence_of",
     "principal_dependency",
     "refusal_for",
+    "replay_view",
     "snapshot_view",
+    "summary_view",
     "turn_command",
     "unsupported_version_message",
     "user_view",

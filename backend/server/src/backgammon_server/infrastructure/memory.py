@@ -30,6 +30,11 @@ from backgammon_server.application.errors import (
     MatchNotFoundError,
     VersionConflictError,
 )
+from backgammon_server.application.history import (
+    HistoryCursor,
+    HistoryEntry,
+    newest_first,
+)
 from backgammon_server.application.identity import Session, User
 from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
@@ -278,6 +283,27 @@ class InMemoryMatchRepository:
             key=lambda record: (record.created_at, record.match_id),
         )
         return tuple(record.match_id for record in found)
+
+    async def history(
+        self, user_id: UserId, *, limit: int, before: HistoryCursor | None = None
+    ) -> tuple[HistoryEntry, ...]:
+        """Return the user's matches, newest first, derived from the match rows.
+
+        :param user_id: The user whose seats to look for.
+        :param limit: The most entries to return; at least 1.
+        :param before: The previous page's last match.
+        :raises ValueError: If ``limit`` is below 1.
+        """
+        if limit < 1:
+            msg = f"a history page lists at least one match, not {limit}"
+            raise ValueError(msg)
+        rows = self._committed.matches | self._staged.matches
+        entries = (
+            HistoryEntry.of(record)
+            for record in rows.values()
+            if user_id in (record.seats.white, record.seats.black)
+        )
+        return newest_first(entries, before=before, limit=limit)
 
     def _exists(self, match_id: MatchId) -> bool:
         """Tell whether the unit of work sees the match's row."""

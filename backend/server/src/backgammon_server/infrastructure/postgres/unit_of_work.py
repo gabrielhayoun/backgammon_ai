@@ -5,7 +5,8 @@ COMMITTED. Its repositories stage every write; :meth:`~PostgresUnitOfWork.commit
 writes the stage in one transaction, in this order, then commits:
 
 1. the new users and sessions;
-2. the new match rows, then the changed ones;
+2. the new match rows with their history rows, then the changed matches' rows and
+   history results;
 3. the commands, then the events.
 
 The keys refuse what another unit of work committed meanwhile: an id
@@ -30,6 +31,8 @@ from backgammon_server.infrastructure.postgres.repositories import (
 from backgammon_server.infrastructure.postgres.rows import (
     command_row,
     event_row,
+    history_result,
+    history_rows,
     match_row,
     session_row,
     user_row,
@@ -130,11 +133,22 @@ class PostgresUnitOfWork:
         if stage.new_matches:
             rows = [match_row(match) for match in stage.new_matches.values()]
             await session.execute(insert(tables.matches), rows)
+            history = [
+                row
+                for match in stage.new_matches.values()
+                for row in history_rows(match)
+            ]
+            await session.execute(insert(tables.match_history), history)
         for match in stage.updated_matches.values():
             await session.execute(
                 update(tables.matches)
                 .where(tables.matches.c.id == match.match_id)
                 .values(match_row(match))
+            )
+            await session.execute(
+                update(tables.match_history)
+                .where(tables.match_history.c.match_id == match.match_id)
+                .values(history_result(match))
             )
         commands = [
             command_row(staged.match_id, staged.cmd_id, staged.events)

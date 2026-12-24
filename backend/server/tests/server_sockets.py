@@ -128,6 +128,8 @@ class SocketRig:
         self.create_guest = harness.create_guest
         self.resolve_principal = harness.resolve_principal
         self.get_match_snapshot = harness.get_match_snapshot
+        self.list_my_matches = harness.list_my_matches
+        self.get_match_replay = harness.get_match_replay
         self.start_match = StartMatch(
             unit_of_work=harness.unit_of_work,
             publisher=self.events,

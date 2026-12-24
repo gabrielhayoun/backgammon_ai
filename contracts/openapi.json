@@ -905,6 +905,106 @@
           }
         ]
       },
+      "MatchHistory": {
+        "additionalProperties": false,
+        "description": "A page of a guest's matches, newest first.",
+        "properties": {
+          "matches": {
+            "description": "The matches of this page, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/MatchSummary"
+            },
+            "maxItems": 100,
+            "title": "Matches",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageCursor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to send as ``cursor`` to get the next, older page; ``null`` on the last."
+          }
+        },
+        "required": [
+          "matches",
+          "next_cursor"
+        ],
+        "title": "MatchHistory",
+        "type": "object"
+      },
+      "MatchReplay": {
+        "additionalProperties": false,
+        "description": "A page of a match's replay: its frames in ``seq`` order, after the ``seq`` asked.\n\nThe first frame of a match is its ``match_created`` event, whose state is the match\nbefore its first game. A match in progress replays the events it has so far.",
+        "properties": {
+          "frames": {
+            "description": "This page's frames, in ``seq`` order; none past the end.",
+            "items": {
+              "$ref": "#/components/schemas/ReplayFrame"
+            },
+            "maxItems": 500,
+            "title": "Frames",
+            "type": "array"
+          },
+          "match_id": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The match's id."
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to send as ``after`` to get the next page, or ``null`` on the last.",
+            "title": "Next After"
+          },
+          "seats": {
+            "$ref": "#/components/schemas/SeatsView",
+            "description": "Who sat on each side."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SettingsView",
+            "description": "How the match is played."
+          },
+          "status": {
+            "$ref": "#/components/schemas/MatchStatus",
+            "description": "Whether the match is still being played."
+          },
+          "version": {
+            "description": "The ``seq`` of the match's last event now: the replay's length so far.",
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "match_id",
+          "seats",
+          "settings",
+          "status",
+          "version",
+          "frames",
+          "next_after"
+        ],
+        "title": "MatchReplay",
+        "type": "object"
+      },
+      "MatchResult": {
+        "enum": [
+          "won",
+          "lost"
+        ],
+        "type": "string"
+      },
       "MatchSnapshot": {
         "additionalProperties": false,
         "description": "The whole match at a point of its log: what a client needs to show it.\n\nThe ``snapshot`` message carries one after a reconnect that missed too many events,\nand the REST endpoints that start and load a match return one.",
@@ -935,6 +1035,105 @@
           "state"
         ],
         "title": "MatchSnapshot",
+        "type": "object"
+      },
+      "MatchStatus": {
+        "enum": [
+          "in_progress",
+          "finished"
+        ],
+        "type": "string"
+      },
+      "MatchSummary": {
+        "additionalProperties": false,
+        "description": "One line of a guest's history: who it played, how, and how it stands or ended.",
+        "properties": {
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the match ended, or ``null`` while it is played.",
+            "title": "Finished At"
+          },
+          "format": {
+            "$ref": "#/components/schemas/MatchFormat",
+            "description": "How the match is scored."
+          },
+          "match_id": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The match's id; ``GET /api/v1/matches/{match_id}/replay`` replays it."
+          },
+          "opponent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user on the other side; ``null`` in hot-seat, where the guest plays both."
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the guest won or lost; ``null`` while the match is played, and in\nhot-seat, where the guest plays both sides and ``winner`` says which won."
+          },
+          "score": {
+            "$ref": "#/components/schemas/ScoreView",
+            "description": "The points each side has won so far."
+          },
+          "seats": {
+            "$ref": "#/components/schemas/SeatsView",
+            "description": "Who sat on each side; in hot-seat, the guest holds both."
+          },
+          "started_at": {
+            "description": "When the match was created.",
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MatchStatus",
+            "description": "Whether the match is still being played."
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Side"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The side that won, once the match is finished; ``null`` before."
+          }
+        },
+        "required": [
+          "match_id",
+          "seats",
+          "opponent",
+          "format",
+          "score",
+          "status",
+          "winner",
+          "result",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "MatchSummary",
         "type": "object"
       },
       "MatchToPoints": {
@@ -1189,6 +1388,11 @@
         ],
         "type": "string"
       },
+      "PageCursor": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      },
       "Phase": {
         "enum": [
           "turn_start",
@@ -1351,6 +1555,33 @@
           "turn_id"
         ],
         "title": "ReadyMessage",
+        "type": "object"
+      },
+      "ReplayFrame": {
+        "additionalProperties": false,
+        "description": "One step of a replay: an event of the match's log, and the match after it.",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/MatchEvent",
+            "description": "What happened."
+          },
+          "seq": {
+            "description": "The event's position in the match's log, from 1, without gaps.",
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MatchView",
+            "description": "The match after the event: a viewer shows it as it is."
+          }
+        },
+        "required": [
+          "seq",
+          "event",
+          "state"
+        ],
+        "title": "ReplayFrame",
         "type": "object"
       },
       "ResignAcceptedEvent": {
@@ -1785,7 +2016,7 @@
     }
   },
   "info": {
-    "description": "The REST API of the backgammon platform: guest sessions, starting a match and loading it. Live play goes through the WebSocket channel.\n\nA browser authenticates with the `bg_session` cookie that `POST /api/v1/guest-sessions` sets. Every refusal is an `ErrorResponse` whose `code` is stable.",
+    "description": "The REST API of the backgammon platform: guest sessions, starting a match, loading it, a guest's own history and the replay of a match. Live play goes through the WebSocket channel.\n\nA browser authenticates with the `bg_session` cookie that `POST /api/v1/guest-sessions` sets. Every refusal is an `ErrorResponse` whose `code` is stable.",
     "title": "Backgammon AI",
     "version": "0.1.0"
   },
@@ -2019,6 +2250,116 @@
         ]
       }
     },
+    "/api/v1/matches/{match_id}/replay": {
+      "get": {
+        "description": "Returns the match's events in `seq` order, each with the match view after it, so that a viewer shows any moment without computing one. The first frame is `match_created`; a match in progress returns the events it has so far. A page holds `limit` frames after the `seq` `after`; `next_after`, when it is not null, is the `after` of the next page.",
+        "operationId": "replay_match",
+        "parameters": [
+          {
+            "description": "The match's id.",
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "description": "The match's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Match Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `seq` of the last frame the client has; 0 to start.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "The `seq` of the last frame the client has; 0 to start.",
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many frames the page holds.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 250,
+              "description": "How many frames the page holds.",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchReplay"
+                }
+              }
+            },
+            "description": "A page of the match's events and the match after each."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`FORBIDDEN`: the user holds no seat in the match; no role reads another guest's match."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_FOUND`: no match has this id."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INVALID_MESSAGE`: the match id is not a valid identifier, or `after` or `limit` is out of range."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Replay a match",
+        "tags": [
+          "history"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "description": "Returns the user behind the session cookie.",
@@ -2055,6 +2396,89 @@
           "sessions"
         ]
       }
+    },
+    "/api/v1/me/matches": {
+      "get": {
+        "description": "Lists the matches where the user holds a seat, newest first, with the opponent, the format, the score, the status and the result from the user's side. A hot-seat match has no opponent and no result; its `winner` says which side won. The history belongs to the browser's session: another browser, or a cleared cookie, starts an empty one. Send `next_cursor` back as `cursor` for the next page.",
+        "operationId": "list_my_matches",
+        "parameters": [
+          {
+            "description": "How many matches the page lists.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "How many matches the page lists.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The previous page's `next_cursor`; none for the first.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The previous page's `next_cursor`; none for the first.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchHistory"
+                }
+              }
+            },
+            "description": "A page of the user's matches, newest first."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INVALID_MESSAGE`: `limit` is out of range, or `cursor` is not a `next_cursor` this API gave."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "List my matches",
+        "tags": [
+          "history"
+        ]
+      }
     }
   },
   "tags": [
@@ -2069,6 +2493,10 @@
     {
       "description": "Starting a match, and loading it.",
       "name": "matches"
+    },
+    {
+      "description": "A guest's own matches, and the replay of each.",
+      "name": "history"
     }
   ]
 }
