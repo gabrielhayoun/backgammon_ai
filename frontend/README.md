@@ -1,11 +1,15 @@
 # Backgammon AI: frontend
 
-The browser client of the backgammon platform. For now its home page shows the themed
-board in the opening position (see [Board](#board)), on top of the tooling, the board's
-domain model (see [Board domain](#board-domain)) and the themes (see [Themes](#themes)).
-A dev-only playground shows every board fixture in every preset (see
+The browser client of the backgammon platform. A guest starts a game against the
+Random bot or in hot-seat on the play page and plays it in the game room (see
+[App shell and routes](#app-shell-and-routes) and [Playing locally](#playing-locally)),
+over the session layer that talks to the server (see
+[Talking to the server](#talking-to-the-server)). Under it sit the board (see
+[Board](#board)), its domain model (see [Board domain](#board-domain)), the themes (see
+[Themes](#themes)) and the generated API client (see [API client](#api-client)). A
+dev-only playground shows every board fixture in every preset (see
 [Dev playground](#dev-playground)), and a Playwright suite watches it in four browsers
-(see [Browser tests](#browser-tests)). Playing arrives in milestone M2.
+(see [Browser tests](#browser-tests)).
 
 ## Stack
 
@@ -25,6 +29,10 @@ A dev-only playground shows every board fixture in every preset (see
 - `@hey-api/openapi-ts` (pinned exactly) for the API client generated from
   `contracts/openapi.json`: SDK, Zod schemas and TanStack Query 5 options (see
   [API client](#api-client))
+- TanStack Router 1 (code-based routes) and TanStack Query 5; Zustand 5 vanilla stores
+  for the live match (see [Talking to the server](#talking-to-the-server))
+- MSW 2 for the REST API in component and app tests (see
+  [Testing the network edge](#testing-the-network-edge))
 - npm, Node 24 (see `.node-version` at the repository root)
 
 ## Scripts
@@ -62,8 +70,12 @@ Imports flow one way: `app` → `features` → `shared` → `domain`.
 | `src/fixtures`   | `domain`; only tests, test utilities and dev pages may import it    |
 | `src/dev`        | `shared`, `domain`, `styles`, `fixtures`; nothing imports it        |
 
-`src/main.tsx` only mounts the app and loads the global styles. Default exports are
-not allowed in `src/`. `src/fixtures` (the board fixtures) and `src/dev` (dev-only
+Inside `src/shared`, a module imports the files of a sibling folder (`../api/wire-ids`),
+not its `index.ts`: the barrels are for `features` and `app`, and importing files keeps
+`api`, `match`, `ws` and `game-session` free of import cycles (TZ200).
+
+`src/main.tsx` builds the app's services and router, mounts the app and loads the
+global styles. Default exports are not allowed in `src/`. `src/fixtures` (the board fixtures) and `src/dev` (dev-only
 pages, each with its own HTML page) sit beside the layers: production code may import
 neither, and the production build fails if either reaches it (see
 [Dev playground](#dev-playground)).
@@ -126,11 +138,11 @@ The browser suite runs in Node, where Vite's glob import does not exist, so
 ### Coverage gates
 
 `npm run test:coverage` enforces the thresholds in `vite.config.ts`: `src/domain` at
-least 95% for lines, branches, functions and statements, and `src/shared` at least 90%
-for lines and functions. The React Compiler adds memo-cache statements and branches to
-components that no behaviour can reach, so they are reported for `src/shared` but not
-gated. The generated API client is left out. `npm run test` skips coverage to stay
-fast.
+least 95% for lines, branches, functions and statements, `src/shared` at least 90% and
+`src/features` at least 80% for lines and functions. The React Compiler adds
+memo-cache statements and branches to components that no behaviour can reach, so they
+are reported for `src/shared` and `src/features` but not gated. The generated API
+client is left out. `npm run test` skips coverage to stay fast.
 
 ## Board
 
@@ -290,6 +302,162 @@ of the legal moves. The UI walks that graph for clicks, drags, undo and confirm,
 submits the id of the chosen leaf. If the UI seems to need a rule, the server is
 missing a field.
 
+## Playing locally
+
+Run the API and the frontend side by side, in two terminals, from the repository root:
+
+```bash
+make api   # the API on http://localhost:8000, with reload and the development settings
+make dev   # the frontend on http://localhost:3000
+```
+
+Open <http://localhost:3000>, choose an opponent and a format, and press **Start the
+game**. The dev server (and `npm run preview`) forwards `/api` and `/ws` to the API, so
+the page, its session cookie and its socket stay on port 3000, the origin the API's
+`BG_ALLOWED_ORIGINS` admits in development. `BG_DEV_API_URL` points the proxy elsewhere,
+such as `BG_DEV_API_URL=http://localhost:8001 npm run dev` (BG-29's Compose points it at
+the app's container).
+
+- The API keeps everything in memory until M3: restarting it (and `make api` restarts on
+  every backend change) forgets the guests and the matches. A room that was open then
+  says "This match does not exist any more"; start a new game.
+- In development, React's StrictMode mounts the room twice, so the browser's console
+  warns once that a socket was closed before it opened. Production mounts once.
+
+## App shell and routes
+
+`src/app` is the composition root (TY712). `createAppContext(platform)` builds the
+page's services once: a TanStack Query client, the API client bound to the page's
+origin, and `GameSessions`, the registry of game sessions, whose sockets renew the guest
+session when the server answers 4401. `main.tsx` passes `browserPlatform()` (the page's
+location, the browser's WebSocket and timers); tests pass the fake socket and a manual
+clock. `createAppRouter(context, history?)` builds the router over the same services,
+and `App` renders the theme (Classic Tournament when the system is light, Midnight when
+dark), `QueryClientProvider`, `ApiClientProvider` and `RouterProvider`.
+
+| Route               | What it shows                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `/`                 | The play page (`features/play`): the new-game form beside the board in the opening position                  |
+| `/matches/$matchId` | The game room (`features/game`), after its loader has loaded the guest and the match, and opened its session |
+| anything else       | "Page not found", with a link to a new game                                                                  |
+
+- **The guest session is created on first use**: starting a match or opening a room
+  posts `/api/v1/guest-sessions` once, and TanStack Query keeps the user. A REST call
+  refused with `NOT_AUTHENTICATED` renews it and runs once more.
+- **The room's errors** have their own page: "No such match" (an unknown match, or an
+  address whose id cannot be one, refused without a request), "Not your match" (403),
+  and "The match could not be loaded" with **Try again**, which runs the loader again.
+  Each offers a new game.
+- **Features know no routes**: the play page reports the new match's id with
+  `onStarted`, the room gets its session and the "New game" link from its route.
+
+## Talking to the server
+
+The wire is the generated contract (see [API client](#api-client)); everything that
+arrives is parsed with its Zod schema and mapped to read-only, branded domain types in
+`src/shared/match` (`MatchSnapshot`, `MatchState`, `MatchEvent`, `Decision` with its
+`PlayGraph`…), so no component sees a wire DTO, and an invalid frame is reported, never
+cast into shape.
+
+### REST
+
+`src/shared/api` holds the REST helpers of the slice: `startMatchAsGuest` and
+`loadMatchAsGuest` (through `loadMatchOptions` and `queryClient.query`), on top of
+`ensureGuest`, `renewGuest` and `withGuest`. Every failure is an `ApiError` whose
+`failure` is `refused` (the server's `ErrorResponse`, with its code), `unreachable` or
+`invalid-response`; `describeApiError` says it in a sentence, and `describeErrorCode`
+gives every error code of the contract its own sentence.
+
+Hey API types the `queryFn` of its Query options as optional, which `queryClient.query`
+and `useQuery` refuse under `exactOptionalPropertyTypes`: wrap generated options in
+`definedQueryOptions(...)`. `fetchQuery` and `ensureQueryData` are deprecated in TanStack
+Query 5.108; use `queryClient.query`.
+
+### `WsClient`
+
+`src/shared/ws/ws-client.ts` is the transport of one match's socket (ADR-005, the
+handshake page of the protocol chapter):
+
+- `connect(signal)` opens `/ws/matches/{id}` on the page's host and keeps the connection
+  until the signal aborts, which closes it with 1000. On every open it sends `hello` with
+  the last applied `seq`, then the commands still unanswered.
+- `send(command, turnId)` gives the command a UUIDv7 `cmd_id` (a generator on
+  `crypto.getRandomValues`, checked against the contract's pattern) and resolves with
+  its outcome: `applied` (with `duplicate`), `refused` (code and message) or `dropped`.
+  It never rejects. A command stays pending until an `ack` or an `error` carries its id,
+  and is sent again, with the same id, after every reconnect.
+- `resync()` sends `hello` again; `on(type, listener, { signal })` listens to typed events
+  (`opened`, `message`, `refusal`, `invalidFrame`); `store` is a Zustand vanilla store
+  with the connection's status.
+- The socket factory, the scheduler, the jitter's random source and the id source are
+  injected, so its tests run without a network or real timers.
+
+| Close code                                   | What the client does                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------- |
+| 1013 (fell behind)                           | Reconnects at once                                                         |
+| 4401 (no valid session)                      | Renews the guest session, then reconnects after the backoff                |
+| 4403, 4404, 4426, 1009                       | Stops for good: not a player, no such match, outdated page, frame too long |
+| anything else (1000, 1001, 1006, 1011, 1012) | Reconnects after 500 ms doubling to 30 s, with equal jitter                |
+
+The backoff starts again once a connection delivers a valid frame. A browser sees a
+refused `Origin` as 1006, so a misconfigured origin shows as endless reconnections.
+
+### `GameSession`
+
+`src/shared/game-session/game-session.ts` holds one match's live state in a Zustand
+vanilla store, read with `useSessionState(session, selector)`:
+
+- **Order.** An `event` at `seq + 1` replaces the match with its `state` and becomes
+  `lastEvent`; one at or below is ignored; one further on is a gap, which sends one
+  `hello` until the catch-up answers. A `snapshot` replaces everything, even behind; a
+  REST snapshot (`load`) is adopted only when newer.
+- **Decisions.** A `decision_required` is pending only while its `turnId` is the current
+  `seq`; an event or a new connection drops it (the server sends it again after `hello`).
+- **Actions.** `act(command)` sends a command for the pending decision if the decision
+  lists its type, once: `answering` holds the turn until the outcome arrives, so an `ack`
+  that comes after the next decision does not block it.
+- **Notices.** A refused command or an `error` frame becomes a notice with the code's
+  sentence, then a resync; an unreadable frame becomes a notice with its issues, without
+  a resync.
+
+`GameSessions.open(snapshot)` returns the one session of a match and loads the snapshot
+into it; `useConnectedSession(session)` connects it while a component is mounted.
+
+## Game room
+
+`src/features/game` is the room's shell, on top of the session: the match's title and
+score, the players and their presence, the connection's status (and why the server
+refused it, with **Reload the page** for an outdated page), the board of the current
+game with the player's side at the bottom (White in hot-seat until BG-27 decides), the
+last event in words, the pending decision's prompt with a button per action it lists
+(resigning at each level), the notice with **Dismiss**, and the match's winner.
+
+`LegalPlayList` is temporary: it lists the graph's plays in notation (`13/7 8/7`,
+`bar/22`, `6/off`, `*` for a hit) as buttons that submit a play's id, so a game can be
+played from end to end. BG-27 replaces it with moves made on the board, walking the same
+graph, and deletes it.
+
+## Testing the network edge
+
+Tests fake only the network and the clock (TY741), with helpers in `src/test`:
+
+- `mock-api.ts`: `setupMockApi(...handlers)` starts MSW for a test file, fails on
+  unhandled requests, records every request (`calls()` gives `METHOD /path`), and comes
+  with handlers for the guest session, starting and loading a match, refusals and
+  network errors. Paths are relative: MSW resolves them against jsdom's origin,
+  `http://localhost:3000`, the origin the API client is bound to (Node's `fetch` needs
+  absolute URLs).
+- `fake-socket.ts`: a `FakeSocketServer` whose factory records each connection; a test
+  opens a connection, delivers frames, drops it with a close code, and reads the frames
+  the client sent.
+- `manual-scheduler.ts`: a scheduler whose time moves only when a test advances it.
+- `protocol-frames.ts`: frames built from the golden protocol fixtures, parsed with
+  their schemas, with a new `seq`, `turn_id` or id.
+- `render-app.tsx` renders a component with a fresh `QueryClient` (no retries), the API
+  client and a theme; `game-sessions.ts` creates a session over the fake socket.
+- `setup.ts` also replaces jsdom's `window.scrollTo`, which logs "not implemented" when
+  the router scrolls after a navigation.
+
 ## API client
 
 The server's Pydantic models are the only definition of the wire (ADR-006, BG-25).
@@ -322,7 +490,9 @@ then runs `npm run gen:api`, which generates the client into
   `UserId`, `CommandId`, `TurnId` and `PlayId`, whose guards (`isMatchId`, …) and
   mappers (`toMatchId`, …) use the generated schemas.
 - **The session cookie** needs nothing from the client: the browser sends it on
-  same-origin requests, so configure no `auth`.
+  same-origin requests, so configure no `auth`. The app's client is
+  `createApiClient(origin)`, bound to the page's origin; pass it to the SDK and the
+  Query options as `{ client }` (see [Talking to the server](#talking-to-the-server)).
 - **Vitest reads the golden protocol fixtures** (`contracts/fixtures/protocol-messages.json`,
   loaded by `src/fixtures/protocol-fixtures.ts`) with the generated schema each one
   names, and checks that copies broken on purpose are refused.

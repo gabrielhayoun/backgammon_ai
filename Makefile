@@ -45,7 +45,7 @@ setup: ## Install Python and Node dependencies and the git hooks
 	$(NPM) ci
 	uv run pre-commit install --install-hooks
 
-dev: ## Start the frontend dev server on http://localhost:3000 (the API arrives in M2)
+dev: ## Start the frontend dev server on http://localhost:3000; run make api beside it to play
 	$(NPM) run dev
 
 # Development settings: browsers may refuse a Secure cookie over http://localhost, so the

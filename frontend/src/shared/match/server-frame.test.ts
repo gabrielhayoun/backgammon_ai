@@ -1,0 +1,327 @@
+import { describe, expect, it } from "vitest";
+
+import { replaceAt } from "../../test/json";
+import {
+  decisionFrame,
+  fixtureValue,
+  SERVER_MESSAGE_FIXTURE_IDS,
+  serverFixture,
+  snapshotFrame,
+} from "../../test/protocol-frames";
+import { parseServerFrame } from "./server-frame";
+
+function parseFixture(id: string) {
+  return parseServerFrame(JSON.stringify(fixtureValue(id)));
+}
+
+function parsedMessage(frame: unknown) {
+  const result = parseServerFrame(JSON.stringify(frame));
+  if (!result.ok) {
+    throw new Error(`Expected a valid frame, got ${JSON.stringify(result.issues)}`);
+  }
+  return result.message;
+}
+
+describe("parseServerFrame on the golden fixtures", () => {
+  it.each(SERVER_MESSAGE_FIXTURE_IDS)("reads %s", (id) => {
+    const result = parseFixture(id);
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("maps a snapshot to domain names, brands and board values", () => {
+    const message = parsedMessage(fixtureValue("snapshot-after-a-taken-double"));
+
+    expect(message).toEqual({
+      type: "snapshot",
+      snapshot: {
+        matchId: "m-01a2a7ec",
+        seq: 7,
+        seats: {
+          white: { id: "u-alice", displayName: "Alice", kind: "guest" },
+          black: { id: "bot-random", displayName: "Random", kind: "bot" },
+        },
+        state: {
+          settings: {
+            length: 5,
+            crawford: true,
+            jacoby: false,
+            maxCube: 64,
+            variant: "standard",
+          },
+          phase: "turn_start",
+          score: { white: 0, black: 0 },
+          gameNumber: 1,
+          crawford: "none",
+          game: {
+            position: {
+              white: [
+                0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                2, 0,
+              ],
+              black: [
+                0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                2, 0,
+              ],
+            },
+            turn: "black",
+            cube: { value: 2, owner: "white" },
+            dice: null,
+            positionId: "4NvgATDgc/ABMA",
+          },
+          resignation: null,
+          winner: null,
+        },
+      },
+    });
+  });
+
+  it("maps an event with its seq, its event and the match after it", () => {
+    const message = parsedMessage(fixtureValue("event-play-made"));
+
+    expect(message).toMatchObject({
+      type: "event",
+      seq: 5,
+      event: {
+        type: "play_made",
+        side: "white",
+        moves: [
+          { from: 13, to: 7, die: 6, hit: false },
+          { from: 8, to: 7, die: 1, hit: false },
+        ],
+      },
+      state: { phase: "turn_start", gameNumber: 1 },
+    });
+  });
+
+  it("maps the match's creation with its settings and seat ids", () => {
+    const message = parsedMessage(fixtureValue("event-match-created"));
+
+    expect(message).toMatchObject({
+      type: "event",
+      event: {
+        type: "match_created",
+        settings: { length: 5, maxCube: 64, jacoby: false },
+        white: "u-alice",
+        black: "bot-random",
+      },
+      state: { game: null, gameNumber: 0 },
+    });
+  });
+
+  it.each([
+    {
+      id: "event-opening-tie",
+      event: { type: "opening_rolled", dice: [4, 4], opener: null },
+    },
+    {
+      id: "event-game-won",
+      event: { type: "game_won", winner: "black", level: "gammon", points: 4 },
+    },
+    { id: "event-turn-passed", event: { type: "turn_passed", side: "white" } },
+    { id: "event-match-won", event: { type: "match_won" } },
+    { id: "event-resign-offered", event: { type: "resign_offered" } },
+    { id: "event-game-started", event: { type: "game_started", number: 1 } },
+    { id: "event-dice-rolled", event: { type: "dice_rolled" } },
+  ])("maps the event of $id", ({ id, event }) => {
+    expect(parsedMessage(fixtureValue(id))).toMatchObject({ type: "event", event });
+  });
+
+  it("maps a play decision with its graph", () => {
+    const message = parsedMessage(fixtureValue("decision-play"));
+
+    expect(message.type).toBe("decision_required");
+    if (message.type !== "decision_required" || message.decision.kind !== "play") {
+      throw new Error("Expected a play decision.");
+    }
+    const { decision } = message;
+    expect(decision).toMatchObject({
+      turnId: 4,
+      side: "white",
+      kind: "play",
+      actions: ["submit_play", "offer_resign"],
+      deadline: "2026-12-24T12:01:00Z",
+    });
+    expect(decision.graph.nodes[0]).toMatchObject({
+      id: 0,
+      diceLeft: [6, 1],
+      playId: null,
+    });
+    expect(decision.graph.nodes[0]?.edges[0]).toEqual({
+      from: 24,
+      to: 18,
+      die: 6,
+      hit: false,
+      target: 1,
+    });
+    const leaf = decision.graph.nodes.find((node) => node.playId !== null);
+    expect(leaf?.diceLeft).toEqual([]);
+    expect(decision.graph.plays.map((play) => play.id)).toEqual(
+      decision.graph.plays.map((_, index) => index),
+    );
+  });
+
+  it("maps a decision without a graph", () => {
+    expect(parsedMessage(fixtureValue("decision-turn"))).toEqual({
+      type: "decision_required",
+      decision: {
+        turnId: 5,
+        side: "black",
+        kind: "turn",
+        actions: ["roll", "offer_double", "offer_resign"],
+        deadline: null,
+      },
+    });
+  });
+
+  it.each([
+    { id: "ack", answer: { type: "ack", duplicate: false } },
+    { id: "ack-duplicate", answer: { type: "ack", duplicate: true } },
+  ])("maps the $id answer", ({ id, answer }) => {
+    expect(parsedMessage(fixtureValue(id))).toEqual({
+      ...answer,
+      cmdId: "01a2a7ec-2200-7000-8000-000000000004",
+    });
+  });
+
+  it("maps an error with and without a command id", () => {
+    expect(parsedMessage(fixtureValue("error-stale-turn"))).toEqual({
+      type: "error",
+      cmdId: "01a2a7ec-2200-7000-8000-00000000000a",
+      code: "STALE_TURN",
+      message: "the command answers turn 5, but the current decision is turn 7",
+    });
+    expect(parsedMessage(fixtureValue("error-invalid-message"))).toMatchObject({
+      type: "error",
+      cmdId: null,
+      code: "INVALID_MESSAGE",
+    });
+  });
+
+  it("maps the presence", () => {
+    expect(parsedMessage(fixtureValue("presence"))).toEqual({
+      type: "presence",
+      presence: { white: "offline", black: "online" },
+    });
+  });
+
+  it("puts a cube that nobody owns in the middle", () => {
+    const snapshot = serverFixture("snapshot-after-a-taken-double");
+    const centred = replaceAt(snapshot, ["snapshot", "state", "game", "cube"], {
+      value: 1,
+      owner: null,
+    });
+
+    expect(parsedMessage(centred)).toMatchObject({
+      snapshot: { state: { game: { cube: { value: 1, owner: "center" } } } },
+    });
+  });
+});
+
+describe("parseServerFrame on frames it must refuse", () => {
+  it("reports text that is not JSON", () => {
+    const result = parseServerFrame("{not json");
+
+    expect(result).toEqual({
+      ok: false,
+      issues: [{ path: "value", message: expect.stringMatching(/JSON/) as unknown }],
+    });
+  });
+
+  it("reports an empty frame, such as a binary one", () => {
+    expect(parseServerFrame("").ok).toBe(false);
+  });
+
+  it.each([
+    {
+      name: "an unknown message type",
+      frame: replaceAt(fixtureValue("presence"), ["type"], "gossip"),
+      path: "type",
+    },
+    {
+      name: "a seq of 0",
+      frame: replaceAt(fixtureValue("event-dice-rolled"), ["seq"], 0),
+      path: "seq",
+    },
+    {
+      name: "a die of 7",
+      frame: replaceAt(fixtureValue("event-dice-rolled"), ["event", "dice", 1], 7),
+      path: "event.dice[1]",
+    },
+    {
+      name: "an upper-case command id",
+      frame: replaceAt(
+        fixtureValue("ack"),
+        ["cmd_id"],
+        "01A2A7EC-2200-7000-8000-000000000004",
+      ),
+      path: "cmd_id",
+    },
+  ])("reports $name at $path", ({ frame, path }) => {
+    const result = parseServerFrame(JSON.stringify(frame));
+
+    expect(result.ok).toBe(false);
+    expect(result.ok ? [] : result.issues.map((issue) => issue.path)).toContain(path);
+  });
+
+  it("reports a play decision without a graph", () => {
+    const frame = { ...decisionFrame("decision-play", 4), graph: null };
+
+    expect(parseServerFrame(JSON.stringify(frame))).toEqual({
+      ok: false,
+      issues: [
+        { path: "graph", message: "a play decision carries the graph of its roll" },
+      ],
+    });
+  });
+
+  it("reports a decision of another kind that carries a graph", () => {
+    const graph = decisionFrame("decision-play", 4).graph;
+    const frame = { ...decisionFrame("decision-turn", 5), graph };
+
+    expect(parseServerFrame(JSON.stringify(frame))).toEqual({
+      ok: false,
+      issues: [{ path: "graph", message: "a turn decision carries no graph" }],
+    });
+  });
+
+  it("reports a point that both sides hold, at the board", () => {
+    const snapshot = snapshotFrame(7);
+    // White's point 6 is Black's point 19.
+    const shared = replaceAt(
+      snapshot,
+      ["snapshot", "state", "game", "board", "black", 19],
+      1,
+    );
+
+    const result = parseServerFrame(JSON.stringify(shared));
+
+    expect(result).toEqual({
+      ok: false,
+      issues: [
+        {
+          path: "snapshot.state.game.board",
+          message: expect.stringContaining("both sides have checkers") as unknown,
+        },
+      ],
+    });
+  });
+
+  it("reports a cube value that is not a power of two", () => {
+    const event = replaceAt(
+      fixtureValue("event-cube-taken"),
+      ["state", "game", "cube", "value"],
+      3,
+    );
+
+    expect(parseServerFrame(JSON.stringify(event))).toEqual({
+      ok: false,
+      issues: [
+        {
+          path: "state.game.cube.value",
+          message: expect.stringContaining("power of two") as unknown,
+        },
+      ],
+    });
+  });
+});

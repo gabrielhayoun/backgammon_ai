@@ -10,7 +10,7 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 |---|---|
 | `make help` | Lists the targets |
 | `make setup` | Installs everything: `uv sync`, `npm ci` and the git hooks |
-| `make dev` | Starts the frontend dev server on `http://localhost:3000` (the backend server arrives in M2) |
+| `make dev` | Starts the frontend dev server on `http://localhost:3000`; it forwards `/api` and `/ws` to the API, so run `make api` beside it to play (see below) |
 | `make api` | Runs the backend API on `http://localhost:8000`, with reload and the development settings (`BG_ENV=development`, `BG_COOKIE_SECURE=false`); its browsable documentation is at `/api/v1/docs` |
 | `make test` | Runs all the unit tests, backend and frontend |
 | `make test-backend` | Runs pytest with branch coverage, and fails under 90% overall or under 100% for the engine |
@@ -43,6 +43,19 @@ Targets that arrive later:
 |---|---|---|
 | `make docker-up` | M2 | Starts the stack with Docker Compose |
 | `make db-migrate` | M3 | Applies the Alembic database migrations |
+
+### Playing locally
+
+The game runs on two servers, each in its own terminal so that their logs and reloads stay apart:
+
+```bash
+make api   # the API on http://localhost:8000, with reload and the development settings
+make dev   # the frontend on http://localhost:3000
+```
+
+Open `http://localhost:3000`, choose the Random bot or hot-seat and a format, and press **Start the game**. The frontend's dev server forwards `/api` and `/ws` to the API, so the page, its session cookie and its socket all stay on port 3000, the origin the API admits in development (`BG_ALLOWED_ORIGINS`). To reach an API elsewhere, set `BG_DEV_API_URL` for the dev server, such as `BG_DEV_API_URL=http://localhost:8001 make dev`.
+
+Until M3 the API keeps guests and matches in memory, so restarting it, which `make api` does on every backend change, forgets them: an open game room then says that its match no longer exists, and a new game starts from the play page. `frontend/README.md` describes the routes, the session layer and the game room.
 
 ### Browser tests and visual baselines
 
