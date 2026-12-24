@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { PREFERENCES_STORAGE_KEY } from "../shared/preferences";
 import { browserScheduler } from "../shared/ws";
 import { FakeSocketServer } from "../test/fake-socket";
 import { ManualScheduler } from "../test/manual-scheduler";
@@ -46,7 +47,18 @@ describe("createAppContext", () => {
   it("builds the preferences from storage, and animation queues that skip the user's plays (BG-28)", () => {
     const server = new FakeSocketServer();
     const scheduler = new ManualScheduler();
-    const stored = new Map([["bg.feel.v1", '{"speed":"slow","sound":false}']]);
+    const stored = new Map([
+      [
+        PREFERENCES_STORAGE_KEY,
+        JSON.stringify({
+          version: 1,
+          theme: { kind: "system" },
+          customTheme: null,
+          speed: "slow",
+          sound: false,
+        }),
+      ],
+    ]);
     const context = createAppContext({
       location: { origin: TEST_ORIGIN, protocol: "http:", host: "localhost:3000" },
       socketFactory: server.factory,
@@ -67,7 +79,7 @@ describe("createAppContext", () => {
     // Alice plays White: her play is on the board already.
     server.last.deliver(eventFrame("event-play-made", 9));
 
-    expect(context.preferences.store.getState()).toEqual({
+    expect(context.preferences.store.getState()).toMatchObject({
       speed: "slow",
       sound: false,
     });

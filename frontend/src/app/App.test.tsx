@@ -1,13 +1,21 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { getThemePreset, type ThemeV1 } from "../domain/theme";
+import {
+  getThemePreset,
+  parseThemeOrThrow,
+  themeLinkFragment,
+  type ThemeV1,
+} from "../domain/theme";
+import { buildThemeInput } from "../test/builders/theme";
+import { type KeyValueStorage, PREFERENCES_STORAGE_KEY } from "../shared/preferences";
 import { commandIdSequence } from "../test/command-ids";
 import { FakeSocketServer } from "../test/fake-socket";
 import { ManualScheduler } from "../test/manual-scheduler";
 import { setPreferredColorScheme } from "../test/match-media";
+import { MemoryStorage } from "../test/memory-storage";
 import {
   guestSessionHandler,
   loadMatchHandler,
@@ -28,7 +36,7 @@ const api = setupMockApi(
   loadMatchHandler(newMatchSnapshot(9, "m-42")),
 );
 
-function renderApp(path = "/") {
+function renderApp(path = "/", storage: KeyValueStorage | null = null) {
   const server = new FakeSocketServer();
   const scheduler = new ManualScheduler();
   const context = createAppContext({
@@ -37,18 +45,23 @@ function renderApp(path = "/") {
     scheduler,
     random: () => 0,
     createCommandId: commandIdSequence(),
+    storage,
   });
   const router = createAppRouter(
     context,
     createMemoryHistory({ initialEntries: [path] }),
   );
-  render(<App context={context} router={router} />);
-  return { server, scheduler, router };
+  const view = render(<App context={context} router={router} />);
+  return { server, scheduler, router, context, view };
 }
 
-// The theme root has no role or name, so it is found by its test id (TY740).
+// The theme root has no role or name, so it is found by its test id (TY740). The page's
+// own root comes first in the document; later ones belong to previews and swatches.
 function expectThemeApplied(theme: ThemeV1): HTMLElement {
-  const root = screen.getByTestId("theme-root");
+  const root = screen.getAllByTestId("theme-root")[0];
+  if (root === undefined) {
+    throw new Error("The page has no theme root.");
+  }
   expect(root.style.getPropertyValue("--theme-ui-surface")).toBe(theme.ui.surface);
   return root;
 }
@@ -208,5 +221,133 @@ describe("App", () => {
     expect(
       within(screen.getByRole("main")).getByRole("link", { name: "Start a new game" }),
     ).toHaveAttribute("href", "/");
+  });
+
+  it("wears the theme the player chose, whatever the system says", async () => {
+    const storage = new MemoryStorage();
+    renderApp("/settings", storage);
+    await userEvent.click(await screen.findByRole("radio", { name: "Midnight" }));
+    cleanup();
+
+    // A new page over the same storage is a reload (BG-42 S002).
+    renderApp("/", storage);
+    await screen.findByRole("heading", { level: 1, name: "Play backgammon" });
+
+    expectThemeApplied(getThemePreset("midnight").theme);
+  });
+
+  it("falls back to the system's theme when the stored preferences are broken", async () => {
+    const storage = new MemoryStorage();
+    storage.items.set(PREFERENCES_STORAGE_KEY, "{broken");
+
+    renderApp("/", storage);
+    await screen.findByRole("heading", { level: 1, name: "Play backgammon" });
+
+    expectThemeApplied(getThemePreset("classic-tournament").theme);
+  });
+
+  it("opens the settings page from the header", async () => {
+    renderApp("/");
+
+    await userEvent.click(await screen.findByRole("link", { name: "Settings" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Settings" }),
+    ).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Match my system" })).toBeChecked();
+  });
+
+  it("re-themes the page in place when a preset is chosen, and stores the choice", async () => {
+    const storage = new MemoryStorage();
+    renderApp("/settings", storage);
+    await screen.findByRole("heading", { level: 1, name: "Settings" });
+    const root = expectThemeApplied(getThemePreset("classic-tournament").theme);
+
+    await userEvent.click(screen.getByRole("radio", { name: "High Contrast" }));
+
+    expect(expectThemeApplied(getThemePreset("high-contrast").theme)).toBe(root);
+    expect(JSON.parse(storage.items.get(PREFERENCES_STORAGE_KEY) ?? "")).toMatchObject({
+      theme: { kind: "preset", id: "high-contrast" },
+    });
+  });
+
+  it("leads from the settings page to the theme editor", async () => {
+    renderApp("/settings", new MemoryStorage());
+
+    await userEvent.click(
+      await screen.findByRole("link", { name: "Design your own theme" }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Theme editor" }),
+    ).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Theme name" })).toHaveValue(
+      "Classic Tournament (custom)",
+    );
+  });
+
+  it("applies a theme saved in the editor everywhere, and keeps it for the next visit", async () => {
+    const storage = new MemoryStorage();
+    renderApp("/settings/theme", storage);
+    const surface = await screen.findByRole("textbox", { name: "Panel surface" });
+    await userEvent.clear(surface);
+    await userEvent.type(surface, "#123456");
+    const root = screen.getAllByTestId("theme-root")[0];
+    expect(root?.style.getPropertyValue("--theme-ui-surface")).toBe(
+      getThemePreset("classic-tournament").theme.ui.surface,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Save theme" }));
+
+    expect(root?.style.getPropertyValue("--theme-ui-surface")).toBe("#123456");
+    expect(JSON.parse(storage.items.get(PREFERENCES_STORAGE_KEY) ?? "")).toMatchObject({
+      theme: { kind: "custom" },
+      customTheme: { name: "Classic Tournament (custom)", ui: { surface: "#123456" } },
+    });
+    cleanup();
+
+    // A new page over the same storage is a reload.
+    renderApp("/settings", storage);
+    await screen.findByRole("heading", { level: 1, name: "Settings" });
+    expect(
+      screen
+        .getAllByTestId("theme-root")[0]
+        ?.style.getPropertyValue("--theme-ui-surface"),
+    ).toBe("#123456");
+    expect(
+      screen.getByRole("radio", { name: "Your theme: Classic Tournament (custom)" }),
+    ).toBeChecked();
+  });
+
+  it("opens the editor on the theme a link carries", async () => {
+    const theme = parseThemeOrThrow(
+      { ...buildThemeInput(), name: "From a friend" },
+      "the shared theme",
+    );
+
+    renderApp(`/settings/theme${themeLinkFragment(theme)}`, new MemoryStorage());
+
+    expect(await screen.findByRole("textbox", { name: "Theme name" })).toHaveValue(
+      "From a friend",
+    );
+    expect(screen.getByText(/Opened “From a friend” from a link\./)).toBeVisible();
+  });
+
+  it("says why a link that is wrong was refused", async () => {
+    renderApp("/settings/theme#theme=v1.%21%21", new MemoryStorage());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("is not base64url text");
+    expect(screen.getByRole("textbox", { name: "Theme name" })).toHaveValue(
+      "Classic Tournament (custom)",
+    );
+  });
+
+  it("needs no request to change a setting", async () => {
+    renderApp("/settings", new MemoryStorage());
+    await screen.findByRole("heading", { level: 1, name: "Settings" });
+
+    await userEvent.click(screen.getByRole("radio", { name: "Nordic Minimal" }));
+
+    expect(api.calls()).toEqual([]);
   });
 });

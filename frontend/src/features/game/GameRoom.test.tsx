@@ -4,9 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { BoardGeometry, centerOf, targetRect, toPointNumber } from "../../domain/board";
 import { toUser } from "../../shared/match";
-import type { KeyValueStorage } from "../../shared/preferences";
+import {
+  type KeyValueStorage,
+  PREFERENCES_STORAGE_KEY,
+} from "../../shared/preferences";
 import { createTestFeel } from "../../test/game-feel";
 import { createTestSession } from "../../test/game-sessions";
+import { MemoryStorage } from "../../test/memory-storage";
 import { setPrefersReducedMotion } from "../../test/match-media";
 import {
   decisionFrame,
@@ -523,17 +527,6 @@ function randomPlay(seq: number) {
 }
 
 /** An in-memory `localStorage` (Z303). */
-function memoryStorage() {
-  const items = new Map<string, string>();
-  return {
-    items,
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      items.set(key, value);
-    },
-  };
-}
-
 describe("GameRoom's animations and sounds (BG-28)", () => {
   it("plays the opponent's roll and play step by step, and waits for them", () => {
     const { server, scheduler, feel } = renderRoom(7, undefined, { motion: true });
@@ -579,7 +572,7 @@ describe("GameRoom's animations and sounds (BG-28)", () => {
   });
 
   it("keeps the speed and the sound in its settings", async () => {
-    const storage = memoryStorage();
+    const storage = new MemoryStorage();
     const { server, scheduler, feel } = renderRoom(7, undefined, {
       motion: true,
       storage,
@@ -590,7 +583,7 @@ describe("GameRoom's animations and sounds (BG-28)", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Fast" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Sound effects" }));
 
-    expect(JSON.parse(storage.items.get("bg.feel.v1") ?? "")).toEqual({
+    expect(JSON.parse(storage.items.get(PREFERENCES_STORAGE_KEY) ?? "")).toMatchObject({
       speed: "fast",
       sound: false,
     });

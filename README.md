@@ -15,7 +15,7 @@ It is also a portfolio project: the code is meant to be read. The rules engine i
 
 - **Full match play.** Doubling cube, gammons and backgammons, matches to N points with the Crawford rule, and money games with the Jacoby rule.
 - **Play at once, no sign-up.** Everyone plays as a guest: your match history and replays are tied to your browser, which also keeps your themes. Play the bots, or a friend on the same device.
-- **A board that feels good.** SVG board, animated moves, click or drag, keyboard play, and sounds. Six themes, including colour-blind-safe and high-contrast ones, plus a theme editor for colours and backgrounds.
+- **A board that feels good.** SVG board, animated moves, click or drag, keyboard play, and sounds. Six themes, including colour-blind-safe and high-contrast ones, plus a theme editor for colours and backgrounds, with contrast warnings and a colour-blind preview. Your choices stay in your browser, and a theme travels as a file or a link.
 - **AI players:**
   - built-in: random → heuristic → PubEval → n-ply search → a TD-Gammon network trained by self-play;
   - external: a Claude opponent with commentary, a Python bot SDK, and an MCP server so Claude Code or Claude Desktop can play;
@@ -63,27 +63,27 @@ With Docker, `make docker-up` starts everything instead, PostgreSQL and the migr
 
 ## Repository layout
 
-| Path | What lives there |
-|---|---|
-| `backend/engine` | `backgammon_engine`: the pure rules engine (zero dependencies) |
-| `backend/…` | protocol, AI, training and server packages (from M2) |
-| `sdk/` | Python bot SDK and MCP server (M3–M4) |
-| `frontend/` | React + TypeScript app |
-| `docs/` | Sphinx site, built from the docstrings and the knowledge base |
-| `.knowledge/` | PRD, blueprint, ADRs, ticket specs and plans, onboarding chapter |
-| `.claude/` | Agent workflow skills, coding-standards packs, path-scoped rules |
+| Path             | What lives there                                                 |
+| ---------------- | ---------------------------------------------------------------- |
+| `backend/engine` | `backgammon_engine`: the pure rules engine (zero dependencies)   |
+| `backend/…`      | protocol, AI, training and server packages (from M2)             |
+| `sdk/`           | Python bot SDK and MCP server (M3–M4)                            |
+| `frontend/`      | React + TypeScript app                                           |
+| `docs/`          | Sphinx site, built from the docstrings and the knowledge base    |
+| `.knowledge/`    | PRD, blueprint, ADRs, ticket specs and plans, onboarding chapter |
+| `.claude/`       | Agent workflow skills, coding-standards packs, path-scoped rules |
 
 ## Roadmap
 
-| Milestone | Scope |
-|---|---|
-| **M0 Foundations** | Repo reset, uv workspace, frontend skeleton, CI, docs, PRD, blueprint, ADRs |
-| **M1 Engine & board** | Rules engine with property tests; the themed SVG board |
-| **M2 Playable slice** | REST/WebSocket server, play vs a bot in the browser; heuristic and Claude bots |
+| Milestone                           | Scope                                                                                                                   |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **M0 Foundations**                  | Repo reset, uv workspace, frontend skeleton, CI, docs, PRD, blueprint, ADRs                                             |
+| **M1 Engine & board**               | Rules engine with property tests; the themed SVG board                                                                  |
+| **M2 Playable slice**               | REST/WebSocket server, play vs a bot in the browser; heuristic and Claude bots                                          |
 | **M3 Persistence & AI connections** | PostgreSQL, durable matches, history and replays; theme editor; n-ply search; Bot API + SDK with operator-issued tokens |
-| **M4 TD-Gammon & MCP** | TD-Gammon training; MCP server; bot ratings |
-| **M5 AI in the product** | Difficulty ladder, Claude commentary, live AI arena, bot leaderboard, bot management |
-| **M6 Ship** | Observability, performance and accessibility budgets, docs site, deployment (only if a free host exists) |
+| **M4 TD-Gammon & MCP**              | TD-Gammon training; MCP server; bot ratings                                                                             |
+| **M5 AI in the product**            | Difficulty ladder, Claude commentary, live AI arena, bot leaderboard, bot management                                    |
+| **M6 Ship**                         | Observability, performance and accessibility budgets, docs site, deployment (only if a free host exists)                |
 
 ## Engineering practices
 

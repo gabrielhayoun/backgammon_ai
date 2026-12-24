@@ -9,7 +9,7 @@ import {
   snapshotFrame,
 } from "../../test/protocol-frames";
 import type { SoundCue } from "../audio/sound-cue";
-import type { AnimationSpeed } from "../preferences/feel-preferences";
+import type { AnimationSpeed } from "../preferences/preferences";
 import { AnimationQueue, DICE_MS, HOP_MS } from "./animation-queue";
 
 interface Setup {
