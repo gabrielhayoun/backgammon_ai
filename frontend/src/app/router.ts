@@ -1,9 +1,10 @@
 /**
- * The routes (BG-26, BG-45), code-based: the play page at `/`, the game room at
+ * The routes (BG-26, BG-42, BG-45), code-based: the play page at `/`, the game room at
  * `/matches/$matchId`, the history at `/history`, a match's replay at
- * `/matches/$matchId/replay`, and "Page not found" for the rest. The router's context carries
- * the page's services to the loaders; the dev playground is a page of its own and is
- * not routed here.
+ * `/matches/$matchId/replay`, the settings at `/settings`, the theme editor at
+ * `/settings/theme`, and "Page not found" for the rest. The router's context carries the
+ * page's services to the loaders and the routes; the dev playground is a page of its own
+ * and is not routed here.
  *
  * @packageDocumentation
  */
@@ -25,6 +26,8 @@ import { ReplayRoute } from "./ReplayRoute";
 import { parseMatchIdParam } from "./room-errors";
 import { RootLayout } from "./RootLayout";
 import { GameRoomError, GameRoomPending, NotFound } from "./RouteErrors";
+import { SettingsRoute } from "./SettingsRoute";
+import { ThemeEditorRoute } from "./ThemeEditorRoute";
 
 const rootRoute = createRootRouteWithContext<AppContext>()({
   component: RootLayout,
@@ -70,11 +73,25 @@ const replayRoute = createRoute({
   errorComponent: GameRoomError,
 });
 
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings",
+  component: SettingsRoute,
+});
+
+const themeEditorRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/theme",
+  component: ThemeEditorRoute,
+});
+
 const routeTree = rootRoute.addChildren([
   playRoute,
   gameRoomRoute,
   historyRoute,
   replayRoute,
+  settingsRoute,
+  themeEditorRoute,
 ]);
 
 /**

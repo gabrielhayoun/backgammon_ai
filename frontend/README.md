@@ -8,6 +8,9 @@ finished games on the history page and in the replay viewer (see
 [Talking to the server](#talking-to-the-server)). Under it sit the board (see
 [Board](#board)), its domain model (see [Board domain](#board-domain)), the themes (see
 [Themes](#themes)) and the generated API client (see [API client](#api-client)). A
+guest chooses a theme, designs their own and sets the game's feel on the settings pages
+(see [Preferences and settings](#preferences-and-settings) and
+[Theme editor](#theme-editor)). A
 dev-only playground shows every board fixture in every preset (see
 [Dev playground](#dev-playground)), and a Playwright suite watches it in four browsers
 (see [Browser tests](#browser-tests)).
@@ -244,15 +247,17 @@ retry is reported as flaky. The specs run on four profiles:
 | `webkit`        | Desktop Safari            | 1280 × 720, scale 1 |
 | `mobile-safari` | iPhone 13 (WebKit, touch) | 390 × 664, scale 3  |
 
-| Spec                             | What it checks                                                                                                                      |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `playground.spec.ts`             | The playground: what the URL selects, the form, the fallbacks, points at least 24 px wide, the arrow keys on a board                |
-| `accessibility.spec.ts`          | axe on every preset (with the drawing cases) and on the default page: no violations, with axe's default rules plus `target-size`    |
-| `visual-presets.spec.ts`         | Screenshots of the 5 drawing cases in the 6 presets                                                                                 |
-| `baselines.spec.ts`              | Each profile's baseline folder holds exactly the files of the matrix                                                                |
-| `playground-fixtures.spec.ts`    | Chromium only: the page with all 66 fixtures lists them in catalogue order                                                          |
-| `accessibility-fixtures.spec.ts` | Chromium only: axe on every preset with all 66 fixtures                                                                             |
-| `visual-fixtures.spec.ts`        | Chromium only: screenshots of the 61 goldens in Classic Tournament, and of the drawing cases from Black's side in Colour-blind Safe |
+| Spec                             | What it checks                                                                                                                                                                                                    |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `playground.spec.ts`             | The playground: what the URL selects, the form, the fallbacks, points at least 24 px wide, the arrow keys on a board                                                                                              |
+| `accessibility.spec.ts`          | axe on every preset (with the drawing cases) and on the default page: no violations, with axe's default rules plus `target-size`                                                                                  |
+| `visual-presets.spec.ts`         | Screenshots of the 5 drawing cases in the 6 presets                                                                                                                                                               |
+| `theme-editor.spec.ts`           | The settings page and the theme editor: axe, the arrow keys on the picker, a theme edited, saved and kept with the keyboard alone, contrast warnings and the simulation, a link opened in a fresh browser context |
+| `visual-theme-editor.spec.ts`    | Chromium only: the editor's preview in a theme edited by hand, and through deuteranopia                                                                                                                           |
+| `baselines.spec.ts`              | Each profile's baseline folder holds exactly the files of the matrix                                                                                                                                              |
+| `playground-fixtures.spec.ts`    | Chromium only: the page with all 66 fixtures lists them in catalogue order                                                                                                                                        |
+| `accessibility-fixtures.spec.ts` | Chromium only: axe on every preset with all 66 fixtures                                                                                                                                                           |
+| `visual-fixtures.spec.ts`        | Chromium only: screenshots of the 61 goldens in Classic Tournament, and of the drawing cases from Black's side in Colour-blind Safe                                                                               |
 
 The specs that walk every fixture are named `*-fixtures.spec.ts` and run on Chromium
 only: they add fixtures, not engines, and a page of 66 boards is heavy.
@@ -282,9 +287,11 @@ The baselines are `e2e/__screenshots__/<profile>/<preset>/<fixture>.png`, with
 runners. Only the image targets need Docker.
 
 - **The matrix**: the 5 drawing cases in all 6 presets on all 4 profiles (120), the 61
-  goldens in Classic Tournament on Chromium, and the 5 drawing cases from Black's side,
-  home left, in Colour-blind Safe on Chromium: 186 PNGs, 4.0 MB (22 KB each on average).
-  The BG-17 spec (Q008) explains why the goldens are not shot in every preset.
+  goldens in Classic Tournament on Chromium, the 5 drawing cases from Black's side,
+  home left, in Colour-blind Safe on Chromium, and the theme editor's two previews
+  (`theme-editor/preview-edited.png` and `theme-editor/preview-deuteranopia.png`, the
+  box of the preview in an edited theme, BG-43 Q008) on Chromium: 188 PNGs. The BG-17
+  spec (Q008) explains why the goldens are not shot in every preset.
 - **Determinism**: the board's box only, at CSS scale, in light mode with reduced motion,
   animations and the caret off, once the fonts have settled. A pixel may differ by 0.05
   in colour (YIQ distance); none may differ more.
@@ -338,8 +345,10 @@ origin, and `GameSessions`, the registry of game sessions, whose sockets renew t
 session when the server answers 4401. `main.tsx` passes `browserPlatform()` (the page's
 location, the browser's WebSocket and timers); tests pass the fake socket and a manual
 clock. `createAppRouter(context, history?)` builds the router over the same services,
-and `App` renders the theme (Classic Tournament when the system is light, Midnight when
-dark), `QueryClientProvider`, `ApiClientProvider` and `RouterProvider`.
+and `App` renders the theme the player chose (see
+[Preferences and settings](#preferences-and-settings); Classic Tournament when the system
+is light and Midnight when dark, until they choose), `QueryClientProvider`,
+`ApiClientProvider` and `RouterProvider`.
 
 | Route                              | What it shows                                                                                                |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -347,6 +356,8 @@ dark), `QueryClientProvider`, `ApiClientProvider` and `RouterProvider`.
 | `/matches/$matchId`                | The game room (`features/game`), after its loader has loaded the guest and the match, and opened its session |
 | `/history`                         | The guest's matches (`features/history`), newest first                                                       |
 | `/matches/$matchId/replay?frame=N` | A match's replay (`features/replay`), at the event numbered `N`                                              |
+| `/settings`                        | The settings page (`features/settings`): the theme picker, the animation speed and the sound                 |
+| `/settings/theme`                  | The theme editor (`features/settings`); `#theme=v1.…` in the address opens a shared theme                    |
 | anything else                      | "Page not found", with a link to a new game                                                                  |
 
 - **The guest session is created on first use**: starting a match or opening a room
@@ -527,9 +538,9 @@ on first use and resumed on the room's first press or key, as browsers require. 
 queue's steps and the player's own moves play them.
 
 **Settings and accessibility.** **Settings**, at the bottom of the room, holds the
-animation speed (Slow, Normal, Fast) and **Sound effects**, kept in `localStorage` under
-`bg.feel.v1` (read with Zod; anything unreadable falls back to Normal with sound) until
-preferences sync with the server in M3. When the system asks for reduced motion
+animation speed (Slow, Normal, Fast) and **Sound effects**: the same controls as the
+settings page, over the same preferences, kept in `localStorage` (see
+[Preferences and settings](#preferences-and-settings)). When the system asks for reduced motion
 (`prefers-reduced-motion: reduce`), every update is instant whatever the speed, and the
 settings say so; each event still sounds once. Sound never carries information alone:
 the **Last move** line and the **Moves** tab say what happened. The browser suite runs
@@ -697,8 +708,90 @@ only package; `src/shared/theme/` applies them.
   token on the element it renders, paints the background (`--theme-background`), sets
   `color-scheme`, and provides `useTheme()`. Providers nest and can sit side by side,
   and a new theme re-themes the same element without a reload. Until players choose a
-  theme (M3), the app shows Classic Tournament when the system is light and Midnight
-  when it is dark.
+  theme, the app shows Classic Tournament when the system is light and Midnight when it
+  is dark.
+- **`ThemeV1` is frozen** from M3, when themes are stored and shared (ADR-008, decision
+  7): `theme-v1-frozen.test.ts` holds stored V1 themes of every background kind, and
+  fails if the schema stops accepting one. A change that would reject a stored theme
+  needs a `ThemeV2` and a migration from V1.
+
+### Preferences and settings
+
+The player's choices live in the browser and nowhere else (BG-42, ADR-010: guests only).
+`Preferences` (`src/shared/preferences`) is the one service that owns them, in a Zustand
+vanilla store that components read with `usePreferences(preferences, selector)` and only
+its methods change:
+
+| State         | Holds                                                                                 | Changed by               |
+| ------------- | ------------------------------------------------------------------------------------- | ------------------------ |
+| `theme`       | A `ThemeChoice`: `system` (the default), a `preset` with its id, or `custom`          | `setTheme(choice)`       |
+| `customTheme` | The `ThemeV1` the player designed and saved, or `null`; kept while a preset is chosen | `saveCustomTheme(theme)` |
+| `speed`       | `slow`, `normal` or `fast` (BG-28)                                                    | `setSpeed(speed)`        |
+| `sound`       | Whether the sound effects play (BG-28)                                                | `setSound(sound)`        |
+
+- **Storage.** After each change the state is written to `localStorage` under
+  `bg.preferences.v1` as `{ version: 1, theme, customTheme, speed, sound }`. Another
+  browser, or a cleared site, starts from the defaults; nothing goes to the server. The
+  older `bg.feel.v1` is not read.
+- **Reading is parsing** (TY405). The envelope is read with Zod, the choice with
+  `parseThemeChoice`, a saved theme with `parseTheme`, and each part falls back on its
+  own: a theme that no longer parses, a preset that no longer exists or a `custom`
+  choice without a theme means "follow the system", and the speed and sound stay. Text
+  that is not JSON, another `version`, or a storage that throws on reading give the
+  defaults; a storage that throws on writing leaves the change for this page.
+- **`App`** resolves the theme to wear with `resolveThemeChoice(choice, customTheme,
+scheme)` (`src/domain/theme`) and hands it to the `ThemeProvider`, so a change
+  re-themes the page in place.
+- **`/settings`** (`features/settings`): a radio group of "Match my system", the six
+  presets and, once saved, "Your theme: <name>", each with a strip of its colours drawn
+  in a nested `ThemeProvider` and a line about it, then the animation speed and the
+  sound (`FeelControls`, which the game room's own "Settings" shows too). The widgets
+  are native (radios in fieldsets, TY720), so the arrow keys, names and states come
+  with the platform.
+
+### Theme editor
+
+`/settings/theme` (BG-43, `features/settings`) is where a player designs a theme.
+
+- **Start from** any preset, the saved theme or an imported one; the copy is named
+  `<name> (custom)`. The name, every colour token by group (Interface, Board, Points,
+  Checkers, Dice, Doubling cube), each side's marker shape and the page background
+  (solid, gradient, pattern or texture, chosen by name: no URL and no CSS enters a
+  theme) are edited with a hex field and the browser's colour picker.
+- **The draft is a reducer** (`theme-draft.ts`, TY715). Every edit goes through
+  `parseTheme`: a valid text replaces the colour; a refused one stays in the field, as
+  typed, with a message that names the field, while the preview and the picker keep the
+  last valid colour. Saving waits until no field is refused.
+- **The preview** draws the board (checkers on points, on the bar and borne off, both
+  dice, the cube) and a sample of the interface inside a nested `ThemeProvider`; the
+  page keeps the player's own theme. It is inert (decorative): its caption says what it
+  shows.
+- **Contrast** lists each failing check of `checkThemeContrast`, at the standard or the
+  enhanced level, with its ratio, the minimum it misses and the tokens involved.
+  Warnings do not block saving.
+- **Colour-blind simulation.** "Preview as" re-draws the preview through protanopia,
+  deuteranopia, tritanopia or greyscale. `simulateTheme(theme, vision)` maps every
+  colour token and background colour with Machado, Oliveira and Fernandes' matrices
+  (2009, severity 1.0, applied to linear sRGB) or, for greyscale, the WCAG luminance,
+  so the same board draws the simulation and a test checks it on known colours. It is an
+  approximation of one common condition, not a verdict; the contrast panel stays on the
+  real colours.
+- **Save** calls `preferences.saveCustomTheme`, which applies the theme everywhere and
+  keeps it in `localStorage`.
+- **Export and import.** A theme leaves the browser as a JSON file (`Download JSON`) or
+  a link, and enters through `parseTheme` like any untrusted data.
+
+| Format | Shape                                                                                              | Bound                       |
+| ------ | -------------------------------------------------------------------------------------------------- | --------------------------- |
+| JSON   | The `ThemeV1` as indented JSON, `<name>.theme.json`                                                | 16,384 characters           |
+| Link   | `<origin>/settings/theme#theme=v1.<payload>`; payload = compact JSON, UTF-8, base64url, no padding | 4,096 characters of payload |
+
+The link carries the theme in the URL's fragment, which no server receives. An import
+(a file, pasted JSON, a pasted link or a whole pasted address) that is too long, not
+JSON, not base64url, not UTF-8, of another version, or not a valid theme is refused with
+every failing field named, such as `checkers.white.fill expected a hex colour…`. The
+tests check that the largest possible theme fits the bound. A future `ThemeV2` link
+starts with `v2.`.
 
 ### Using the tokens
 
@@ -749,5 +842,7 @@ The page background is `--theme-background`, a value for the CSS `background` pr
    you do.
 3. Give it a colour in every preset, add a contrast requirement if it carries meaning
    (`theme-contrast.ts`), and add it to the table above.
-4. Once themes are stored (M3), this is a new schema version with a migration from V1
-   (ADR-008).
+4. Themes are stored and shared from M3, so this is a new schema version with a
+   migration from V1 (ADR-008): `theme-v1-frozen.test.ts` fails until it is one. Add the
+   token to the editor's labels (`features/settings/token-labels.ts`; the compiler asks
+   for it).

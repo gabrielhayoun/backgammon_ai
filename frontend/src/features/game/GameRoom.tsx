@@ -20,7 +20,7 @@ import {
   PlayerCards,
   ScoreBoard,
 } from "../../shared/match-ui";
-import type { FeelPreferences } from "../../shared/preferences";
+import type { Preferences } from "../../shared/preferences";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { FeelSettings } from "./FeelSettings";
 import { GameTable } from "./GameTable";
@@ -32,7 +32,7 @@ import { useMoveInput } from "./use-move-input";
 export interface GameFeel {
   /** Plays the session's events on the board; built for this room's session. */
   readonly animations: AnimationQueue;
-  readonly preferences: FeelPreferences;
+  readonly preferences: Preferences;
   readonly sounds: SoundBoard;
 }
 

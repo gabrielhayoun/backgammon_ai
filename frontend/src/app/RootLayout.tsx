@@ -3,9 +3,10 @@ import { Link, Outlet } from "@tanstack/react-router";
 import { LINK_CLASS } from "./links";
 
 /**
- * The frame of every page: a top bar with the link home and the history, and the page. Text always sits
- * on the theme's surface, never on the page's background, which may be a texture. No
- * side padding on phones: a 390 px wide board keeps its points 24 px wide.
+ * The frame of every page: a top bar with the link home and the links to the history
+ * and the settings, and the page. Text always sits on the theme's surface, never on the
+ * page's background, which may be a texture. No side padding on phones: a 390 px wide
+ * board keeps its points 24 px wide.
  */
 export function RootLayout() {
   return (
@@ -17,9 +18,12 @@ export function RootLayout() {
         >
           Backgammon AI
         </Link>
-        <nav aria-label="Main">
+        <nav aria-label="Main" className="flex gap-4">
           <Link to="/history" className={LINK_CLASS}>
             History
+          </Link>
+          <Link to="/settings" className={LINK_CLASS}>
+            Settings
           </Link>
         </nav>
       </header>

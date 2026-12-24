@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { describeValue } from "./describe-value";
 import { HEX_COLOR_SCHEMA } from "./hex-color";
+import { formatThemePath } from "./theme-paths";
 
 /** The version a {@link ThemeV1} declares in its `version` field. */
 export const THEME_V1_VERSION = 1;
@@ -43,7 +44,6 @@ export const PATTERN_SIZE = Object.freeze({ min: 4, max: 64 });
 
 const MISSING = "is missing";
 const UNKNOWN_FIELD = "is not a ThemeV1 field";
-const ROOT_PATH = "theme";
 
 /** The parts of a Zod issue the error messages need. */
 interface IssueInput {
@@ -207,6 +207,19 @@ export type ThemeV1Input = z.input<typeof THEME_V1_SCHEMA>;
 /** The page background of a theme: one of four kinds, told apart by `kind`. */
 export type ThemeBackground = ThemeV1["background"];
 
+/** One of the kinds of page background: `solid`, `gradient`, `pattern` or `image`. */
+export type BackgroundKind = ThemeBackground["kind"];
+
+/**
+ * Tells whether a value names a kind of page background, such as a form field's value.
+ *
+ * @param value - Any value.
+ * @returns `true` for `solid`, `gradient`, `pattern` and `image`.
+ */
+export function isBackgroundKind(value: unknown): value is BackgroundKind {
+  return BACKGROUND_KINDS.some((kind) => kind === value);
+}
+
 /** A marker shape that a side's checkers carry; `none` draws nothing. */
 export type MarkerShape = (typeof MARKER_SHAPES)[number];
 
@@ -229,25 +242,14 @@ export type ThemeParseResult =
   | { readonly ok: true; readonly theme: ThemeV1 }
   | { readonly ok: false; readonly issues: readonly ThemeIssue[] };
 
-function formatPath(path: readonly PropertyKey[]): string {
-  const text = path
-    .map((key, index) =>
-      typeof key === "number"
-        ? `[${String(key)}]`
-        : `${index === 0 ? "" : "."}${String(key)}`,
-    )
-    .join("");
-  return text === "" ? ROOT_PATH : text;
-}
-
 function toThemeIssues(issue: z.core.$ZodIssue): readonly ThemeIssue[] {
   if (issue.code === "unrecognized_keys") {
     return issue.keys.map((key) => ({
-      path: formatPath([...issue.path, key]),
+      path: formatThemePath([...issue.path, key]),
       message: UNKNOWN_FIELD,
     }));
   }
-  return [{ path: formatPath(issue.path), message: issue.message }];
+  return [{ path: formatThemePath(issue.path), message: issue.message }];
 }
 
 function isFirstOccurrence(

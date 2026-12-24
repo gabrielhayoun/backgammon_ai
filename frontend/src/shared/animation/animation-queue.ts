@@ -5,7 +5,7 @@ import { positionAfter } from "../../domain/move";
 import type { SoundCue, SoundPlayer } from "../audio/sound-cue";
 import type { GameSessionState } from "../game-session/game-session";
 import type { CheckerMove, MatchEvent, MatchState } from "../match/match-types";
-import { type AnimationSpeed, speedFactor } from "../preferences/feel-preferences";
+import { type AnimationSpeed, speedFactor } from "../preferences/preferences";
 import type { ReadonlyStore } from "../store/readonly-store";
 import type { Scheduler } from "../ws/scheduler";
 

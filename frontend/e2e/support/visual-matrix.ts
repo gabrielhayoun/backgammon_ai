@@ -58,6 +58,16 @@ export const FIXTURE_CASES: readonly VisualCase[] = Object.freeze([
 ]);
 
 /**
+ * The theme editor's baselines, on {@link FIXTURE_CASES_PROJECT} only (BG-43 Q008): the
+ * preview's box in a theme edited by hand, and through deuteranopia. Paths are relative
+ * to a profile's folder.
+ */
+export const EDITOR_BASELINES = Object.freeze({
+  edited: "theme-editor/preview-edited.png",
+  deuteranopia: "theme-editor/preview-deuteranopia.png",
+});
+
+/**
  * Says whether a case shows the board in another orientation than the default (White at
  * the bottom, home on the right).
  *
@@ -87,12 +97,15 @@ export function baselineSegments(visualCase: VisualCase): readonly [string, stri
  * Lists the baselines a profile must have, as paths relative to its folder.
  *
  * @param projectName - The Playwright project, such as `firefox`.
- * @returns The sorted paths, such as `midnight/bear-off.png`.
+ * @returns The sorted paths, such as `midnight/bear-off.png`; on
+ *   {@link FIXTURE_CASES_PROJECT}, the editor's two as well.
  */
 export function expectedBaselines(projectName: string): readonly string[] {
   const cases =
     projectName === FIXTURE_CASES_PROJECT
       ? [...PRESET_CASES, ...FIXTURE_CASES]
       : PRESET_CASES;
-  return cases.map((each) => baselineSegments(each).join("/")).sort();
+  const editor =
+    projectName === FIXTURE_CASES_PROJECT ? Object.values(EDITOR_BASELINES) : [];
+  return [...cases.map((each) => baselineSegments(each).join("/")), ...editor].sort();
 }
