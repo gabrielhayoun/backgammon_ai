@@ -16,12 +16,14 @@ DOCS_OUT := docs/_build/html
 # their container themselves.
 export TESTCONTAINERS_RYUK_DISABLED := true
 
-# A disposable PostgreSQL for development (BG-35); BG-37 moves it into Docker Compose.
-# DB_PORT changes the port it listens on, on 127.0.0.1 only.
-DB_IMAGE := postgres:17.11
-DB_CONTAINER := backgammon-ai-db
-DB_PORT ?= 55432
-DB_URL = postgresql://backgammon:backgammon@127.0.0.1:$(DB_PORT)/backgammon
+# The development database (BG-37) is compose.yaml's `db` service, which the override
+# publishes on 127.0.0.1:$(BG_DB_PORT) (exported, so Compose reads it too). DB_URL is
+# the URL Compose builds for the containers, with this machine's address. Make does not
+# read the git-ignored .env that Compose does: a BG_DATABASE_PASSWORD set only there
+# must also be in the shell for the printed URL to be right.
+export BG_DB_PORT ?= 55432
+BG_DATABASE_PASSWORD ?= backgammon
+DB_URL = postgresql://backgammon:$(BG_DATABASE_PASSWORD)@127.0.0.1:$(BG_DB_PORT)/backgammon
 
 # The browser suite's Linux image (BG-17): the official Playwright image at the exact
 # @playwright/test version, read from package.json when a target needs it, so that its
@@ -189,27 +191,19 @@ docs: ## Build the documentation site (warnings are errors)
 docs-serve: docs ## Build the docs and serve them on http://localhost:8001
 	uv run python -m http.server 8001 --directory $(DOCS_OUT)
 
-# The container is removed when it stops (--rm) and mounts nothing, so its data goes
-# with it. pg_isready asks over TCP, which the image's first, temporary server does not
-# listen on: a ready answer comes from the server that stays.
+# The database is the Compose stack's `db` service: it has the stack's pinned image, its
+# health check and its named volume, so what a developer builds survives `make db-down`
+# and is the data `make docker-up` serves. `up --wait` returns once the health check
+# passes. Only `db` starts, so nothing is built and the override's source mounts are
+# unused.
 .PHONY: db-up db-down db-migrate
-db-up: ## Start a disposable PostgreSQL 17 on 127.0.0.1:55432 (DB_PORT changes it) and print its BG_DATABASE_URL
-	docker run --rm --detach --name $(DB_CONTAINER) --publish 127.0.0.1:$(DB_PORT):5432 \
-		--env POSTGRES_USER=backgammon --env POSTGRES_PASSWORD=backgammon \
-		--env POSTGRES_DB=backgammon $(DB_IMAGE)
-	@for attempt in $$(seq 60); do \
-		docker exec $(DB_CONTAINER) pg_isready --quiet --host 127.0.0.1 \
-			--username backgammon --dbname backgammon && break; \
-		sleep 1; \
-	done
-	@docker exec $(DB_CONTAINER) pg_isready --quiet --host 127.0.0.1 \
-		--username backgammon --dbname backgammon \
-		|| { echo 'PostgreSQL did not start: see docker logs $(DB_CONTAINER)' >&2; exit 1; }
+db-up: ## Start the Compose stack's PostgreSQL 17 alone on 127.0.0.1:55432 (BG_DB_PORT changes it) and print its BG_DATABASE_URL
+	docker compose up --detach --wait db
 	@echo 'PostgreSQL is up. Point the server and the migrations at it with:'
 	@echo '  export BG_DATABASE_URL=$(DB_URL)'
 
-db-down: ## Stop the PostgreSQL that db-up started; it is removed, with its data
-	docker stop $(DB_CONTAINER)
+db-down: ## Stop the PostgreSQL that db-up started; its data volume stays (docker compose down --volumes deletes it)
+	docker compose stop db
 
 db-migrate: ## Apply the database migrations to BG_DATABASE_URL (refuses when it is unset)
 	uv run backgammon-db upgrade head

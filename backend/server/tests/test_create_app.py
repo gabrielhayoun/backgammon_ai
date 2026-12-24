@@ -31,7 +31,8 @@ def cookie_attributes(client: TestClient) -> set[str]:
 
 
 def test_by_default_the_app_runs_in_production_with_secure_cookies() -> None:
-    client = TestClient(create_app({}), base_url=SECURE_BASE_URL)
+    app = create_app({}, application=build_application())
+    client = TestClient(app, base_url=SECURE_BASE_URL)
 
     assert "secure" in cookie_attributes(client)
 
@@ -48,6 +49,16 @@ def test_production_refuses_to_start_with_insecure_cookies() -> None:
         create_app({"BG_COOKIE_SECURE": "false"})
 
 
+@pytest.mark.parametrize("environ", [{}, {"BG_ENV": "production"}])
+def test_production_refuses_to_start_without_a_database(
+    environ: dict[str, str],
+) -> None:
+    with pytest.raises(SettingsError, match="BG_DATABASE_URL") as raised:
+        create_app(environ)
+
+    assert "BG_ENV=development" in str(raised.value)
+
+
 def test_without_an_environment_the_app_reads_the_process_s_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -60,7 +71,8 @@ def test_without_an_environment_the_app_reads_the_process_s_own(
 
 
 def test_a_guest_starts_a_match_against_the_built_in_random_bot() -> None:
-    with TestClient(create_app({}), base_url=SECURE_BASE_URL) as client:
+    app = create_app({}, application=build_application())
+    with TestClient(app, base_url=SECURE_BASE_URL) as client:
         me = client.post("/api/v1/guest-sessions").json()
 
         started = client.post("/api/v1/matches", json=TO_THREE)
@@ -140,7 +152,8 @@ def opens(client: TestClient, url: str, origin: str | None) -> bool:
 
 
 def test_by_default_production_lets_no_browser_page_open_a_match_socket() -> None:
-    with TestClient(create_app({}), base_url=SECURE_BASE_URL) as client:
+    app = create_app({}, application=build_application())
+    with TestClient(app, base_url=SECURE_BASE_URL) as client:
         url = f"wss://testserver{match_channel_path(a_match_of_a_new_guest(client))}"
 
         assert not opens(client, url, BROWSER)

@@ -12,9 +12,9 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make setup` | Installs everything: `uv sync`, `npm ci` and the git hooks |
 | `make dev` | Starts the frontend dev server on `http://localhost:3000`; it forwards `/api` and `/ws` to the API, so run `make api` beside it to play (see below) |
 | `make api` | Runs the backend API on `http://localhost:8000`, with reload and the development settings (`BG_ENV=development`, `BG_COOKIE_SECURE=false`); its browsable documentation is at `/api/v1/docs`. It keeps its data in the database `BG_DATABASE_URL` names, or in memory without it |
-| `make db-up` | Starts a disposable PostgreSQL 17 (`postgres:17.11`) on `127.0.0.1:55432` (`DB_PORT` changes the port) and prints the `BG_DATABASE_URL` to export |
+| `make db-up` | Starts the Compose stack's PostgreSQL 17 (`postgres:17.11`) alone, on `127.0.0.1:55432` (`BG_DB_PORT` changes the port), waits until it is healthy and prints the `BG_DATABASE_URL` to export |
 | `make db-migrate` | Applies the database migrations to `BG_DATABASE_URL` (`backgammon-db upgrade head`); it refuses when the variable is unset |
-| `make db-down` | Stops the database `make db-up` started, which removes it with its data |
+| `make db-down` | Stops the database `make db-up` started; its data stays in the volume, and `make db-up` starts it again |
 | `make docker-up` | Builds the images and starts the Docker Compose stack, then waits until it is healthy: PostgreSQL, the migrations and the app, with Vite on `http://localhost:3000` (see "Running the stack in Docker") |
 | `make docker-down` | Stops the stack and removes its containers; the database's data volume stays |
 | `make docker-logs` | Follows the stack's logs, the last 100 lines first |
@@ -62,12 +62,12 @@ Until M3 the API keeps guests and matches in memory, so restarting it, which `ma
 
 | Service | What it is | Health check |
 |---|---|---|
-| `db` | `postgres:17.11`, its data in the named volume `backgammon-ai_db-data`; no port beyond the Compose network | `pg_isready` |
+| `db` | `postgres:17.11`, its data in the named volume `backgammon-ai_db-data`; the development override publishes it on `127.0.0.1:55432` only, and `compose.yaml` alone publishes nothing | `pg_isready` |
 | `migrate` | A one-shot job that runs `backgammon-db upgrade head` from the app's image, then exits; running it again changes nothing | none: it ends |
 | `app` | One uvicorn worker that serves the API, the match sockets and, from the production image, the built single-page app, on `127.0.0.1:8000` | `GET /api/v1/health` |
 | `web` | Vite's dev server, only in the development override | the page answers |
 
-The `app` starts once the database is healthy and the migration has completed. There is no Redis: one process owns the match sessions and the event fan-out (ADR-005).
+The `app` starts once the database is healthy and the migration has completed, and it keeps its guests, sessions and matches there: `docker compose restart app` loses nothing, and a match against a bot plays on by itself after it (BG-36, BG-37). Production refuses to start without `BG_DATABASE_URL`, which `compose.yaml` builds for the app from the password. There is no Redis: one process owns the match sessions and the event fan-out (ADR-005).
 
 Two files make the stack. `compose.yaml` runs the production image: it mounts nothing from your machine, and its container is not root (user 10001), has a read-only file system and no Linux capabilities. `compose.override.yaml` is the development layer that Compose merges in by itself: it runs uvicorn with `--reload` and Vite, with `backend/` and the frontend's sources mounted read-only so that edits reach the containers. To run the production file alone, serving the built app itself on <http://localhost:8000>:
 
@@ -83,14 +83,17 @@ Compose reads these variables from the environment, or from a git-ignored `.env`
 | `BG_ENV`, `BG_COOKIE_SECURE` | `development`, `false` | The stack speaks plain HTTP, and a Secure session cookie would not stay in every browser. The image itself defaults to `production` with secure cookies, and production refuses an insecure cookie; behind TLS, set `BG_ENV=production BG_COOKIE_SECURE=true` |
 | `BG_ALLOWED_ORIGINS` | the page of `BG_PORT`, and in development also port 3000 | The pages that may open a match's socket; a page whose origin is not listed cannot play |
 | `BG_DATABASE_PASSWORD` | `backgammon` | The database's password, for development only; the volume keeps the password it was created with |
+| `BG_DB_PORT` | `55432` | The port the development override publishes the database on, on `127.0.0.1` only (`make db-up` and `make docker-up`); `make api` and `make db-migrate` reach it there |
 
 Things to know:
 
-- **Nothing is deleted for you.** `make docker-down` keeps the database's volume; `docker compose down --volumes` deletes it, with every match in it. Until the server uses PostgreSQL (BG-36) the app keeps guests and matches in memory, so `docker compose restart app` forgets them, as `make api` does on a reload.
+- **Nothing is deleted for you.** `make docker-down` and `make db-down` keep the database's volume; `docker compose down --volumes` deletes it, with every match in it, and is the way to start over on an empty database.
+- **Try the restart.** Start a match at <http://localhost:3000>, play a few moves, run `docker compose restart app`, reload the page: the match is where you left it, with the same dice.
+- **A `.env` file.** None is needed: every variable above has a default. To change one for good, put `NAME=value` lines in a git-ignored `.env` beside `compose.yaml`.
 - **The user and the file system.** `docker compose exec app id` shows `uid=10001(backgammon)`. Nothing writes to the image at run time; the bots' worker processes use a `/tmp` in memory.
 - **A change to a lockfile or to the frontend's configuration** needs `make docker-up` again, which rebuilds the images (Vite's and uvicorn's reload cover the code).
 - **A network that intercepts TLS.** The build downloads packages, so it needs your root certificate. The Makefile hands the file that `NODE_EXTRA_CA_CERTS` names to the build as a secret that no layer keeps; elsewhere it passes nothing. To use another file, set `BG_BUILD_CA_FILE`.
-- **Ports.** The app (`BG_PORT`, 8000) and Vite (3000) listen on `127.0.0.1` only. `make api` and `make dev` use the same ports, so stop them first.
+- **Ports.** The app (`BG_PORT`, 8000), Vite (3000) and the database (`BG_DB_PORT`, 55432) listen on `127.0.0.1` only. `make api` and `make dev` use the same ports as the app and Vite, so stop them first. A `make db-up` container from before BG-37, named `backgammon-ai-db`, holds port 55432 until `docker stop backgammon-ai-db` removes it.
 
 ### Browser tests and visual baselines
 
@@ -125,8 +128,8 @@ From M3 the server can keep its data in PostgreSQL (`ADR-009-persistence-and-con
 
 - **The tests.** The repository contract suite runs against the in-memory store and against PostgreSQL, and a few more tests (migrations, races, stored rows) need PostgreSQL too. They start `postgres:17.11` with testcontainers: one container per test run, started by the first test that needs it, and a fresh database per test. Without Docker they are skipped, each saying why; when `CI` is set, as on GitHub's runners, they fail instead, so CI never stops testing PostgreSQL unnoticed.
 - **No socket in a container.** testcontainers' reaper (Ryuk) would mount the Docker socket, so it stays off: the Makefile exports `TESTCONTAINERS_RYUK_DISABLED=true`, the tests turn it off themselves, and the test run stops its container. A run killed before its end leaves a container labelled `backgammon-ai.tests`: `docker ps --filter label=backgammon-ai.tests` shows it, and `docker stop` removes it.
-- **A database to try things on.** `make db-up` starts a disposable PostgreSQL on `127.0.0.1:55432` and prints the URL to export as `BG_DATABASE_URL`; `make db-migrate` migrates it; `docker exec -it backgammon-ai-db psql -U backgammon` opens a shell on it; `make db-down` removes it with its data.
-- **Running the server on it.** With `BG_DATABASE_URL` exported in the shell, `make db-migrate` then `make api` serve over that database: matches, guests and sessions survive a restart, and a match against a bot plays on by itself after one (BG-36). Without the variable, the server keeps everything in memory and says so at startup. A server whose database does not answer, or is not migrated, refuses to start; one whose database stops answering answers 503 on `GET /api/v1/health`.
+- **A database to try things on.** `make db-up` starts the stack's `db` service alone on `127.0.0.1:55432` and prints the URL to export as `BG_DATABASE_URL`; `make db-migrate` migrates it; `docker compose exec db psql -U backgammon` opens a shell on it; `make db-down` stops it. Its data stays in the same volume `make docker-up` uses, so what you build here is what the stack serves; `docker compose down --volumes` starts over. The printed URL carries the default password; if you changed `BG_DATABASE_PASSWORD`, export it in the shell too, since `make` does not read `.env`.
+- **Running the server on it.** With `BG_DATABASE_URL` exported in the shell, `make db-migrate` then `make api` serve over that database: matches, guests and sessions survive a restart, and a match against a bot plays on by itself after one (BG-36). Without the variable, a development server (`make api` sets `BG_ENV=development`) keeps everything in memory and says so at startup, while a production one (`BG_ENV` unset or `production`, as in the Docker image) refuses to start with a `SettingsError` that names `BG_DATABASE_URL` (BG-37). A server whose database does not answer, or is not migrated, refuses to start; one whose database stops answering answers 503 on `GET /api/v1/health`.
 
   ```bash
   make db-up

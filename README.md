@@ -59,7 +59,7 @@ make dev     # frontend on http://localhost:3000 (run make api beside it to play
 make docs    # documentation site in docs/_build/html
 ```
 
-With Docker, `make docker-up` starts everything instead, PostgreSQL and the migrations included, and serves the app on <http://localhost:3000>; `make docker-down` stops it.
+With Docker, `make docker-up` starts everything instead, PostgreSQL and the migrations included, and serves the app on <http://localhost:3000>; `make docker-down` stops it, and your matches stay in the database's volume. `make db-up` starts only the database, for `make api`.
 
 ## Repository layout
 

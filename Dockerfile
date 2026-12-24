@@ -109,9 +109,9 @@ CMD ["uvicorn", "backgammon_server.main:create_app", "--factory", "--reload", \
      "--reload-dir", "/app/backend", "--host", "0.0.0.0", "--port", "8000"]
 
 # BG_STATIC_DIR makes the server serve the built app beside the API. The environment is
-# production's: secure cookies and no allowed origin, until the deployment sets
-# BG_ALLOWED_ORIGINS (and, for plain HTTP on a developer's machine, BG_ENV and
-# BG_COOKIE_SECURE as compose.yaml does).
+# production's: secure cookies, no allowed origin until the deployment sets
+# BG_ALLOWED_ORIGINS, and no start without BG_DATABASE_URL (BG-37). For plain HTTP on a
+# developer's machine, BG_ENV and BG_COOKIE_SECURE are set as compose.yaml does.
 FROM server-base AS server
 COPY --from=venv-release /opt/venv /opt/venv
 COPY --from=frontend-build /app/frontend/dist /app/static

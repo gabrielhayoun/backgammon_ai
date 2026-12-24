@@ -19,8 +19,10 @@ settings are:
   ``postgresql://user:password@host:5432/backgammon``, unset by default (BG-35). It is a
   secret: it never appears in a ``repr``, a log line or an error message. The server
   keeps its data there, and the migrations (``backgammon-db``) apply to it; without it,
-  the server keeps everything in memory, and warns at startup that nothing survives a
-  restart (BG-36).
+  development keeps everything in memory and warns at startup that nothing survives a
+  restart (BG-36), while production refuses to start (BG-37, in
+  :func:`backgammon_server.main.database_for`, so the tools that only read the
+  settings, such as ``backgammon-db``, are not affected).
 - ``BG_STATIC_DIR``: the folder of the built frontend, such as ``/app/static`` in the
   Docker image (BG-29), unset by default. When it is set, the server also serves the
   single-page app from it, and refuses to start if it holds no ``index.html``.
