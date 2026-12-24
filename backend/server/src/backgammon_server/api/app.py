@@ -1,0 +1,110 @@
+"""The REST API's application: :func:`create_api` builds it over the wired use cases.
+
+The API is built by hand from what the composition root gives it (Y103): the use cases
+it calls, how to write the session cookie, and the bot that ``random`` names. There is
+no module-level app and no global state, so every test builds its own over in-memory
+adapters, and :func:`backgammon_server.main.create_app` builds the real one.
+"""
+
+from typing import Final, Protocol
+
+from fastapi import FastAPI
+
+from backgammon_server import __version__
+from backgammon_server.api.errors import add_error_handlers
+from backgammon_server.api.health import health_router
+from backgammon_server.api.identity import identity_router
+from backgammon_server.api.matches import matches_router
+from backgammon_server.api.paths import DOCS_URL, OPENAPI_URL
+from backgammon_server.api.sessions import SessionCookie
+from backgammon_server.application import (
+    CreateGuest,
+    GetMatchSnapshot,
+    ResolvePrincipal,
+    StartMatch,
+    UserId,
+)
+
+__all__ = ["API_TITLE", "RestUseCases", "create_api"]
+
+API_TITLE: Final = "Backgammon AI"
+"""The title of the OpenAPI document."""
+
+_DESCRIPTION: Final = (
+    "The REST API of the backgammon platform: guest sessions, starting a match and "
+    "loading it. Live play goes through the WebSocket channel.\n\n"
+    "A browser authenticates with the `bg_session` cookie that "
+    "`POST /api/v1/guest-sessions` sets. Every refusal is an `ErrorResponse` whose "
+    "`code` is stable."
+)
+
+_TAGS: Final = (
+    {"name": "health", "description": "Whether the server is up."},
+    {"name": "sessions", "description": "Guest sessions and the current user."},
+    {"name": "matches", "description": "Starting a match, and loading it."},
+)
+
+
+class RestUseCases(Protocol):
+    """The use cases the REST API calls.
+
+    The composition root's ``Application`` has them, and so does any test harness that
+    wires them.
+    """
+
+    @property
+    def create_guest(self) -> CreateGuest:
+        """Creates a guest and its session."""
+
+    @property
+    def resolve_principal(self) -> ResolvePrincipal:
+        """Turns a session id into a principal."""
+
+    @property
+    def start_match(self) -> StartMatch:
+        """Starts a match against a bot or in hot-seat."""
+
+    @property
+    def get_match_snapshot(self) -> GetMatchSnapshot:
+        """Reads a match."""
+
+
+def create_api(
+    use_cases: RestUseCases, *, session_cookie: SessionCookie, random_bot_id: UserId
+) -> FastAPI:
+    """Build the REST API over the use cases.
+
+    :param use_cases: The wired use cases.
+    :param session_cookie: Writes the session cookie, Secure or not.
+    :param random_bot_id: The user of the bot that a request's ``random`` opponent
+        names: the built-in Random bot.
+    :return: The app; its OpenAPI document is at ``/api/v1/openapi.json`` and its
+        browsable documentation at ``/api/v1/docs``.
+    """
+    app = FastAPI(
+        title=API_TITLE,
+        version=__version__,
+        description=_DESCRIPTION,
+        openapi_url=OPENAPI_URL,
+        openapi_tags=list(_TAGS),
+        docs_url=DOCS_URL,
+        redoc_url=None,
+        swagger_ui_oauth2_redirect_url=None,
+        separate_input_output_schemas=False,
+    )
+    add_error_handlers(app)
+    app.include_router(health_router())
+    app.include_router(
+        identity_router(
+            use_cases.create_guest, use_cases.resolve_principal, session_cookie
+        )
+    )
+    app.include_router(
+        matches_router(
+            use_cases.start_match,
+            use_cases.get_match_snapshot,
+            use_cases.resolve_principal,
+            random_bot_id,
+        )
+    )
+    return app

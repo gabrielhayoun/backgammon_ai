@@ -1,0 +1,96 @@
+"""The server's delivery layer: the REST API v1 over the use cases (ADR-002).
+
+FastAPI is only a delivery layer here. Each route resolves who is asking from the
+session cookie, turns the protocol's request body into an application value, calls one
+use case and turns its result into a protocol model: the use cases check every seat and
+role, and the routes hold no rule.
+
+- :mod:`~backgammon_server.api.app`: :func:`create_api`, which builds the app over the
+  wired use cases (:class:`RestUseCases`);
+- :mod:`~backgammon_server.api.sessions`: the session cookie, and the principal behind
+  it;
+- :mod:`~backgammon_server.api.errors`: every error to a status and a stable code;
+- :mod:`~backgammon_server.api.views`: application values to wire values;
+- :mod:`~backgammon_server.api.paths`: where everything lives, under ``/api/v1``;
+- one router per resource: :mod:`~backgammon_server.api.health`,
+  :mod:`~backgammon_server.api.identity` (guest sessions and the current user) and
+  :mod:`~backgammon_server.api.matches`.
+
+Only the composition root, :mod:`backgammon_server.main`, imports this package, and the
+package imports no adapter: import-linter keeps both in ``make lint``. Every public name
+of its modules is importable from the package itself.
+"""
+
+from backgammon_server.api.app import API_TITLE, RestUseCases, create_api
+from backgammon_server.api.errors import (
+    INTERNAL_ERROR_MESSAGE,
+    NO_SESSION,
+    Refusal,
+    add_error_handlers,
+    code_for_status,
+    documented_refusal,
+    refusal_for,
+)
+from backgammon_server.api.health import health_router
+from backgammon_server.api.identity import identity_router
+from backgammon_server.api.matches import matches_router
+from backgammon_server.api.paths import (
+    API_PREFIX,
+    DOCS_URL,
+    GUEST_SESSIONS_PATH,
+    OPENAPI_URL,
+    match_path,
+)
+from backgammon_server.api.sessions import (
+    SESSION_COOKIE_NAME,
+    SESSION_SCHEME,
+    SessionCookie,
+    authenticate,
+    cookie_max_age,
+    identify,
+    optional_principal_dependency,
+    principal_dependency,
+)
+from backgammon_server.api.views import (
+    JSON_MEDIA_TYPE,
+    USER_KINDS,
+    new_match,
+    snapshot_view,
+    user_view,
+    wire_response,
+)
+
+__all__ = [
+    "API_PREFIX",
+    "API_TITLE",
+    "DOCS_URL",
+    "GUEST_SESSIONS_PATH",
+    "INTERNAL_ERROR_MESSAGE",
+    "JSON_MEDIA_TYPE",
+    "NO_SESSION",
+    "OPENAPI_URL",
+    "SESSION_COOKIE_NAME",
+    "SESSION_SCHEME",
+    "USER_KINDS",
+    "Refusal",
+    "RestUseCases",
+    "SessionCookie",
+    "add_error_handlers",
+    "authenticate",
+    "code_for_status",
+    "cookie_max_age",
+    "create_api",
+    "documented_refusal",
+    "health_router",
+    "identify",
+    "identity_router",
+    "match_path",
+    "matches_router",
+    "new_match",
+    "optional_principal_dependency",
+    "principal_dependency",
+    "refusal_for",
+    "snapshot_view",
+    "user_view",
+    "wire_response",
+]

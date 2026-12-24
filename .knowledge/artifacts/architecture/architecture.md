@@ -213,11 +213,48 @@ sequenceDiagram
 - **One contract suite.** A repository contract suite in `backend/server/tests/` states what every store must do. It runs against the in-memory store now and will run unchanged against PostgreSQL in M3 (ADR-009, planned).
 - **Wiring.** `build_application()` in `main.py` builds all of it and seeds the database with the built-in Random bot.
 
+## The server's delivery layer
+
+`backgammon_server.api` (from BG-23) serves the REST API v1, a FastAPI app that stays a thin layer over the use cases ([ADR-002](ADR-002-layering-and-package-boundaries.md)). Each route resolves who is asking from the session cookie, turns the protocol's request body into an application value, calls one use case, and turns the result into a protocol model; the use cases check every seat and role. The REST reference is `.knowledge/02-protocol/04-rest-api.md`.
+
+```mermaid
+flowchart LR
+    browser["Browser"]
+    subgraph api ["api: REST API v1"]
+        routes["Routers: health,<br/>guest sessions and me, matches"]
+        sessions["Session cookie<br/>and principal"]
+        views["Views: application values<br/>to protocol models"]
+        errors["Refusals: errors to<br/>statuses and codes"]
+    end
+    usecases["application: CreateGuest, ResolvePrincipal,<br/>StartMatch, GetMatchSnapshot"]
+    protocol["backgammon_protocol"]
+    main["main.py: create_app"]
+    settings["infrastructure: Settings<br/>(BG_ variables)"]
+
+    browser -->|"JSON, bg_session cookie"| routes
+    routes --> sessions
+    routes --> usecases
+    routes --> views
+    routes --> errors
+    views --> protocol
+    errors --> protocol
+    main --> api
+    main --> settings
+```
+
+- **Endpoints.** `GET /api/v1/health`; `POST /api/v1/guest-sessions`, which creates a guest and its session (or returns the user of a valid one); `GET /api/v1/me`; `POST /api/v1/matches`, against the Random bot or in hot-seat; and `GET /api/v1/matches/{match_id}`, the match's snapshot.
+- **Sessions.** A browser carries one opaque cookie, `bg_session`, whose value is its session's id: HttpOnly, SameSite=Lax, `Path=/` so that the WebSocket channel gets it too, Secure unless local development turns it off, and as long-lived as its session. Protected routes resolve it with `ResolvePrincipal`; no cookie, an unknown session or an expired one is 401. The WebSocket channel (BG-24) reuses the same cookie and resolution.
+- **Refusals.** One table maps the application's error groups and the engine's refusals to a status and a stable code (`NOT_AUTHENTICATED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `STALE_TURN` 409, and so on); invalid requests are 422 `INVALID_MESSAGE`; anything unexpected is 500 `INTERNAL_ERROR` with a message that reveals nothing, and is logged. Every refusal is an `ErrorResponse`.
+- **Bodies and the contract.** Responses are the protocol's models, written by `model_dump_json()`; FastAPI validates requests with the same strict models. The OpenAPI document at `/api/v1/openapi.json` holds exactly the protocol's schemas, one per model, which BG-25 exports to `contracts/openapi.json` ([ADR-006](ADR-006-contract-codegen.md)).
+- **Settings and wiring.** `infrastructure/settings.py` reads `BG_ENV` and `BG_COOKIE_SECURE`, and refuses insecure cookies in production. `create_app()` in `main.py` reads them, builds the server with `build_application()` and the API over its use cases; uvicorn serves that factory on port 8000.
+- **Boundaries.** import-linter keeps `api` and `infrastructure` apart: `api` imports the application and the protocol but no adapter, and mints no id; `infrastructure` imports no web framework and no protocol model; only `main.py` imports either.
+
 ## Runtime and deployment view
 
 ### Development
 
 - `make dev` starts the Vite dev server on `http://localhost:3000`. Until M2 there is no backend to talk to.
+- `make api` runs the API alone on `http://localhost:8000`, with reload and the development settings (BG-23); its browsable documentation is at `/api/v1/docs`.
 - From M2, the Compose development override runs the server with reload, and Vite on port 3000 proxies `/api` and `/ws` to it. Mailpit catches outgoing mail under a Compose profile.
 
 ### Docker Compose (from M2)

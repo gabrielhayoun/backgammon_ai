@@ -7,7 +7,7 @@ Onboarding for contributors: prerequisites and setup, a tour of the repository, 
 The rules engine's vocabulary (its value objects, how the board counts checkers in each side's own pip numbers, and the invariants every value enforces), its move rules, each pinned down by hand-verified golden positions, the fast move generator with its benchmark, the legal-move graph that the interface walks, the event-sourced match flow with its generated state diagram, and GNU Backgammon's Position and Match IDs.
 
 ## 02-protocol - Wire Protocol
-The wire contract between the server and its clients: the WebSocket messages and REST bodies that `backgammon_protocol` defines, how a connection says hello, catches up and sends commands, the mappers from engine values, the JSON Schema export and the golden protocol fixtures, and a reference of every message.
+The wire contract between the server and its clients: the WebSocket messages and REST bodies that `backgammon_protocol` defines, how a connection says hello, catches up and sends commands, the mappers from engine values, the JSON Schema export and the golden protocol fixtures, a reference of every message, and the REST API with its guest sessions.
 
 ## 03-ai - AI Players
 The bots' two contracts, a synchronous policy and an asynchronous agent, with the decisions they share and how policy bots answer resignation offers; the process pool that runs policies within a deadline and heals itself; and the ladder of bots to come.

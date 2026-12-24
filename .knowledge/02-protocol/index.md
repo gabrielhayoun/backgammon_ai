@@ -8,3 +8,6 @@ How a client connects and says `hello`, catches up by replay or snapshot, applie
 
 ## 03-message-reference.md - Message Reference
 Every client and server message, every match event, the match view, the legal-move graph, decision kinds and their actions, error codes, the REST bodies of the playable slice and the closed sets of the wire, each with its fields and an example.
+
+## 04-rest-api.md - REST API
+The endpoints under `/api/v1` (health, guest sessions, the current user, starting and loading a match), the session cookie and its attributes, who may do what, every refusal and its code, the OpenAPI document, the `BG_` settings, and how to run the API locally.

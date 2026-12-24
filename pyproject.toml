@@ -5,10 +5,17 @@
 [tool.uv.workspace]
 members = ["backend/*"]
 
+# New dependencies must have been released for at least two weeks. FastAPI (BG-23) needs
+# opentelemetry-api, whose 1.46.2 was not when it was added: drop this once it has.
+[tool.uv]
+constraint-dependencies = ["opentelemetry-api<1.46.2"]
+
 [dependency-groups]
 dev = [
     "conventional-pre-commit>=4",
     "deptry>=0.23",
+    # Starlette's test client (BG-23); 2.18.2 was younger than two weeks when it was added.
+    "httpx2>=2.18.1,<2.18.2",
     "hypothesis>=6.140",
     "import-linter>=2.5",
     "mypy>=1.18",
@@ -153,12 +160,11 @@ forbidden_modules = ["anthropic", "backgammon_protocol", "fastapi", "httpx", "py
 
 # The server's layers (ADR-002): the composition root on top; the delivery layer and the
 # adapters, which never import each other, in the middle; the application at the bottom.
-# The api layer arrives with BG-23, so it is optional until then.
 [[tool.importlinter.contracts]]
 name = "The server's layers: main, then api or infrastructure, then application"
 type = "layers"
 containers = ["backgammon_server"]
-layers = ["main", "(api) | infrastructure", "application"]
+layers = ["main", "api | infrastructure", "application"]
 
 # Only the composition root wires the adapters into the use cases.
 [[tool.importlinter.contracts]]
@@ -202,3 +208,28 @@ forbidden_modules = [
     "asyncio", "backgammon_ai.policy_agent", "backgammon_ai.pool", "concurrent",
     "multiprocessing",
 ]
+
+# Only the composition root builds the delivery layer, over the use cases it wires.
+[[tool.importlinter.contracts]]
+name = "Only the server's composition root imports its delivery layer"
+type = "protected"
+protected_modules = ["backgammon_server.api"]
+allowed_importers = ["backgammon_server.main"]
+
+# FastAPI and the wire protocol stay in the delivery layer (ADR-002): the adapters know
+# neither the web nor the wire.
+[[tool.importlinter.contracts]]
+name = "The server's adapters import no web framework, HTTP client or protocol model"
+type = "forbidden"
+source_modules = ["backgammon_server.infrastructure"]
+forbidden_modules = ["backgammon_protocol", "fastapi", "httpx", "httpx2", "starlette", "uvicorn"]
+
+# Session and match ids come from the application's id source, so the delivery layer never
+# mints one. FastAPI and Starlette import these modules themselves: only the layer's own
+# imports count.
+[[tool.importlinter.contracts]]
+name = "The server's delivery layer draws no random numbers and makes no ids"
+type = "forbidden"
+source_modules = ["backgammon_server.api"]
+forbidden_modules = ["random", "secrets", "uuid"]
+allow_indirect_imports = true

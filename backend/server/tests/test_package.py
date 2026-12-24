@@ -1,6 +1,7 @@
 """Packaging and public-API tests for :mod:`backgammon_server`."""
 
 import dataclasses
+import re
 from datetime import timedelta
 from importlib import import_module
 from importlib.metadata import requires, version
@@ -128,8 +129,22 @@ def test_ships_the_py_typed_marker_so_type_checkers_trust_it() -> None:
     assert files("backgammon_server").joinpath("py.typed").is_file()
 
 
-def test_the_engine_is_the_only_runtime_dependency() -> None:
-    assert requires("backgammon-server") == ["backgammon-engine"]
+def test_the_runtime_dependencies_are_the_engine_the_protocol_and_the_web() -> None:
+    def name(requirement: str) -> str:
+        found = re.match(r"[A-Za-z0-9._-]+", requirement)
+        assert found is not None, requirement
+        return found.group()
+
+    names = {name(requirement) for requirement in requires("backgammon-server") or []}
+
+    assert names == {
+        "backgammon-engine",
+        "backgammon-protocol",
+        "fastapi",
+        "pydantic",
+        "starlette",
+        "uvicorn",
+    }
 
 
 def test_the_application_exports_exactly_the_public_names_of_its_modules() -> None:

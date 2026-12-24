@@ -232,7 +232,7 @@ Every path from the root ends in a leaf, and every order of every legal play is 
 
 ## REST bodies
 
-The routes are BG-23's; the bodies are these.
+The routes, their statuses and the session cookie are on the [REST API](04-rest-api.md) page; the bodies are these.
 
 | Body | Fields | Used by |
 |---|---|---|

@@ -62,7 +62,7 @@ This file gives AI agents (and humans) the context, defaults and standards for t
 | Version control | Git, GitHub, GitHub Actions |
 
 **Key ports:**
-- `8000`: backend (from M2);
+- `8000`: backend API (`make api`; from M2);
 - `3000`: frontend dev server;
 - `3100`: the dev server of the browser suite (`make e2e`);
 - `8001`: docs preview.
@@ -100,14 +100,16 @@ This file gives AI agents (and humans) the context, defaults and standards for t
 make setup   # uv sync + npm ci + pre-commit hooks
 make check   # lint + type checks + tests + context validation
 make dev     # frontend on http://localhost:3000 (the API joins in M2)
+make api     # backend API on http://localhost:8000, with reload and development settings
 ```
 
-**Environment variables:** none are needed yet. Server settings arrive in M2 and use the `BG_` prefix:
-- `BG_ENV`;
+**Environment variables:** the server reads its settings from variables with the `BG_` prefix; none is required, and an unset or empty one takes its default:
+- `BG_ENV`: `production` (the default) or `development`;
+- `BG_COOKIE_SECURE`: whether the session cookie is `Secure`; `true` by default, and `false` is refused unless `BG_ENV` is `development` (`make api` sets both for local development);
 - `BG_DATABASE_URL` (M3);
 - `BG_ANTHROPIC_API_KEY` (optional; it enables the Claude opponent).
 
-Keep them in a git-ignored `.env`, never in committed files.
+Keep secrets out of committed files: the server reads only its process environment, and a git-ignored `.env` is for Docker Compose (from BG-29).
 
 ---
 
@@ -240,6 +242,7 @@ Prerequisites and the commands that get a working environment
 make help              # list every target
 make setup             # install dependencies and git hooks
 make dev               # frontend dev server (http://localhost:3000)
+make api               # backend API with reload (http://localhost:8000, docs at /api/v1/docs)
 make check             # lint, types, tests, context (CI also runs make test-properties)
 make test              # all unit tests (make test-backend / make test-frontend)
 make test-properties   # Python tests at 2,000 Hypothesis examples each, no coverage
