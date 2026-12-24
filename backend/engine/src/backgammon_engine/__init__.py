@@ -20,6 +20,7 @@ from backgammon_engine.errors import (
     CheckerCountError,
     DicePhaseError,
     EngineError,
+    IllegalMoveError,
     InvalidBoardError,
     InvalidCubeError,
     InvalidDiceError,
@@ -32,6 +33,13 @@ from backgammon_engine.errors import (
     NegativeCountError,
     SharedPointError,
     UnknownVariantError,
+)
+from backgammon_engine.keys import PositionKey, position_key
+from backgammon_engine.movegen import (
+    apply_move,
+    apply_play,
+    legal_moves,
+    reference_plays,
 )
 from backgammon_engine.play import MAX_MOVES_PER_PLAY, CheckerMove, Play
 from backgammon_engine.points import (
@@ -79,6 +87,7 @@ __all__ = [
     "DieFace",
     "EngineError",
     "GameState",
+    "IllegalMoveError",
     "InvalidBoardError",
     "InvalidCubeError",
     "InvalidDiceError",
@@ -94,6 +103,7 @@ __all__ = [
     "Phase",
     "Play",
     "Point",
+    "PositionKey",
     "Score",
     "SharedPointError",
     "Side",
@@ -101,12 +111,17 @@ __all__ = [
     "Variant",
     "VariantName",
     "__version__",
+    "apply_move",
+    "apply_play",
     "counts_from",
     "flip",
     "get_variant",
     "is_valid_cube_value",
+    "legal_moves",
     "opposite",
     "pip_count",
+    "position_key",
+    "reference_plays",
     "starting_board",
 ]
 

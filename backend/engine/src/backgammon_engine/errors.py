@@ -8,12 +8,15 @@ catch all of them with one ``except`` clause, or a single kind precisely:
   generic validation code (Pydantic validators, for example) handles them too.
 - :class:`UnknownVariantError` reports a registry lookup that found nothing. It is
   also a :class:`LookupError`.
+- :class:`IllegalMoveError` reports a checker move that the rules forbid in the
+  position where it is played. It is also a :class:`ValueError`.
 """
 
 __all__ = [
     "CheckerCountError",
     "DicePhaseError",
     "EngineError",
+    "IllegalMoveError",
     "InvalidBoardError",
     "InvalidCubeError",
     "InvalidDiceError",
@@ -91,3 +94,12 @@ class DicePhaseError(InvalidStateError):
 
 class UnknownVariantError(EngineError, LookupError):
     """No variant is registered under the requested name."""
+
+
+class IllegalMoveError(EngineError, ValueError):
+    """A checker move breaks the rules in the position where it is played.
+
+    The move itself is a valid value (compare :class:`InvalidMoveError`): it is the
+    position that forbids it, because the checker is not there, the landing point is
+    closed, a checker waits on the bar, or bearing off is not allowed yet.
+    """

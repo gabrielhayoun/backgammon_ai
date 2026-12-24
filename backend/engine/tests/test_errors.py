@@ -6,6 +6,7 @@ from backgammon_engine.errors import (
     CheckerCountError,
     DicePhaseError,
     EngineError,
+    IllegalMoveError,
     InvalidBoardError,
     InvalidCubeError,
     InvalidDiceError,
@@ -37,7 +38,9 @@ VALUE_ERRORS = [
 ]
 
 
-@pytest.mark.parametrize("error", [*VALUE_ERRORS, UnknownVariantError])
+@pytest.mark.parametrize(
+    "error", [*VALUE_ERRORS, UnknownVariantError, IllegalMoveError]
+)
 def test_every_engine_error_can_be_caught_as_an_engine_error(
     error: type[EngineError],
 ) -> None:
@@ -69,3 +72,10 @@ def test_the_board_invariant_errors_are_board_errors(
 
 def test_dice_in_the_wrong_phase_is_a_state_error() -> None:
     assert issubclass(DicePhaseError, InvalidStateError)
+
+
+def test_an_illegal_move_is_a_value_error_but_not_an_invalid_value() -> None:
+    # A move that breaks the rules where it is played: the move itself is a valid
+    # value, so the error is not one of the construction errors.
+    assert issubclass(IllegalMoveError, ValueError)
+    assert not issubclass(IllegalMoveError, InvalidValueError)
