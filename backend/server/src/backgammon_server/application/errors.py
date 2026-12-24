@@ -12,7 +12,9 @@ to statuses and error codes (BG-23, BG-24), coarsely by group or one by one:
 - :class:`ConflictError`: a write conflicts with what the store has committed: another
   command was recorded first, or an id is taken. The repository ports raise them, and
   :class:`~backgammon_server.application.handle_turn_command.HandleTurnCommand` answers
-  them itself.
+  them itself;
+- :class:`MatchSessionClosedError`: the match's session stopped before it could answer,
+  because the server is shutting down.
 
 The engine's own refusals (``IllegalCommandError`` and its subclasses, and
 ``UnknownPlayError``) are not wrapped: they reach the caller unchanged, after the unit
@@ -29,6 +31,7 @@ __all__ = [
     "DuplicateCommandError",
     "DuplicateIdError",
     "MatchNotFoundError",
+    "MatchSessionClosedError",
     "NotAParticipantError",
     "NotFoundError",
     "PermissionDeniedError",
@@ -116,3 +119,13 @@ class DuplicateCommandError(ConflictError):
 
 class DuplicateIdError(ConflictError):
     """A user, a session or a match with this id is already stored."""
+
+
+class MatchSessionClosedError(ApplicationError):
+    """The match's session has stopped, or the server's sessions are closed.
+
+    It is raised for a command sent after the server began to shut down, and for one
+    that was waiting, or running, when its session stopped. A running command may have
+    been recorded: the client sends it again after reconnecting, with the same command
+    id, and gets its outcome or the duplicate.
+    """

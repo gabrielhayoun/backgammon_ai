@@ -1,0 +1,196 @@
+"""The live match sessions: one per active match, built from the store on first use.
+
+:class:`MatchSessions` is the entry point of every command and every ``hello``
+(ADR-005). It keeps one
+:class:`~backgammon_server.application.match_session.MatchSession` per active match, and
+builds it lazily: the first command, or the first ``hello``, loads the match (its
+snapshot and the events after it) and its seats, and starts the session. So a server
+that restarts, or a session that retired when idle, picks the match up where the store
+left it.
+
+A seat whose holder is a bot with an agent in the registry's map decides through that
+agent; every other seat is a client seat (:mod:`backgammon_server.application.seats`).
+"""
+
+import asyncio
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import Final
+
+from backgammon_ai.agent import Agent
+from backgammon_server.application.actions import TurnCommand, TurnOutcome
+from backgammon_server.application.errors import (
+    MatchSessionClosedError,
+    UserNotFoundError,
+)
+from backgammon_server.application.identity import Principal, UserKind
+from backgammon_server.application.ids import MatchId, UserId
+from backgammon_server.application.loading import load_match
+from backgammon_server.application.match_session import MatchSession, SessionPorts
+from backgammon_server.application.ports import UnitOfWork
+from backgammon_server.application.seats import (
+    AgentSeat,
+    ClientSeat,
+    MatchSeats,
+    PendingDecision,
+    Seat,
+)
+
+__all__ = ["DEFAULT_IDLE_TIMEOUT", "MatchSessions"]
+
+DEFAULT_IDLE_TIMEOUT: Final = 600.0
+"""Seconds a session waits for work before it retires: ten minutes. The store keeps the
+match, so a retired session costs only a rebuild on the next command."""
+
+
+class MatchSessions:
+    """The sessions of the active matches: built on first use, stopped at shutdown.
+
+    :param ports: The use case and the ports every session uses.
+    :param agents: The agent of each bot user that decides in the server.
+    :param idle_timeout: How many seconds a session waits for work before it retires.
+    :raises ValueError: If ``idle_timeout`` is not a positive number.
+    """
+
+    __slots__ = (
+        "_agents",
+        "_build_lock",
+        "_idle_timeout",
+        "_ports",
+        "_sessions",
+        "closed",
+    )
+
+    def __init__(
+        self,
+        *,
+        ports: SessionPorts,
+        agents: Mapping[UserId, Agent],
+        idle_timeout: float = DEFAULT_IDLE_TIMEOUT,
+    ) -> None:
+        """Keep the ports; no session exists until a match is used."""
+        if not idle_timeout > 0:
+            msg = f"an idle timeout is a positive number of seconds, not {idle_timeout}"
+            raise ValueError(msg)
+        self._ports = ports
+        self._agents: Mapping[UserId, Agent] = MappingProxyType(dict(agents))
+        self._idle_timeout = idle_timeout
+        self._sessions: dict[MatchId, MatchSession] = {}
+        self._build_lock = asyncio.Lock()
+        self.closed = False
+
+    @property
+    def active(self) -> frozenset[MatchId]:
+        """The matches whose session is live."""
+        return frozenset(self._sessions)
+
+    async def submit(self, principal: Principal, command: TurnCommand) -> TurnOutcome:
+        """Send a command through its match's session, built first if needed.
+
+        :param principal: Who sends it.
+        :param command: The command.
+        :return: Its outcome, as
+            :meth:`~backgammon_server.application.match_session.MatchSession.submit`
+            gives it.
+        :raises MatchNotFoundError: If the match does not exist.
+        :raises MatchSessionClosedError: If the sessions are closed.
+        """
+        session = await self.session(command.match_id)
+        return await session.submit(principal, command)
+
+    async def pending_decisions(
+        self, principal: Principal, match_id: MatchId
+    ) -> tuple[PendingDecision, ...]:
+        """Return the decisions ``principal`` owes the match now, building its session.
+
+        The delivery layer sends them again after a ``hello``. A principal that holds no
+        seat owes nothing, so it learns nothing but that the match exists.
+
+        :param principal: Who asks.
+        :param match_id: The match.
+        :raises MatchNotFoundError: If the match does not exist.
+        :raises MatchSessionClosedError: If the sessions are closed.
+        """
+        session = await self.session(match_id)
+        return tuple(
+            decision
+            for decision in session.pending
+            if decision.user_id == principal.user_id
+        )
+
+    async def session(self, match_id: MatchId) -> MatchSession:
+        """Return the match's live session, built and started first if there is none.
+
+        Keep it only as long as a command takes: a session retires when it has been
+        idle, and the next call builds a new one.
+
+        :param match_id: The match.
+        :raises MatchNotFoundError: If the match does not exist.
+        :raises UserNotFoundError: If a bot with an agent holds a seat but its user is
+            missing, which only corrupt data can cause.
+        :raises MatchSessionClosedError: If the sessions are closed.
+        """
+        self._check_open()
+        session = self._sessions.get(match_id)
+        if session is not None:
+            return session
+        async with self._build_lock:
+            session = self._sessions.get(match_id)
+            if session is None:
+                session = await self._build(match_id)
+                self._check_open()
+                self._sessions[match_id] = session
+                session.start()
+        return session
+
+    async def close(self) -> None:
+        """Stop every session: the sessions take no more commands.
+
+        Every sender still waiting gets
+        :class:`~backgammon_server.application.errors.MatchSessionClosedError`. Closing
+        again does nothing.
+        """
+        self.closed = True
+        sessions = tuple(self._sessions.values())
+        self._sessions.clear()
+        await asyncio.gather(*(session.stop() for session in sessions))
+
+    async def _build(self, match_id: MatchId) -> MatchSession:
+        """Load the match and its seats, and return its session, not started yet."""
+        async with self._ports.unit_of_work() as uow:
+            loaded = await load_match(uow.matches, match_id)
+            holders = loaded.record.seats
+            seats = MatchSeats(
+                white=await self._seat(uow, match_id, holders.white),
+                black=await self._seat(uow, match_id, holders.black),
+            )
+        return MatchSession(
+            loaded=loaded,
+            seats=seats,
+            ports=self._ports,
+            idle_timeout=self._idle_timeout,
+            on_retire=self._forget,
+        )
+
+    async def _seat(self, uow: UnitOfWork, match_id: MatchId, user_id: UserId) -> Seat:
+        """Return how ``user_id``'s seat decides: by its agent if it is a bot."""
+        agent = self._agents.get(user_id)
+        if agent is None:
+            return ClientSeat(user_id=user_id)
+        user = await uow.users.get(user_id)
+        if user is None:
+            msg = f"match {match_id} seats user {user_id}, who does not exist"
+            raise UserNotFoundError(msg)
+        if user.kind is not UserKind.BOT:
+            return ClientSeat(user_id=user_id)
+        return AgentSeat(principal=Principal.of(user), agent=agent)
+
+    def _forget(self, session: MatchSession) -> None:
+        """Drop a session that retired."""
+        self._sessions.pop(session.match_id, None)
+
+    def _check_open(self) -> None:
+        """Raise if the sessions are closed."""
+        if self.closed:
+            msg = "the match sessions are closed: the server is shutting down"
+            raise MatchSessionClosedError(msg)

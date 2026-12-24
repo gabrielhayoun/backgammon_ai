@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from server_api import PLAIN_BASE_URL, SECURE_BASE_URL, parse_set_cookie
 
 from backgammon_server.infrastructure.settings import SettingsError
-from backgammon_server.main import RANDOM_BOT_ID, create_app
+from backgammon_server.main import RANDOM_BOT_ID, build_application, create_app
 
 DEVELOPMENT = {"BG_ENV": "development", "BG_COOKIE_SECURE": "false"}
 TO_THREE = {"opponent": "random", "format": {"type": "match", "length": 3}}
@@ -63,3 +63,14 @@ def test_a_guest_starts_a_match_against_the_built_in_random_bot() -> None:
         "black": {"id": RANDOM_BOT_ID, "display_name": "Random", "kind": "bot"},
     }
     assert uuid.UUID(loaded.json()["match_id"]).version == 4
+
+
+def test_stopping_the_app_shuts_the_server_down() -> None:
+    application = build_application()
+    app = create_app(DEVELOPMENT, application=application)
+
+    with TestClient(app, base_url=PLAIN_BASE_URL) as client:
+        assert client.get("/api/v1/health").status_code == 200
+        assert not application.match_sessions.closed
+
+    assert application.match_sessions.closed

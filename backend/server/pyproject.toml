@@ -12,12 +12,15 @@ classifiers = [
     "Topic :: Games/Entertainment :: Board Games",
     "Typing :: Typed",
 ]
-# The application layer depends on the engine only (ADR-002). The delivery layer (BG-23)
-# adds the protocol and FastAPI with Starlette, Pydantic reads the settings, and uvicorn
-# serves the app; SQLAlchemy arrives with persistence (M3). New dependencies must have
-# been released for at least two weeks: the upper bounds hold back the younger releases
-# of BG-23's day, for Dependabot to widen.
+# The application layer depends on the engine only (ADR-002). The AI package gives the
+# match sessions the Agent contract, and the composition root the process pool and the
+# built-in bots (ADR-012, BG-22). The delivery layer (BG-23) adds the protocol and
+# FastAPI with Starlette, Pydantic reads the settings, and uvicorn serves the app;
+# SQLAlchemy arrives with persistence (M3). New dependencies must have been released for
+# at least two weeks: the upper bounds hold back the younger releases of BG-23's day,
+# for Dependabot to widen.
 dependencies = [
+    "backgammon-ai",
     "backgammon-engine",
     "backgammon-protocol",
     "fastapi>=0.166.0,<0.167",
@@ -27,6 +30,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
+backgammon-ai = { workspace = true }
 backgammon-engine = { workspace = true }
 backgammon-protocol = { workspace = true }
 

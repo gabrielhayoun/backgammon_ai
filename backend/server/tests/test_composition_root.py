@@ -3,17 +3,27 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from server_builders import FIVE_POINTS, NOW, run_async
+import pytest
+from ai_test_policies import ScriptedPolicy
+from server_builders import FIVE_POINTS, NOW, ONE_POINT, awaiting_play, run_async
 from server_fakes import CountingIds, ManualClock
+from server_sessions import ScriptedPerson, assert_no_tasks_left, play_client_seat
 
-from backgammon_engine import MatchCreated, OpeningRolled, PlayId
+from backgammon_ai.decisions import pending_decision
+from backgammon_ai.errors import PoolClosedError
+from backgammon_ai.policies import RandomPolicy
+from backgammon_ai.policy_agent import PolicyAgent
+from backgammon_ai.pool import PolicyPool
+from backgammon_engine import MatchCreated, OpeningRolled, Phase, PlayId
 from backgammon_server.application import (
     AgainstBot,
     ChoosePlay,
     CmdId,
     HotSeat,
     MatchId,
+    MatchSessionClosedError,
     NewMatch,
+    PendingDecision,
     Player,
     RecordedEvent,
     Role,
@@ -25,10 +35,13 @@ from backgammon_server.application import (
 )
 from backgammon_server.infrastructure.dice import SeededDiceSource
 from backgammon_server.main import (
+    BOT_DEADLINE,
     RANDOM_BOT_ID,
     Application,
     build_application,
+    built_in_agents,
     built_in_bots,
+    shutdown_application,
 )
 
 
@@ -156,3 +169,81 @@ async def test_by_default_the_server_draws_its_own_dice() -> None:
     )
 
     assert played.version > opened.version
+
+
+# --------------------------------------------------------------------- match sessions
+
+
+class Seat:
+    """A delivery layer's listener that writes down every pending decision."""
+
+    def __init__(self) -> None:
+        self.received: list[PendingDecision] = []
+
+    async def on_decision(self, decision: PendingDecision) -> None:
+        self.received.append(decision)
+
+
+def test_the_random_bot_thinks_in_the_pool_within_a_deadline_with_a_fallback() -> None:
+    with PolicyPool(workers=1) as pool:
+        agents = built_in_agents(pool)
+
+    random_bot = agents[RANDOM_BOT_ID]
+    assert set(agents) == {RANDOM_BOT_ID}
+    assert isinstance(random_bot, PolicyAgent)
+    assert random_bot.pool is pool
+    assert isinstance(random_bot.policy, RandomPolicy)
+    assert isinstance(random_bot.fallback, RandomPolicy)
+    assert random_bot.deadline == BOT_DEADLINE == 5.0
+
+
+@run_async
+async def test_a_guest_plays_the_random_bot_to_the_end_through_the_match_sessions() -> (
+    None
+):
+    app = build_application(
+        dice=SeededDiceSource(2026), clock=ManualClock(NOW), ids=CountingIds()
+    )
+    seat = Seat()
+    app.decisions.add_listener(seat)
+    guest = await app.create_guest.execute()
+    started = await app.start_match.execute(
+        guest.principal,
+        NewMatch(settings=ONE_POINT, opponent=AgainstBot(bot_id=RANDOM_BOT_ID)),
+    )
+
+    session = await app.match_sessions.session(started.match_id)
+    sent = await play_client_seat(
+        app.match_sessions, session, guest.principal, ScriptedPerson().answer
+    )
+
+    assert session.state.phase is Phase.MATCH_OVER
+    assert sent > 0
+    assert seat.received
+    assert {decision.user_id for decision in seat.received} == {guest.principal.user_id}
+    snapshot = await app.get_match_snapshot.execute(guest.principal, started.match_id)
+    assert (snapshot.state, snapshot.version) == (session.state, session.version)
+    await shutdown_application(app)
+    assert_no_tasks_left()
+
+
+@run_async
+async def test_shutting_down_closes_the_sessions_and_the_pool() -> None:
+    app = build_application(dice=SeededDiceSource(7))
+    guest = await app.create_guest.execute()
+    started = await app.start_match.execute(
+        guest.principal, NewMatch(settings=FIVE_POINTS, opponent=HotSeat())
+    )
+    await app.match_sessions.session(started.match_id)
+
+    await shutdown_application(app)
+    await shutdown_application(app)  # shutting down again does nothing
+
+    assert app.match_sessions.closed
+    with pytest.raises(MatchSessionClosedError):
+        await app.match_sessions.pending_decisions(guest.principal, started.match_id)
+    request = pending_decision(awaiting_play())
+    assert request is not None
+    with pytest.raises(PoolClosedError):
+        await app.pool.decide(ScriptedPolicy(), request, deadline=1.0)
+    assert_no_tasks_left()

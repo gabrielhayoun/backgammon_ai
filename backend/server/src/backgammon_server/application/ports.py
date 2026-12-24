@@ -7,7 +7,8 @@ constructor (Y103):
 - storage: a :class:`UnitOfWork` over the match, user and session repositories, opened
   from a :data:`UnitOfWorkFactory` once per command (ADR-004);
 - delivery: an :class:`EventPublisher`, called with a command's events after the
-  commit;
+  commit, and a :class:`DecisionNotifier`, which tells a client seat what it must
+  decide;
 - chance, time and naming: a :class:`DiceSource`, a :class:`Clock` and an
   :class:`IdSource`.
 
@@ -36,9 +37,11 @@ from backgammon_server.application.ids import (
     UserId,
 )
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
+from backgammon_server.application.seats import PendingDecision
 
 __all__ = [
     "Clock",
+    "DecisionNotifier",
     "DiceSource",
     "EventPublisher",
     "IdSource",
@@ -223,6 +226,27 @@ class EventPublisher(Protocol):
         """
 
 
+class DecisionNotifier(Protocol):
+    """Tells a client seat's holder what it must decide (``decision_required``).
+
+    ADR-005 sends a decision to the seat that must act, and to it only. The match's
+    session calls this port after each command that moved the match, once the
+    command's sender has its answer, with each decision that a client seat now owes.
+    The delivery layer sends it on to the holder's connections (BG-24).
+    """
+
+    async def notify(self, decision: PendingDecision) -> None:
+        """Hand a pending decision to the seat that owes it.
+
+        The match's session awaits it, so it must return quickly, and it must never
+        await a command of the same match, which would wait for the session that is
+        calling it: a delivery layer puts the message on the connection's own queue.
+
+        :param decision: Who must decide, for which side, on which turn, and the match
+            as it stands.
+        """
+
+
 class DiceSource(Protocol):
     """Where the dice come from: unpredictable in production, seeded in tests."""
 
@@ -248,3 +272,10 @@ class IdSource(Protocol):
 
     def new_session_id(self) -> SessionId:
         """Return a new session id, which nobody can guess."""
+
+    def new_cmd_id(self) -> CmdId:
+        """Return a new command id, for a command the server sends itself.
+
+        A match session sends a bot's decisions, and the start of each game of a match
+        against a bot, as commands of its own; their ids are new, like a client's.
+        """

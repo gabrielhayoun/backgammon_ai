@@ -2,10 +2,12 @@
 
 The package follows the layers of ADR-002:
 
-- :mod:`backgammon_server.application` holds the use cases and the ports they need, as
-  ``Protocol`` classes. It knows the engine and nothing else: no framework, no adapter.
+- :mod:`backgammon_server.application` holds the use cases, the match sessions and the
+  ports they need, as ``Protocol`` classes. It knows the engine and the AI package's
+  agent contract, and nothing else: no framework, no adapter.
 - :mod:`backgammon_server.infrastructure` holds the adapters that implement those ports:
-  in-memory storage, dice, the clock, ids and the in-process event bus.
+  in-memory storage, dice, the clock, ids and the in-process buses of events and of
+  pending decisions.
 - :mod:`backgammon_server.main` is the composition root, the only module that knows
   every layer; it wires the adapters into the use cases by hand.
 

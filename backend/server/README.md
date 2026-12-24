@@ -2,8 +2,9 @@
 
 The backgammon server. It turns what players, bots and later LLM clients ask for into
 commands for the rules engine, keeps every match as an event log, and checks who may do
-what. Its use cases depend on `backgammon-engine` only; the delivery layer adds the wire
-protocol (`backgammon-protocol`) and FastAPI, and PostgreSQL arrives in M3.
+what. Its use cases depend on `backgammon-engine` and on the agent contract of
+`backgammon-ai` (for the bots' seats); the delivery layer adds the wire protocol
+(`backgammon-protocol`) and FastAPI, and PostgreSQL arrives in M3.
 
 The package follows the layers of ADR-002:
 
@@ -26,6 +27,13 @@ the engine, append the events with the expected version together with the new sn
 commit, and only then publish. Dice are drawn from the dice source and committed as events
 before anyone sees them; a repeated command id returns the original result; a stale turn
 id is refused.
+
+Every command of an active match goes through its `MatchSession`, the match's single
+writer (BG-22): it takes commands one at a time from a queue, tells the client seat that
+must act what it must decide, and asks a bot's `Agent` for the bot's decisions, which come
+back through the same queue. `MatchSessions` builds the sessions from the store on first
+use and stops them at shutdown; `main.py` wires the Random bot to a `PolicyAgent` that
+thinks in one shared process pool (`backgammon-ai`).
 
 See `.knowledge/artifacts/architecture/architecture.md` (the server's sections),
 `.knowledge/02-protocol/04-rest-api.md` (the REST API) and ADR-002, ADR-004 and ADR-005

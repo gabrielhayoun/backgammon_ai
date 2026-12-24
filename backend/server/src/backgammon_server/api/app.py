@@ -6,6 +6,8 @@ no module-level app and no global state, so every test builds its own over in-me
 adapters, and :func:`backgammon_server.main.create_app` builds the real one.
 """
 
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 from typing import Final, Protocol
 
 from fastapi import FastAPI
@@ -70,7 +72,11 @@ class RestUseCases(Protocol):
 
 
 def create_api(
-    use_cases: RestUseCases, *, session_cookie: SessionCookie, random_bot_id: UserId
+    use_cases: RestUseCases,
+    *,
+    session_cookie: SessionCookie,
+    random_bot_id: UserId,
+    lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
 ) -> FastAPI:
     """Build the REST API over the use cases.
 
@@ -78,6 +84,8 @@ def create_api(
     :param session_cookie: Writes the session cookie, Secure or not.
     :param random_bot_id: The user of the bot that a request's ``random`` opponent
         names: the built-in Random bot.
+    :param lifespan: What runs when the server starts and stops, if anything: the
+        composition root shuts the application down there.
     :return: The app; its OpenAPI document is at ``/api/v1/openapi.json`` and its
         browsable documentation at ``/api/v1/docs``.
     """
@@ -91,6 +99,7 @@ def create_api(
         redoc_url=None,
         swagger_ui_oauth2_redirect_url=None,
         separate_input_output_schemas=False,
+        lifespan=lifespan,
     )
     add_error_handlers(app)
     app.include_router(health_router())
