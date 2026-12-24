@@ -2,8 +2,8 @@
 
 The tests import this module as ``server_stores``. Each backend opens a fresh, empty
 store inside the running test's event loop, as an async SQLAlchemy engine must be, and
-yields a unit-of-work factory over it. The suite uses nothing but the ports, so M3 adds
-a PostgreSQL backend to :data:`BACKENDS` and runs it unchanged (spec BG-21, Q019).
+yields a unit-of-work factory over it. The suite uses nothing but the ports, so the
+in-memory store and PostgreSQL run it unchanged (spec BG-21, Q019; spec BG-35, Q016).
 """
 
 from collections.abc import AsyncIterator
@@ -25,6 +25,7 @@ from server_builders import (
     run,
     turn_start,
 )
+from server_postgres import POSTGRES, PostgresServer
 
 from backgammon_engine import (
     CrawfordStatus,
@@ -58,6 +59,7 @@ from backgammon_engine import (
 )
 from backgammon_server.application.ports import UnitOfWorkFactory
 from backgammon_server.infrastructure.memory import InMemoryDatabase
+from backgammon_server.infrastructure.postgres import PostgresDatabase
 
 
 class StoreBackend(Protocol):
@@ -85,8 +87,41 @@ class InMemoryBackend:
         yield InMemoryDatabase().unit_of_work
 
 
-BACKENDS: Final[tuple[StoreBackend, ...]] = (InMemoryBackend(),)
-"""Every backend the contract suite runs against; PostgreSQL joins in M3."""
+class PostgresBackend:
+    """PostgreSQL 17 in a container: a fresh database per test, at the latest revision.
+
+    The database is copied from the server's migrated template; the engine is created
+    inside the test's event loop and disposed of with the database (spec BG-35, Q016).
+
+    :param server: The test session's PostgreSQL.
+    """
+
+    def __init__(self, server: PostgresServer) -> None:
+        """Use ``server`` for every test's database."""
+        self._server = server
+
+    @property
+    def name(self) -> str:
+        """The backend's name."""
+        return "postgresql"
+
+    @asynccontextmanager
+    async def open(self) -> AsyncIterator[UnitOfWorkFactory]:
+        """Yield the unit-of-work factory of a new database; drop it after the test."""
+        url = self._server.database()
+        database = PostgresDatabase(url)
+        try:
+            yield database.unit_of_work
+        finally:
+            await database.dispose()
+            self._server.drop(url)
+
+
+BACKENDS: Final[tuple[StoreBackend, ...]] = (
+    InMemoryBackend(),
+    PostgresBackend(POSTGRES),
+)
+"""Every backend the contract suite runs against: in memory, and PostgreSQL."""
 
 
 def every_event() -> tuple[Event, ...]:

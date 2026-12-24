@@ -1,8 +1,8 @@
 """The server's settings, read from environment variables with the ``BG_`` prefix.
 
 The composition root reads them once, when uvicorn builds the app
-(:func:`backgammon_server.main.create_app`), and hands each part to what needs it. M2
-has three settings:
+(:func:`backgammon_server.main.create_app`), and hands each part to what needs it. The
+settings are:
 
 - ``BG_ENV``: ``production`` (the default) or ``development``;
 - ``BG_COOKIE_SECURE``: whether the session cookie carries the ``Secure`` attribute,
@@ -15,10 +15,14 @@ has three settings:
   that a hostile site cannot play with its visitors' cookies. In development it allows
   the frontend's development server (:data:`DEVELOPMENT_ORIGINS`) unless told
   otherwise; in production it allows none until the deployment names its own.
+- ``BG_DATABASE_URL``: the PostgreSQL database, such as
+  ``postgresql://user:password@host:5432/backgammon``, unset by default (BG-35). It is a
+  secret: it never appears in a ``repr`` or an error message. The migrations read it
+  (``backgammon-db``), and so will the server from BG-36.
 
 Unset and empty variables take the defaults, and unknown ``BG_`` variables are ignored,
-so the ones later tickets read (``BG_DATABASE_URL``, ``BG_ANTHROPIC_API_KEY``) may be
-set already. The server reads no ``.env`` file: Docker Compose does, for the containers.
+so the ones later tickets read (``BG_ANTHROPIC_API_KEY``) may be set already. The server
+reads no ``.env`` file: Docker Compose does, for the containers.
 
 >>> environ = {"BG_ENV": "development", "BG_COOKIE_SECURE": "false"}
 >>> settings = Settings.from_environ(environ)
@@ -38,6 +42,7 @@ from urllib.parse import urlsplit
 from pydantic import (
     BaseModel,
     ConfigDict,
+    SecretStr,
     ValidationError,
     field_validator,
     model_validator,
@@ -85,6 +90,9 @@ class Settings(BaseModel):
 
     cookie_secure: bool = True
     """``BG_COOKIE_SECURE``: whether browsers send the session cookie on HTTPS only."""
+
+    database_url: SecretStr | None = None
+    """``BG_DATABASE_URL``: the PostgreSQL database's URL, a secret; none by default."""
 
     allowed_origins: tuple[str, ...] = ()
     """``BG_ALLOWED_ORIGINS``: the origins whose pages may open a match's socket, each

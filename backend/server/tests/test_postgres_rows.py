@@ -1,0 +1,238 @@
+"""The application's values as table rows and back (spec BG-35, U010).
+
+Rows are built here as PostgreSQL would hand them back: JSON columns through
+``json.dumps`` and ``json.loads``, times in whatever zone the session uses.
+"""
+
+import json
+from datetime import timedelta, timezone
+
+import pytest
+from server_builders import ADMIN, ALICE, BOB, NOW, OWNER, RANDOM, SPECTATOR, a_user
+from server_stores import every_event, states_of_every_phase
+
+from backgammon_engine import Event, MatchState
+from backgammon_server.application.identity import Session, User
+from backgammon_server.application.ids import CmdId, MatchId, SessionId
+from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
+from backgammon_server.infrastructure.postgres.codec import (
+    SNAPSHOT_SCHEMA_VERSION,
+    encode_event,
+    encode_state,
+    gnubg_ids,
+)
+from backgammon_server.infrastructure.postgres.readers import CodecError
+from backgammon_server.infrastructure.postgres.rows import (
+    command_row,
+    event_row,
+    match_row,
+    record_of,
+    recorded_event_of,
+    session_of,
+    session_row,
+    snapshot_of,
+    user_of,
+    user_row,
+)
+
+MATCH = MatchId("m-1")
+EAST = timezone(timedelta(hours=9))
+STATES = states_of_every_phase()
+JSON_COLUMNS = frozenset({"snapshot", "payload"})
+
+
+def stored(row: dict[str, object]) -> dict[str, object]:
+    """Return ``row`` as the database gives it back: JSON columns loaded from text."""
+    return {
+        key: json.loads(json.dumps(value)) if key in JSON_COLUMNS else value
+        for key, value in row.items()
+    }
+
+
+def a_record(state: MatchState, version: int = 3) -> MatchRecord:
+    return MatchRecord(
+        match_id=MATCH,
+        seats=Seats(white=ALICE.id, black=RANDOM.id),
+        state=state,
+        version=version,
+        created_at=NOW,
+        updated_at=NOW + timedelta(minutes=5),
+    )
+
+
+# --------------------------------------------------------------------- users
+
+
+@pytest.mark.parametrize(
+    "user",
+    [ALICE, BOB, ADMIN, OWNER, RANDOM, SPECTATOR, a_user("bot-7", owner_id="olga")],
+    ids=lambda user: user.id,
+)
+def test_a_user_reads_back_from_its_row(user: User) -> None:
+    assert user_of(user_row(user)) == user
+
+
+def test_a_users_row_holds_its_kind_and_sorted_roles_as_text() -> None:
+    row = user_row(OWNER)
+
+    assert row == {
+        "id": "olga",
+        "kind": "registered",
+        "display_name": "Olga",
+        "roles": ["bot_owner", "player"],
+        "owner_id": None,
+        "created_at": NOW,
+    }
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "expected"),
+    [
+        ("kind", "wizard", "a users row.kind: expected one of"),
+        ("roles", ["player", "dealer"], "a users row.roles: expected one of"),
+        ("roles", "player", "a users row.roles: expected a list"),
+        ("created_at", NOW.replace(tzinfo=None), "expected a time with its time zone"),
+        ("owner_id", 7, "a users row.owner_id: expected text or null"),
+    ],
+)
+def test_a_users_row_the_application_cannot_read_is_refused(
+    column: str, value: object, expected: str
+) -> None:
+    row = {**user_row(ALICE), column: value}
+
+    with pytest.raises(CodecError, match=expected):
+        user_of(row)
+
+
+def test_times_read_back_in_utc() -> None:
+    row = {**user_row(ALICE), "created_at": NOW.astimezone(EAST)}
+
+    user = user_of(row)
+
+    assert user.created_at == NOW
+    assert user.created_at.utcoffset() == timedelta(0)
+
+
+# --------------------------------------------------------------------- sessions
+
+
+def test_a_session_reads_back_from_its_row() -> None:
+    session = Session(
+        id=SessionId("s-1"),
+        user_id=ALICE.id,
+        created_at=NOW,
+        expires_at=NOW + timedelta(days=30),
+    )
+
+    assert session_row(session) == {
+        "id": "s-1",
+        "user_id": "alice",
+        "created_at": NOW,
+        "expires_at": NOW + timedelta(days=30),
+    }
+    assert session_of(session_row(session)) == session
+
+
+# --------------------------------------------------------------------- matches
+
+
+@pytest.mark.parametrize("phase", list(STATES))
+def test_a_match_reads_back_from_its_row(phase: str) -> None:
+    record = a_record(STATES[phase])
+    row = stored(match_row(record))
+
+    snapshot = snapshot_of(row)
+
+    assert snapshot == (record.state, record.version)
+    assert record_of(row, record.state, record.version) == record
+
+
+def test_a_matches_row_holds_the_snapshot_its_version_and_the_gnubg_ids() -> None:
+    record = a_record(STATES["AWAITING_PLAY"])
+    ids = gnubg_ids(record.state)
+
+    row = match_row(record)
+
+    assert row == {
+        "id": "m-1",
+        "white_user_id": "alice",
+        "black_user_id": "bot-random",
+        "version": 3,
+        "snapshot": encode_state(record.state),
+        "snapshot_schema_version": SNAPSHOT_SCHEMA_VERSION,
+        "gnubg_position_id": ids.position_id,
+        "gnubg_match_id": ids.match_id,
+        "created_at": NOW,
+        "updated_at": NOW + timedelta(minutes=5),
+    }
+    assert ids.position_id is not None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"snapshot_schema_version": SNAPSHOT_SCHEMA_VERSION + 1},
+        {"snapshot_schema_version": 0},
+        {"snapshot": {"phase": "lunch"}},
+        {"snapshot": [1, 2]},
+    ],
+    ids=["newer version", "older version", "malformed", "not an object"],
+)
+def test_a_snapshot_that_cannot_be_read_gives_none(change: dict[str, object]) -> None:
+    row = {**stored(match_row(a_record(STATES["TURN_START"]))), **change}
+
+    assert snapshot_of(row) is None
+
+
+def test_a_record_takes_the_state_and_version_it_is_given() -> None:
+    row = stored(match_row(a_record(STATES["TURN_START"], version=3)))
+
+    record = record_of(row, STATES["MATCH_OVER"], 12)
+
+    assert (record.state, record.version) == (STATES["MATCH_OVER"], 12)
+
+
+# --------------------------------------------------------------------- events
+
+
+@pytest.mark.parametrize("cmd_id", [None, CmdId("c-1")])
+@pytest.mark.parametrize("event", every_event(), ids=lambda event: type(event).__name__)
+def test_a_recorded_event_reads_back_from_its_row(
+    event: Event, cmd_id: CmdId | None
+) -> None:
+    recorded = RecordedEvent(seq=7, event=event, cmd_id=cmd_id, recorded_at=NOW)
+
+    row = stored(event_row(MATCH, recorded))
+
+    assert recorded_event_of(row) == recorded
+
+
+def test_an_events_row_holds_its_type_version_and_payload() -> None:
+    recorded = RecordedEvent(
+        seq=2, event=every_event()[5], cmd_id=CmdId("c-9"), recorded_at=NOW
+    )
+    encoded = encode_event(recorded.event)
+
+    assert event_row(MATCH, recorded) == {
+        "match_id": "m-1",
+        "seq": 2,
+        "event_type": encoded.event_type,
+        "schema_version": encoded.schema_version,
+        "payload": encoded.payload,
+        "cmd_id": "c-9",
+        "recorded_at": NOW,
+    }
+
+
+def test_a_commands_row_spans_its_first_and_last_event() -> None:
+    events = tuple(
+        RecordedEvent(seq=seq, event=event, cmd_id=CmdId("c-2"), recorded_at=NOW)
+        for seq, event in zip((4, 5, 6), every_event()[4:7], strict=True)
+    )
+
+    assert command_row(MATCH, CmdId("c-2"), events) == {
+        "match_id": "m-1",
+        "cmd_id": "c-2",
+        "first_seq": 4,
+        "last_seq": 6,
+    }

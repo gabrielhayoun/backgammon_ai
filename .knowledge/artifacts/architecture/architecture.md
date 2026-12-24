@@ -151,6 +151,7 @@ flowchart LR
     end
     subgraph infrastructure ["infrastructure: adapters"]
         memory["InMemoryDatabase<br/>and its units of work"]
+        postgres["PostgresDatabase and its units of work<br/>(M3; wired by BG-36)"]
         sources["SecureDiceSource, SystemClock,<br/>RandomIdSource"]
         bus["LocalEventBus"]
     end
@@ -158,6 +159,7 @@ flowchart LR
     engine["backgammon_engine"]
     usecases --> engine
     memory -.->|implements| ports
+    postgres -.->|implements| ports
     sources -.->|implements| ports
     bus -.->|implements| ports
     main --> usecases
@@ -208,10 +210,14 @@ sequenceDiagram
 ### Adapters and the contract suite
 
 - **In memory, with real transactions.** In M2 every adapter lives in the process. The units of work of `InMemoryDatabase` stage their writes, read them back, hide them from others until the commit, and check them at the commit against what was committed meanwhile (free ids, the expected version, unique command ids), applying all of them or none.
+- **PostgreSQL** (from M3, [ADR-009](ADR-009-persistence-and-contract-tests.md)). `PostgresDatabase`, in `infrastructure/postgres/`, holds an async SQLAlchemy engine over psycopg 3; its units of work implement the same ports, with the same semantics. Each owns one `AsyncSession`, stages its writes, reads them back first, and writes them all at the commit in one transaction; the keys refuse what other units of work committed meanwhile, so the first to commit wins, and the database's errors become the ports' errors.
+  - **Tables.** `users` (guests and bots), `sessions`, `matches` (the seats, the version, the snapshot as JSON, and GNU Backgammon's Position ID and Match ID), `match_events` (keyed by `(match_id, seq)`) and `match_commands` (keyed by `(match_id, cmd_id)`, one row per command with the range of the log it wrote).
+  - **Stored formats.** A storage codec writes each event as its type, a schema version and a JSON payload, and each snapshot as JSON with its own schema version; a snapshot that cannot be read is rebuilt from the log.
+  - **Migrations.** Alembic's revisions ship in the package; `backgammon-db` runs Alembic's commands against `BG_DATABASE_URL`, and `make db-migrate` runs `backgammon-db upgrade head`.
 - **Sources.** `SecureDiceSource` draws dice with the `secrets` module; `SeededDiceSource` repeats its dice for a seed, for tests and reproducible runs only. `SystemClock` tells the time in UTC, and `RandomIdSource` makes UUID ids and 256-bit session ids.
 - **Delivery.** `LocalEventBus` hands each commit's events to its listeners, inside the process (ADR-005).
-- **One contract suite.** A repository contract suite in `backend/server/tests/` states what every store must do. It runs against the in-memory store now and will run unchanged against PostgreSQL in M3 (ADR-009, planned).
-- **Wiring.** `build_application()` in `main.py` builds all of it and seeds the database with the built-in Random bot.
+- **One contract suite.** A repository contract suite in `backend/server/tests/` states what every store must do, and runs unchanged against both: in memory, and against PostgreSQL 17 in a container that testcontainers starts once per test session, with a fresh database per test (ADR-009). Without Docker, a local run skips the PostgreSQL tests and says why; in CI it fails them.
+- **Wiring.** `build_application()` in `main.py` builds all of it and seeds the database with the built-in Random bot. It still uses the in-memory store: BG-36 wires PostgreSQL in when `BG_DATABASE_URL` is set.
 
 ### Match sessions and seats
 
@@ -298,6 +304,7 @@ flowchart LR
 
 - `make dev` starts the Vite dev server on `http://localhost:3000`. Until M2 there is no backend to talk to.
 - `make api` runs the API alone on `http://localhost:8000`, with reload and the development settings (BG-23); its browsable documentation is at `/api/v1/docs`.
+- `make db-up` runs a disposable PostgreSQL 17 on `127.0.0.1:55432` and prints the `BG_DATABASE_URL` to export; `make db-migrate` applies the migrations to it, and `make db-down` removes it with its data (BG-35, until Compose takes it over in BG-37).
 - From M2, the Compose development override runs the server with reload, and Vite on port 3000 proxies `/api` and `/ws` to it.
 
 ### Docker Compose (from M2)
@@ -345,12 +352,12 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 - [ADR-006: Contract code generation](ADR-006-contract-codegen.md)
 - [ADR-007: SVG board with an HTML overlay](ADR-007-svg-board-html-overlay.md)
 - [ADR-008: Theme system](ADR-008-theme-system.md)
+- [ADR-009: Persistence and repository contract tests](ADR-009-persistence-and-contract-tests.md)
 - [ADR-010: Guest-only identity](ADR-010-guest-only-identity.md)
 - [ADR-012: Policy/Agent split and the process pool](ADR-012-policy-agent-split-and-process-pool.md)
 
 ### Planned
 
-- ADR-009: Persistence and contract tests (M3)
 - ADR-011: FIBS rating for bots (M4)
 - ADR-013: numpy TD training (built-in AI lane, M4)
 - ADR-014: Claude opponent and cost controls (external AI lane, M2)

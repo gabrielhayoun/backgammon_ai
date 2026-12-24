@@ -1,0 +1,126 @@
+"""The PostgreSQL schema, as SQLAlchemy Core tables (ADR-009).
+
+The tables are what the repositories read and write, and what Alembic compares with a
+migrated database; the migrations in ``migrations/versions/`` create them, and a test
+checks that both agree.
+
+- ``users``: guests and bots, with their kind, name, roles and creation time. Kinds and
+  roles are the application's enum values, which the reads check; the schema does not
+  list them.
+- ``sessions``: the guests' browser sessions.
+- ``matches``: each match's seats, version and snapshot (JSON), with GNU Backgammon's
+  Position ID and Match ID beside it.
+- ``match_events``: each match's log, keyed by ``(match_id, seq)``.
+- ``match_commands``: one row per command that recorded events, keyed by
+  ``(match_id, cmd_id)``, so that a command id is recorded once per match even when its
+  command appends several events.
+
+Constraints are named by :data:`NAMING_CONVENTION`, so that the store can tell which
+key refused a write.
+"""
+
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import Final
+
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+
+__all__ = [
+    "NAMING_CONVENTION",
+    "match_commands",
+    "match_events",
+    "matches",
+    "metadata",
+    "sessions",
+    "users",
+]
+
+NAMING_CONVENTION: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "pk": "pk_%(table_name)s",
+        "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+        "ck": "ck_%(table_name)s_%(constraint_name)s",
+        "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+        "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+    }
+)
+"""How constraints and indexes are named: ``pk_users``, ``ck_matches_version``…"""
+
+metadata: Final = MetaData(naming_convention=dict(NAMING_CONVENTION))
+"""Every table of the store."""
+
+users: Final = Table(
+    "users",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("kind", Text, nullable=False),
+    Column("display_name", Text, nullable=False),
+    Column("roles", ARRAY(Text), nullable=False),
+    Column("owner_id", Text, nullable=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+"""Guests and bots."""
+
+sessions: Final = Table(
+    "sessions",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("user_id", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("expires_at > created_at", name="window"),
+)
+"""The guests' browser sessions."""
+
+matches: Final = Table(
+    "matches",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("white_user_id", Text, nullable=False),
+    Column("black_user_id", Text, nullable=False),
+    Column("version", Integer, nullable=False),
+    Column("snapshot", JSONB, nullable=False),
+    Column("snapshot_schema_version", Integer, nullable=False),
+    Column("gnubg_position_id", Text, nullable=True),
+    Column("gnubg_match_id", Text, nullable=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("version >= 1", name="version"),
+)
+"""Each match's row: its seats and its latest snapshot."""
+
+match_events: Final = Table(
+    "match_events",
+    metadata,
+    Column("match_id", Text, ForeignKey("matches.id"), primary_key=True),
+    Column("seq", Integer, primary_key=True, autoincrement=False),
+    Column("event_type", Text, nullable=False),
+    Column("schema_version", Integer, nullable=False),
+    Column("payload", JSONB, nullable=False),
+    Column("cmd_id", Text, nullable=True),
+    Column("recorded_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("seq >= 1", name="seq"),
+    CheckConstraint("schema_version >= 1", name="schema_version"),
+)
+"""Each match's log of events, numbered from 1 without gaps."""
+
+match_commands: Final = Table(
+    "match_commands",
+    metadata,
+    Column("match_id", Text, ForeignKey("matches.id"), primary_key=True),
+    Column("cmd_id", Text, primary_key=True),
+    Column("first_seq", Integer, nullable=False),
+    Column("last_seq", Integer, nullable=False),
+    CheckConstraint("first_seq >= 1 AND last_seq >= first_seq", name="seqs"),
+)
+"""The commands each match recorded, with the range of the log they wrote."""
