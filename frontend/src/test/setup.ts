@@ -15,6 +15,16 @@ Object.defineProperty(window, "scrollTo", {
   value: () => undefined,
 });
 
+// jsdom does not implement pointer capture, which the board's drags use (BG-27): a
+// platform shim, so capturing a pointer does nothing instead of throwing.
+for (const method of ["setPointerCapture", "releasePointerCapture"] as const) {
+  Object.defineProperty(Element.prototype, method, {
+    configurable: true,
+    writable: true,
+    value: () => undefined,
+  });
+}
+
 // Vitest globals are off, so Testing Library cannot register its own cleanup.
 afterEach(() => {
   cleanup();

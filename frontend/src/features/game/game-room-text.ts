@@ -52,7 +52,7 @@ export function matchTitle(settings: MatchSettings, seats: Seats): string {
 }
 
 /**
- * The score, with the match's length and the Crawford game.
+ * The score, with the match's length.
  *
  * @param match - The match's state.
  * @returns Such as `Score: White 1, Black 3, playing to 5`.
@@ -62,8 +62,17 @@ export function scoreText(match: MatchState): string {
   const base = `Score: White ${String(score.white)}, Black ${String(score.black)}`;
   const length =
     settings.length === null ? "" : `, playing to ${String(settings.length)}`;
-  const crawford = match.crawford === "crawford" ? ". Crawford game: no doubling" : "";
-  return `${base}${length}${crawford}`;
+  return `${base}${length}`;
+}
+
+/**
+ * The Crawford badge's words, during the Crawford game only.
+ *
+ * @param match - The match's state.
+ * @returns `Crawford game: no doubling`, or `null` in any other game.
+ */
+export function crawfordText(match: MatchState): string | null {
+  return match.crawford === "crawford" ? "Crawford game: no doubling" : null;
 }
 
 const RESIGNATIONS: Readonly<Record<WinLevel, string>> = Object.freeze({
@@ -94,7 +103,7 @@ export function decisionPrompt(decision: Decision, match: MatchState | null): st
         ? `${side} to play: roll the dice, or double first.`
         : `${side} to play: roll the dice.`;
     case "play":
-      return `${side} to play: choose a play.`;
+      return `${side} to play: move the checkers, then confirm the play.`;
     case "double":
       return `${side}: ${opponent} doubles. Take or drop?`;
     case "resignation": {

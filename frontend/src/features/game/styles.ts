@@ -16,6 +16,10 @@ export const OUTLINED_BUTTON = [
   FOCUS,
 ].join(" ");
 
+/** A small label, such as the Crawford badge, outlined in the accent colour. */
+export const BADGE =
+  "rounded-full border border-ui-accent px-2 py-0.5 text-sm font-semibold text-ui-text";
+
 /** A panel of the game room. */
 export const PANEL =
   "mx-4 grid gap-2 rounded-2xl border border-ui-border bg-ui-surface px-6 py-4 sm:mx-0";

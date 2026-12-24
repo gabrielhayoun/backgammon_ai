@@ -45,6 +45,11 @@ export interface GameSessionState {
   readonly match: MatchState | null;
   /** The last event applied; `null` after a snapshot. */
   readonly lastEvent: AppliedEvent | null;
+  /**
+   * The events applied since the session started or took its last snapshot, oldest
+   * first: the room's moves tab (BG-27).
+   */
+  readonly log: readonly AppliedEvent[];
   /** The decision this page owes now, if any. */
   readonly decision: Decision | null;
   /** The turn a command was sent for and has no answer yet; actions wait for it. */
@@ -74,6 +79,7 @@ function initialState(matchId: MatchId): GameSessionState {
     seq: 0,
     match: null,
     lastEvent: null,
+    log: [],
     decision: null,
     answering: null,
     presence: null,
@@ -230,6 +236,7 @@ export class GameSession {
       seq: snapshot.seq,
       match: snapshot.state,
       lastEvent: null,
+      log: [],
       decision: currentDecision(decision, snapshot.seq),
     });
   }
@@ -244,10 +251,12 @@ export class GameSession {
       return;
     }
     this.#resyncPending = false;
+    const applied: AppliedEvent = { seq, event };
     this.#update({
       seq,
       match,
-      lastEvent: { seq, event },
+      lastEvent: applied,
+      log: [...state.log, applied],
       decision: currentDecision(state.decision, seq),
     });
   }

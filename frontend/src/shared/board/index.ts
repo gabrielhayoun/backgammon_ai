@@ -5,5 +5,7 @@
  * @packageDocumentation
  */
 
-export type { BoardProps } from "./Board";
+export type { BoardInput, BoardProps } from "./Board";
 export { Board } from "./Board";
+export type { CheckerSwatchProps } from "./CheckerSwatch";
+export { CheckerSwatch } from "./CheckerSwatch";

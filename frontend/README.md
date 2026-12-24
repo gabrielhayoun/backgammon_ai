@@ -184,9 +184,12 @@ client is left out. `npm run test` skips coverage to stay fast.
   of the board; the cube on its rail, showing 64 at 1. Checkers are keyed by their ids.
 - **Colours.** Every colour is a token class, gathered in `board-colors.ts`; a test fails
   on a class that is not a token, and on any literal colour in the board's sources.
-- **No rules.** The board draws what it is given. Move input (BG-27) adds handlers to the
-  overlay's buttons and passes the legal destinations from the server's graph as
-  `highlights`.
+- **No rules.** The board draws what it is given. With `input` (BG-27), the overlay's
+  buttons report presses and drags of one side's checkers, name the movable and selected
+  points (`…, can move`, `…, selected`), and the drawing outlines the selection with
+  dashes and draws a dragged checker under the pointer; the legal destinations from the
+  server's graph come as `highlights`. Without `input` the board is read-only, as in the
+  playground.
 - **Tests.** Component tests find the overlay by role and name. The drawing has no role,
   so its tests find it by its test id and check its shapes against the geometry;
   `board.integration.test.tsx` renders every stand-in and golden fixture. How the board
@@ -425,17 +428,67 @@ into it; `useConnectedSession(session)` connects it while a component is mounted
 
 ## Game room
 
-`src/features/game` is the room's shell, on top of the session: the match's title and
-score, the players and their presence, the connection's status (and why the server
-refused it, with **Reload the page** for an outdated page), the board of the current
-game with the player's side at the bottom (White in hot-seat until BG-27 decides), the
-last event in words, the pending decision's prompt with a button per action it lists
-(resigning at each level), the notice with **Dismiss**, and the match's winner.
+`src/features/game` is the room, on top of the session:
 
-`LegalPlayList` is temporary: it lists the graph's plays in notation (`13/7 8/7`,
-`bar/22`, `6/off`, `*` for a hit) as buttons that submit a play's id, so a game can be
-played from end to end. BG-27 replaces it with moves made on the board, walking the same
-graph, and deletes it.
+- the header: the match's title, the score with a **Crawford game** badge, one card per
+  player (name, side and checker colour, pip count, presence, **To play** on the side
+  that must decide) and the connection's status (why the server refused it, with
+  **Reload the page** for an outdated page);
+- the table: the board, the live region that says what each move did (**Move input**),
+  the action bar (**Your decision**) and the keyboard shortcuts;
+- the last event in words, the match's winner, and a tab list whose one tab, **Moves**,
+  lists the events applied since the page loaded or last resynchronised (chat and
+  commentary join it in M4 and M5).
+
+The action bar offers only the actions the decision lists: **Roll the dice**,
+**Double**, the answers to a double or a resignation, **Start the next game**, and
+**Resign**, which shows the three levels. For a play it adds the dice left, **Undo**,
+**Confirm the play** and **Type moves**.
+
+### Move input
+
+`src/domain/move` walks the legal-move graph of the roll (ADR-003); the room only
+follows its edges and sends the reached leaf's play id when the play is confirmed:
+
+- `MoveGraph` is an immutable walk: the movable checkers are the starts of the current
+  node's edges; a destination is where chained moves of one checker lead (`13/7/6`);
+  routes to one destination that end in different nodes (a hit on the way, another die
+  to bear off) are offered as a choice; a node with a single edge, or a single reachable
+  leaf, continues by itself (forced moves, announced, never sent before the confirm).
+- The `move-input` reducer has four states, `idle`, `selected`, `dragging` and
+  `choosing`, and turns presses, drags, Escape, undo and typed notation into steps of the
+  walk. Undo goes back before the player's last move and the forced moves after it;
+  forced moves at the start of the turn stay. The state belongs to its decision's turn:
+  a new decision starts fresh.
+- Presses (click, tap, Enter or Space on a point) pick up a checker and put it down.
+  Drags use Pointer Events on the board's movable points, for mouse, pen and touch
+  (`touch-action: none` on those points only); the checker follows the pointer, and a
+  drop off the board puts it back. The board only reports presses and drops
+  (`BoardInput`); what they mean is the reducer's.
+- Typed notation is in the mover's numbering: `13/7 8/7`, `13/7/6`, `bar/22`, `6/off`,
+  `13/7(2)`, with `*` optional. `13/6` works when it can be played one way only.
+
+In hot-seat, the board turns to the side that must decide (or else to the side on
+turn), so each player sees their home board at the bottom and their own numbering in the
+points' names and in notation.
+
+### Keyboard shortcuts
+
+The board is one tab stop: arrow keys, Home and End move between the points, the bar and
+the trays. The room's shortcuts work anywhere but in a text field, without Control, Meta
+or Alt; each button names its key in `aria-keyshortcuts`, and the room lists them under
+**Keyboard shortcuts**.
+
+| Key            | Does                                                |
+| -------------- | --------------------------------------------------- |
+| Enter or Space | Pick up the focused point's checker, or put it down |
+| Escape         | Put the checker back, or close the choices          |
+| R              | Roll the dice                                       |
+| D              | Double                                              |
+| U              | Undo the last move                                  |
+| C              | Confirm the play                                    |
+| Q              | Show the resign levels                              |
+| N              | Type moves                                          |
 
 ## Testing the network edge
 

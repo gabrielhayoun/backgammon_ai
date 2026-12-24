@@ -13,6 +13,10 @@ const FOCUS_MOVE_BY_KEY: ReadonlyMap<string, FocusMove> = new Map([
 export const BOARD_KEYBOARD_HINT =
   "Arrow keys move between the points, the bar and the trays; Home and End go to the ends of a row.";
 
+/** How to move checkers from the keyboard, added to the hint when the board takes input. */
+export const BOARD_INPUT_HINT =
+  "Enter or Space picks up a checker or puts it down; Escape puts it back.";
+
 /**
  * Finds the focus move a key asks for on the board's overlay.
  *
