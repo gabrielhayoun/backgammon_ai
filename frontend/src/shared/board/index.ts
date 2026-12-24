@@ -9,3 +9,4 @@ export type { BoardInput, BoardMotion, BoardProps } from "./Board";
 export { Board } from "./Board";
 export type { CheckerSwatchProps } from "./CheckerSwatch";
 export { CheckerSwatch } from "./CheckerSwatch";
+export { OPENING_VIEW } from "./opening-view";

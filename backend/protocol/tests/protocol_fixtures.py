@@ -12,8 +12,9 @@ the match builders and the fixture renderer::
     PYTHONPATH=backend/engine/tests \
         uv run python backend/protocol/tests/protocol_fixtures.py
 
-Four scenarios provide the values: Alice, a guest, plays a 5-point match against the
-Random bot, from a tied opening to a Crawford game she resigns; Bob plays a money
+Four scenarios provide the values (BG-45 adds the replay of the first, whole, its final
+snapshot and a page of Alice's history): Alice, a guest, plays a 5-point match against
+the Random bot, from a tied opening to a Crawford game she resigns; Bob plays a money
 session in hot-seat and drops a double; White fails to enter from the bar against a
 closed board; Carol forfeits a 3-point match. Every ``seq`` is the event's position in
 its scenario's log, except in the third scenario, whose position is built by hand, so
@@ -21,6 +22,7 @@ its numbers are illustrative; every ``turn_id`` is the ``seq`` of the last event
 the decision was issued (spec Q005).
 """
 
+import base64
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -65,11 +67,14 @@ from backgammon_engine import (
     WinLevel,
 )
 from backgammon_protocol.errors import InvalidMessageError
+from backgammon_protocol.history import MatchHistory, MatchReplay, MatchSummary
 from backgammon_protocol.mappers import (
     decision_message,
     error_code,
     event_message,
     match_snapshot,
+    replay_frame,
+    settings_view,
 )
 from backgammon_protocol.messages import (
     PROTOCOL_VERSION,
@@ -94,7 +99,7 @@ from backgammon_protocol.rest import (
     MatchToPoints,
     MoneySession,
 )
-from backgammon_protocol.snapshot import SeatsView, UserView
+from backgammon_protocol.snapshot import ScoreView, SeatsView, UserView
 
 FIXTURE_FILE: Final = (
     Path(__file__).resolve().parents[3]
@@ -326,6 +331,15 @@ def _alice_fixtures() -> list[dict[str, object]]:
     def event(seq: int, id_: str, description: str) -> dict[str, object]:
         return fixture(id_, description, server, event_message(*alice.event(seq)))
 
+    replay = MatchReplay(
+        match_id=MATCH_ID,
+        seats=SEATS,
+        settings=settings_view(FIVE_POINTS),
+        status="finished",
+        version=alice.seq,
+        frames=tuple(replay_frame(*entry) for entry in alice.log),
+        next_after=None,
+    )
     return [
         fixture(
             "snapshot-after-a-taken-double",
@@ -399,6 +413,22 @@ def _alice_fixtures() -> list[dict[str, object]]:
             "In the Crawford game, nobody may double: Black may roll or resign.",
             server,
             crawford,
+        ),
+        fixture(
+            "match-replay-finished",
+            "Alice's whole match, as GET /api/v1/matches/{id}/replay answers it in one "
+            "page: all 23 events, each with the match after it, from match_created to "
+            "match_won; two games (the second the Crawford game), a double taken, a "
+            "resignation rejected and one accepted, and a tied opening roll.",
+            "MatchReplay",
+            replay,
+        ),
+        fixture(
+            "match-snapshot-finished",
+            "Alice's match as GET /api/v1/matches/{id} answers it once it is over: "
+            "seq 23, the state of the replay's last frame.",
+            "MatchSnapshot",
+            match_snapshot(MATCH_ID, alice.seq, SEATS, alice.current),
         ),
     ]
 
@@ -545,6 +575,63 @@ def _unreadable(frame: str) -> InvalidMessageError:
     raise AssertionError(msg)
 
 
+def _cursor(started_at: datetime, match_id: str) -> str:
+    """Return the page cursor the API writes after the match started at ``started_at``.
+
+    It is the API's own recipe (``backgammon_server.api.cursors``): URL-safe base64 of
+    the ISO time, a bar and the id, without padding.
+    """
+    plain = f"{started_at.isoformat()}|{match_id}"
+    return base64.urlsafe_b64encode(plain.encode("ascii")).decode("ascii").rstrip("=")
+
+
+def _history_page() -> MatchHistory:
+    """Return a page of Alice's history: a hot-seat match in progress, a match she won
+    against the Random bot, and the 5-point match whose replay the file holds, lost."""
+    oldest = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
+    return MatchHistory(
+        matches=(
+            MatchSummary(
+                match_id="m-5d2b9c10",
+                seats=SeatsView(white=ALICE, black=ALICE),
+                opponent=None,
+                format=MatchToPoints(type="match", length=3),
+                score=ScoreView(white=1, black=0),
+                status="in_progress",
+                winner=None,
+                result=None,
+                started_at=datetime(2026, 12, 24, 14, 5, tzinfo=UTC),
+                finished_at=None,
+            ),
+            MatchSummary(
+                match_id="m-3f6a81e4",
+                seats=SEATS,
+                opponent=RANDOM,
+                format=MatchToPoints(type="match", length=3),
+                score=ScoreView(white=3, black=1),
+                status="finished",
+                winner="white",
+                result="won",
+                started_at=datetime(2026, 12, 24, 13, 10, tzinfo=UTC),
+                finished_at=datetime(2026, 12, 24, 13, 31, 40, tzinfo=UTC),
+            ),
+            MatchSummary(
+                match_id=MATCH_ID,
+                seats=SEATS,
+                opponent=RANDOM,
+                format=MatchToPoints(type="match", length=5),
+                score=ScoreView(white=0, black=5),
+                status="finished",
+                winner="black",
+                result="lost",
+                started_at=oldest,
+                finished_at=datetime(2026, 12, 24, 12, 18, 20, tzinfo=UTC),
+            ),
+        ),
+        next_cursor=_cursor(oldest, MATCH_ID),
+    )
+
+
 def rest_fixtures() -> list[dict[str, object]]:
     """Return one fixture or more per REST body."""
     created = _Match(FIVE_POINTS, "u-alice", "bot-random")
@@ -570,6 +657,16 @@ def rest_fixtures() -> list[dict[str, object]]:
             "A match just created: no game yet; what starting and loading it return.",
             "MatchSnapshot",
             match_snapshot(MATCH_ID, created.seq, SEATS, created.current),
+        ),
+        fixture(
+            "match-history-page",
+            "A page of Alice's history, newest first, as GET /api/v1/me/matches "
+            "answers it: a hot-seat match in progress, a match she won against the "
+            "Random bot "
+            "and the match whose replay the file holds, which she lost; older matches "
+            "follow, behind the cursor.",
+            "MatchHistory",
+            _history_page(),
         ),
         fixture("user-guest", "A guest, as /me returns it.", "UserView", ALICE),
         fixture(

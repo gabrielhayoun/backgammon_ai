@@ -15,6 +15,7 @@ from protocol_fixtures import FIXTURE_FILE, FORMAT, VERSION, fixture_file
 from pydantic import TypeAdapter
 
 from backgammon_protocol.events import MatchEvent
+from backgammon_protocol.history import MatchHistory, MatchReplay
 from backgammon_protocol.messages import PROTOCOL_VERSION, ClientMessage, ServerMessage
 from backgammon_protocol.rest import CreateMatchRequest, ErrorResponse, HealthResponse
 from backgammon_protocol.snapshot import MatchSnapshot, UserView
@@ -25,6 +26,8 @@ SCHEMAS: Final[dict[str, TypeAdapter[object]]] = {
     "ServerMessage": TypeAdapter[object](ServerMessage),
     "CreateMatchRequest": TypeAdapter[object](CreateMatchRequest),
     "MatchSnapshot": TypeAdapter[object](MatchSnapshot),
+    "MatchReplay": TypeAdapter[object](MatchReplay),
+    "MatchHistory": TypeAdapter[object](MatchHistory),
     "UserView": TypeAdapter[object](UserView),
     "HealthResponse": TypeAdapter[object](HealthResponse),
     "ErrorResponse": TypeAdapter[object](ErrorResponse),
@@ -106,6 +109,57 @@ def test_the_fixtures_cover_every_message_event_decision_and_body() -> None:
     assert kinds == set(get_args(DecisionKind.__value__))
     assert {str(item["schema"]) for item in fixtures()} == set(SCHEMAS)
     assert any(message.get("graph") for message in server)
+
+
+def fixture_value(id_: str) -> dict[str, object]:
+    """Return the value of the fixture with ``id_``."""
+    (value,) = (item["value"] for item in fixtures() if item["id"] == id_)
+    return an_object(value)
+
+
+def test_the_recorded_replay_is_a_whole_match_without_a_gap() -> None:
+    replay = fixture_value("match-replay-finished")
+    frames = replay["frames"]
+    assert isinstance(frames, list)
+
+    assert [an_object(frame)["seq"] for frame in frames] == list(
+        range(1, len(frames) + 1)
+    )
+    assert replay["version"] == len(frames)
+    assert replay["status"] == "finished"
+    assert replay["next_after"] is None
+    assert an_object(an_object(frames[0])["event"])["type"] == "match_created"
+    assert an_object(an_object(frames[-1])["event"])["type"] == "match_won"
+
+
+def test_the_recorded_replay_ends_where_the_final_snapshot_stands() -> None:
+    replay = fixture_value("match-replay-finished")
+    snapshot = fixture_value("match-snapshot-finished")
+    frames = replay["frames"]
+    assert isinstance(frames, list)
+    last = an_object(frames[-1])
+
+    assert snapshot["seq"] == replay["version"] == last["seq"]
+    assert snapshot["state"] == last["state"]
+    assert (snapshot["match_id"], snapshot["seats"]) == (
+        replay["match_id"],
+        replay["seats"],
+    )
+
+
+def test_the_recorded_history_lists_the_replayed_match() -> None:
+    history = fixture_value("match-history-page")
+    replay = fixture_value("match-replay-finished")
+    matches = history["matches"]
+    assert isinstance(matches, list)
+    ids = [an_object(match)["match_id"] for match in matches]
+
+    assert replay["match_id"] in ids
+    assert history["next_cursor"] is not None
+    assert {an_object(match)["status"] for match in matches} == {
+        "in_progress",
+        "finished",
+    }
 
 
 def test_the_committed_file_is_what_the_generator_writes_now() -> None:

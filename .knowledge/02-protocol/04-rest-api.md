@@ -154,6 +154,8 @@ Pages are keyset pages. `limit` is 1 to 100 and defaults to 20. `next_cursor` is
 
 The win-probability chart of the replay arrives with the TD network in M4, as an optional field of each frame; the scrubber needs nothing more.
 
+The browser's history page (`/history`) asks for 20 matches at a time and follows `next_cursor`; its replay viewer (`/matches/{match_id}/replay?frame=N`) reads every page of a replay, 500 frames at a time, before it shows the match. It checks what the schemas cannot say: frame numbers without a gap from the `after` asked, a `next_after` that is the last frame of its page, and as many frames as the last page's `version`; a replay that does not add up is refused as an unreadable answer. `frame` is the `seq` of the event shown, so a link opens the same moment.
+
 ## Refusals
 
 | Status | Code | When |

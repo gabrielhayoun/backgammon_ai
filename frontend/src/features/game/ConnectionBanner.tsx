@@ -1,6 +1,6 @@
 import type { ConnectionStatus } from "../../shared/ws";
 import { connectionText } from "./game-room-text";
-import { BUTTON } from "./styles";
+import { BUTTON } from "../../shared/match-ui";
 
 /** Props of {@link ConnectionBanner}. */
 export interface ConnectionBannerProps {

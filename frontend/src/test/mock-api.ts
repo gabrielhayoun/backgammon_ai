@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll } from "vitest";
 
 import type { ErrorCode } from "../shared/api/generated/types.gen";
 import { GUEST_ALICE, type WireSnapshot } from "./protocol-frames";
+import type { WireHistory, WireReplay } from "./replay-fixtures";
 
 /** The origin of the pages jsdom renders, and of the API in tests. */
 export const TEST_ORIGIN = "http://localhost:3000";
@@ -74,6 +75,49 @@ export function startMatchHandler(snapshot: WireSnapshot): HttpHandler {
 /** `GET /api/v1/matches/{id}` answers 200 with a snapshot. */
 export function loadMatchHandler(snapshot: WireSnapshot): HttpHandler {
   return http.get("/api/v1/matches/:matchId", () => HttpResponse.json(snapshot));
+}
+
+/**
+ * `GET /api/v1/matches/{id}/replay` serves a replay in pages, as the API does: the frames
+ * after `after`, at most `limit` of them, and `next_after` while more follow.
+ *
+ * @param replay - The whole replay; its `frames` are what is paged.
+ */
+export function replayHandler(replay: WireReplay): HttpHandler {
+  return http.get("/api/v1/matches/:matchId/replay", ({ request }) => {
+    const url = new URL(request.url);
+    const after = Number(url.searchParams.get("after") ?? "0");
+    const limit = Number(url.searchParams.get("limit") ?? "250");
+    const frames = replay.frames.filter((frame) => frame.seq > after).slice(0, limit);
+    const last = frames.at(-1);
+    const more = last !== undefined && last.seq < replay.version;
+    return HttpResponse.json({
+      ...replay,
+      frames,
+      next_after: more ? last.seq : null,
+    });
+  });
+}
+
+/**
+ * `GET /api/v1/me/matches` serves the pages of a history: the first when the request has
+ * no `cursor`, the page that follows the one whose `next_cursor` it sends otherwise.
+ *
+ * @param pages - The pages in order, each with the cursor that asks for it.
+ */
+export function historyHandler(
+  pages: readonly { readonly cursor: string | null; readonly page: WireHistory }[],
+): HttpHandler {
+  return http.get("/api/v1/me/matches", ({ request }) => {
+    const cursor = new URL(request.url).searchParams.get("cursor");
+    const found = pages.find((candidate) => candidate.cursor === cursor);
+    return found === undefined
+      ? HttpResponse.json(
+          { code: "INVALID_MESSAGE", message: "the cursor is not one this API gave" },
+          { status: 422 },
+        )
+      : HttpResponse.json(found.page);
+  });
 }
 
 /**
