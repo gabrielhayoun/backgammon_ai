@@ -8,7 +8,14 @@ import { reactRefresh } from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores(["dist", "coverage", "src/shared/api/generated"]),
+  globalIgnores([
+    "dist",
+    "coverage",
+    "src/shared/api/generated",
+    // Playwright's outputs (BG-17).
+    "playwright-report",
+    "test-results",
+  ]),
 
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
@@ -76,6 +83,10 @@ export default defineConfig(
         { type: "domain", pattern: "src/domain", partialMatch: false },
         { type: "styles", pattern: "src/styles", partialMatch: false },
         { type: "test", pattern: "src/test", partialMatch: false },
+        // Beside the layers, never in production code: the board fixtures, and the
+        // dev-only pages that only the dev server serves (BG-17).
+        { type: "fixtures", pattern: "src/fixtures", partialMatch: false },
+        { type: "dev", pattern: "src/dev", partialMatch: false },
       ],
       "boundaries/files": [
         // Element patterns match folders, so the entry file is classified on its own.
@@ -115,16 +126,31 @@ export default defineConfig(
             },
             // domain and styles import nothing from src.
             {
-              // Test utilities may reach every layer...
+              // Test utilities may reach every layer and the fixtures...
               from: { element: { type: "test" } },
               allow: {
-                to: { element: { type: ["app", "shared", "domain", "styles"] } },
+                to: {
+                  element: { type: ["app", "shared", "domain", "styles", "fixtures"] },
+                },
               },
             },
             {
-              // ...and only test files may import them.
+              // ...and only test files may import them, or the fixtures.
               from: { file: { categories: "test" } },
-              allow: { to: { element: { type: "test" } } },
+              allow: { to: { element: { type: ["test", "fixtures"] } } },
+            },
+            {
+              // The fixtures are domain values, parsed by the domain.
+              from: { element: { type: "fixtures" } },
+              allow: { to: { element: { type: "domain" } } },
+            },
+            {
+              // Dev-only pages, such as the playground, use what a feature may, and the
+              // fixtures. Nothing imports them: each has its own HTML page.
+              from: { element: { type: "dev" } },
+              allow: {
+                to: { element: { type: ["shared", "domain", "styles", "fixtures"] } },
+              },
             },
           ],
         },

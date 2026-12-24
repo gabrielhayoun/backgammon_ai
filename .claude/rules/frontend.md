@@ -11,6 +11,7 @@ These complement `AGENTS.md`; the standard IDs refer to `.claude/context/coding-
 - **Layering.**
   - Imports flow `app` → `features` → `shared` → `domain`, enforced by `eslint-plugin-boundaries` (TY204).
   - A feature exposes only its `index.ts`.
+  - `src/fixtures` (board fixtures) and `src/dev` (dev-only pages such as the playground, each with its own HTML page under `dev/`) sit beside the layers: tests and dev pages may import the fixtures, production code imports neither, and `vite build` fails if either reaches the bundle (Z308).
 - **Types.**
   - Strict TypeScript (TY100). Model variants as discriminated unions (TY106) with exhaustive switches (TY400).
   - Use branded ids (TY107) and no enums (TY109).
@@ -21,4 +22,5 @@ These complement `AGENTS.md`; the standard IDs refer to `.claude/context/coding-
 - **Classes for services, functions for components.** `WsClient`, `GameSession`, `BoardGeometry` and `MoveGraph` are classes; components and hooks follow the React rules TY7xx and avoid TZ4xx: pure renders (TY702), no rules or services in components (TY703), one owner per piece of state (TY710), effects only for synchronisation (TY714), accessible widgets (TY720 to TY725).
 - **No default exports** in `src/`. Config files are the exception.
 - **Tests.** Query by role and text, not test ids or internals (TY740, Z300). Mock only the network edge, with MSW (TY741, TY604).
-- **Before handing off:** `make lint-frontend typecheck-frontend test-frontend` must be green.
+- **Browser tests** live in `e2e/` (Playwright, four profiles), and query by role and name too. Screenshots are compared only in the Linux image: never commit baselines made on another machine; regenerate them with `make e2e-update`.
+- **Before handing off:** `make lint-frontend typecheck-frontend test-frontend` must be green; when the board, a preset, a fixture or the playground changed, `make e2e-docker` too.

@@ -56,7 +56,7 @@ This file gives AI agents (and humans) the context, defaults and standards for t
 | Frontend | React 19 + TypeScript (strict), Vite, React Compiler, Tailwind CSS 4, Zod 4 |
 | Database | PostgreSQL 17+ (from M3) |
 | AI | numpy (built-in bots, TD training), Anthropic SDK (Claude opponent), MCP Python SDK |
-| Testing | pytest + Hypothesis, Vitest + Testing Library; Playwright from M1 |
+| Testing | pytest + Hypothesis, Vitest + Testing Library; Playwright + axe from M1 (Chromium, Firefox, WebKit, iPhone 13) |
 | Code quality | ruff (lint + format, 88 cols), mypy `--strict`, import-linter, deptry; ESLint + Prettier (88 cols) |
 | Docs | Sphinx + MyST + sphinx-autoapi + Furo + Mermaid |
 | Version control | Git, GitHub, GitHub Actions |
@@ -64,6 +64,7 @@ This file gives AI agents (and humans) the context, defaults and standards for t
 **Key ports:**
 - `8000`: backend (from M2);
 - `3000`: frontend dev server;
+- `3100`: the dev server of the browser suite (`make e2e`);
 - `8001`: docs preview.
 
 ---
@@ -92,7 +93,8 @@ This file gives AI agents (and humans) the context, defaults and standards for t
 - Node.js 24 LTS with npm;
 - GNU make, git;
 - xmllint (preinstalled on macOS; `libxml2-utils` on Debian/Ubuntu);
-- Docker, from M2.
+- Docker: from M1 for the browser suite's visual baselines (`make e2e-docker`, `make e2e-update`), for everything else from M2;
+- Playwright's browsers, for `make e2e`: `npx --prefix frontend playwright install chromium firefox webkit` (into the user cache).
 
 ```bash
 make setup   # uv sync + npm ci + pre-commit hooks
@@ -139,7 +141,7 @@ Keep them in a git-ignored `.env`, never in committed files.
 - **Frameworks:**
   - Python: pytest and Hypothesis.
   - Frontend: Vitest and Testing Library.
-  - End-to-end: Playwright, from M1 (visual baselines and axe checks of the board playground).
+  - End-to-end: Playwright, from M1 (visual baselines and axe checks of the board playground), in `frontend/e2e/`. `make e2e` runs it on this machine; screenshots are compared only in the Linux image (`make e2e-docker`), and `make e2e-update` regenerates the baselines there. `make check` starts no browser.
 - **Approach:** TDD (Y415). Use in-memory fakes rather than mocks (Z303), and test behaviour, not implementation (Z300).
 - **Coverage:**
   - backend ≥ 90%, with the engine at 100% branch coverage from M1;
@@ -246,12 +248,15 @@ make format            # auto-format Python and TypeScript
 make typecheck         # mypy --strict and tsc
 make docs              # build the docs site (make docs-serve to preview on :8001)
 make bench             # move-generation benchmark: reference vs fast generator
+make e2e               # Playwright browser suite here (screenshots compare only in the image)
+make e2e-docker        # the whole browser suite in the Linux image, screenshots included
+make e2e-update        # regenerate the visual baselines in the Linux image
 make validate-context  # validate .claude/context XML packs
 make clean             # delete caches and build outputs
 ```
 
 ---
 
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-24
 **Maintained by:** Solo
 **Project status:** Active development (milestone M0: foundations)

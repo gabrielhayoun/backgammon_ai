@@ -4,7 +4,7 @@ import {
   BOARD_FIXTURES,
   boardFixture,
   RAW_BOARD_FIXTURES,
-} from "../../test/fixtures/board-fixtures";
+} from "../../fixtures/board-fixtures";
 import { formatFixtureIssue, parseBoardFixtures } from "./board-fixtures";
 import { BAR_PIP, countCheckers, countPips, OFF_PIP } from "./board-position";
 import { SIDES } from "./side";

@@ -10,8 +10,8 @@ import {
   SIDES,
 } from "../../domain/board";
 import { THEME_PRESETS } from "../../domain/theme";
-import { BOARD_FIXTURES } from "../../test/fixtures/board-fixtures";
-import { GOLDEN_FIXTURES } from "../../test/fixtures/golden-fixtures";
+import { BOARD_FIXTURES } from "../../fixtures/board-fixtures";
+import { GOLDEN_FIXTURES } from "../../fixtures/golden-fixtures";
 import { roundVec } from "../../test/geometry";
 import { renderBoard } from "../../test/render-board";
 

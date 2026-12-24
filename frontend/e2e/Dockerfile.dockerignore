@@ -1,0 +1,12 @@
+# The build context of frontend/e2e/Dockerfile is the repository root. Send only what the
+# image needs: the frontend without its installs and outputs, and the shared fixtures.
+# Everything else stays out, among it .git, .venv, .claude and docs/_build.
+*
+!frontend
+!contracts/fixtures
+frontend/node_modules
+frontend/dist
+frontend/coverage
+frontend/playwright-report
+frontend/test-results
+**/.DS_Store

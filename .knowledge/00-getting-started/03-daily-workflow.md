@@ -15,6 +15,10 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make test-backend` | Runs pytest with branch coverage, and fails under 90% overall or under 100% for the engine |
 | `make test-properties` | Runs pytest at the `ci` Hypothesis profile (2,000 examples per property) without coverage; CI runs it after `make test-backend` |
 | `make test-frontend` | Runs Vitest with the coverage gates (`src/domain` at least 95%, `src/shared` at least 90% of lines and functions) |
+| `make e2e` | Runs the Playwright browser suite on this machine, on Chromium, Firefox, WebKit and an iPhone profile; the visual comparisons are skipped there, with a message |
+| `make e2e-docker` | Builds the Linux image and runs the whole browser suite in it, visual comparisons included, then copies the report into `frontend/` |
+| `make e2e-update` | Regenerates the changed and missing visual baselines in the Linux image and copies them into `frontend/e2e/__screenshots__/` |
+| `make e2e-image` | Builds the Linux image alone: the official Playwright image at the exact `@playwright/test` version, with the frontend in it |
 | `make lint` | Runs the linters and format checks: ruff, import-linter, deptry, ESLint and Prettier |
 | `make format` | Formats and auto-fixes the Python and TypeScript code |
 | `make typecheck` | Runs mypy in strict mode and the TypeScript compiler |
@@ -32,10 +36,20 @@ Targets that arrive later:
 
 | Target | Arrives in | What it will do |
 |---|---|---|
-| `make e2e` | M1 | Runs the Playwright browser tests: visual baselines and axe scans of the board from M1, full games against the server from M2 |
 | `make gen-types` | M2 | Exports `contracts/openapi.json` and regenerates the TypeScript client |
 | `make docker-up` | M2 | Starts the stack with Docker Compose |
 | `make db-migrate` | M3 | Applies the Alembic database migrations |
+
+### Browser tests and visual baselines
+
+`make check` never starts a browser. The browser suite in `frontend/e2e/` runs against the dev server: in M1 it checks the dev-only board playground, which `make dev` serves at `http://localhost:3000/dev/playground` and which production builds leave out. The playground shows any board fixture in any theme preset, chosen in its URL (`?fixture=all&preset=midnight`, for example).
+
+- **The first time**, install the browsers into your user cache: `npx --prefix frontend playwright install chromium firefox webkit`.
+- **Day to day**, `make e2e` runs the functional and axe checks on the four profiles. Screenshots differ from one operating system to another, so the visual tests are skipped outside the Linux image.
+- **To compare the screenshots**, run `make e2e-docker`. It needs Docker: the image is the official Playwright image at the exact `@playwright/test` version, run as `linux/amd64`, and the report comes back in `frontend/playwright-report/`.
+- **After a deliberate change** to the board, a preset or a fixture, run `make e2e-update`, look at the changed PNGs in `frontend/e2e/__screenshots__/`, and commit them with the change. The target never deletes files; when the baseline inventory test lists unexpected files, delete those.
+
+`frontend/README.md` describes the specs, the baseline matrix and the determinism settings.
 
 ## Branches
 
@@ -89,7 +103,8 @@ The PRD and the blueprint cover the whole platform, so daily work usually starts
 1. `make check` is green. It is the same gate CI runs under the required `ci-ok` check.
 2. The tests came first and cover the change; the coverage gates are part of `make test`.
 3. If you changed documentation, an ADR or a page under `.knowledge/` that the site copies, `make docs` passes.
-4. From M2: if you changed `backgammon_protocol`, you ran `make gen-types` and committed the regenerated files.
-5. A new cross-cutting decision has its ADR, and the knowledge pages and their indexes are up to date.
-6. The pull request uses the template, links its ticket, and cites the standard IDs it relies on.
-7. Changes to CI workflows or build pipelines have the maintainer's approval.
+4. If you changed the board, a theme preset, a fixture or the playground, `make e2e-docker` passes, with any baselines you updated (`make e2e-update`) in the pull request.
+5. From M2: if you changed `backgammon_protocol`, you ran `make gen-types` and committed the regenerated files.
+6. A new cross-cutting decision has its ADR, and the knowledge pages and their indexes are up to date.
+7. The pull request uses the template, links its ticket, and cites the standard IDs it relies on.
+8. Changes to CI workflows or build pipelines have the maintainer's approval.
