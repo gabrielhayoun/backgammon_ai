@@ -1,0 +1,288 @@
+"""The arena's games: single money games without the cube, between two seats.
+
+A game is played through the same loop as the server's matches (ADR-004, ADR-012):
+
+1. :func:`~backgammon_ai.decisions.pending_decision` builds the request the match
+   awaits, with the legal plays from the engine;
+2. a forced decision is taken at once; any other goes to the seat of the side that
+   owes it;
+3. :func:`~backgammon_ai.decisions.to_command` turns the decision into a command,
+   and the decider checks it and records its events.
+
+When no seat owes a decision, the next opening roll is drawn, again after a tie. The
+game ends with the decider's :class:`~backgammon_engine.GameWon` event, which says
+who won, at what level and for how many points.
+
+The settings, :data:`ARENA_SETTINGS`, make every game a money game without the cube:
+gammons count double and backgammons triple, and nobody can double, so the arena
+measures how bots play their checkers.
+
+A :class:`Series` plays games one after the other (:func:`play_series`). The first
+seat plays White in even games and Black in odd ones. One integer seed gives every
+random source, each a :class:`random.Random` seeded with a string, which Python hashes
+with SHA-512 the same way on every machine:
+
+- the dice of each game come from :func:`dice_source`, one source per game, or per
+  pair of games with duplicate dice, so a game never depends on the games around it;
+- each bot is built once per run from :func:`bot_source`.
+
+With duplicate dice, the two games of a pair draw the same opening roll and the same
+rolls, in the same order. The same colour opens both games and gets the same rolls,
+and the bots swap colours: each bot gets the rolls the other had.
+"""
+
+import random
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
+from typing import Final, Protocol
+
+from backgammon_ai.arena.errors import EndlessGameError
+from backgammon_ai.arena.seats import Seat
+from backgammon_ai.decisions import forced_decision, pending_decision, to_command
+from backgammon_ai.errors import InvalidConfigurationError
+from backgammon_engine import (
+    DIE_FACES,
+    Command,
+    CreateMatch,
+    Dice,
+    Event,
+    GameWon,
+    MatchDecider,
+    MatchSettings,
+    MatchState,
+    SeatId,
+    Side,
+    StartGame,
+    WinLevel,
+)
+
+__all__ = [
+    "ARENA_SETTINGS",
+    "MOST_STEPS",
+    "GameRecord",
+    "Observer",
+    "Series",
+    "bot_source",
+    "dice_roller",
+    "dice_source",
+    "play_game",
+    "play_series",
+]
+
+ARENA_SETTINGS: Final = MatchSettings(
+    length=None, crawford=False, jacoby=False, max_cube=1
+)
+"""A money game without the Jacoby rule, whose cube can never be turned."""
+
+MOST_STEPS: Final = 10_000
+"""The most steps a game may take: a random game takes about 200, each an opening
+roll or a decision."""
+
+_DECIDER: Final = MatchDecider()
+"""The match decider; it holds no state, so one serves every game."""
+
+
+def _new_session() -> MatchState:
+    """Return a money session that has just been created: no game started yet."""
+    create = CreateMatch(
+        settings=ARENA_SETTINGS, white=SeatId("white"), black=SeatId("black")
+    )
+    (created,) = _DECIDER.decide(None, create)
+    return _DECIDER.evolve(None, created)
+
+
+_SESSION: Final = _new_session()
+"""Where every game starts: each game is a session of its own, so no game's score or
+number leaks into another's."""
+
+
+class Observer(Protocol):
+    """Watches the games of a run, such as the terminal's narrator."""
+
+    __slots__ = ()
+
+    def game_started(self, index: int, first: Side) -> None:
+        """Hear that a game of a series starts.
+
+        :param index: The game's index in the series, from 0.
+        :param first: The colour the first seat plays in this game.
+        """
+        ...
+
+    def events_recorded(self, events: Sequence[Event], state: MatchState) -> None:
+        """Hear what one step of a game recorded.
+
+        :param events: The events of the step, in order.
+        :param state: The state they lead to.
+        """
+        ...
+
+
+def dice_roller(source: random.Random) -> Callable[[], Dice]:
+    """Return a function that draws two dice from ``source`` each time it is called.
+
+    :param source: The random source; a seeded one gives the same rolls each time.
+
+    >>> roll = dice_roller(random.Random(1))
+    >>> roll() == dice_roller(random.Random(1))()
+    True
+    """
+
+    def roll() -> Dice:
+        """Draw two dice."""
+        return Dice(source.choice(DIE_FACES), source.choice(DIE_FACES))
+
+    return roll
+
+
+def play_game(
+    white: Seat,
+    black: Seat,
+    *,
+    roll: Callable[[], Dice],
+    observer: Observer | None = None,
+    most_steps: int = MOST_STEPS,
+) -> GameWon:
+    """Play one money game between two seats, and return how it was won.
+
+    :param white: The seat that plays White.
+    :param black: The seat that plays Black.
+    :param roll: Draws the dice of every roll, openings included.
+    :param observer: Hears every step's events, if given.
+    :param most_steps: How many steps the game may take; each is an opening roll or
+        a decision.
+    :return: The decider's event for the win: the winner, the level and the points.
+    :raises EndlessGameError: If the game has not ended after ``most_steps`` steps.
+    """
+    seats = {Side.WHITE: white, Side.BLACK: black}
+    state = _SESSION
+    for _ in range(most_steps):
+        request = pending_decision(state)
+        command: Command
+        if request is None:
+            command = StartGame(opening=roll())
+        else:
+            decision = forced_decision(request)
+            if decision is None:
+                decision = seats[request.side].decide(request)
+            command = to_command(request, decision, roll=roll)
+        events = _DECIDER.decide(state, command)
+        state = _DECIDER.fold(events, state)
+        if observer is not None:
+            observer.events_recorded(events, state)
+        for event in events:
+            if isinstance(event, GameWon):
+                return event
+    msg = f"the game did not end within {most_steps} steps"
+    raise EndlessGameError(msg)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Series:
+    """How a run is played: how many games, from which seed, with which dice.
+
+    :param games: How many games to play, at least one.
+    :param seed: The seed every random source of the run comes from.
+    :param duplicate: Whether the games are played in pairs with the same dice and
+        the sides swapped.
+    :raises InvalidConfigurationError: If there is no game, or an odd number of games
+        with duplicate dice.
+    """
+
+    games: int
+    seed: int
+    duplicate: bool = False
+
+    def __post_init__(self) -> None:
+        """Refuse a series of no game, and a duplicate series with an unpaired game."""
+        if self.games < 1:
+            msg = f"a series plays at least one game, not {self.games}"
+            raise InvalidConfigurationError(msg)
+        if self.duplicate and self.games % 2:
+            msg = (
+                "duplicate dice play games in pairs, so the number of games must be "
+                f"even, not {self.games}"
+            )
+            raise InvalidConfigurationError(msg)
+
+    @property
+    def units(self) -> int:
+        """Its independent units: the pairs with duplicate dice, else the games."""
+        return self.games // 2 if self.duplicate else self.games
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class GameRecord:
+    """How one game of a series ended.
+
+    :param index: The game's index in the series, from 0.
+    :param first: The colour the first seat played.
+    :param winner: The colour that won.
+    :param level: How much it won by.
+    :param points: The points it won: 1, 2 or 3 without the cube.
+    """
+
+    index: int
+    first: Side
+    winner: Side
+    level: WinLevel
+    points: int
+
+    @property
+    def first_won(self) -> bool:
+        """Whether the first seat won the game."""
+        return self.winner is self.first
+
+    @property
+    def first_points(self) -> int:
+        """The first seat's points: positive if it won, negative if it lost."""
+        return self.points if self.first_won else -self.points
+
+
+def dice_source(seed: int, unit: int) -> random.Random:
+    """Return the dice source of one game, or of one pair of games.
+
+    :param seed: The run's seed.
+    :param unit: The game's index, or the pair's with duplicate dice.
+    """
+    return random.Random(f"{seed}/dice/{unit}")  # noqa: S311 - reproducible dice
+
+
+def bot_source(seed: int, position: int) -> random.Random:
+    """Return the source a run's bot is built from.
+
+    :param seed: The run's seed.
+    :param position: The bot's position on the command line: 1 or 2.
+    """
+    return random.Random(f"{seed}/bot/{position}")  # noqa: S311 - reproducible play
+
+
+def play_series(
+    first: Seat, second: Seat, series: Series, *, observer: Observer | None = None
+) -> Iterator[GameRecord]:
+    """Play the games of ``series`` one after the other, and yield each record.
+
+    The records come as soon as each game ends, so a caller that stops early keeps
+    the games already played.
+
+    :param first: The first seat: White in even games, Black in odd ones.
+    :param second: The second seat: the other colour.
+    :param series: How many games, from which seed, with which dice.
+    :param observer: Hears each game start, and every step's events, if given.
+    :return: The records, in the order of the games.
+    """
+    for index in range(series.games):
+        first_side = Side.WHITE if index % 2 == 0 else Side.BLACK
+        white, black = (first, second) if first_side is Side.WHITE else (second, first)
+        unit = index // 2 if series.duplicate else index
+        if observer is not None:
+            observer.game_started(index, first_side)
+        roll = dice_roller(dice_source(series.seed, unit))
+        won = play_game(white, black, roll=roll, observer=observer)
+        yield GameRecord(
+            index=index,
+            first=first_side,
+            winner=won.winner,
+            level=won.level,
+            points=won.points,
+        )

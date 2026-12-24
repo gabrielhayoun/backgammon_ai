@@ -12,11 +12,14 @@ Both speak one vocabulary: :func:`pending_decision` builds the
 :func:`to_command` turns the decision into the engine's command. A policy becomes an
 agent through :class:`PolicyAgent`, which runs it in a :class:`PolicyPool` of worker
 processes within a deadline, with a fallback policy. :class:`RandomPolicy` is the
-first bot.
+first bot. :func:`play_notation` writes plays as text, and :func:`find_play` finds
+the legal play a text names.
 
 Every public name of the modules is importable from the package itself. The
 server's application layer imports :mod:`backgammon_ai.agent` and
-:mod:`backgammon_ai.decisions` instead, which leave the process machinery out.
+:mod:`backgammon_ai.decisions` instead, which leave the process machinery out. The
+arena, :mod:`backgammon_ai.arena`, is the command line built on top of the package:
+its names are imported from it, never from here.
 
 >>> import random
 >>> from backgammon_engine import CreateMatch, Dice, MatchDecider, MatchSettings
@@ -52,11 +55,13 @@ from backgammon_ai.errors import (
     InvalidConfigurationError,
     InvalidDecisionError,
     InvalidRequestError,
+    NotationError,
     PolicyFailedError,
     PolicyPoolError,
     PoolClosedError,
     WorkerLostError,
 )
+from backgammon_ai.notation import find_play, play_notation
 from backgammon_ai.policies import RandomPolicy
 from backgammon_ai.policy import CubeAction, DoubleResponse, Policy, policy_decision
 from backgammon_ai.policy_agent import PolicyAgent
@@ -76,6 +81,7 @@ __all__ = [
     "InvalidConfigurationError",
     "InvalidDecisionError",
     "InvalidRequestError",
+    "NotationError",
     "Policy",
     "PolicyAgent",
     "PolicyFailedError",
@@ -88,8 +94,10 @@ __all__ = [
     "answer_resignation",
     "best_reachable_level",
     "check_decision",
+    "find_play",
     "forced_decision",
     "pending_decision",
+    "play_notation",
     "policy_decision",
     "to_command",
 ]

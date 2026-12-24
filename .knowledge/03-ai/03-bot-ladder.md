@@ -23,7 +23,7 @@ Every policy bot answers resignation offers by the shared rule, until a bot can 
 
 ## Measuring bots
 
-The arena (BG-31) plays any two registered policies against each other, offline, with seeded dice, and reports wins and points per game with confidence intervals. It runs on the engine and the decider only, through the same loop as the tests' match driver: `pending_decision`, `policy_decision`, `to_command`. A duplicate-dice mode plays pairs of games with the same dice and swapped sides, which the M4 gating needs.
+The [arena](04-arena.md) plays any two registered bots against each other, offline, in single money games without the cube, with seeded dice, and reports wins and points per game with their 95% intervals; BG-32's gate, for one, is read from `uv run backgammon-arena heuristic random --games 1000 --seed 1`. It runs on the engine and the decider only, through the same loop as the server's matches: `pending_decision`, a seat's decision, `to_command`. A duplicate-dice mode plays pairs of games with the same dice and swapped sides, which the M4 gating needs. Each bot joins the arena with one entry in its registry, under the name the command line uses.
 
 The ladder's gates:
 
