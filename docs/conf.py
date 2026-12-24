@@ -23,6 +23,7 @@ MIRRORED_SECTIONS = (
     (KNOWLEDGE_DIR / "01-game-domain", "game-domain", "Game domain"),
     (KNOWLEDGE_DIR / "artifacts" / "architecture", "architecture", "Architecture"),
     (KNOWLEDGE_DIR / "02-protocol", "protocol", "Wire protocol"),
+    (KNOWLEDGE_DIR / "03-ai", "ai", "AI players"),
 )
 SKIPPED_PAGES = frozenset({"index.md", "README.md"})
 
@@ -78,6 +79,7 @@ myst_heading_anchors = 3
 autoapi_type = "python"
 autoapi_dirs = [
     str(REPO_ROOT / "backend" / "engine" / "src"),
+    str(REPO_ROOT / "backend" / "ai" / "src"),
     str(REPO_ROOT / "backend" / "protocol" / "src"),
     str(REPO_ROOT / "backend" / "server" / "src"),
 ]

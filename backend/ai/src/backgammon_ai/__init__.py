@@ -1,0 +1,97 @@
+"""Backgammon bots: the Policy and Agent contracts, and the bots built on them.
+
+The package defines two contracts that never mix synchronous and asynchronous code
+(ADR-012):
+
+- a :class:`Policy` computes a bot's decisions synchronously, on the CPU: the arena,
+  the search and training call it directly;
+- an :class:`Agent` is the asynchronous seat contract that the server's matches call.
+
+Both speak one vocabulary: :func:`pending_decision` builds the
+:class:`DecisionRequest` a match awaits, a :class:`Decision` answers it, and
+:func:`to_command` turns the decision into the engine's command. A policy becomes an
+agent through :class:`PolicyAgent`, which runs it in a :class:`PolicyPool` of worker
+processes within a deadline, with a fallback policy. :class:`RandomPolicy` is the
+first bot.
+
+Every public name of the modules is importable from the package itself. The
+server's application layer imports :mod:`backgammon_ai.agent` and
+:mod:`backgammon_ai.decisions` instead, which leave the process machinery out.
+
+>>> import random
+>>> from backgammon_engine import CreateMatch, Dice, MatchDecider, MatchSettings
+>>> from backgammon_engine import SeatId, StartGame
+>>> decider = MatchDecider()
+>>> settings = MatchSettings(length=1, crawford=False, jacoby=False)
+>>> create = CreateMatch(settings=settings, white=SeatId("a"), black=SeatId("b"))
+>>> state = decider.fold(decider.decide(None, create))
+>>> state = decider.fold(decider.decide(state, StartGame(opening=Dice(4, 2))), state)
+>>> request = pending_decision(state)
+>>> request.kind, request.side, len(request.plays)
+(<DecisionKind.PLAY: 'play'>, <Side.WHITE: 'white'>, 18)
+>>> request.allows(policy_decision(RandomPolicy(random.Random(1)), request))
+True
+"""
+
+from importlib.metadata import version
+
+from backgammon_ai.agent import Agent
+from backgammon_ai.decisions import (
+    Action,
+    Decision,
+    DecisionKind,
+    DecisionRequest,
+    check_decision,
+    forced_decision,
+    pending_decision,
+    to_command,
+)
+from backgammon_ai.errors import (
+    AiError,
+    DeadlineExceededError,
+    InvalidConfigurationError,
+    InvalidDecisionError,
+    InvalidRequestError,
+    PolicyFailedError,
+    PolicyPoolError,
+    PoolClosedError,
+    WorkerLostError,
+)
+from backgammon_ai.policies import RandomPolicy
+from backgammon_ai.policy import CubeAction, DoubleResponse, Policy, policy_decision
+from backgammon_ai.policy_agent import PolicyAgent
+from backgammon_ai.pool import PolicyPool
+from backgammon_ai.resignation import answer_resignation, best_reachable_level
+
+__all__ = [
+    "Action",
+    "Agent",
+    "AiError",
+    "CubeAction",
+    "DeadlineExceededError",
+    "Decision",
+    "DecisionKind",
+    "DecisionRequest",
+    "DoubleResponse",
+    "InvalidConfigurationError",
+    "InvalidDecisionError",
+    "InvalidRequestError",
+    "Policy",
+    "PolicyAgent",
+    "PolicyFailedError",
+    "PolicyPool",
+    "PolicyPoolError",
+    "PoolClosedError",
+    "RandomPolicy",
+    "WorkerLostError",
+    "__version__",
+    "answer_resignation",
+    "best_reachable_level",
+    "check_decision",
+    "forced_decision",
+    "pending_decision",
+    "policy_decision",
+    "to_command",
+]
+
+__version__: str = version("backgammon-ai")

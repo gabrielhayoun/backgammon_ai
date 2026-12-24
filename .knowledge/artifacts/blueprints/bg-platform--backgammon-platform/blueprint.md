@@ -898,7 +898,7 @@ offline in the arena, search and training.
 **Consequences**: The loop stays responsive; policies must be picklable; spawning costs
 start-up time once per worker.
 
-**ADR Reference**: ADR-012, Policy/Agent split and the process pool (planned, M2, BG-20).
+**ADR Reference**: `.knowledge/artifacts/architecture/ADR-012-policy-agent-split-and-process-pool.md`
 
 ### Decision 13: numpy TD Training
 
@@ -1317,11 +1317,11 @@ reduced motion in end-to-end runs; Playwright traces kept on failure.
   - `ADR-004-event-sourced-match-decider.md`
   - `ADR-005-real-time-protocol.md`
   - `ADR-006-contract-codegen.md`
+  - `ADR-012-policy-agent-split-and-process-pool.md`
   - Planned: ADR-007 SVG board with an HTML overlay (M1); ADR-008 theme system (M1);
     ADR-009 persistence and contract tests (M3); ADR-010 auth and sessions (M3); ADR-011
-    FIBS rating (M4); ADR-012 Policy/Agent split and the process pool (M2); ADR-013 numpy
-    TD training (M4); ADR-014 Claude opponent and cost controls (M2); ADR-015 docs stack
-    (M6); ADR-016 deployment (M6).
+    FIBS rating (M4); ADR-013 numpy TD training (M4); ADR-014 Claude opponent and cost
+    controls (M2); ADR-015 docs stack (M6); ADR-016 deployment (M6).
 - **Architecture overview**: `.knowledge/artifacts/architecture/architecture.md`
 - **Tickets**: `.knowledge/artifacts/blueprints/bg-platform--backgammon-platform/tickets/bg-platform-tickets.md`
 - **Coding standards**: `.claude/context/coding-standards.md`

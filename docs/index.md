@@ -25,16 +25,23 @@ knowledge/game-domain/index
 
 ```{toctree}
 :maxdepth: 2
-:caption: Architecture
+:caption: Wire protocol
 
-knowledge/architecture/index
+knowledge/protocol/index
 ```
 
 ```{toctree}
 :maxdepth: 2
-:caption: Wire protocol
+:caption: AI players
 
-knowledge/protocol/index
+knowledge/ai/index
+```
+
+```{toctree}
+:maxdepth: 2
+:caption: Architecture
+
+knowledge/architecture/index
 ```
 
 ```{toctree}

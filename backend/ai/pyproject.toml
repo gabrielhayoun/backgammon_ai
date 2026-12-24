@@ -1,0 +1,23 @@
+[project]
+name = "backgammon-ai"
+version = "0.1.0"
+description = "Backgammon bots: the Policy and Agent contracts, the built-in policies, and the process pool that runs them."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Gabriel Hayoun" }]
+requires-python = ">=3.13"
+classifiers = [
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment :: Board Games",
+    "Typing :: Typed",
+]
+# The engine only, for now (ADR-002): numpy arrives with the policies that need it
+# (BG-33), and the Anthropic SDK through an `llm` extra (BG-34).
+dependencies = ["backgammon-engine"]
+
+[tool.uv.sources]
+backgammon-engine = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
