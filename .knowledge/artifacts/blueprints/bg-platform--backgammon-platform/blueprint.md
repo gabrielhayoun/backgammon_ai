@@ -79,8 +79,8 @@ by milestone.
   read models in PostgreSQL; in-memory fakes before M3 and in unit tests.
 - **Non-functional requirements:** performance, scalability, reliability, security,
   observability and maintainability.
-- **Delivery:** seven phases, one per milestone. M0 to M3 are decomposed into tickets under
-  `tickets/` next to this file; later milestones are decomposed when they start.
+- **Delivery:** seven phases, one per milestone. Every milestone, M0 to M6, is decomposed into
+  tickets under `tickets/` next to this file (M4 to M6 on 2026-12-25).
 
 ### Technical Assumptions
 
@@ -392,9 +392,10 @@ arena, search and training.
   network at 0-ply and n-ply (M4).
 - `CubeStrategy`: Janowski for money games, match-equity-table take points for matches (with
   the TD network, M4).
-- Arena: an offline CLI (`backgammon-arena`) with seeds and terminal play (M2); FIBS ratings
-  for bots from round-robins between bots (M4); live, paced bot-against-bot matches and the
-  bot leaderboard (M5). Only bots are rated.
+- Arena: an offline CLI (`backgammon-arena`) with seeds and terminal play (M2); matches to n
+  points with the cube, and FIBS ratings for the built-in bots from seeded round-robins played
+  offline in the arena, kept as a committed report (M4); live, paced bot-against-bot matches
+  and the bot leaderboard (M5). Only bots are rated.
 
 **Interfaces**: Python APIs; the `backgammon-arena` console script; agents consumed by the
 server's infrastructure.
@@ -473,12 +474,13 @@ sleep.
 **Purpose**: Let LLM clients such as Claude Code play through MCP.
 
 **Responsibilities**:
-- Tools to find a game, read it (`get_match_state`, `list_legal_plays`) and act
+- Tools to find a game (`start_match` against a built-in bot, `list_matches` for the bot's own
+  matches, `wait_for_turn`), read it (`get_match_state`, `list_legal_plays`) and act
   (`roll_dice`, `make_play`, `offer_double`, `respond_to_double`, `offer_resignation`,
   `respond_to_resignation`); the `backgammon://rules` resource. Since people are not matched
-  online (2026-12-24), finding a game means starting a match against a built-in bot or
-  taking part in a challenge between bots; the planned `list_challenges`,
-  `create_challenge`, `accept_challenge` and `wait_for_turn` are revised in the M4 spec.
+  online (2026-12-24) there is no lobby: the planned `list_challenges`, `create_challenge` and
+  `accept_challenge` are not built, and a match between two outside bots is one that the
+  operator sets up from the command line (EPIC-04, BG-60 and BG-62).
 - An ordinary bot token (`BG_BOT_TOKEN`), issued by the operator, and no special access.
 
 **Interfaces**: MCP over stdio; the Bot API through `backgammon_bot`.
@@ -495,10 +497,10 @@ sleep.
 - `src/app`: router, providers, shell. `src/domain`: pure TypeScript for board geometry and
   pips, the move graph and its input reducer, notation, theme tokens and presets.
   `src/features/*`: game, history and replay, arena (watch-only), bots (the picker and the
-  bot leaderboard), settings (themes and the theme editor), landing, and, if M5 builds it,
-  the operator's bot management. The sign-in, lobby, profile and admin screens were dropped
-  on 2026-12-24. `src/shared`: generated API client, `WsClient`, UI kit, audio, storage,
-  a11y.
+  bot leaderboard), settings (themes and the theme editor) and landing. The sign-in, lobby,
+  profile and admin screens were dropped on 2026-12-24, and the operator's bot management is
+  the command line, with no page (EPIC-05). `src/shared`: generated API client, `WsClient`,
+  UI kit, audio, storage, a11y.
 - Board: SVG drawing plus an HTML overlay of 27 buttons for focus, roles and testability;
   `BoardGeometry` in checker diameters; the viewer always at the bottom, with the home side
   mirrored in the geometry; points at least 24 px wide on a 390 px phone.
@@ -924,8 +926,9 @@ rated: people no longer play each other, so player ratings were dropped.
 2. Option B: Glicko-2. More machinery, still not match-length aware.
 3. Option C: the FIBS formula, which accounts for match length.
 
-**Decision**: Option C, for bots only: round-robins between bots update their ratings (M4),
-and the bot leaderboard shows them (M5). People and money games are never rated.
+**Decision**: Option C, for bots only: seeded round-robins between the built-in bots, played
+offline in the arena, update their ratings (M4), and the bot leaderboard shows them (M5).
+People, money games and outside bots are never rated.
 
 **Consequences**: Bot ratings are comparable with the wider backgammon world's convention;
 the leaderboard pairs them with points per game against PubEval.
@@ -1065,7 +1068,10 @@ otherwise Option C.
 - Health checks used by Docker Compose from M2.
 - Structured server logs (proposed: correlated by match id and command id).
 - Arena reports, the TD gating report and `llm_usage` records.
-- The full observability scope (metrics, dashboards, alerts) is defined in M6.
+- The full observability scope is set in M6 (EPIC-06, BG-73 and BG-74, ADR-018): JSON logs
+  correlated by request, match and command; Prometheus-format metrics, off by default; an
+  optional Compose profile with one dashboard and alert rules. No tracing and no hosted
+  service.
 
 **Maintainability**:
 - Code organisation: packages and layers per ADR-002, enforced in `make lint`.
@@ -1203,13 +1209,13 @@ SDK).
   match-equity take points for matches).
 - The MCP server (stdio), with its tools and the `backgammon://rules` resource, on an
   ordinary bot token issued by the operator.
-- FIBS ratings for bots, from round-robins between bots, kept with their history; whether a
-  round-robin runs offline through the arena or live on the server is fixed in the M4
-  spec.
-- The replay's win-probability chart from the network, if BG-44's proposal for PRD OQ-08
-  holds.
+- FIBS ratings for the built-in bots, from seeded round-robins between them, played offline
+  in the arena (decided in EPIC-04: reproducible, and no live runner or table is needed) and
+  kept with their history in a committed report.
+- The network's probabilities available to the server, for the replay's win-probability
+  chart; the chart itself is M5's (PRD OQ-08).
 - ADR-011 (FIBS rating for bots) and ADR-013 (numpy TD training).
-- Tickets: generated when M4 starts.
+- Tickets: EPIC-04, BG-53 to BG-62.
 
 **Done When**:
 - the TD network beats PubEval with 95% confidence over 10,000 duplicate-dice games, and the
@@ -1239,10 +1245,11 @@ Component 4; arena and leaderboard services.
   connections, which never receive a decision and cannot send a command.
 - The bot leaderboard: FIBS ratings, and points per game against PubEval with confidence
   intervals.
-- Bot management for the operator, with ready-to-copy SDK and MCP snippets: an
-  operator-only page guarded by a secret from the server's environment, or BG-49's command
-  line extended (chosen when M5 is decomposed).
-- Tickets: generated when M5 starts.
+- The replay's win-probability chart, from the network's probabilities (PRD OQ-08).
+- Bot management for the operator, with ready-to-copy SDK and MCP snippets: BG-49's command
+  line, extended. There is no operator page (decided in EPIC-05): a page would let an HTTP
+  request register a bot or issue a token, which ADR-010 and BG-49 make impossible.
+- Tickets: EPIC-05, BG-63 to BG-72.
 
 **Done When**:
 - an end-to-end test picks the heuristic bot in the picker and plays a match to its end;
@@ -1253,8 +1260,9 @@ Component 4; arena and leaderboard services.
   nor open a match with a person in it;
 - the bot leaderboard shows each bot's rating and its points per game against PubEval with
   confidence intervals;
-- the operator issues and revokes a bot token from the bot-management page or the command
-  line, and a revoked token is refused at once.
+- the operator issues and revokes a bot token from the command line, and a revoked token
+  is refused at once;
+- the replay shows the win-probability chart.
 
 ### Phase 7: M6 Ship
 
@@ -1267,12 +1275,13 @@ Component 4; arena and leaderboard services.
 **Dependencies**: Phases 1 to 6.
 
 **Deliverables**:
-- Observability (its scope is defined in M6), performance and accessibility budgets, the
-  live docs site, the README hero, deployment if a fully free host exists; ADR-015 and
-  ADR-016.
+- Observability (JSON logs and metrics, with an optional dashboard and alert rules),
+  performance and accessibility budgets, the landing page with its hero board, the live docs
+  site, the README hero, deployment if a fully free host exists; ADR-015, ADR-016 and
+  ADR-018 (observability).
 - The admin pages and clocks were removed on 2026-12-24: there are no users or roles to
   administer, and clocks served timed matches between people online.
-- Tickets: generated when M6 starts.
+- Tickets: EPIC-06, BG-73 to BG-81.
 
 **Done When**:
 - Lighthouse scores at least 90, with accessibility at least 95, on the main pages, and a
@@ -1384,11 +1393,13 @@ reduced motion in end-to-end runs; Playwright traces kept on failure.
 - **Hot-seat orientation** (PRD OQ-14), settled in BG-27.
 - **Default maximum cube value** (PRD OQ-13), settled in BG-12.
 - **Numeric performance targets** (PRD OQ-04), set once the BG-9 benchmark baseline exists.
-- **Replay win-probability evaluator before the TD network** (PRD OQ-08).
+- **Replay win-probability evaluator before the TD network** (PRD OQ-08). Settled in
+  EPIC-05: the chart waits for the TD network and is M5's (BG-64, BG-70).
 - **Hosting and guest data retention** (PRD OQ-01, and OQ-06, settled in BG-52). The email
   provider question (OQ-07) closed with accounts on 2026-12-24.
-- **Finding a game over MCP without a lobby** (2026-12-24): a match against a built-in bot,
-  or a challenge between bots; the MCP tool set is fixed in the M4 spec.
+- **Finding a game over MCP without a lobby** (2026-12-24). Settled in EPIC-04:
+  `start_match` against a built-in bot, `list_matches` and `wait_for_turn`, and matches that
+  the operator sets up between bots; no challenge tools (BG-60, BG-62).
 
 ## Dependencies
 
@@ -1448,7 +1459,8 @@ reduced motion in end-to-end runs; Playwright traces kept on failure.
   - `ADR-012-policy-agent-split-and-process-pool.md`
   - Planned: ADR-009 persistence and contract tests (M3); ADR-011 FIBS rating for bots (M4);
     ADR-013 numpy TD training (M4); ADR-014 Claude opponent and cost controls (M2, with
-    global cost guards); ADR-015 docs stack (M6); ADR-016 deployment (M6).
+    global cost guards); ADR-015 docs stack (M6); ADR-016 deployment (M6); ADR-017 live
+    arena and watch-only connections (M5, BG-67); ADR-018 observability (M6, BG-73).
 - **Architecture overview**: `.knowledge/artifacts/architecture/architecture.md`
 - **Tickets**: `.knowledge/artifacts/blueprints/bg-platform--backgammon-platform/tickets/bg-platform-tickets.md`
 - **Coding standards**: `.claude/context/coding-standards.md`
