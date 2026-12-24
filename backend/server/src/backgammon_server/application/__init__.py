@@ -10,7 +10,9 @@ The use cases, one class each:
 - :class:`CreateGuest` and :class:`ResolvePrincipal`: who acts;
 - :class:`StartMatch`: a match against a bot, or in hot-seat;
 - :class:`HandleTurnCommand`: every seat's action, as one unit of work;
-- :class:`GetMatchSnapshot`: the match as it stands.
+- :class:`GetMatchSnapshot`: the match as it stands;
+- :class:`GetParticipation` and :class:`CatchUp`: a participant's place in its match,
+  and what it missed, for the match's live channel.
 
 Every command of an active match goes through its single writer, a
 :class:`MatchSession`, which tells the seat that must act what it must decide, and asks
@@ -39,6 +41,12 @@ from backgammon_server.application.actions import (
     TurnCommand,
     TurnOutcome,
     acting_side,
+)
+from backgammon_server.application.catch_up import (
+    CatchUp,
+    FoldedEvent,
+    MissedEvents,
+    fold_events,
 )
 from backgammon_server.application.create_guest import (
     DEFAULT_SESSION_LIFETIME,
@@ -83,7 +91,11 @@ from backgammon_server.application.ids import (
     TurnId,
     UserId,
 )
-from backgammon_server.application.loading import LoadedMatch, load_match
+from backgammon_server.application.loading import (
+    LoadedMatch,
+    load_match,
+    load_players,
+)
 from backgammon_server.application.match_session import MatchSession, SessionPorts
 from backgammon_server.application.match_sessions import (
     DEFAULT_IDLE_TIMEOUT,
@@ -95,6 +107,10 @@ from backgammon_server.application.matches import (
     Player,
     RecordedEvent,
     Seats,
+)
+from backgammon_server.application.participation import (
+    GetParticipation,
+    Participation,
 )
 from backgammon_server.application.ports import (
     Clock,
@@ -139,6 +155,7 @@ __all__ = [
     "ApplicationError",
     "AuthenticationError",
     "BotNotFoundError",
+    "CatchUp",
     "ChoosePlay",
     "ClientSeat",
     "Clock",
@@ -151,7 +168,9 @@ __all__ = [
     "DuplicateCommandError",
     "DuplicateIdError",
     "EventPublisher",
+    "FoldedEvent",
     "GetMatchSnapshot",
+    "GetParticipation",
     "GuestSession",
     "HandleTurnCommand",
     "HotSeat",
@@ -166,10 +185,12 @@ __all__ = [
     "MatchSessionClosedError",
     "MatchSessions",
     "MatchSnapshot",
+    "MissedEvents",
     "NewMatch",
     "NotAParticipantError",
     "NotFoundError",
     "Opponent",
+    "Participation",
     "PendingDecision",
     "PermissionDeniedError",
     "Player",
@@ -206,7 +227,9 @@ __all__ = [
     "acting_seats",
     "acting_side",
     "agent_action",
+    "fold_events",
     "load_match",
+    "load_players",
     "require_human_player",
     "require_participant",
     "require_player",

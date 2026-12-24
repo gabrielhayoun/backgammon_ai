@@ -1,4 +1,4 @@
-"""The server's delivery layer: the REST API v1 over the use cases (ADR-002).
+"""The server's delivery layer: the REST API v1 and the live match channels (ADR-002).
 
 FastAPI is only a delivery layer here. Each route resolves who is asking from the
 session cookie, turns the protocol's request body into an application value, calls one
@@ -11,10 +11,21 @@ role, and the routes hold no rule.
   it;
 - :mod:`~backgammon_server.api.errors`: every error to a status and a stable code;
 - :mod:`~backgammon_server.api.views`: application values to wire values;
-- :mod:`~backgammon_server.api.paths`: where everything lives, under ``/api/v1``;
+- :mod:`~backgammon_server.api.paths`: where everything lives, under ``/api/v1`` and
+  ``/ws``;
 - one router per resource: :mod:`~backgammon_server.api.health`,
   :mod:`~backgammon_server.api.identity` (guest sessions and the current user) and
   :mod:`~backgammon_server.api.matches`.
+
+The live channel of a match, ``/ws/matches/{match_id}`` (BG-24), is a WebSocket:
+
+- :mod:`~backgammon_server.api.channels`: :class:`MatchChannels`, the handshake, the
+  fan-out of events and decisions, and the presence of the seats;
+- :mod:`~backgammon_server.api.connection`: one participant's socket, its reader, its
+  sender, its bounded queue and its close codes;
+- :mod:`~backgammon_server.api.feed`: one connection's view of its match's log;
+- :mod:`~backgammon_server.api.commands`: frames to turn commands, and their answers;
+- :mod:`~backgammon_server.api.origins`: the pages that may open a socket.
 
 Only the composition root, :mod:`backgammon_server.main`, imports this package, and the
 package imports no adapter: import-linter keeps both in ``make lint``. Every public name
@@ -22,6 +33,30 @@ of its modules is importable from the package itself.
 """
 
 from backgammon_server.api.app import API_TITLE, RestUseCases, create_api
+from backgammon_server.api.channels import (
+    ChannelUseCases,
+    MatchChannels,
+    match_channel_router,
+    presence_of,
+)
+from backgammon_server.api.commands import (
+    CommandMessage,
+    ack_message,
+    error_message,
+    hello_first_message,
+    invalid_frame_message,
+    turn_command,
+    unsupported_version_message,
+)
+from backgammon_server.api.connection import (
+    MAX_FRAME_SIZE,
+    SEND_QUEUE_LIMIT,
+    ChannelHub,
+    CloseCode,
+    Connection,
+    ConnectionPorts,
+    FrameSocket,
+)
 from backgammon_server.api.errors import (
     INTERNAL_ERROR_MESSAGE,
     NO_SESSION,
@@ -31,14 +66,18 @@ from backgammon_server.api.errors import (
     documented_refusal,
     refusal_for,
 )
+from backgammon_server.api.feed import REPLAY_LIMIT, MatchFeed
 from backgammon_server.api.health import health_router
 from backgammon_server.api.identity import identity_router
 from backgammon_server.api.matches import matches_router
+from backgammon_server.api.origins import admits_origin
 from backgammon_server.api.paths import (
     API_PREFIX,
     DOCS_URL,
     GUEST_SESSIONS_PATH,
+    MATCH_CHANNEL_PATH,
     OPENAPI_URL,
+    match_channel_path,
     match_path,
 )
 from backgammon_server.api.sessions import (
@@ -67,30 +106,53 @@ __all__ = [
     "GUEST_SESSIONS_PATH",
     "INTERNAL_ERROR_MESSAGE",
     "JSON_MEDIA_TYPE",
+    "MATCH_CHANNEL_PATH",
+    "MAX_FRAME_SIZE",
     "NO_SESSION",
     "OPENAPI_URL",
+    "REPLAY_LIMIT",
+    "SEND_QUEUE_LIMIT",
     "SESSION_COOKIE_NAME",
     "SESSION_SCHEME",
     "USER_KINDS",
+    "ChannelHub",
+    "ChannelUseCases",
+    "CloseCode",
+    "CommandMessage",
+    "Connection",
+    "ConnectionPorts",
+    "FrameSocket",
+    "MatchChannels",
+    "MatchFeed",
     "Refusal",
     "RestUseCases",
     "SessionCookie",
+    "ack_message",
     "add_error_handlers",
+    "admits_origin",
     "authenticate",
     "code_for_status",
     "cookie_max_age",
     "create_api",
     "documented_refusal",
+    "error_message",
     "health_router",
+    "hello_first_message",
     "identify",
     "identity_router",
+    "invalid_frame_message",
+    "match_channel_path",
+    "match_channel_router",
     "match_path",
     "matches_router",
     "new_match",
     "optional_principal_dependency",
+    "presence_of",
     "principal_dependency",
     "refusal_for",
     "snapshot_view",
+    "turn_command",
+    "unsupported_version_message",
     "user_view",
     "wire_response",
 ]

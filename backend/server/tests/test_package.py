@@ -25,6 +25,7 @@ from backgammon_server.application import (
     ClientSeat,
     CmdId,
     Double,
+    FoldedEvent,
     GuestSession,
     HotSeat,
     LoadedMatch,
@@ -32,7 +33,9 @@ from backgammon_server.application import (
     MatchRecord,
     MatchSeats,
     MatchSnapshot,
+    MissedEvents,
     NewMatch,
+    Participation,
     PendingDecision,
     Player,
     Principal,
@@ -51,6 +54,7 @@ from backgammon_server.application import (
 MODULES = [
     "access",
     "actions",
+    "catch_up",
     "create_guest",
     "errors",
     "get_match_snapshot",
@@ -61,6 +65,7 @@ MODULES = [
     "match_session",
     "match_sessions",
     "matches",
+    "participation",
     "ports",
     "resolve_principal",
     "seats",
@@ -144,6 +149,18 @@ VALUE_OBJECTS = [
         state=created(),
     ),
     SessionRig().ports,
+    Participation(
+        match_id=MatchId("m-1"),
+        sides=frozenset({Side.WHITE}),
+        white=Player.of(ALICE),
+        black=Player.of(RANDOM),
+    ),
+    FoldedEvent(recorded=EVENT, state=created()),
+    MissedEvents(
+        events=(FoldedEvent(recorded=EVENT, state=created()),),
+        state=created(),
+        version=1,
+    ),
 ]
 
 
@@ -155,7 +172,7 @@ def test_ships_the_py_typed_marker_so_type_checkers_trust_it() -> None:
     assert files("backgammon_server").joinpath("py.typed").is_file()
 
 
-def test_the_runtime_dependencies_are_the_engine_ai_protocol_and_web() -> None:
+def test_the_runtime_dependencies_are_the_engine_ai_protocol_web_and_sockets() -> None:
     def name(requirement: str) -> str:
         found = re.match(r"[A-Za-z0-9._-]+", requirement)
         assert found is not None, requirement
@@ -171,6 +188,7 @@ def test_the_runtime_dependencies_are_the_engine_ai_protocol_and_web() -> None:
         "pydantic",
         "starlette",
         "uvicorn",
+        "websockets",
     }
 
 

@@ -18,7 +18,11 @@ The package follows the layers of ADR-002:
   cases: guest sessions behind an opaque HttpOnly cookie, the current user, starting and
   loading a match, a health check. Every body is a protocol model, every refusal an
   `ErrorResponse` with a stable code, and the OpenAPI document is served at
-  `/api/v1/openapi.json`.
+  `/api/v1/openapi.json`. And the live channel of each match, the WebSocket
+  `/ws/matches/{match_id}` (BG-24): an Origin allowlist, the session cookie and the
+  seats decide who may open it; `hello` catches a client up by replay or snapshot;
+  commands go through the match sessions and get an `ack` or an `error`; events,
+  decisions and presence fan out to each connection through its own bounded queue.
 - `main.py`: the composition root, wired by hand; `create_app()` is the factory uvicorn
   serves (`make api` runs it on port 8000).
 - `contracts.py`: the `export-contracts` command (BG-25), on top of the composition root:
@@ -40,5 +44,6 @@ use and stops them at shutdown; `main.py` wires the Random bot to a `PolicyAgent
 thinks in one shared process pool (`backgammon-ai`).
 
 See `.knowledge/artifacts/architecture/architecture.md` (the server's sections),
-`.knowledge/02-protocol/04-rest-api.md` (the REST API) and ADR-002, ADR-004 and ADR-005
-for the design.
+`.knowledge/02-protocol/04-rest-api.md` (the REST API),
+`.knowledge/02-protocol/02-handshake-and-reconnect.md` (the match channel) and ADR-002,
+ADR-004 and ADR-005 for the design.

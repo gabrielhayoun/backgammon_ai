@@ -107,6 +107,7 @@ make api     # backend API on http://localhost:8000, with reload and development
 **Environment variables:** the server reads its settings from variables with the `BG_` prefix; none is required, and an unset or empty one takes its default:
 - `BG_ENV`: `production` (the default) or `development`;
 - `BG_COOKIE_SECURE`: whether the session cookie is `Secure`; `true` by default, and `false` is refused unless `BG_ENV` is `development` (`make api` sets both for local development);
+- `BG_ALLOWED_ORIGINS`: the origins whose pages may open a match's WebSocket, separated by commas; by default the frontend's development server in development, and none in production, which must name its own;
 - `BG_DATABASE_URL` (M3);
 - `BG_ANTHROPIC_API_KEY` (optional; it enables the Claude opponent).
 

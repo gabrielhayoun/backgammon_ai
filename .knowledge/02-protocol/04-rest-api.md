@@ -53,7 +53,7 @@ Every protected endpoint turns the cookie into the user behind it, the request's
 { "opponent": "random", "format": { "type": "match", "length": 5 } }
 ```
 
-The answer is 201 with the new match's `MatchSnapshot` and `Location: /api/v1/matches/{match_id}`. The match starts between games, at `seq` 1: `phase` is `game_over`, `game_number` 0 and `game` `null`, and its first game starts with a `ready` command on the match's socket.
+The answer is 201 with the new match's `MatchSnapshot` and `Location: /api/v1/matches/{match_id}`. The match starts between games, at `seq` 1: `phase` is `game_over`, `game_number` 0 and `game` `null`, and its first game starts on the match's socket: against the Random bot when the player's first `hello` arrives, in hot-seat with a `ready` command.
 
 ```json
 {
@@ -117,6 +117,7 @@ The server reads its settings from environment variables with the `BG_` prefix. 
 |---|---|---|---|
 | `BG_ENV` | `development`, `production` | `production` | Where the server runs |
 | `BG_COOKIE_SECURE` | `true` or `false` (also `1`, `0`, `yes`, `no`, `on`, `off`) | `true` | Whether the session cookie is Secure; `false` is refused unless `BG_ENV` is `development` |
+| `BG_ALLOWED_ORIGINS` | Origins separated by commas, such as `https://play.example.com` | The frontend's development server in development; none in production | The pages that may open a match's socket (see the [handshake page](02-handshake-and-reconnect.md)) |
 
 Some browsers refuse a Secure cookie over `http://localhost`: Chromium and recent Firefox accept one, while WebKit has historically refused it, and BG-30's end-to-end run in WebKit confirms which. Local development therefore runs with `BG_ENV=development` and `BG_COOKIE_SECURE=false`; production cannot.
 

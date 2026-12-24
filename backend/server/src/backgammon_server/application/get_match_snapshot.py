@@ -7,12 +7,11 @@ next command must carry.
 """
 
 from backgammon_server.application.access import require_reader
-from backgammon_server.application.errors import UserNotFoundError
 from backgammon_server.application.identity import Principal
-from backgammon_server.application.ids import MatchId, UserId
-from backgammon_server.application.loading import load_match
-from backgammon_server.application.matches import MatchSnapshot, Player
-from backgammon_server.application.ports import UnitOfWork, UnitOfWorkFactory
+from backgammon_server.application.ids import MatchId
+from backgammon_server.application.loading import load_match, load_players
+from backgammon_server.application.matches import MatchSnapshot
+from backgammon_server.application.ports import UnitOfWorkFactory
 
 __all__ = ["GetMatchSnapshot"]
 
@@ -42,9 +41,7 @@ class GetMatchSnapshot:
         async with self._unit_of_work() as uow:
             loaded = await load_match(uow.matches, match_id)
             require_reader(principal, loaded.record)
-            seats = loaded.record.seats
-            white = await _player(uow, match_id, seats.white)
-            black = await _player(uow, match_id, seats.black)
+            white, black = await load_players(uow, loaded.record)
         return MatchSnapshot(
             match_id=match_id,
             white=white,
@@ -52,12 +49,3 @@ class GetMatchSnapshot:
             state=loaded.state,
             version=loaded.version,
         )
-
-
-async def _player(uow: UnitOfWork, match_id: MatchId, user_id: UserId) -> Player:
-    """Return the player in a seat of ``match_id``."""
-    user = await uow.users.get(user_id)
-    if user is None:
-        msg = f"match {match_id} seats user {user_id}, who does not exist"
-        raise UserNotFoundError(msg)
-    return Player.of(user)

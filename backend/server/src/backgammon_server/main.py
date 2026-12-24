@@ -12,7 +12,8 @@ the FastAPI app and its settings (BG-23), the WebSocket hub that listens to the 
 
 :func:`create_app` is what uvicorn serves (``uvicorn backgammon_server.main:create_app
 --factory``): it reads the ``BG_`` settings, builds the server, and puts the REST API of
-:mod:`backgammon_server.api` over its use cases.
+:mod:`backgammon_server.api` over its use cases, with the matches' live channels, which
+listen to the buses.
 
 Every command of a match goes through its match session (BG-22), which asks the
 built-in bots' agents for their decisions: one process pool runs their policies, and
@@ -33,12 +34,14 @@ from backgammon_ai.agent import Agent
 from backgammon_ai.policies import RandomPolicy
 from backgammon_ai.policy_agent import PolicyAgent
 from backgammon_ai.pool import PolicyPool
-from backgammon_server.api import SessionCookie, create_api
+from backgammon_server.api import MatchChannels, SessionCookie, create_api
 from backgammon_server.application import (
+    CatchUp,
     Clock,
     CreateGuest,
     DiceSource,
     GetMatchSnapshot,
+    GetParticipation,
     HandleTurnCommand,
     IdSource,
     MatchSessions,
@@ -124,6 +127,8 @@ class Application:
     :param start_match: Starts a match against a bot or in hot-seat.
     :param handle_turn_command: Carries out every seat's action.
     :param get_match_snapshot: Reads a match.
+    :param get_participation: Returns a participant's place in its match.
+    :param catch_up: Tells a participant what it missed.
     :param events: The bus the use cases publish to; delivery adds its listeners.
     :param decisions: The bus the match sessions tell client seats through; delivery
         adds its listeners.
@@ -137,6 +142,8 @@ class Application:
     start_match: StartMatch
     handle_turn_command: HandleTurnCommand
     get_match_snapshot: GetMatchSnapshot
+    get_participation: GetParticipation
+    catch_up: CatchUp
     events: LocalEventBus
     decisions: LocalDecisionBus
     match_sessions: MatchSessions
@@ -187,6 +194,8 @@ def build_application(
         ),
         handle_turn_command=handle_turn_command,
         get_match_snapshot=GetMatchSnapshot(unit_of_work=unit_of_work),
+        get_participation=GetParticipation(unit_of_work=unit_of_work),
+        catch_up=CatchUp(unit_of_work=unit_of_work),
         events=events,
         decisions=decisions,
         match_sessions=match_sessions,
@@ -214,9 +223,11 @@ def create_app(
     """Build the web app that uvicorn serves, with ``--factory``.
 
     It reads the settings, builds the server (:func:`build_application`), and puts the
-    REST API over its use cases. The session cookie is Secure unless the settings turn
-    that off for local development; ``random`` names the built-in Random bot. When the
-    server stops, the app's lifespan shuts the application down
+    REST API over its use cases, with the matches' live channels, which listen to the
+    application's event and decision buses and admit the pages of the settings' allowed
+    origins. The session cookie is Secure unless the settings turn that off for local
+    development; ``random`` names the built-in Random bot. When the server stops, the
+    app's lifespan closes the channels' sockets, then shuts the application down
     (:func:`shutdown_application`): its match sessions, then its pool's workers.
 
     :param environ: The environment the ``BG_`` settings come from; the process's own
@@ -229,18 +240,23 @@ def create_app(
     """
     settings = Settings.from_environ(os.environ if environ is None else environ)
     served = build_application() if application is None else application
+    channels = MatchChannels(served, allowed_origins=settings.allowed_origins)
+    served.events.add_listener(channels)
+    served.decisions.add_listener(channels)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        """Serve, then shut the application down when the server stops."""
+        """Serve, then close the sockets and shut the application down."""
         try:
             yield
         finally:
+            channels.close()
             await shutdown_application(served)
 
     return create_api(
         served,
         session_cookie=SessionCookie(secure=settings.cookie_secure),
         random_bot_id=RANDOM_BOT_ID,
+        channels=channels,
         lifespan=lifespan,
     )
