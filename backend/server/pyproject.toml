@@ -12,12 +12,28 @@ classifiers = [
     "Topic :: Games/Entertainment :: Board Games",
     "Typing :: Typed",
 ]
-# The application layer depends on the engine only (ADR-002). FastAPI arrives with the
-# delivery layer (BG-23), SQLAlchemy with persistence (M3).
-dependencies = ["backgammon-engine"]
+# The application layer depends on the engine only (ADR-002). The delivery layer (BG-23)
+# adds the protocol and FastAPI with Starlette, Pydantic reads the settings, and uvicorn
+# serves the app; SQLAlchemy arrives with persistence (M3). New dependencies must have
+# been released for at least two weeks: the upper bounds hold back the younger releases
+# of BG-23's day, for Dependabot to widen.
+dependencies = [
+    "backgammon-engine",
+    "backgammon-protocol",
+    "fastapi>=0.166.0,<0.167",
+    "pydantic>=2.14",
+    "starlette>=1.10.0,<1.11",
+    "uvicorn>=0.56.0,<0.57",
+]
 
 [tool.uv.sources]
 backgammon-engine = { workspace = true }
+backgammon-protocol = { workspace = true }
+
+# uvicorn serves the app from the command line (`make api`, the Docker image), so no
+# module imports it.
+[tool.deptry.per_rule_ignores]
+DEP002 = ["uvicorn"]
 
 [build-system]
 requires = ["uv_build>=0.14.0,<0.15.0"]

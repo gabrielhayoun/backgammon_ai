@@ -1,0 +1,135 @@
+"""Application values to wire values, and wire bodies to responses (BG-23, U005)."""
+
+from typing import get_args
+
+import pytest
+from server_builders import ALICE, BOB, RANDOM, created
+
+import backgammon_protocol as wire
+from backgammon_engine import MatchSettings
+from backgammon_server.api.views import (
+    JSON_MEDIA_TYPE,
+    USER_KINDS,
+    new_match,
+    snapshot_view,
+    user_view,
+    wire_response,
+)
+from backgammon_server.application import (
+    AgainstBot,
+    HotSeat,
+    MatchId,
+    MatchSnapshot,
+    NewMatch,
+    Player,
+    Principal,
+    User,
+    UserId,
+    UserKind,
+)
+
+BOT = UserId("bot-random")
+
+
+def test_every_user_kind_has_its_own_wire_name() -> None:
+    assert set(USER_KINDS) == set(UserKind)
+    assert sorted(USER_KINDS.values()) == sorted(get_args(wire.UserKind.__value__))
+
+
+@pytest.mark.parametrize(
+    ("user", "kind"), [(ALICE, "guest"), (BOB, "registered"), (RANDOM, "bot")]
+)
+def test_a_principal_and_a_player_show_as_the_same_user(
+    user: User, kind: wire.UserKind
+) -> None:
+    view = wire.UserView(id=user.id, display_name=user.display_name, kind=kind)
+
+    assert user_view(Principal.of(user)) == view
+    assert user_view(Player.of(user)) == view
+
+
+def test_a_snapshot_shows_its_version_as_seq_and_its_players_as_seats() -> None:
+    snapshot = MatchSnapshot(
+        match_id=MatchId("match-1"),
+        white=Player.of(ALICE),
+        black=Player.of(RANDOM),
+        state=created(),
+        version=1,
+    )
+    seats = wire.SeatsView(
+        white=wire.UserView(id="alice", display_name="Alice", kind="guest"),
+        black=wire.UserView(id="bot-random", display_name="Bot-Random", kind="bot"),
+    )
+
+    assert snapshot_view(snapshot) == wire.match_snapshot(
+        "match-1", 1, seats, created()
+    )
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (
+            '{"opponent": "random", "format": {"type": "match", "length": 5}}',
+            NewMatch(
+                settings=MatchSettings(length=5, crawford=True, jacoby=False),
+                opponent=AgainstBot(bot_id=BOT),
+            ),
+        ),
+        (
+            '{"opponent": "hot_seat", "format": {"type": "match", "length": 1}}',
+            NewMatch(
+                settings=MatchSettings(length=1, crawford=True, jacoby=False),
+                opponent=HotSeat(),
+            ),
+        ),
+        (
+            '{"opponent": "random", "format": {"type": "money", "jacoby": true}}',
+            NewMatch(
+                settings=MatchSettings(length=None, crawford=False, jacoby=True),
+                opponent=AgainstBot(bot_id=BOT),
+            ),
+        ),
+        (
+            '{"opponent": "hot_seat", "format": {"type": "money", "jacoby": false}}',
+            NewMatch(
+                settings=MatchSettings(length=None, crawford=False, jacoby=False),
+                opponent=HotSeat(),
+            ),
+        ),
+    ],
+)
+def test_a_match_request_becomes_the_new_match_it_asks_for(
+    body: str, expected: NewMatch
+) -> None:
+    request = wire.CreateMatchRequest.model_validate_json(body)
+
+    assert new_match(request, random_bot_id=BOT) == expected
+
+
+def test_every_opponent_of_the_wire_starts_a_match() -> None:
+    match_format = wire.MatchToPoints(type="match", length=3)
+    opponents = {
+        opponent: new_match(
+            wire.CreateMatchRequest(opponent=opponent, format=match_format),
+            random_bot_id=BOT,
+        ).opponent
+        for opponent in get_args(wire.Opponent.__value__)
+    }
+
+    assert opponents == {"random": AgainstBot(bot_id=BOT), "hot_seat": HotSeat()}
+
+
+def test_a_wire_response_writes_the_model_as_the_protocol_writes_it() -> None:
+    body = wire.UserView(id="user-1", display_name="Guest ER-1", kind="guest")
+
+    response = wire_response(body, status_code=201, headers={"Location": "/here"})
+
+    assert response.status_code == 201
+    assert response.body == body.model_dump_json().encode()
+    assert response.headers["content-type"] == JSON_MEDIA_TYPE == "application/json"
+    assert response.headers["location"] == "/here"
+
+
+def test_a_wire_response_answers_200_by_default() -> None:
+    assert wire_response(wire.HealthResponse(status="ok")).status_code == 200

@@ -11,6 +11,7 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make help` | Lists the targets |
 | `make setup` | Installs everything: `uv sync`, `npm ci` and the git hooks |
 | `make dev` | Starts the frontend dev server on `http://localhost:3000` (the backend server arrives in M2) |
+| `make api` | Runs the backend API on `http://localhost:8000`, with reload and the development settings (`BG_ENV=development`, `BG_COOKIE_SECURE=false`); its browsable documentation is at `/api/v1/docs` |
 | `make test` | Runs all the unit tests, backend and frontend |
 | `make test-backend` | Runs pytest with branch coverage, and fails under 90% overall or under 100% for the engine |
 | `make test-properties` | Runs pytest at the `ci` Hypothesis profile (2,000 examples per property) without coverage; CI runs it after `make test-backend` |

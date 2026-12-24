@@ -9,12 +9,21 @@ bus. Importing this module builds nothing.
 Later tickets extend the wiring here: the match sessions and the agent pool (BG-22),
 the FastAPI app and its settings (BG-23), the WebSocket hub that listens to the bus
 (BG-24), PostgreSQL (M3).
+
+:func:`create_app` is what uvicorn serves (``uvicorn backgammon_server.main:create_app
+--factory``): it reads the ``BG_`` settings, builds the server, and puts the REST API of
+:mod:`backgammon_server.api` over its use cases.
 """
 
+import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 
+from fastapi import FastAPI
+
+from backgammon_server.api import SessionCookie, create_api
 from backgammon_server.application import (
     Clock,
     CreateGuest,
@@ -34,8 +43,15 @@ from backgammon_server.infrastructure.dice import SecureDiceSource
 from backgammon_server.infrastructure.events import LocalEventBus
 from backgammon_server.infrastructure.ids import RandomIdSource
 from backgammon_server.infrastructure.memory import InMemoryDatabase
+from backgammon_server.infrastructure.settings import Settings
 
-__all__ = ["RANDOM_BOT_ID", "Application", "build_application", "built_in_bots"]
+__all__ = [
+    "RANDOM_BOT_ID",
+    "Application",
+    "build_application",
+    "built_in_bots",
+    "create_app",
+]
 
 RANDOM_BOT_ID: Final = UserId("bot-random")
 """The user id of the built-in Random bot, which the playable slice plays against."""
@@ -115,4 +131,25 @@ def build_application(
         ),
         get_match_snapshot=GetMatchSnapshot(unit_of_work=unit_of_work),
         events=events,
+    )
+
+
+def create_app(environ: Mapping[str, str] | None = None) -> FastAPI:
+    """Build the web app that uvicorn serves, with ``--factory``.
+
+    It reads the settings, builds the server (:func:`build_application`), and puts the
+    REST API over its use cases. The session cookie is Secure unless the settings turn
+    that off for local development; ``random`` names the built-in Random bot.
+
+    :param environ: The environment the ``BG_`` settings come from; the process's own
+        unless given.
+    :return: The app.
+    :raises SettingsError: If a setting is not valid, or insecure cookies are asked for
+        outside local development.
+    """
+    settings = Settings.from_environ(os.environ if environ is None else environ)
+    return create_api(
+        build_application(),
+        session_cookie=SessionCookie(secure=settings.cookie_secure),
+        random_bot_id=RANDOM_BOT_ID,
     )

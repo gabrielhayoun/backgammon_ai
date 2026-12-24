@@ -35,6 +35,13 @@ setup: ## Install Python and Node dependencies and the git hooks
 dev: ## Start the frontend dev server on http://localhost:3000 (the API arrives in M2)
 	$(NPM) run dev
 
+# Development settings: browsers may refuse a Secure cookie over http://localhost, so the
+# session cookie goes without it here, which the settings refuse in production.
+.PHONY: api
+api: ## Run the API on http://localhost:8000 with reload and development settings
+	BG_ENV=development BG_COOKIE_SECURE=false uv run uvicorn backgammon_server.main:create_app \
+		--factory --reload --reload-dir backend --host 127.0.0.1 --port 8000
+
 test: test-backend test-frontend ## Run all unit tests
 
 test-backend: ## Run the Python tests with branch coverage (fails under 90%, or the engine under 100%)
