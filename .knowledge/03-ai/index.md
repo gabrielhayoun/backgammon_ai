@@ -20,3 +20,6 @@ Gerald Tesauro's published benchmark evaluation (1993) and the bot that plays by
 
 ## 07-claude.md - Claude Opponent
 The agent that asks Claude for each play behind the optional `llm` extra: one structured call per real choice with a cached system prompt, its settings and variables, every case in which the heuristic bot plays instead, availability and the cost controls of a guests-only product, the per-call records, and how it is tested without a network.
+
+## 08-search.md - n-ply Search
+The search rung of the ladder: the evaluator contract and its scale, a cubeless equity for the side on roll; how the heuristic's one-sided score became a calibrated two-sided equity, and why PubEval's scores cannot be searched; expectiminimax over the 21 rolls with its top-k filter; the search bots, their speed, and the gate where 1-ply beats 0-ply.

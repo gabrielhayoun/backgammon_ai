@@ -9,7 +9,8 @@
   share until the TD network's cube strategy (M4), and
   :mod:`~backgammon_ai.policies.race` the race measures it reads.
 
-n-ply search (M3) and the TD-Gammon network (M4) follow.
+The n-ply search (M3) builds on them in :mod:`backgammon_ai.search`, with the
+evaluators of :mod:`backgammon_ai.evaluators`; the TD-Gammon network (M4) follows.
 
 >>> import random
 >>> from backgammon_ai.policy import Policy
