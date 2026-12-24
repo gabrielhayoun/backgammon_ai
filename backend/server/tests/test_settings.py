@@ -1,7 +1,10 @@
 """The server's settings, read from ``BG_`` environment variables.
 
-Spec BG-23, U001; the origins allowed to open a match's socket: spec BG-24, U001.
+Spec BG-23, U001; the origins allowed to open a match's socket: spec BG-24, U001; the
+folder of the built frontend: spec BG-29, U008.
 """
+
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -111,6 +114,19 @@ def test_the_database_url_is_read_as_a_secret() -> None:
 @pytest.mark.parametrize("environ", [{}, {"BG_DATABASE_URL": ""}])
 def test_without_a_database_url_there_is_none(environ: dict[str, str]) -> None:
     assert Settings.from_environ(environ).database_url is None
+
+
+def test_the_folder_of_the_built_frontend_is_read_as_a_path() -> None:
+    settings = Settings.from_environ({"BG_STATIC_DIR": "/app/static"})
+
+    assert settings.static_dir == Path("/app/static")
+
+
+@pytest.mark.parametrize("environ", [{}, {"BG_STATIC_DIR": ""}])
+def test_without_a_folder_of_the_frontend_the_server_serves_the_api_alone(
+    environ: dict[str, str],
+) -> None:
+    assert Settings.from_environ(environ).static_dir is None
 
 
 def test_unknown_bg_variables_and_other_variables_are_ignored() -> None:

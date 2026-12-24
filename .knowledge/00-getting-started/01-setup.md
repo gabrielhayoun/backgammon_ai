@@ -13,7 +13,7 @@ This page takes a fresh clone to a green `make check`. Most of the time goes int
 | git | A recent release | macOS: part of the Xcode Command Line Tools. Debian/Ubuntu: `sudo apt install git` | Version control and the git hooks |
 | xmllint | Any | Preinstalled on macOS. Debian/Ubuntu: `sudo apt install libxml2-utils` | `make validate-context`, which checks the coding-standards packs against their schema |
 
-Docker is optional until M2. In M1 only the browser suite's visual baselines need it: they are made and compared in a Linux image (`make e2e-docker`, `make e2e-update`). From M2, the server and Docker Compose need it too.
+Docker is optional for the code: `make check` runs without it, and a local run skips the PostgreSQL tests with a message. It is needed for the browser suite's visual baselines, which are made and compared in a Linux image (`make e2e-docker`, `make e2e-update`), for the PostgreSQL tests and `make db-up`, and for the Docker Compose stack (`make docker-up`).
 
 ## Install
 

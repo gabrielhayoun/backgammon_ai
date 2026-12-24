@@ -27,6 +27,9 @@ The live channel of a match, ``/ws/matches/{match_id}`` (BG-24), is a WebSocket:
 - :mod:`~backgammon_server.api.commands`: frames to turn commands, and their answers;
 - :mod:`~backgammon_server.api.origins`: the pages that may open a socket.
 
+Beside them, :mod:`~backgammon_server.api.spa` serves the built single-page app from the
+same process (BG-29): its files, and ``index.html`` for its routes.
+
 Only the composition root, :mod:`backgammon_server.main`, imports this package, and the
 package imports no adapter: import-linter keeps both in ``make lint``. Every public name
 of its modules is importable from the package itself.
@@ -94,6 +97,12 @@ from backgammon_server.api.sessions import (
     optional_principal_dependency,
     principal_dependency,
 )
+from backgammon_server.api.spa import (
+    ASSETS_DIRECTORY,
+    INDEX,
+    SinglePageApp,
+    mount_single_page_app,
+)
 from backgammon_server.api.views import (
     JSON_MEDIA_TYPE,
     USER_KINDS,
@@ -106,9 +115,11 @@ from backgammon_server.api.views import (
 __all__ = [
     "API_PREFIX",
     "API_TITLE",
+    "ASSETS_DIRECTORY",
     "DATABASE_TIMEOUT",
     "DOCS_URL",
     "GUEST_SESSIONS_PATH",
+    "INDEX",
     "INTERNAL_ERROR_MESSAGE",
     "JSON_MEDIA_TYPE",
     "MATCH_CHANNEL_PATH",
@@ -133,6 +144,7 @@ __all__ = [
     "Refusal",
     "RestUseCases",
     "SessionCookie",
+    "SinglePageApp",
     "ack_message",
     "add_error_handlers",
     "admits_origin",
@@ -151,6 +163,7 @@ __all__ = [
     "match_channel_router",
     "match_path",
     "matches_router",
+    "mount_single_page_app",
     "new_match",
     "optional_principal_dependency",
     "presence_of",

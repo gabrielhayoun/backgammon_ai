@@ -15,6 +15,9 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make db-up` | Starts a disposable PostgreSQL 17 (`postgres:17.11`) on `127.0.0.1:55432` (`DB_PORT` changes the port) and prints the `BG_DATABASE_URL` to export |
 | `make db-migrate` | Applies the database migrations to `BG_DATABASE_URL` (`backgammon-db upgrade head`); it refuses when the variable is unset |
 | `make db-down` | Stops the database `make db-up` started, which removes it with its data |
+| `make docker-up` | Builds the images and starts the Docker Compose stack, then waits until it is healthy: PostgreSQL, the migrations and the app, with Vite on `http://localhost:3000` (see "Running the stack in Docker") |
+| `make docker-down` | Stops the stack and removes its containers; the database's data volume stays |
+| `make docker-logs` | Follows the stack's logs, the last 100 lines first |
 | `make test` | Runs all the unit tests, backend and frontend |
 | `make test-backend` | Runs pytest with branch coverage, and fails under 90% overall or under 100% for the engine; the PostgreSQL tests need Docker (see "The database and its tests") |
 | `make test-properties` | Runs pytest at the `ci` Hypothesis profile (2,000 examples per property) without coverage; CI runs it after `make test-backend`. `PYTEST_ARGS` adds pytest arguments, such as one package's folder |
@@ -40,12 +43,6 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 
 The engine's Hypothesis properties run 100 examples each by default, which is enough for the coverage gates. `make test-properties` runs the 2,000 examples CI uses, without coverage tracing, which would roughly double their cost. Set `HYPOTHESIS_PROFILE=nightly` for 100,000, for example `HYPOTHESIS_PROFILE=nightly make test-properties PYTEST_ARGS=backend/protocol`: that is what the nightly run does, one package at a time, and the engine alone takes hours.
 
-Targets that arrive later:
-
-| Target | Arrives in | What it will do |
-|---|---|---|
-| `make docker-up` | M2 | Starts the stack with Docker Compose |
-
 ### Playing locally
 
 The game runs on two servers, each in its own terminal so that their logs and reloads stay apart:
@@ -58,6 +55,42 @@ make dev   # the frontend on http://localhost:3000
 Open `http://localhost:3000`, choose the Random bot or hot-seat and a format, and press **Start the game**. The frontend's dev server forwards `/api` and `/ws` to the API, so the page, its session cookie and its socket all stay on port 3000, the origin the API admits in development (`BG_ALLOWED_ORIGINS`). To reach an API elsewhere, set `BG_DEV_API_URL` for the dev server, such as `BG_DEV_API_URL=http://localhost:8001 make dev`.
 
 Until M3 the API keeps guests and matches in memory, so restarting it, which `make api` does on every backend change, forgets them: an open game room then says that its match no longer exists, and a new game starts from the play page. `frontend/README.md` describes the routes, the session layer and the game room.
+
+### Running the stack in Docker
+
+`make docker-up` builds the images and starts the whole platform with Docker Compose, then waits until every health check passes. Open <http://localhost:3000>: it is Vite with hot reload, which forwards `/api` and `/ws` to the app, so the page, its session cookie and its socket stay on port 3000. The API's own port, <http://localhost:8000>, serves its documentation at `/api/v1/docs`. `make docker-logs` follows the logs, and `make docker-down` stops the stack.
+
+| Service | What it is | Health check |
+|---|---|---|
+| `db` | `postgres:17.11`, its data in the named volume `backgammon-ai_db-data`; no port beyond the Compose network | `pg_isready` |
+| `migrate` | A one-shot job that runs `backgammon-db upgrade head` from the app's image, then exits; running it again changes nothing | none: it ends |
+| `app` | One uvicorn worker that serves the API, the match sockets and, from the production image, the built single-page app, on `127.0.0.1:8000` | `GET /api/v1/health` |
+| `web` | Vite's dev server, only in the development override | the page answers |
+
+The `app` starts once the database is healthy and the migration has completed. There is no Redis: one process owns the match sessions and the event fan-out (ADR-005).
+
+Two files make the stack. `compose.yaml` runs the production image: it mounts nothing from your machine, and its container is not root (user 10001), has a read-only file system and no Linux capabilities. `compose.override.yaml` is the development layer that Compose merges in by itself: it runs uvicorn with `--reload` and Vite, with `backend/` and the frontend's sources mounted read-only so that edits reach the containers. To run the production file alone, serving the built app itself on <http://localhost:8000>:
+
+```bash
+COMPOSE_FILE=compose.yaml make docker-up
+```
+
+Compose reads these variables from the environment, or from a git-ignored `.env` file beside `compose.yaml`. Each has a default for a developer's machine, and none ends up in an image:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `BG_PORT` | `8000` | The port the app is published on, on `127.0.0.1` only; change it when `make api` already uses 8000 |
+| `BG_ENV`, `BG_COOKIE_SECURE` | `development`, `false` | The stack speaks plain HTTP, and a Secure session cookie would not stay in every browser. The image itself defaults to `production` with secure cookies, and production refuses an insecure cookie; behind TLS, set `BG_ENV=production BG_COOKIE_SECURE=true` |
+| `BG_ALLOWED_ORIGINS` | the page of `BG_PORT`, and in development also port 3000 | The pages that may open a match's socket; a page whose origin is not listed cannot play |
+| `BG_DATABASE_PASSWORD` | `backgammon` | The database's password, for development only; the volume keeps the password it was created with |
+
+Things to know:
+
+- **Nothing is deleted for you.** `make docker-down` keeps the database's volume; `docker compose down --volumes` deletes it, with every match in it. Until the server uses PostgreSQL (BG-36) the app keeps guests and matches in memory, so `docker compose restart app` forgets them, as `make api` does on a reload.
+- **The user and the file system.** `docker compose exec app id` shows `uid=10001(backgammon)`. Nothing writes to the image at run time; the bots' worker processes use a `/tmp` in memory.
+- **A change to a lockfile or to the frontend's configuration** needs `make docker-up` again, which rebuilds the images (Vite's and uvicorn's reload cover the code).
+- **A network that intercepts TLS.** The build downloads packages, so it needs your root certificate. The Makefile hands the file that `NODE_EXTRA_CA_CERTS` names to the build as a secret that no layer keeps; elsewhere it passes nothing. To use another file, set `BG_BUILD_CA_FILE`.
+- **Ports.** The app (`BG_PORT`, 8000) and Vite (3000) listen on `127.0.0.1` only. `make api` and `make dev` use the same ports, so stop them first.
 
 ### Browser tests and visual baselines
 

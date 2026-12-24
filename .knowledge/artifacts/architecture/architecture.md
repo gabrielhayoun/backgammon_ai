@@ -298,22 +298,39 @@ flowchart LR
 - **Bodies and the contract.** Responses are the protocol's models, written by `model_dump_json()`; FastAPI validates requests with the same strict models. The OpenAPI document at `/api/v1/openapi.json` holds exactly the protocol's schemas, one per model, which BG-25 exports to `contracts/openapi.json` ([ADR-006](ADR-006-contract-codegen.md)).
 - **The match channel.** `/ws/matches/{match_id}` (BG-24) refuses a page whose `Origin` is not on `BG_ALLOWED_ORIGINS` at the handshake, then closes a socket with a code when the cookie is not valid (4401), the match does not exist (4404) or the user holds no seat (4403, from `GetParticipation`). The client's `hello` catches it up through `CatchUp`: up to 200 missed events, each with the match after it, or a snapshot. Every command goes through `MatchSessions`, one at a time per connection, and gets one `ack` or `error` with its `cmd_id`.
 - **Fan-out without waiting.** `MatchChannels` listens to the event bus and the decision bus: each batch of committed events goes to every connection of the match that has said `hello`, each pending decision to its holder's connections only, and the presence of the seats to all when it changes. Each connection has its own bounded queue and sender task, so a listener never waits and a slow client never holds up its match session; a connection 64 items behind is closed with 1013 and catches up when it reconnects. The sender reads the catch-up and forwards the live events through the same queue, so each connection sends each event once, in order, and only the decisions still current.
-- **Settings and wiring.** `infrastructure/settings.py` reads `BG_ENV`, `BG_COOKIE_SECURE`, `BG_ALLOWED_ORIGINS` and `BG_DATABASE_URL`, and refuses insecure cookies in production. `create_app()` in `main.py` reads them, builds the server with `build_application()`, subscribes the match channels to its buses, and builds the API over its use cases; uvicorn serves that factory on port 8000, with the `websockets` library for the sockets, which negotiates `permessage-deflate`. The app's lifespan starts the server with `start_application()` before it takes requests; a database that does not answer, or is not migrated, fails the start. At the end, the lifespan closes every socket (1012), then calls `shutdown_application()`: the match sessions, the policy pool's workers, then the database.
+- **The single-page app.** When `BG_STATIC_DIR` names the built frontend, `create_app()` mounts `api/spa.py` last, so every route of the API wins over it (BG-29). It serves a file of the build as it is, with the hashed files under `assets/` cached for ever and everything else revalidated; it answers a path without a file extension that is not a file, such as `/matches/<id>`, with `index.html`, so a reload or a shared link reaches the router of the page; it answers a missing file with an extension, and every unknown path under `/api` or `/ws`, with a 404 (the latter in the API's JSON error), never with the page. It refuses to start without an `index.html`.
+- **Settings and wiring.** `infrastructure/settings.py` reads `BG_ENV`, `BG_COOKIE_SECURE`, `BG_ALLOWED_ORIGINS`, `BG_DATABASE_URL` and `BG_STATIC_DIR`, and refuses insecure cookies in production. `create_app()` in `main.py` reads them, builds the server with `build_application()`, subscribes the match channels to its buses, and builds the API over its use cases; uvicorn serves that factory on port 8000, with the `websockets` library for the sockets, which negotiates `permessage-deflate`. The app's lifespan starts the server with `start_application()` before it takes requests; a database that does not answer, or is not migrated, fails the start. At the end, the lifespan closes every socket (1012), then calls `shutdown_application()`: the match sessions, the policy pool's workers, then the database.
 - **Boundaries.** import-linter keeps `api` and `infrastructure` apart: `api` imports the application and the protocol but no adapter, and mints no id; `infrastructure` imports no web framework and no protocol model; only `main.py` imports either. No module of the server imports a WebSocket library: it speaks ASGI through Starlette.
 
 ## Runtime and deployment view
 
 ### Development
 
-- `make dev` starts the Vite dev server on `http://localhost:3000`. Until M2 there is no backend to talk to.
+- `make dev` starts the Vite dev server on `http://localhost:3000`; it forwards `/api` and `/ws` to the API (`BG_DEV_API_URL` changes where).
 - `make api` runs the API alone on `http://localhost:8000`, with reload and the development settings (BG-23); its browsable documentation is at `/api/v1/docs`.
 - `make db-up` runs a disposable PostgreSQL 17 on `127.0.0.1:55432` and prints the `BG_DATABASE_URL` to export; `make db-migrate` applies the migrations to it, and `make db-down` removes it with its data (BG-35, until Compose takes it over in BG-37). With the variable exported, `make api` keeps its data there, so a match survives a restart; without it, everything lives in memory.
-- From M2, the Compose development override runs the server with reload, and Vite on port 3000 proxies `/api` and `/ws` to it.
+- `make docker-up` runs the whole stack in Docker Compose, with the development override: uvicorn with reload, and Vite on port 3000, which proxies `/api` and `/ws` to the app (BG-29).
 
-### Docker Compose (from M2)
+### Docker Compose (BG-29)
 
-- One multi-stage `Dockerfile` builds the frontend and the Python packages, and the image runs as a non-root user. A single uvicorn worker serves both the API and the built single-page app.
-- `compose.yaml` runs PostgreSQL (from M3), a one-shot migration job and the app, each with a health check. `compose.e2e.yaml` runs the stack for the Playwright tests.
+```mermaid
+flowchart LR
+    browser["Browser"]
+    subgraph compose ["Docker Compose: backgammon-ai"]
+        web["web: Vite on :3000<br/>(development override only)"]
+        app["app: one uvicorn worker on :8000<br/>API, sockets, built SPA"]
+        migrate["migrate: backgammon-db upgrade head<br/>(one-shot, same image)"]
+        db[("db: postgres:17.11<br/>volume db-data")]
+    end
+    browser -- "http://localhost:3000" --> web
+    browser -- "http://localhost:8000" --> app
+    web -- "/api, /ws" --> app
+    migrate --> db
+    app --> db
+```
+
+- One multi-stage `Dockerfile` builds the frontend with Node, installs only the server's dependency closure from `uv.lock` into a virtual environment (no dev tools, no Anthropic SDK, no training package), and copies both into a slim Python image that runs as the fixed non-root user 10001. A single uvicorn worker serves the API, the match sockets and the built single-page app (`BG_STATIC_DIR=/app/static`); the image's `HEALTHCHECK` asks `GET /api/v1/health`, which answers 503 when the database is down (BG-36). The base images are official ones at exact tags, published at least 14 days before the ticket.
+- `compose.yaml` runs PostgreSQL with a named volume and a `pg_isready` health check, the one-shot `migrate` job from the app's own image, and the app, which starts once the database is healthy and the migration has completed. It mounts nothing from the host, and the app's container has a read-only root file system and no capabilities. It runs over plain HTTP, so it defaults to `BG_ENV=development` and `BG_COOKIE_SECURE=false`; the image's own default stays production with secure cookies, and production refuses an insecure cookie. `compose.override.yaml` adds the development layer: reload, and Vite on port 3000, with the sources mounted read-only. `compose.e2e.yaml` runs the stack for the Playwright tests (BG-30).
 - **One instance, one worker.** The `MatchSession` actors and the event fan-out live in that process. There is no Redis; PostgreSQL `LISTEN`/`NOTIFY` is the upgrade path if more instances are ever needed.
 - The training package is never installed in the image.
 

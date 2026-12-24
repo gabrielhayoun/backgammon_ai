@@ -41,6 +41,7 @@ from backgammon_server.api import (
     MatchChannels,
     SessionCookie,
     create_api,
+    mount_single_page_app,
 )
 from backgammon_server.application import (
     CatchUp,
@@ -362,7 +363,9 @@ def create_app(
     and decision buses and admit the pages of the settings' allowed origins, and a
     health check that asks the database (:func:`database_probe`). The session cookie
     is Secure unless the settings turn that off for local development; ``random``
-    names the built-in Random bot.
+    names the built-in Random bot. When ``BG_STATIC_DIR`` names a build of the
+    frontend, the same app serves it too, with the fallback its routes need
+    (:func:`~backgammon_server.api.mount_single_page_app`).
 
     The app's lifespan starts the server before it takes requests
     (:func:`start_application`). When the server stops, or fails to start, it closes
@@ -376,8 +379,8 @@ def create_app(
         settings' store unless given.
     :return: The app.
     :raises SettingsError: If a setting is not valid, insecure cookies are asked for
-        outside local development, or ``BG_DATABASE_URL`` names no PostgreSQL
-        database.
+        outside local development, ``BG_DATABASE_URL`` names no PostgreSQL
+        database, or ``BG_STATIC_DIR`` holds no build.
     """
     settings = Settings.from_environ(os.environ if environ is None else environ)
     served = (
@@ -399,7 +402,7 @@ def create_app(
             channels.close()
             await shutdown_application(served)
 
-    return create_api(
+    app = create_api(
         served,
         session_cookie=SessionCookie(secure=settings.cookie_secure),
         random_bot_id=RANDOM_BOT_ID,
@@ -407,3 +410,10 @@ def create_app(
         lifespan=lifespan,
         database_probe=database_probe(served.database),
     )
+    if settings.static_dir is not None:
+        try:
+            mount_single_page_app(app, settings.static_dir)
+        except ValueError as error:
+            msg = f"BG_STATIC_DIR: {error}"
+            raise SettingsError(msg) from error
+    return app
