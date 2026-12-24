@@ -17,3 +17,6 @@ The first real bot and every agent's fallback: its hand-written evaluation in pi
 
 ## 06-pubeval.md - PubEval
 Gerald Tesauro's published benchmark evaluation (1993) and the bot that plays by it: where its weights come from, how a position becomes 122 inputs, race or contact, how a play is chosen, how the code is checked against the compiled reference, its cube baseline, and its speed and strength in the arena.
+
+## 07-claude.md - Claude Opponent
+The agent that asks Claude for each play behind the optional `llm` extra: one structured call per real choice with a cached system prompt, its settings and variables, every case in which the heuristic bot plays instead, availability and the cost controls of a guests-only product, the per-call records, and how it is tested without a network.

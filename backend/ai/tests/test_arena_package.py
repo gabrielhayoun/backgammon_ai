@@ -93,6 +93,10 @@ def test_value_objects_use_slots_instead_of_an_instance_dict(value: object) -> N
     assert not hasattr(value, "__dict__")
 
 
-def test_the_built_in_bots_build_from_a_seeded_source() -> None:
+def test_the_built_in_bots_build_from_a_seeded_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The claude bot is built only with a key: a placeholder, as no bot decides here.
+    monkeypatch.setenv("BG_ANTHROPIC_API_KEY", "test-placeholder-not-an-api-key")
     for bot in REGISTRY.bots:
         assert bot.build(random.Random(1)) is not None  # noqa: S311 - reproducible

@@ -335,7 +335,7 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 | Responsiveness | Moving checkers feels instant, and bots never stall the server. | The client walks the move graph locally (ADR-003); bot policies run in a process pool with a deadline and a heuristic fallback; move generation is benchmarked from M1. |
 | Reliability | Matches survive disconnects, duplicate sends, restarts and sleeping hosts. | Sequence numbers, idempotent command ids, turn ids, replay or snapshot on reconnect, lazy session rebuild and a startup sweeper (ADR-005). |
 | Security | Guest sessions and bot access are protected. | Server-side session cookies (HttpOnly, Secure, SameSite=Lax) whose ids are stored hashed, an Origin allowlist on WebSockets and on unsafe cookie requests, rate-limited guest creation, bot tokens issued by the operator and stored as hashes, role checks inside the use cases, and secrets only in environment variables; there are no passwords ([ADR-010](ADR-010-guest-only-identity.md)). |
-| Cost control | The Claude opponent cannot run up a bill. | Global guards, since there are no accounts: the bot is hidden when no API key is set, a kill switch, and the operator's daily budget. |
+| Cost control | The Claude opponent cannot run up a bill. | The bot is hidden when no API key is set or the kill switch is on; each call's output is capped and its tokens recorded; the operator's global daily budget across all guests, and optionally a per-session rate limit, arrive in M5 ([ADR-014](ADR-014-claude-opponent-and-cost-controls.md)). |
 | Accessibility | Everyone can play, with a mouse, by touch or with the keyboard. | Keyboard play with live-region announcements, colour-blind-safe and high-contrast themes, reduced motion, axe scans, Lighthouse at least 90 (accessibility at least 95), and points at least 24 px wide on a 390 px phone. |
 | Maintainability | The code stays as the documents describe it. | Enforced boundaries (ADR-002), strict mypy and TypeScript, coverage gates (backend at least 90% with the engine at 100% branch coverage; frontend domain 95%, shared 90%, features 80%), docs built with warnings as errors. |
 | Cost to run | It runs on a laptop, for free. | Docker Compose, a single instance, and no paid service required. |
@@ -355,11 +355,11 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 - [ADR-009: Persistence and repository contract tests](ADR-009-persistence-and-contract-tests.md)
 - [ADR-010: Guest-only identity](ADR-010-guest-only-identity.md)
 - [ADR-012: Policy/Agent split and the process pool](ADR-012-policy-agent-split-and-process-pool.md)
+- [ADR-014: Claude opponent and cost controls](ADR-014-claude-opponent-and-cost-controls.md)
 
 ### Planned
 
 - ADR-011: FIBS rating for bots (M4)
 - ADR-013: numpy TD training (built-in AI lane, M4)
-- ADR-014: Claude opponent and cost controls (external AI lane, M2)
 - ADR-015: Docs stack (M6)
 - ADR-016: Deployment (M6)

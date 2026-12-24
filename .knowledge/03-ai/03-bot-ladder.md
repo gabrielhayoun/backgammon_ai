@@ -1,6 +1,6 @@
 # Bot Ladder
 
-The platform's built-in opponents form a ladder, from a bot that plays at random to a neural network trained by self-play (FR-302). Each rung is measured against the one below it, and each plugs into the same two contracts: a bot that computes is a `Policy`, run as a seat by `PolicyAgent`; a bot that waits on the network is an `Agent` (see the [agent contracts](01-agent-contracts.md)). This page lists the rungs, what each adds and where it plugs in. The random, heuristic and PubEval bots exist today.
+The platform's built-in opponents form a ladder, from a bot that plays at random to a neural network trained by self-play (FR-302). Each rung is measured against the one below it, and each plugs into the same two contracts: a bot that computes is a `Policy`, run as a seat by `PolicyAgent`; a bot that waits on the network is an `Agent` (see the [agent contracts](01-agent-contracts.md)). This page lists the rungs, what each adds and where it plugs in. The random, heuristic and PubEval bots exist today, and so does the Claude opponent, which plays in the arena until M5 brings it to players.
 
 ## The rungs
 
@@ -11,15 +11,15 @@ The platform's built-in opponents form a ladder, from a bot that plays at random
 | PubEval | BG-33, done | Tesauro's published linear evaluation of each resulting position, with his race and contact weights: the standard benchmark (see [PubEval](06-pubeval.md)) | the same baseline as Heuristic | `Policy` |
 | n-ply search | M3 | expectiminimax over the 21 distinct rolls, a top-8 filter at the root, batched evaluation and a transposition table | the baseline | `Policy` |
 | TD-Gammon | M4 | a 196-80-5 network trained by self-play, at 0-ply and inside the n-ply search | `CubeStrategy`: Janowski for money games, match-equity take points for matches | `Policy` |
-| Claude | BG-34, M2 (in the product in M5) | one Messages API call per decision, choosing among the numbered legal plays, with a one-line comment | settled in ADR-014 | `Agent` |
+| Claude | BG-34, done (in the product in M5) | one Messages API call per play with a real choice, choosing among the numbered legal plays, with a one-line comment; the heuristic bot plays whenever Claude cannot (see the [Claude opponent](07-claude.md)) | the heuristic bot's baseline, with no call (ADR-014) | `Agent` |
 
 Every policy bot answers resignation offers by the shared rule, until a bot can judge them with gammon chances (M4). None of them offers to resign.
 
 ## Where each bot plugs in
 
 - **Policies** subclass `Policy`, stay picklable and stateless, and need only answer the questions they are asked. `policy_decision` settles forced decisions and resignation answers before asking them, and checks their answers. Large tables (PubEval's weights, the network's parameters) are configuration: each worker's copy loads or carries them.
-- **The fallback chain.** Every `PolicyAgent` has a fallback policy for deadlines and failures. In production it is the heuristic bot, which decides in a fraction of a millisecond typically and in about a twentieth of a second in the worst position found (see the [heuristic bot](05-heuristic.md)). The Claude agent falls back to the heuristic bot on a refusal, an invalid answer, a timeout or any API error (ADR-014, planned).
-- **Agents** implement `decide` directly. The Claude agent uses the same vocabulary: it skips forced decisions with `forced_decision`, numbers `request.plays` in its prompt, range-checks the answer with `request.allows`, and falls back through `policy_decision`. It waits on the network, not the CPU, so it needs no process pool.
+- **The fallback chain.** Every `PolicyAgent` has a fallback policy for deadlines and failures. In production it is the heuristic bot, which decides in a fraction of a millisecond typically and in about a twentieth of a second in the worst position found (see the [heuristic bot](05-heuristic.md)). The Claude agent falls back to the heuristic bot on a refusal, a `max_tokens` stop, an invalid or out-of-range answer, a timeout after its retry, or any API error, and while it is unavailable (ADR-014).
+- **Agents** implement `decide` directly. The Claude agent uses the same vocabulary: it skips forced decisions with `forced_decision`, numbers `request.plays` in its prompt, range-checks the answer with `request.allows`, and falls back through `policy_decision`. It waits on the network, not the CPU, so it needs no process pool, and it registers in the arena as `claude` when the `llm` extra is installed.
 
 ## Measuring bots
 

@@ -13,7 +13,8 @@ and leaves the timing out.
 A person who quits, the end of their input, or Ctrl-C stop the run early: the games
 completed so far are reported, without a game whose duplicate pair was not finished.
 The exit status is 0 when the run ends, even early by a person's choice; 2 for a
-usage error; 130 after Ctrl-C.
+usage error, or a bot that cannot play here, such as ``claude`` without its API key;
+130 after Ctrl-C.
 """
 
 import argparse
@@ -32,6 +33,7 @@ from backgammon_ai.arena.registry import HUMAN, REGISTRY, Registry, bot_seat
 from backgammon_ai.arena.report import format_report, summarize
 from backgammon_ai.arena.seats import Seat
 from backgammon_ai.arena.terminal import Console, Narrator, TerminalSeat
+from backgammon_ai.errors import InvalidConfigurationError
 
 __all__ = ["main"]
 
@@ -43,6 +45,9 @@ PERSON_GAMES: Final = 1
 
 INTERRUPTED: Final = 130
 """The exit status after Ctrl-C, as shells report a process stopped by SIGINT."""
+
+_USAGE_ERROR: Final = 2
+"""The exit status of a usage error, as argparse's, and of a bot that cannot play."""
 
 _SEEDS: Final = 1_000_000
 """Seeds drawn when none is given are below this: short enough to type again."""
@@ -78,7 +83,8 @@ def main(
         ``sys.stdout`` by default.
     :param stderr: Where usage errors and the timing are written; ``sys.stderr``
         by default.
-    :return: 0 when the run ends, 2 for a usage error, 130 after Ctrl-C.
+    :return: 0 when the run ends, 2 for a usage error or a bot that cannot play,
+        130 after Ctrl-C.
     """
     reader = sys.stdin if stdin is None else stdin
     writer = sys.stdout if stdout is None else stdout
@@ -94,7 +100,11 @@ def main(
     person = HUMAN in names
     console = Console(reader, writer)
     started = time.perf_counter()
-    records, status = _play(names, series, registry, console)
+    try:
+        records, status = _play(names, series, registry, console)
+    except InvalidConfigurationError as error:
+        errors.write(f"backgammon-arena: error: {error}\n")
+        return _USAGE_ERROR
     elapsed = time.perf_counter() - started
     if person:
         console.say()
