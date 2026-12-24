@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240" viewBox="0 0 480 240">
+  <!-- Walnut: long, dark grain lines at low opacity over a transparent tile, so the
+       theme's background colour shows through (ADR-008). stitchTiles makes the tile
+       seamless. -->
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.0125 0.15" numOctaves="4" seed="3" stitchTiles="stitch" result="noise" />
+    <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.1 0 0 0 -0.42" result="dark" />
+    <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1  0 0 0 0 0.9  0 0 0 0 0.75  0 0 0.5 0 -0.3" result="light" />
+    <feMerge>
+      <feMergeNode in="dark" />
+      <feMergeNode in="light" />
+    </feMerge>
+  </filter>
+  <rect width="480" height="240" filter="url(#grain)" />
+</svg>
