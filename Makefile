@@ -37,7 +37,7 @@ test-backend: ## Run the Python tests with branch coverage (fails under 90%, or 
 test-properties: ## Run the Python tests at the ci Hypothesis profile (2,000 examples per property), without coverage
 	HYPOTHESIS_PROFILE=$${HYPOTHESIS_PROFILE:-ci} uv run pytest -q
 
-test-frontend: ## Run the frontend unit tests with the coverage gates (src/domain >= 95%)
+test-frontend: ## Run the frontend unit tests with the coverage gates (src/domain >= 95%, src/shared >= 90%)
 	$(NPM) run test:coverage
 
 lint: lint-backend lint-frontend ## Lint everything and check formatting

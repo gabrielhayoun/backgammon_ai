@@ -1,7 +1,9 @@
 /**
- * The board domain (BG-14): positions and display pip counts, dice and cube state, the
- * board fixture parser, and `BoardGeometry`, which lays the board out in checker
- * diameters. Pure TypeScript: no React, no DOM, no I/O, and no game rules (ADR-003).
+ * The board domain (BG-14, BG-15): positions and display pip counts, dice and cube state,
+ * the board fixture parser, `BoardGeometry`, which lays the board out in checker
+ * diameters, checker ids, the 27 targets of the board's input overlay and the keyboard
+ * navigation over them. Pure TypeScript: no React, no DOM, no I/O, and no game rules
+ * (ADR-003).
  *
  * @packageDocumentation
  */
@@ -35,6 +37,8 @@ export {
   BoardGeometry,
   centerOf,
 } from "./board-geometry";
+export type { BoardRow, FocusCursor, FocusMove } from "./board-navigation";
+export { FOCUS_MOVES, focusCursorAt, moveFocus } from "./board-navigation";
 export type {
   BoardPosition,
   BoardPositionInput,
@@ -54,6 +58,17 @@ export {
   toOtherSidePoint,
   toPointNumber,
 } from "./board-position";
+export type { BoardTarget, BoardTargetKey, TargetCounts } from "./board-targets";
+export {
+  BOARD_TARGETS,
+  targetCounts,
+  targetKey,
+  targetOfPlace,
+  targetRect,
+} from "./board-targets";
+export type { BoardView } from "./board-view";
+export type { CheckerId } from "./checker-id";
+export { checkerIdOf } from "./checker-id";
 export type {
   CubeOwner,
   CubeState,

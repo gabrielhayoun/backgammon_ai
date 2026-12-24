@@ -188,11 +188,11 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 - [ADR-004: Event-sourced match decider](ADR-004-event-sourced-match-decider.md)
 - [ADR-005: Real-time protocol](ADR-005-real-time-protocol.md)
 - [ADR-006: Contract code generation](ADR-006-contract-codegen.md)
+- [ADR-007: SVG board with an HTML overlay](ADR-007-svg-board-html-overlay.md)
 - [ADR-008: Theme system](ADR-008-theme-system.md)
 
 ### Planned
 
-- ADR-007: SVG board with an HTML overlay (M1)
 - ADR-009: Persistence and contract tests (M3)
 - ADR-010: Auth and sessions (M3)
 - ADR-011: FIBS rating (M4)

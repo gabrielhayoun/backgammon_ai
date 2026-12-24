@@ -1,8 +1,9 @@
 # Backgammon AI: frontend
 
-The browser client of the backgammon platform. For now it is a skeleton: a landing
-placeholder, the tooling, and the board's domain model (see [Board domain](#board-domain)).
-The board itself is drawn in milestone M1.
+The browser client of the backgammon platform. For now its home page shows the themed
+board in the opening position (see [Board](#board)), on top of the tooling, the board's
+domain model (see [Board domain](#board-domain)) and the themes (see [Themes](#themes)).
+Playing arrives in milestone M2.
 
 ## Stack
 
@@ -70,6 +71,14 @@ not allowed in `src/`.
   rules here.
 - **Fixtures** cross the boundary through `parseBoardFixtures`, which checks the board
   fixture format (version 1) and names the faulty field when it fails.
+- **Checker ids** (`PlacedChecker.id`) name a checker after its side, its pip number and
+  its rank from the base of its stack, such as `white-6-0`: the same position always
+  gives the same ids, and a checker keeps its id while it stays on its place.
+- **Targets** are what the board's overlay covers: `BOARD_TARGETS` lists the 24 points,
+  the bar and each side's tray; `targetRect` places them, `targetCounts` counts each
+  side's checkers on them, and `targetOfPlace` maps a place from `hitTest` to its target.
+- **Keyboard movement** over the targets is `moveFocus(geometry, cursor, move)`: left,
+  right, up, down and the ends of a row, as the board is laid out.
 
 | Part          | Size (D)                         |
 | ------------- | -------------------------------- |
@@ -86,18 +95,70 @@ A 390 px wide board therefore has points 24.07 px wide; FR-401 asks for at least
 
 ### Board fixtures
 
-`src/test/fixtures/board-positions.json` is a hand-written **stand-in** for the GNU
-Backgammon golden positions that BG-8 will export to `contracts/fixtures/`: the opening,
-a bear-off, checkers on the bar, a tall stack and a finished bear-off. Tests load it
-through `src/test/fixtures/board-fixtures.ts`, the only code that knows where the file
-lives. To swap in the goldens, import the golden file there, adapt `parseBoardFixtures`
-only if its format differs, and delete the stand-in.
+Tests render two sets of positions, each through its own loader in `src/test/fixtures/`,
+the only code that knows where the files live:
+
+- `golden-fixtures.ts` loads the engine's 61 golden positions (BG-8) from
+  `contracts/fixtures/golden-positions.json`, with Vite's glob import, since
+  `eslint-plugin-boundaries` refuses imports from outside `src`.
+- `board-fixtures.ts` loads `board-positions.json`, a hand-written set kept for the
+  drawing cases the goldens do not cover: every cube owner, checkers of both sides on
+  the bar at once, and a full tray.
 
 ### Coverage gates
 
 `npm run test:coverage` enforces the thresholds in `vite.config.ts`: `src/domain` at
-least 95% for lines, branches, functions and statements. `npm run test` skips coverage
-to stay fast.
+least 95% for lines, branches, functions and statements, and `src/shared` at least 90%
+for lines and functions. The React Compiler adds memo-cache statements and branches to
+components that no behaviour can reach, so they are reported for `src/shared` but not
+gated. `npm run test` skips coverage to stay fast.
+
+## Board
+
+`src/shared/board/` draws the board (BG-15, ADR-007); `index.ts` exports `Board` and
+`BoardProps`. Render it inside a `ThemeProvider`:
+
+```tsx
+<ThemeProvider theme={getThemePreset("classic-tournament").theme}>
+  <Board view={fixture} viewer="white" />
+</ThemeProvider>
+```
+
+| Prop         | Type                     | Default              | What it does                                                    |
+| ------------ | ------------------------ | -------------------- | --------------------------------------------------------------- |
+| `view`       | `BoardView`              | required             | The position, the dice and the cube; a `BoardFixture` is one    |
+| `viewer`     | `Side`                   | required             | Whose side is at the bottom; points are numbered from that side |
+| `homeSide`   | `HomeSide`               | `"right"`            | Where the viewer's home board and tray are                      |
+| `highlights` | `readonly BoardTarget[]` | none                 | Targets to outline and name as highlighted (legal destinations) |
+| `label`      | `string`                 | `"Backgammon board"` | The board's accessible name, for pages that show several boards |
+
+- **Two layers, one geometry.** An `aria-hidden` SVG draws the board; an HTML overlay
+  puts 27 native buttons (the 24 points, the bar and the two trays) and named images of
+  the dice and the cube exactly over the drawing. `new BoardGeometry(1, orientation)` is
+  the SVG's `viewBox` and the overlay's percentages, so the board fills its container's
+  width, keeps its 16.2 × 12 proportions and measures nothing. Give it the whole width of
+  a phone: at 390 px its points are 24.07 px wide.
+- **Names.** Each button says what its target holds, in the viewer's numbering:
+  `Point 13: 5 White checkers`, `Bar: 2 White checkers and 1 Black checker`,
+  `White's tray: 6 checkers borne off`; a highlighted target's name ends with
+  `, highlighted`. The images are named `White's dice: 6 and 4` and
+  `Doubling cube: 2, owned by Black`.
+- **Keyboard.** The board is one tab stop. Arrow keys move to the neighbouring target as
+  the board is laid out (the bar stands in both rows and remembers the row you came
+  from), Home and End go to the ends of a row, and the last focused button stays the tab
+  stop. The focus indicator is two-tone, `ui.focus` over `ui.surface`, so it shows on
+  the bar and the trays as well as on the bed.
+- **Drawing.** Discs with the theme's marker shape on points and on the bar; slabs in the
+  trays; a count on stacks taller than 5 (15 in a tray); the roller's dice over its half
+  of the board; the cube on its rail, showing 64 at 1. Checkers are keyed by their ids.
+- **Colours.** Every colour is a token class, gathered in `board-colors.ts`; a test fails
+  on a class that is not a token, and on any literal colour in the board's sources.
+- **No rules.** The board draws what it is given. Move input (BG-27) adds handlers to the
+  overlay's buttons and passes the legal destinations from the server's graph as
+  `highlights`.
+- **Tests.** Component tests find the overlay by role and name. The drawing has no role,
+  so its tests find it by its test id and check its shapes against the geometry;
+  `board.integration.test.tsx` renders every stand-in and golden fixture.
 
 ## Game rules live on the server
 
