@@ -13,7 +13,7 @@ This page takes a fresh clone to a green `make check`. Most of the time goes int
 | git | A recent release | macOS: part of the Xcode Command Line Tools. Debian/Ubuntu: `sudo apt install git` | Version control and the git hooks |
 | xmllint | Any | Preinstalled on macOS. Debian/Ubuntu: `sudo apt install libxml2-utils` | `make validate-context`, which checks the coding-standards packs against their schema |
 
-Docker is not needed yet. It arrives in M2, together with the server and Docker Compose.
+Docker is optional until M2. In M1 only the browser suite's visual baselines need it: they are made and compared in a Linux image (`make e2e-docker`, `make e2e-update`). From M2, the server and Docker Compose need it too.
 
 ## Install
 
@@ -43,9 +43,10 @@ Optionally:
 make docs        # build the documentation site; any warning fails the build
 make docs-serve  # build it, then serve it on http://localhost:8001
 make dev         # start the frontend dev server on http://localhost:3000
+make e2e         # run the browser suite on Chromium, Firefox, WebKit and an iPhone profile
 ```
 
-The first `make docs` also installs the documentation tools (the `docs` dependency group). `make dev` only starts the frontend for now; the backend server arrives in M2.
+The first `make docs` also installs the documentation tools (the `docs` dependency group). `make dev` only starts the frontend for now; the backend server arrives in M2. Before the first `make e2e`, install the browsers it drives with `npx --prefix frontend playwright install chromium firefox webkit`; they go to your user cache, not to the repository. The [daily workflow](03-daily-workflow.md) explains the browser suite and its visual baselines.
 
 ## Troubleshooting
 

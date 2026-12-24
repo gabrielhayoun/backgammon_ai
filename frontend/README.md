@@ -3,7 +3,9 @@
 The browser client of the backgammon platform. For now its home page shows the themed
 board in the opening position (see [Board](#board)), on top of the tooling, the board's
 domain model (see [Board domain](#board-domain)) and the themes (see [Themes](#themes)).
-Playing arrives in milestone M2.
+A dev-only playground shows every board fixture in every preset (see
+[Dev playground](#dev-playground)), and a Playwright suite watches it in four browsers
+(see [Browser tests](#browser-tests)). Playing arrives in milestone M2.
 
 ## Stack
 
@@ -13,6 +15,8 @@ Playing arrives in milestone M2.
 - Vite 8: dev server and preview on <http://localhost:3000>
 - Vitest 5 with jsdom, Testing Library and `@vitest/coverage-v8`; fast-check for
   property tests
+- Playwright 1.65 (Chromium, Firefox, WebKit and an iPhone profile) with
+  `@axe-core/playwright` for the browser suite
 - ESLint 9 (typescript-eslint `strictTypeChecked`, react-hooks, react-refresh,
   jsx-a11y `strict`, boundaries) and Prettier (88 columns)
 - Tailwind CSS 4 through `@tailwindcss/vite`, with the theme tokens as its only colours
@@ -24,18 +28,19 @@ Playing arrives in milestone M2.
 
 Run them from `frontend/`, after `npm ci`.
 
-| Script                  | What it does                        |
-| ----------------------- | ----------------------------------- |
-| `npm run dev`           | Start the dev server on port 3000   |
-| `npm run build`         | Type-check, then build to `dist/`   |
-| `npm run preview`       | Serve `dist/` on port 3000          |
-| `npm run lint`          | ESLint, failing on any warning      |
-| `npm run format`        | Format every file with Prettier     |
-| `npm run format:check`  | Check formatting without writing    |
-| `npm run typecheck`     | `tsc -b`, no emit                   |
-| `npm run test`          | Run the unit tests once             |
-| `npm run test:watch`    | Run the unit tests in watch mode    |
-| `npm run test:coverage` | Run the unit tests with V8 coverage |
+| Script                  | What it does                                                |
+| ----------------------- | ----------------------------------------------------------- |
+| `npm run dev`           | Start the dev server on port 3000                           |
+| `npm run build`         | Type-check, then build to `dist/`                           |
+| `npm run preview`       | Serve `dist/` on port 3000                                  |
+| `npm run lint`          | ESLint, failing on any warning                              |
+| `npm run format`        | Format every file with Prettier                             |
+| `npm run format:check`  | Check formatting without writing                            |
+| `npm run typecheck`     | `tsc -b`, no emit                                           |
+| `npm run test`          | Run the unit tests once                                     |
+| `npm run test:watch`    | Run the unit tests in watch mode                            |
+| `npm run test:coverage` | Run the unit tests with V8 coverage                         |
+| `npm run e2e`           | Run the browser suite (see [Browser tests](#browser-tests)) |
 
 ## Layering
 
@@ -50,9 +55,14 @@ Imports flow one way: `app` → `features` → `shared` → `domain`.
 | `src/domain`     | nothing: pure TypeScript                                            |
 | `src/styles`     | nothing                                                             |
 | `src/test`       | any layer; only test files may import it                            |
+| `src/fixtures`   | `domain`; only tests, test utilities and dev pages may import it    |
+| `src/dev`        | `shared`, `domain`, `styles`, `fixtures`; nothing imports it        |
 
 `src/main.tsx` only mounts the app and loads the global styles. Default exports are
-not allowed in `src/`.
+not allowed in `src/`. `src/fixtures` (the board fixtures) and `src/dev` (dev-only
+pages, each with its own HTML page) sit beside the layers: production code may import
+neither, and the production build fails if either reaches it (see
+[Dev playground](#dev-playground)).
 
 ## Board domain
 
@@ -95,8 +105,8 @@ A 390 px wide board therefore has points 24.07 px wide; FR-401 asks for at least
 
 ### Board fixtures
 
-Tests render two sets of positions, each through its own loader in `src/test/fixtures/`,
-the only code that knows where the files live:
+Tests and the dev playground render two sets of positions, each through its own loader
+in `src/fixtures/`, the only code in `src` that knows where the files live:
 
 - `golden-fixtures.ts` loads the engine's 61 golden positions (BG-8) from
   `contracts/fixtures/golden-positions.json`, with Vite's glob import, since
@@ -104,6 +114,10 @@ the only code that knows where the files live:
 - `board-fixtures.ts` loads `board-positions.json`, a hand-written set kept for the
   drawing cases the goldens do not cover: every cube owner, checkers of both sides on
   the bar at once, and a full tray.
+
+The browser suite runs in Node, where Vite's glob import does not exist, so
+`e2e/support/fixtures.ts` reads the same two files and parses them with the same
+`parseBoardFixtures`. If you move a fixture file, update both readers.
 
 ### Coverage gates
 
@@ -158,7 +172,104 @@ gated. `npm run test` skips coverage to stay fast.
   `highlights`.
 - **Tests.** Component tests find the overlay by role and name. The drawing has no role,
   so its tests find it by its test id and check its shapes against the geometry;
-  `board.integration.test.tsx` renders every stand-in and golden fixture.
+  `board.integration.test.tsx` renders every stand-in and golden fixture. How the board
+  looks in real browsers is the job of the visual baselines (see
+  [Browser tests](#browser-tests)).
+
+## Dev playground
+
+Run `make dev` and open <http://localhost:3000/dev/playground>. The page (BG-17) shows
+any board fixture in any theme preset, each board wearing its own preset, and the URL
+holds the choice:
+
+| Parameter | Values                                                                | Default   |
+| --------- | --------------------------------------------------------------------- | --------- |
+| `fixture` | a fixture id; `drawing-cases` (the 5) or `goldens` (the 61); or `all` | `opening` |
+| `preset`  | a preset id, such as `midnight`, or `all`                             | `all`     |
+| `viewer`  | `white` or `black`                                                    | `white`   |
+| `home`    | `right` or `left`                                                     | `right`   |
+
+For example, `/dev/playground?fixture=all&preset=high-contrast` shows the 66 fixtures in
+High Contrast, `/dev/playground?fixture=drawing-cases&preset=midnight` the five drawing
+cases in Midnight, and `/dev/playground?fixture=bear-off&viewer=black&home=left` the
+bear-off in the six presets from Black's side. The form at the top builds these URLs
+(choose, then press **Show**); a value the page does not know falls back to its default,
+with a notice. `fixture=all&preset=all` draws all 396 boards, slowly.
+
+- **Dev only.** `dev/playground.html` is a second page that only the dev server serves:
+  `vite build` builds `index.html` alone. Its code lives in `src/dev/playground/`, which
+  production code may not import, and `vite-plugins/dev-only-guard.ts` fails the build
+  if a module of `src/dev`, `src/fixtures` or `contracts/fixtures` ever reaches the
+  bundle, naming each one. Tailwind scans every source file, so the playground's utility
+  classes do reach the production CSS (about 1.5 kB, 0.4 kB gzipped).
+- **Sizes.** A board is 405 px wide (25 px per checker diameter) where it fits, and as
+  wide as the screen on a phone, with no side padding: points are never under 24 px.
+- **Code.** `playground-selection.ts` reads the URL (a pure function, unit-tested);
+  `Playground.tsx` renders it with no state of its own; `main.tsx` mounts it.
+
+## Browser tests
+
+`e2e/` holds the Playwright suite (BG-17). `playwright.config.ts` starts the dev server
+on port 3100, so it never reuses a `make dev` server. When `CI` is set (as in the image),
+it runs four browsers at a time and retries a failed test once; a test that passes on its
+retry is reported as flaky. The specs run on four profiles:
+
+| Profile         | Device                    | Viewport, scale     |
+| --------------- | ------------------------- | ------------------- |
+| `chromium`      | Desktop Chrome            | 1280 × 720, scale 1 |
+| `firefox`       | Desktop Firefox           | 1280 × 720, scale 1 |
+| `webkit`        | Desktop Safari            | 1280 × 720, scale 1 |
+| `mobile-safari` | iPhone 13 (WebKit, touch) | 390 × 664, scale 3  |
+
+| Spec                             | What it checks                                                                                                                      |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `playground.spec.ts`             | The playground: what the URL selects, the form, the fallbacks, points at least 24 px wide, the arrow keys on a board                |
+| `accessibility.spec.ts`          | axe on every preset (with the drawing cases) and on the default page: no violations, with axe's default rules plus `target-size`    |
+| `visual-presets.spec.ts`         | Screenshots of the 5 drawing cases in the 6 presets                                                                                 |
+| `baselines.spec.ts`              | Each profile's baseline folder holds exactly the files of the matrix                                                                |
+| `playground-fixtures.spec.ts`    | Chromium only: the page with all 66 fixtures lists them in catalogue order                                                          |
+| `accessibility-fixtures.spec.ts` | Chromium only: axe on every preset with all 66 fixtures                                                                             |
+| `visual-fixtures.spec.ts`        | Chromium only: screenshots of the 61 goldens in Classic Tournament, and of the drawing cases from Black's side in Colour-blind Safe |
+
+The specs that walk every fixture are named `*-fixtures.spec.ts` and run on Chromium
+only: they add fixtures, not engines, and a page of 66 boards is heavy.
+
+The first time, install the browsers (into your user cache, not the repository):
+`npx --prefix frontend playwright install chromium firefox webkit`.
+
+- `make e2e` (or `npm run e2e`) runs the suite on this machine. The visual tests are
+  skipped there, with a message: screenshots are compared only in the Linux image.
+- `make e2e-docker` builds the image and runs the whole suite in it, screenshots
+  included, then copies `playwright-report/` and `test-results/` back into `frontend/`;
+  `npx playwright show-report` opens the report.
+- Part of the suite: `npx playwright test --project chromium -g bear-off`; Playwright's
+  UI mode: `npx playwright test --ui`.
+
+### Visual baselines
+
+The baselines are `e2e/__screenshots__/<profile>/<preset>/<fixture>.png`, with
+`--black-left` for the mirrored cases. They come from one Linux image:
+`mcr.microsoft.com/playwright:v<version>-noble`, the official image at the exact
+`@playwright/test` version (`e2e/Dockerfile`), run as `linux/amd64` like GitHub's
+runners. Only the image targets need Docker.
+
+- **The matrix**: the 5 drawing cases in all 6 presets on all 4 profiles (120), the 61
+  goldens in Classic Tournament on Chromium, and the 5 drawing cases from Black's side,
+  home left, in Colour-blind Safe on Chromium: 186 PNGs, 4.0 MB (22 KB each on average).
+  The BG-17 spec (Q008) explains why the goldens are not shot in every preset.
+- **Determinism**: the board's box only, at CSS scale, in light mode with reduced motion,
+  animations and the caret off, once the fonts have settled. A pixel may differ by 0.05
+  in colour (YIQ distance); none may differ more.
+- **Updating them** after a deliberate change to the board, a preset or a fixture:
+  `make e2e-update` writes the changed and missing baselines into
+  `e2e/__screenshots__/`; look at the changed PNGs before committing them. It never
+  deletes a file: when `baselines.spec.ts` lists unexpected files (a renamed fixture),
+  delete those.
+- **Upgrading Playwright** changes the image and its browsers: run `make e2e-update` in
+  the same pull request.
+- **Behind a proxy that intercepts TLS**, `make e2e-image` hands `npm ci` the root
+  certificate that `NODE_EXTRA_CA_CERTS` names, as a build secret: only that step sees
+  it, and the image does not keep it.
 
 ## Game rules live on the server
 

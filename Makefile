@@ -10,9 +10,19 @@ FRONTEND := frontend
 NPM := npm --prefix $(FRONTEND)
 DOCS_OUT := docs/_build/html
 
-.PHONY: help setup dev test test-backend test-properties test-frontend lint lint-backend lint-frontend \
-	format typecheck typecheck-backend typecheck-frontend check bench docs docs-serve \
-	validate-context format-context clean
+# The browser suite's Linux image (BG-17): the official Playwright image at the exact
+# @playwright/test version, read from package.json when a target needs it, so that its
+# browsers always match the test runner. It runs as linux/amd64, like GitHub's runners,
+# even on an Apple Silicon Mac. Files leave the container as tar streams on stdout; no
+# host folder is ever mounted.
+PLAYWRIGHT_VERSION = $(shell node -p "require('./$(FRONTEND)/package.json').devDependencies['@playwright/test']")
+E2E_IMAGE = backgammon-ai-e2e:$(PLAYWRIGHT_VERSION)
+E2E_PLATFORM := linux/amd64
+E2E_RUN = docker run --rm --ipc=host --platform $(E2E_PLATFORM) $(E2E_IMAGE)
+
+.PHONY: help setup dev test test-backend test-properties test-frontend e2e e2e-image e2e-docker \
+	e2e-update lint lint-backend lint-frontend format typecheck typecheck-backend \
+	typecheck-frontend check bench docs docs-serve validate-context format-context clean
 
 help: ## List the available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -39,6 +49,29 @@ test-properties: ## Run the Python tests at the ci Hypothesis profile (2,000 exa
 
 test-frontend: ## Run the frontend unit tests with the coverage gates (src/domain >= 95%, src/shared >= 90%)
 	$(NPM) run test:coverage
+
+# The browser suite is never part of `check`: it needs browsers, and its screenshots are
+# compared only in the Linux image.
+e2e: ## Run the Playwright suite here: Chromium, Firefox, WebKit, iPhone 13 (screenshots compare only in the image)
+	$(NPM) run e2e
+
+# Behind a TLS-intercepting proxy, npm in the image needs the root certificate that
+# NODE_EXTRA_CA_CERTS points to: its content goes in as a build secret (empty otherwise).
+e2e-image: ## Build the browser suite's Linux image (the Playwright image at the package.json version)
+	E2E_NPM_CA="$$(cat "$${NODE_EXTRA_CA_CERTS:-/dev/null}")" docker build \
+		--platform $(E2E_PLATFORM) --file $(FRONTEND)/e2e/Dockerfile \
+		--secret id=npm-ca,env=E2E_NPM_CA \
+		--build-arg PLAYWRIGHT_VERSION=$(PLAYWRIGHT_VERSION) --tag $(E2E_IMAGE) .
+
+e2e-docker: e2e-image ## Run the whole Playwright suite in the Linux image, screenshots included; copies the report back
+	set -o pipefail; $(E2E_RUN) sh -c \
+		'npx playwright test >&2; status=$$?; tar -cf - playwright-report test-results; exit $$status' \
+		| tar -C $(FRONTEND) -xf -
+
+e2e-update: e2e-image ## Regenerate changed and missing visual baselines in the Linux image, into frontend/e2e/
+	set -o pipefail; $(E2E_RUN) sh -c \
+		'npx playwright test visual- --update-snapshots >&2 && tar -cf - -C e2e __screenshots__' \
+		| tar -C $(FRONTEND)/e2e -xf -
 
 lint: lint-backend lint-frontend ## Lint everything and check formatting
 
@@ -90,4 +123,5 @@ format-context: ## Rewrite the .claude/context XML files in canonical form
 
 clean: ## Delete caches and build outputs (never source files)
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .hypothesis .coverage htmlcov \
-		docs/_build docs/knowledge $(FRONTEND)/dist $(FRONTEND)/coverage
+		docs/_build docs/knowledge $(FRONTEND)/dist $(FRONTEND)/coverage \
+		$(FRONTEND)/playwright-report $(FRONTEND)/test-results

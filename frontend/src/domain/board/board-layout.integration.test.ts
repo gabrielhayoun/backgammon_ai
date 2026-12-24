@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BOARD_FIXTURES } from "../../test/fixtures/board-fixtures";
+import { BOARD_FIXTURES } from "../../fixtures/board-fixtures";
 import { isInside, isOnRect } from "../../test/geometry";
 import { BoardGeometry, type Orientation, type Rect, SIDES } from "./index";
 

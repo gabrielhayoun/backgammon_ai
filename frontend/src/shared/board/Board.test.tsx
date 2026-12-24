@@ -11,7 +11,7 @@ import {
   targetRect,
   toPointNumber,
 } from "../../domain/board";
-import { boardFixture } from "../../test/fixtures/board-fixtures";
+import { boardFixture } from "../../fixtures/board-fixtures";
 import { boardElement, renderBoard } from "../../test/render-board";
 import { BOARD_KEYBOARD_HINT } from "./board-keyboard";
 

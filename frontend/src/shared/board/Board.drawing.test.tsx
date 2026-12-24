@@ -13,7 +13,7 @@ import {
 import { getThemePreset, parseThemeOrThrow } from "../../domain/theme";
 import { buildThemeInput } from "../../test/builders/theme";
 import { colorClassIssues } from "../../test/color-classes";
-import { boardFixture } from "../../test/fixtures/board-fixtures";
+import { boardFixture } from "../../fixtures/board-fixtures";
 import { roundVec } from "../../test/geometry";
 import { boardElement, renderBoard } from "../../test/render-board";
 import { Board } from "./Board";
