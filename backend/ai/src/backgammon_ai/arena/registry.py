@@ -36,8 +36,10 @@ from backgammon_ai.agent import Agent
 from backgammon_ai.arena.errors import UnknownBotError
 from backgammon_ai.arena.seats import AgentSeat, PolicySeat, Seat
 from backgammon_ai.errors import InvalidConfigurationError
+from backgammon_ai.evaluators import HeuristicEvaluator
 from backgammon_ai.policies import HeuristicPolicy, PubEvalPolicy, RandomPolicy
 from backgammon_ai.policy import Policy
+from backgammon_ai.search import SearchPolicy
 
 __all__ = [
     "HUMAN",
@@ -98,8 +100,8 @@ class Registry:
         reserved name ``human``, or if a name is not a lower-case word of letters,
         digits and hyphens that starts with a letter.
 
-    >>> REGISTRY.names[:3]
-    ('random', 'heuristic', 'pubeval')
+    >>> REGISTRY.names[:5]
+    ('random', 'heuristic', 'pubeval', 'heuristic-0ply', 'heuristic-1ply')
     >>> REGISTRY.get("random").summary
     'Plays a legal play picked at random; never doubles, always takes.'
     """
@@ -239,8 +241,25 @@ REGISTRY: Final = Registry(
             ),
             build=lambda _source: PubEvalPolicy(),
         ),
+        PolicyBot(
+            name="heuristic-0ply",
+            summary=(
+                "Plays the play the two-sided heuristic evaluator values best: the "
+                "search at 0 plies; doubles only in races."
+            ),
+            build=lambda _source: SearchPolicy(HeuristicEvaluator(), plies=0),
+        ),
+        PolicyBot(
+            name="heuristic-1ply",
+            summary=(
+                "Looks one roll ahead: averages the opponent's best replies over its "
+                "21 rolls, by the heuristic evaluator; doubles only in races."
+            ),
+            build=lambda _source: SearchPolicy(HeuristicEvaluator(), plies=1),
+        ),
         *_claude_bots(),
     )
 )
-"""The built-in bots: the random bot, the heuristic bot (BG-32), PubEval (BG-33), and
-the Claude bot (BG-34) when the ``llm`` extra is installed."""
+"""The built-in bots: the random bot, the heuristic bot (BG-32), PubEval (BG-33), the
+search bots on the heuristic evaluator at 0 and 1 ply (BG-47), and the Claude bot
+(BG-34) when the ``llm`` extra is installed."""

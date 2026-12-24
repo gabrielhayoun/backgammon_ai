@@ -66,7 +66,7 @@ from backgammon_engine import (
     Side,
 )
 
-__all__ = ["Features", "HeuristicPolicy", "features", "shots"]
+__all__ = ["Features", "HeuristicPolicy", "features", "features_from_counts", "shots"]
 
 _POINT_MADE: Final = 2
 """Two or more checkers on a point close it to the opponent; one is a blot."""
@@ -281,6 +281,26 @@ def features(board: Board, side: Side) -> Features:
     (True, 0, 10.0)
     """
     return _features(board.counts(side), board.counts(side.opponent))
+
+
+def features_from_counts(mine: Counts, theirs: Counts) -> Features:
+    """Evaluate ``mine`` against ``theirs`` on counts, ``mine`` having just played.
+
+    The same evaluation as :func:`features`, on the two sides' counts, each in its
+    own numbering, for callers that hold counts rather than a board, such as the
+    search's positions (:mod:`backgammon_ai.search`). Counts carry no variant: the
+    evaluation needs none.
+
+    :param mine: The counts of the side that has just played.
+    :param theirs: The counts of its opponent, about to roll.
+    :return: The terms of the evaluation.
+
+    >>> from backgammon_engine import STANDARD, starting_board
+    >>> start = STANDARD.start_layout
+    >>> features_from_counts(start, start) == features(starting_board(), Side.WHITE)
+    True
+    """
+    return _features(mine, theirs)
 
 
 def _features(mine: Counts, theirs: Counts) -> Features:

@@ -57,10 +57,15 @@ def with_fake_claude(client: ClaudeClient, calls: list[ClaudeCall]) -> Registry:
     return Registry([*others, fake])
 
 
-def test_claude_is_registered_after_pubeval_as_an_agent_bot() -> None:
+POLICY_BOTS = ("random", "heuristic", "pubeval", "heuristic-0ply", "heuristic-1ply")
+"""The built-in policy bots, which come before Claude in the registry."""
+
+
+def test_claude_is_registered_last_as_an_agent_bot() -> None:
     bot = REGISTRY.get("claude")
 
-    assert REGISTRY.names[:4] == ("random", "heuristic", "pubeval", "claude")
+    assert REGISTRY.names[-1] == "claude"
+    assert REGISTRY.names[:5] == POLICY_BOTS
     assert isinstance(bot, AgentBot)
     assert "BG_ANTHROPIC_API_KEY" in bot.summary
 
@@ -166,4 +171,4 @@ def test_without_the_sdk_the_registry_imports_and_lists_no_claude() -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
 
-    assert finished.stdout.split() == ["random", "heuristic", "pubeval"]
+    assert tuple(finished.stdout.split()) == POLICY_BOTS

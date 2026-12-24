@@ -23,7 +23,9 @@ Every public name of the modules is importable from the package itself. The
 server's application layer imports :mod:`backgammon_ai.agent` and
 :mod:`backgammon_ai.decisions` instead, which leave the process machinery out. The
 arena, :mod:`backgammon_ai.arena`, is the command line built on top of the package:
-its names are imported from it, never from here.
+its names are imported from it, never from here. So are those of the n-ply search,
+:mod:`backgammon_ai.search`, and of its evaluators, :mod:`backgammon_ai.evaluators`,
+packages of their own built on the policies.
 
 >>> import random
 >>> from backgammon_engine import CreateMatch, Dice, MatchDecider, MatchSettings
