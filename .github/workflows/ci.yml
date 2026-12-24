@@ -51,6 +51,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    env:
+      HYPOTHESIS_PROFILE: ci # 2,000 examples per property (backend/engine/tests/conftest.py)
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

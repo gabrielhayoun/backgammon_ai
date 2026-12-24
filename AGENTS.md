@@ -206,7 +206,7 @@ Planned additions:
 - Chapters and pages use sequential `NN-` numbering.
 - Indexes stay in sync with the filesystem. Update the index whenever you add or remove a page.
 - Every index entry has a one- or two-sentence description line under its heading.
-- Pages that the docs site mirrors (architecture, ADRs, getting started) follow the rules in `.claude/rules/knowledge-docs.md`.
+- Pages that the docs site mirrors (architecture, ADRs, getting started, game domain) follow the rules in `.claude/rules/knowledge-docs.md`.
 
 **Index format example:**
 

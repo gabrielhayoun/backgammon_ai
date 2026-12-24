@@ -7,7 +7,7 @@ paths:
 # Knowledge base and docs rules
 
 - **The knowledge base is the single source.**
-  - `docs/conf.py` copies `.knowledge/artifacts/architecture/*.md` and `.knowledge/00-getting-started/*.md` into the Sphinx site at build time.
+  - `docs/conf.py` copies `.knowledge/artifacts/architecture/*.md`, `.knowledge/00-getting-started/*.md` and `.knowledge/01-game-domain/*.md` into the Sphinx site at build time.
   - Edit those pages in `.knowledge/`, never their copies under `docs/knowledge/`.
 - **The site builds with warnings as errors (`make docs`).** In every page that gets copied:
   - exactly one H1, and heading levels never skip;

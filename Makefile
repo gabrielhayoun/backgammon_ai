@@ -27,8 +27,9 @@ dev: ## Start the frontend dev server on http://localhost:3000 (the API arrives 
 
 test: test-backend test-frontend ## Run all unit tests
 
-test-backend: ## Run the Python tests with branch coverage (fails under 90%)
+test-backend: ## Run the Python tests with branch coverage (fails under 90%, or the engine under 100%)
 	uv run pytest --cov --cov-report=term-missing
+	uv run coverage report --include='*/backgammon_engine/*' --fail-under=100
 
 test-frontend: ## Run the frontend unit tests
 	$(NPM) run test

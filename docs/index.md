@@ -18,6 +18,13 @@ knowledge/getting-started/index
 
 ```{toctree}
 :maxdepth: 2
+:caption: Game domain
+
+knowledge/game-domain/index
+```
+
+```{toctree}
+:maxdepth: 2
 :caption: Architecture
 
 knowledge/architecture/index
