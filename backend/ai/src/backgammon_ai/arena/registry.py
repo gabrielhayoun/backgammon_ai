@@ -1,0 +1,185 @@
+"""The bots the arena knows, by name: the extension point for new bots.
+
+A bot is registered once, with a name to type on the command line, a one-line
+summary for ``--help``, and a ``build`` function that makes it from a seeded random
+source:
+
+- a :class:`PolicyBot` builds a :class:`~backgammon_ai.policy.Policy`, which the
+  arena calls in-process;
+- an :class:`AgentBot` builds an :class:`~backgammon_ai.agent.Agent`, which the arena
+  runs on an event loop shared by the whole run.
+
+:data:`REGISTRY` lists the built-in bots. Adding one is a new entry in it: nothing in
+the arena's loop changes. A bot that ignores randomness ignores its source::
+
+    PolicyBot(name="heuristic", summary="...", build=lambda _: HeuristicPolicy())
+
+The name ``human`` is reserved: on the command line it seats a person at the
+terminal instead of a bot.
+"""
+
+import asyncio
+import random
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Final
+
+from backgammon_ai.agent import Agent
+from backgammon_ai.arena.errors import UnknownBotError
+from backgammon_ai.arena.seats import AgentSeat, PolicySeat, Seat
+from backgammon_ai.errors import InvalidConfigurationError
+from backgammon_ai.policies import RandomPolicy
+from backgammon_ai.policy import Policy
+
+__all__ = [
+    "HUMAN",
+    "REGISTRY",
+    "AgentBot",
+    "Bot",
+    "PolicyBot",
+    "Registry",
+    "bot_seat",
+]
+
+HUMAN: Final = "human"
+"""The contender name that seats a person at the terminal; no bot may take it."""
+
+_NAME: Final = re.compile(r"[a-z][a-z0-9-]*")
+"""A bot's name: a lower-case word of letters, digits and hyphens."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PolicyBot:
+    """A bot that computes its decisions: a policy, called in-process.
+
+    :param name: The name to type on the command line.
+    :param summary: One line that says how the bot plays, for ``--help``.
+    :param build: Makes the policy from a seeded random source, once per run.
+    """
+
+    name: str
+    summary: str
+    build: Callable[[random.Random], Policy]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AgentBot:
+    """A bot that waits for its decisions, such as one that asks a remote model.
+
+    :param name: The name to type on the command line.
+    :param summary: One line that says how the bot plays, for ``--help``.
+    :param build: Makes the agent from a seeded random source, once per run.
+    """
+
+    name: str
+    summary: str
+    build: Callable[[random.Random], Agent]
+
+
+type Bot = PolicyBot | AgentBot
+"""A registered bot: a policy or an agent."""
+
+
+class Registry:
+    """The bots the arena knows, by name, in the order they were registered.
+
+    A registry never changes: :meth:`with_bot` returns a new one.
+
+    :param bots: The bots to register.
+    :raises InvalidConfigurationError: If two bots share a name, if a bot takes the
+        reserved name ``human``, or if a name is not a lower-case word of letters,
+        digits and hyphens that starts with a letter.
+
+    >>> REGISTRY.names
+    ('random',)
+    >>> REGISTRY.get("random").summary
+    'Plays a legal play picked at random; never doubles, always takes.'
+    """
+
+    __slots__ = ("_bots",)
+
+    def __init__(self, bots: Iterable[Bot]) -> None:
+        """Register ``bots``, checking each name."""
+        registered: dict[str, Bot] = {}
+        for bot in bots:
+            _check_name(bot.name)
+            if bot.name in registered:
+                msg = f"two bots are named {bot.name}: each name is registered once"
+                raise InvalidConfigurationError(msg)
+            registered[bot.name] = bot
+        self._bots = MappingProxyType(registered)
+
+    @property
+    def bots(self) -> tuple[Bot, ...]:
+        """The registered bots, in order."""
+        return tuple(self._bots.values())
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        """The registered bots' names, in order."""
+        return tuple(self._bots)
+
+    def get(self, name: str) -> Bot:
+        """Return the bot registered as ``name``.
+
+        :param name: The bot's name.
+        :raises UnknownBotError: If no bot has that name; the message lists the
+            names that are registered.
+        """
+        bot = self._bots.get(name)
+        if bot is None:
+            names = ", ".join(self.names) or "no bot is registered"
+            msg = f"no bot is named {name!r}: choose from {names}"
+            raise UnknownBotError(msg)
+        return bot
+
+    def with_bot(self, bot: Bot) -> "Registry":
+        """Return a registry with the same bots, then ``bot``.
+
+        :param bot: The bot to add.
+        :raises InvalidConfigurationError: If its name is taken, reserved or
+            malformed.
+        """
+        return Registry((*self.bots, bot))
+
+
+def _check_name(name: str) -> None:
+    """Raise :class:`InvalidConfigurationError` unless ``name`` can name a bot."""
+    if name == HUMAN:
+        msg = f"{HUMAN} is reserved for a person at the terminal: no bot may take it"
+        raise InvalidConfigurationError(msg)
+    if _NAME.fullmatch(name) is None:
+        msg = (
+            "a bot's name is a lower-case word of letters, digits and hyphens that "
+            f"starts with a letter, such as random; not {name!r}"
+        )
+        raise InvalidConfigurationError(msg)
+
+
+def bot_seat(bot: Bot, *, source: random.Random, runner: asyncio.Runner) -> Seat:
+    """Build ``bot`` from ``source`` and return its seat.
+
+    :param bot: The bot to seat.
+    :param source: The seeded random source the bot is built from.
+    :param runner: The runner on whose loop an agent decides; a policy never uses it.
+    :return: A :class:`~backgammon_ai.arena.seats.PolicySeat` for a policy bot, an
+        :class:`~backgammon_ai.arena.seats.AgentSeat` for an agent bot.
+    """
+    if isinstance(bot, PolicyBot):
+        return PolicySeat(bot.build(source))
+    return AgentSeat(bot.build(source), runner)
+
+
+REGISTRY: Final = Registry(
+    (
+        PolicyBot(
+            name="random",
+            summary="Plays a legal play picked at random; never doubles, always takes.",
+            build=RandomPolicy,
+        ),
+    )
+)
+"""The built-in bots. The heuristic (BG-32), PubEval (BG-33) and Claude (BG-34) bots
+join it as they land."""

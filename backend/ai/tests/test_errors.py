@@ -8,6 +8,7 @@ from backgammon_ai.errors import (
     InvalidConfigurationError,
     InvalidDecisionError,
     InvalidRequestError,
+    NotationError,
     PolicyFailedError,
     PolicyPoolError,
     PoolClosedError,
@@ -15,7 +16,12 @@ from backgammon_ai.errors import (
 )
 from backgammon_engine import EngineError
 
-INVALID_VALUES = [InvalidRequestError, InvalidDecisionError, InvalidConfigurationError]
+INVALID_VALUES = [
+    InvalidRequestError,
+    InvalidDecisionError,
+    InvalidConfigurationError,
+    NotationError,
+]
 POOL_FAILURES = [
     DeadlineExceededError,
     WorkerLostError,
@@ -30,7 +36,7 @@ def test_every_error_is_an_ai_error(error: type[Exception]) -> None:
 
 
 @pytest.mark.parametrize("error", INVALID_VALUES)
-def test_invalid_requests_decisions_and_settings_are_value_errors(
+def test_invalid_requests_decisions_settings_and_notation_are_value_errors(
     error: type[Exception],
 ) -> None:
     assert issubclass(error, ValueError)

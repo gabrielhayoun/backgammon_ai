@@ -23,7 +23,7 @@ from backgammon_ai import (
 )
 
 MODULES = ["agent", "decisions", "errors", "policies", "policy", "policy_agent"]
-MODULES += ["pool", "resignation"]
+MODULES += ["notation", "pool", "resignation"]
 
 
 def a_request() -> DecisionRequest:

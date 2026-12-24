@@ -8,3 +8,6 @@ How `PolicyAgent` runs a policy in spawned worker processes within a deadline, h
 
 ## 03-bot-ladder.md - Bot Ladder
 The bots to come, from the random bot to the TD-Gammon network and the Claude opponent: what each adds, how it plugs into the contracts, and how bots are measured.
+
+## 04-arena.md - Arena
+The `backgammon-arena` command that measures every bot: single money games without the cube between two registered bots, seeded and reproducible, in duplicate pairs when asked; wins and points per game with their 95% intervals; the registry where bots are added; playing a bot yourself in the terminal; and where its time goes.

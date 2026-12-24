@@ -256,6 +256,7 @@ make e2e-docker        # the whole browser suite in the Linux image, screenshots
 make e2e-update        # regenerate the visual baselines in the Linux image
 make validate-context  # validate .claude/context XML packs
 make clean             # delete caches and build outputs
+uv run backgammon-arena random random --seed 1  # two bots, 100 games; human plays one
 ```
 
 ---

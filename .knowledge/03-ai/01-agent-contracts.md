@@ -65,7 +65,7 @@ flowchart LR
 
 `policy_decision(policy, request)` is how a policy bot answers any request: the forced decision if there is one; the resignation rule for `respond_resign`; otherwise the matching method of the policy, whose answer must be one the request allows, or `InvalidDecisionError` is raised. The arena runs it in-process, the pool's workers run it on their copy of the policy, and `PolicyAgent` runs it for its fallback.
 
-A whole match between two policies is this loop, which the arena (BG-31) runs:
+A whole match between two policies is this loop; the [arena](04-arena.md) runs it one money game at a time:
 
 ```python
 state = decider.fold(decider.decide(None, create_match))

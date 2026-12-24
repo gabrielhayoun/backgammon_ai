@@ -15,6 +15,10 @@ classifiers = [
 # (BG-33), and the Anthropic SDK through an `llm` extra (BG-34).
 dependencies = ["backgammon-engine"]
 
+# The arena: bots against bots, or against a person, offline (BG-31).
+[project.scripts]
+backgammon-arena = "backgammon_ai.arena.cli:main"
+
 [tool.uv.sources]
 backgammon-engine = { workspace = true }
 

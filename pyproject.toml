@@ -203,6 +203,7 @@ type = "forbidden"
 source_modules = [
     "backgammon_ai.agent", "backgammon_ai.decisions", "backgammon_ai.errors",
     "backgammon_ai.policies", "backgammon_ai.policy", "backgammon_ai.resignation",
+    "backgammon_ai.notation",
 ]
 forbidden_modules = [
     "asyncio", "backgammon_ai.policy_agent", "backgammon_ai.pool", "concurrent",
@@ -233,3 +234,22 @@ type = "forbidden"
 source_modules = ["backgammon_server.api"]
 forbidden_modules = ["random", "secrets", "uuid"]
 allow_indirect_imports = true
+
+# The arena plays its bots in-process, on the engine and the decider (BG-31): no
+# process pool, no policy agent, no worker process. Agents run on an event loop.
+[[tool.importlinter.contracts]]
+name = "The arena plays bots in-process: no process pool or policy agent"
+type = "forbidden"
+source_modules = ["backgammon_ai.arena"]
+forbidden_modules = [
+    "backgammon_ai.policy_agent", "backgammon_ai.pool", "concurrent", "multiprocessing",
+]
+
+# The arena is the AI package's outer layer, a command line built on it, so nothing
+# imports it. The training package will be its first importer, when the M4 gating
+# reuses its duplicate-dice series.
+[[tool.importlinter.contracts]]
+name = "Nothing imports the arena: it is the AI package's outer layer"
+type = "protected"
+protected_modules = ["backgammon_ai.arena"]
+allowed_importers = []

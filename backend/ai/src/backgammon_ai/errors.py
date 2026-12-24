@@ -6,14 +6,19 @@ catch all of them with one ``except`` clause, or one kind precisely:
 - :class:`InvalidRequestError`, :class:`InvalidDecisionError` and
   :class:`InvalidConfigurationError` report a value built from data that breaks its
   rules: a decision request that does not describe a decision the match awaits, a
-  decision its request does not allow, or an agent or a pool set up with a setting it
-  cannot work with. Like the engine's invalid values, they are also
+  decision its request does not allow, or an agent, a pool or the arena set up with
+  a setting it cannot work with. Like the engine's invalid values, they are also
   :class:`ValueError` instances.
+- :class:`NotationError` reports a text that names no single legal play
+  (:mod:`backgammon_ai.notation`); it is a :class:`ValueError` too.
 - :class:`PolicyPoolError` and its subclasses report why the process pool could not
   bring back a policy's decision: the deadline passed
   (:class:`DeadlineExceededError`), a worker died (:class:`WorkerLostError`), the
   policy failed (:class:`PolicyFailedError`) or the pool is closed
   (:class:`PoolClosedError`). An agent answers each of them with its fallback.
+
+The arena adds its own branch, rooted in
+:class:`~backgammon_ai.arena.errors.ArenaError`.
 """
 
 __all__ = [
@@ -22,6 +27,7 @@ __all__ = [
     "InvalidConfigurationError",
     "InvalidDecisionError",
     "InvalidRequestError",
+    "NotationError",
     "PolicyFailedError",
     "PolicyPoolError",
     "PoolClosedError",
@@ -53,10 +59,20 @@ class InvalidDecisionError(AiError, ValueError):
 
 
 class InvalidConfigurationError(AiError, ValueError):
-    """An agent or a pool was given a setting it cannot work with.
+    """An agent, a pool or the arena was given a setting it cannot work with.
 
     An agent's deadline must be a positive number of seconds, and a pool needs at
-    least one worker.
+    least one worker. An arena series plays at least one game, and whole pairs when
+    the dice are duplicated; a registry of bots refuses a name twice, the reserved
+    name ``human``, and a name that cannot be typed on a command line.
+    """
+
+
+class NotationError(AiError, ValueError):
+    """A text names no single legal play.
+
+    The text is not written in backgammon notation, no legal play has the moves it
+    writes, or several do. The message says which, and how to write the play.
     """
 
 
