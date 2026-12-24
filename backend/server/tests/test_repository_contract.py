@@ -7,6 +7,7 @@ refusal run the writes and the commit together, through :func:`write_and_commit`
 """
 
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -592,6 +593,134 @@ async def test_a_failed_commit_leaves_its_unit_of_work_empty(
         async with unit_of_work() as uow:
             assert await uow.users.get(BOB.id) == BOB
             assert cmd_ids(await uow.matches.events(MATCH)) == [None, "c-1"]
+
+
+# --------------------------------------------------------------------- unfinished
+
+
+def a_match(
+    match_id: str,
+    *,
+    minutes: int = 0,
+    phase: str = "TURN_START",
+    seats: tuple[UserId, UserId] = (ALICE.id, BOB.id),
+) -> MatchRecord:
+    """Return a match's row, created ``minutes`` after ``NOW``, in ``phase``."""
+    white, black = seats
+    return replace(
+        a_record(MatchId(match_id), state=STATES[phase], version=5),
+        seats=Seats(white=white, black=black),
+        created_at=NOW + timedelta(minutes=minutes),
+    )
+
+
+def adding(*records: MatchRecord) -> tuple[Write, ...]:
+    """Return the writes that add the rows."""
+
+    def add(record: MatchRecord) -> Write:
+        return lambda uow: uow.matches.add(record)
+
+    return tuple(add(record) for record in records)
+
+
+@run_async
+async def test_a_store_without_matches_has_none_unfinished(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work, unit_of_work() as uow:
+        assert await uow.matches.unfinished() == ()
+        assert await uow.matches.unfinished(user_id=ALICE.id) == ()
+
+
+@run_async
+async def test_the_unfinished_matches_are_listed_oldest_first(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(
+            unit_of_work,
+            *adding(
+                a_match("m-late", minutes=9),
+                a_match("m-over", minutes=1, phase="MATCH_OVER"),
+                a_match("m-early", minutes=-5, phase="AWAITING_PLAY"),
+                a_match("m-b", minutes=2, phase="GAME_OVER, between games"),
+                a_match("m-a", minutes=2, phase="CUBE_OFFERED"),
+                a_match("m-new", minutes=3, phase="GAME_OVER, new"),
+            ),
+        )
+
+        async with unit_of_work() as uow:
+            assert await uow.matches.unfinished() == (
+                "m-early",
+                "m-a",
+                "m-b",
+                "m-new",
+                "m-late",
+            )
+
+
+@run_async
+async def test_a_users_unfinished_matches_are_those_where_it_holds_a_seat(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(
+            unit_of_work,
+            *adding(
+                a_match("m-1", minutes=1, seats=(ALICE.id, BOB.id)),
+                a_match("m-2", minutes=2, seats=(BOB.id, ALICE.id)),
+                a_match("m-3", minutes=3, seats=(BOB.id, BOB.id)),
+                a_match("m-4", minutes=4, seats=(ALICE.id, ALICE.id)),
+                a_match("m-5", minutes=5, phase="MATCH_OVER"),
+            ),
+        )
+
+        async with unit_of_work() as uow:
+            assert await uow.matches.unfinished(user_id=ALICE.id) == (
+                "m-1",
+                "m-2",
+                "m-4",
+            )
+            assert await uow.matches.unfinished(user_id=BOB.id) == ("m-1", "m-2", "m-3")
+            assert await uow.matches.unfinished(user_id=UserId("nobody")) == ()
+
+
+@run_async
+async def test_a_match_that_ends_is_no_longer_unfinished(store: StoreBackend) -> None:
+    playing = a_match("m-1")
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *adding(playing, a_match("m-2", minutes=1)))
+
+        await commit_writes(
+            unit_of_work,
+            lambda uow: uow.matches.update(
+                replace(playing, state=STATES["MATCH_OVER"])
+            ),
+        )
+
+        async with unit_of_work() as uow:
+            assert await uow.matches.unfinished() == ("m-2",)
+            assert await uow.matches.unfinished(user_id=ALICE.id) == ("m-2",)
+
+
+@run_async
+async def test_a_unit_of_work_lists_its_own_writes_and_no_others_before_the_commit(
+    store: StoreBackend,
+) -> None:
+    ending = a_match("m-1")
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *adding(ending, a_match("m-3", minutes=3)))
+
+        async with unit_of_work() as writer, unit_of_work() as reader:
+            await writer.matches.add(a_match("m-2", minutes=2, seats=(BOB.id, BOB.id)))
+            await writer.matches.update(replace(ending, state=STATES["MATCH_OVER"]))
+
+            assert await writer.matches.unfinished() == ("m-2", "m-3")
+            assert await writer.matches.unfinished(user_id=BOB.id) == ("m-2", "m-3")
+            assert await writer.matches.unfinished(user_id=ALICE.id) == ("m-3",)
+            assert await reader.matches.unfinished() == ("m-1", "m-3")
+
+            await writer.commit()
+
+            assert await reader.matches.unfinished() == ("m-2", "m-3")
 
 
 # --------------------------------------------------------------------- round trips

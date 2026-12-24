@@ -7,7 +7,8 @@ for the synchronous migrations alike (ADR-009). A URL holds a password, so no me
 here ever shows one.
 
 :class:`PostgresDatabase` holds the engine and its session factory; its
-:meth:`~PostgresDatabase.unit_of_work` is the application's ``UnitOfWorkFactory``.
+:meth:`~PostgresDatabase.unit_of_work` is the application's ``UnitOfWorkFactory``, and
+its :meth:`~PostgresDatabase.ping` tells the health check whether the database answers.
 
 >>> postgres_url("postgresql://backgammon@localhost/games").drivername
 'postgresql+psycopg'
@@ -15,10 +16,11 @@ here ever shows one.
 
 from typing import Final
 
-from sqlalchemy import URL, make_url
+from sqlalchemy import URL, make_url, select
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from backgammon_server.infrastructure.postgres.errors import storage_errors
 from backgammon_server.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
 
 __all__ = ["DRIVER", "InvalidDatabaseUrlError", "PostgresDatabase", "postgres_url"]
@@ -83,6 +85,17 @@ class PostgresDatabase:
     def unit_of_work(self) -> PostgresUnitOfWork:
         """Open a new unit of work over the database."""
         return PostgresUnitOfWork(self._sessions)
+
+    async def ping(self) -> None:
+        """Ask the database the simplest question, to check that it answers.
+
+        The health check asks it (BG-36).
+
+        :raises StorageError: If the database cannot be reached or does not answer.
+        """
+        with storage_errors():
+            async with self._engine.connect() as connection:
+                await connection.execute(select(1))
 
     async def dispose(self) -> None:
         """Close every pooled connection; the units of work must be over."""

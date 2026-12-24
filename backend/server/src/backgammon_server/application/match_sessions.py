@@ -10,9 +10,12 @@ left it.
 
 A seat whose holder is a bot with an agent in the registry's map decides through that
 agent; every other seat is a client seat (:mod:`backgammon_server.application.seats`).
+Nobody's ``hello`` waits on an agent, so at startup :meth:`MatchSessions.sweep` builds
+the sessions of the matches that wait on one (spec BG-36).
 """
 
 import asyncio
+import logging
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final
@@ -34,9 +37,12 @@ from backgammon_server.application.seats import (
     MatchSeats,
     PendingDecision,
     Seat,
+    acting_seats,
 )
 
 __all__ = ["DEFAULT_IDLE_TIMEOUT", "MatchSessions"]
+
+_LOGGER: Final = logging.getLogger(__name__)
 
 DEFAULT_IDLE_TIMEOUT: Final = 600.0
 """Seconds a session waits for work before it retires: ten minutes. The store keeps the
@@ -143,6 +149,46 @@ class MatchSessions:
                 session.start()
         return session
 
+    async def sweep(self) -> tuple[MatchId, ...]:
+        """Resume the matches that wait on an agent: build their sessions, which ask it.
+
+        Run it once at startup, before any client connects (ADR-005): a restart stops
+        the agents that were deciding, and no client would ever build the sessions of
+        the matches they were deciding in. The sweep loads each unfinished match where
+        an agent's bot holds a seat, and builds and starts its session when an agent
+        seat must act now: to roll, play or answer, or to start the next game. The
+        session asks the agent, whose decision comes back as the bot's command.
+
+        The other matches stay lazy: one that waits on its person is built when the
+        person comes back, and one with client seats only never waits on the server.
+        A live session is left as it is. A match that cannot be loaded is logged, and
+        the sweep goes on with the others.
+
+        :return: The matches whose sessions it built and started, in the order the
+            store listed them, agent by agent.
+        :raises MatchSessionClosedError: If the sessions are closed, or close meanwhile.
+        """
+        self._check_open()
+        waiting: dict[MatchId, None] = {}
+        async with self._ports.unit_of_work() as uow:
+            for user_id in self._agents:
+                waiting.update(
+                    dict.fromkeys(await uow.matches.unfinished(user_id=user_id))
+                )
+        resumed: list[MatchId] = []
+        for match_id in waiting:
+            try:
+                if await self._resume(match_id):
+                    resumed.append(match_id)
+            except MatchSessionClosedError:
+                raise
+            except Exception:  # one broken match must not keep the others waiting
+                _LOGGER.exception(
+                    "match %s cannot be resumed; it waits until its session is built",
+                    match_id,
+                )
+        return tuple(resumed)
+
     async def close(self) -> None:
         """Stop every session: the sessions take no more commands.
 
@@ -184,6 +230,24 @@ class MatchSessions:
         if user.kind is not UserKind.BOT:
             return ClientSeat(user_id=user_id)
         return AgentSeat(principal=Principal.of(user), agent=agent)
+
+    async def _resume(self, match_id: MatchId) -> bool:
+        """Build and start the match's session if an agent seat must act now.
+
+        :return: Whether it did; not when the session is live already.
+        """
+        self._check_open()
+        async with self._build_lock:
+            if match_id in self._sessions:
+                return False
+            session = await self._build(match_id)
+            acting = acting_seats(session.state, session.seats)
+            if not any(isinstance(seat.seat, AgentSeat) for seat in acting):
+                return False
+            self._check_open()
+            self._sessions[match_id] = session
+            session.start()
+        return True
 
     def _forget(self, session: MatchSession) -> None:
         """Drop a session that retired."""

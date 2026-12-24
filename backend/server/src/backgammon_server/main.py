@@ -2,27 +2,29 @@
 
 :func:`build_application` builds the server by hand (Y103): the adapters of
 :mod:`backgammon_server.infrastructure` first, then the use cases of
-:mod:`backgammon_server.application`, each given the ports it needs. In M2 everything
-lives in memory: one database, seeded with the built-in bots, and one in-process event
-bus. Importing this module builds nothing.
-
-Later tickets extend the wiring here: the match sessions and the agent pool (BG-22),
-the FastAPI app and its settings (BG-23), the WebSocket hub that listens to the bus
-(BG-24), PostgreSQL (M3).
+:mod:`backgammon_server.application`, each given the ports it needs. The store is the
+PostgreSQL database that ``BG_DATABASE_URL`` names (:func:`database_for`), or, without
+it, an in-memory database that loses everything when the server stops; events go
+through one in-process event bus. Importing this module builds nothing.
 
 :func:`create_app` is what uvicorn serves (``uvicorn backgammon_server.main:create_app
---factory``): it reads the ``BG_`` settings, builds the server, and puts the REST API of
-:mod:`backgammon_server.api` over its use cases, with the matches' live channels, which
-listen to the buses.
+--factory``): it reads the ``BG_`` settings, builds the server over the store they
+name, and puts the REST API of :mod:`backgammon_server.api` over its use cases, with
+the matches' live channels, which listen to the buses, and a health check that asks the
+database whether it answers.
 
-Every command of a match goes through its match session (BG-22), which asks the
-built-in bots' agents for their decisions: one process pool runs their policies, and
-:func:`shutdown_application` closes the sessions and the pool when the server stops.
+The app's lifespan starts the server before it takes requests
+(:func:`start_application`): it seeds the built-in bots, then resumes the matches that
+wait on a bot, whose decisions a restart interrupted (BG-36). Every command of a match
+goes through its match session (BG-22), which asks the built-in bots' agents for their
+decisions: one process pool runs their policies. When the server stops,
+:func:`shutdown_application` closes the sessions, the pool, then the database.
 """
 
+import logging
 import os
 import random
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -34,7 +36,12 @@ from backgammon_ai.agent import Agent
 from backgammon_ai.policies import HeuristicPolicy, RandomPolicy
 from backgammon_ai.policy_agent import PolicyAgent
 from backgammon_ai.pool import PolicyPool
-from backgammon_server.api import MatchChannels, SessionCookie, create_api
+from backgammon_server.api import (
+    DatabaseProbe,
+    MatchChannels,
+    SessionCookie,
+    create_api,
+)
 from backgammon_server.application import (
     CatchUp,
     Clock,
@@ -49,6 +56,7 @@ from backgammon_server.application import (
     Role,
     SessionPorts,
     StartMatch,
+    UnitOfWorkFactory,
     User,
     UserId,
     UserKind,
@@ -59,18 +67,30 @@ from backgammon_server.infrastructure.dice import SecureDiceSource
 from backgammon_server.infrastructure.events import LocalEventBus
 from backgammon_server.infrastructure.ids import RandomIdSource
 from backgammon_server.infrastructure.memory import InMemoryDatabase
-from backgammon_server.infrastructure.settings import Settings
+from backgammon_server.infrastructure.postgres import (
+    InvalidDatabaseUrlError,
+    PostgresDatabase,
+    StorageError,
+)
+from backgammon_server.infrastructure.settings import Settings, SettingsError
 
 __all__ = [
     "BOT_DEADLINE",
     "RANDOM_BOT_ID",
     "Application",
+    "Database",
     "build_application",
     "built_in_agents",
     "built_in_bots",
     "create_app",
+    "database_for",
+    "database_probe",
+    "seed_users",
     "shutdown_application",
+    "start_application",
 ]
+
+_LOGGER: Final = logging.getLogger(__name__)
 
 RANDOM_BOT_ID: Final = UserId("bot-random")
 """The user id of the built-in Random bot, which the playable slice plays against."""
@@ -81,14 +101,17 @@ BOT_DEADLINE: Final = 5.0
 A decision takes milliseconds once a worker runs; the first one also pays for a
 worker's start, about 0.2 s and more under load (ADR-012)."""
 
+type Database = InMemoryDatabase | PostgresDatabase
+"""Where the server keeps its data: PostgreSQL, or memory when no database is set."""
+
 
 def built_in_bots(created_at: datetime) -> tuple[User, ...]:
-    """Return the users of the built-in bots, which the database starts with.
+    """Return the users of the built-in bots, which the server seeds when it starts.
 
     Bots are users, so seats, history and ratings work the same way for them. The
     built-in ones belong to nobody.
 
-    :param created_at: When they are created: when the server starts.
+    :param created_at: When they are created: when the server first starts.
     """
     random_bot = User(
         id=RANDOM_BOT_ID,
@@ -119,6 +142,48 @@ def built_in_agents(pool: PolicyPool) -> Mapping[UserId, Agent]:
     return {RANDOM_BOT_ID: random_bot}
 
 
+def database_for(settings: Settings) -> Database:
+    """Return the store the settings name: PostgreSQL, or a new in-memory database.
+
+    A PostgreSQL database connects on its first unit of work, so building it connects
+    to nothing: the app's lifespan does, inside the event loop that serves it.
+
+    :param settings: The server's settings, whose ``database_url`` names the database.
+    :raises SettingsError: If ``BG_DATABASE_URL`` names no PostgreSQL database; the
+        message names its scheme, never the URL.
+    """
+    if settings.database_url is None:
+        return InMemoryDatabase()
+    try:
+        return PostgresDatabase(settings.database_url.get_secret_value())
+    except InvalidDatabaseUrlError as error:
+        msg = f"the server cannot run with these settings: BG_DATABASE_URL: {error}"
+        raise SettingsError(msg) from error
+
+
+def database_probe(database: Database) -> DatabaseProbe | None:
+    """Return what tells the health check whether ``database`` answers.
+
+    :param database: The server's store.
+    :return: A probe that pings PostgreSQL and logs why it does not answer, never the
+        URL; none for the in-memory database, which answers while the server runs.
+    """
+    if isinstance(database, InMemoryDatabase):
+        return None
+    postgres = database
+
+    async def answers() -> bool:
+        """Ping the database: a storage error means that it does not answer."""
+        try:
+            await postgres.ping()
+        except StorageError as error:
+            _LOGGER.warning("the database does not answer the health check: %s", error)
+            return False
+        return True
+
+    return answers
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Application:
     """The wired server: its use cases, its match sessions, and the buses of delivery.
@@ -136,6 +201,8 @@ class Application:
     :param match_sessions: The single writer of each active match: delivery sends
         every turn command through it, rather than to ``handle_turn_command``.
     :param pool: The process pool the built-in bots think in.
+    :param database: Where the server keeps its data.
+    :param bots: The built-in bots, which :func:`start_application` seeds.
     """
 
     create_guest: CreateGuest
@@ -149,28 +216,39 @@ class Application:
     decisions: LocalDecisionBus
     match_sessions: MatchSessions
     pool: PolicyPool
+    database: Database
+    bots: tuple[User, ...]
 
 
 def build_application(
     *,
+    database: Database | None = None,
     dice: DiceSource | None = None,
     clock: Clock | None = None,
     ids: IdSource | None = None,
+    agents: Mapping[UserId, Agent] | None = None,
 ) -> Application:
-    """Build the server: the in-memory adapters, then the use cases.
+    """Build the server over a store: the adapters, then the use cases.
 
+    Building connects to nothing and stores nothing: :func:`start_application` seeds
+    the built-in bots and resumes their matches.
+
+    :param database: Where the server keeps its data; a new, empty in-memory database
+        unless given.
     :param dice: The dice source; unpredictable dice from :mod:`secrets` unless given,
         so that tests and reproducible runs can pass seeded ones.
     :param clock: The clock; the system's, in UTC, unless given.
     :param ids: The id source; random ids unless given.
-    :return: Every use case, wired to the same database and bus.
+    :param agents: The agent of each bot user that decides in the server; the built-in
+        bots', thinking in the application's pool, unless given, as tests do.
+    :return: Every use case, wired to the same database and buses.
     """
+    the_database = InMemoryDatabase() if database is None else database
     the_dice = SecureDiceSource() if dice is None else dice
     the_clock = SystemClock() if clock is None else clock
     the_ids = RandomIdSource() if ids is None else ids
-    database = InMemoryDatabase(users=built_in_bots(the_clock.now()))
     events = LocalEventBus()
-    unit_of_work = database.unit_of_work
+    unit_of_work = the_database.unit_of_work
     handle_turn_command = HandleTurnCommand(
         unit_of_work=unit_of_work, publisher=events, dice=the_dice, clock=the_clock
     )
@@ -183,7 +261,7 @@ def build_application(
             notifier=decisions,
             ids=the_ids,
         ),
-        agents=built_in_agents(pool),
+        agents=built_in_agents(pool) if agents is None else agents,
     )
     return Application(
         create_guest=CreateGuest(
@@ -201,21 +279,76 @@ def build_application(
         decisions=decisions,
         match_sessions=match_sessions,
         pool=pool,
+        database=the_database,
+        bots=built_in_bots(the_clock.now()),
+    )
+
+
+async def seed_users(
+    unit_of_work: UnitOfWorkFactory, users: Iterable[User]
+) -> tuple[User, ...]:
+    """Store each user the store does not hold yet, in one unit of work.
+
+    A user the store holds is kept as it is stored, so seeding again adds nothing: a
+    restart finds the same built-in bots, created when the server first started.
+
+    :param unit_of_work: Opens the unit of work.
+    :param users: The users, such as the built-in bots.
+    :return: The users it added.
+    """
+    added: list[User] = []
+    async with unit_of_work() as uow:
+        for user in users:
+            if await uow.users.get(user.id) is None:
+                await uow.users.add(user)
+                added.append(user)
+        await uow.commit()
+    return tuple(added)
+
+
+async def start_application(application: Application) -> None:
+    """Get the server ready to serve: seed the bots, then resume their matches.
+
+    It says where the data lives, never the database's URL: a warning when it lives in
+    memory, since nothing survives a restart then. It seeds the built-in bots
+    (:func:`seed_users`), then sweeps the match sessions, which resume the matches
+    that wait on a bot (BG-36). Await it once, before the server takes requests, as
+    the web app's lifespan does.
+
+    :param application: The application :func:`build_application` built.
+    :raises StorageError: If the database does not answer, or is not migrated.
+    """
+    database = application.database
+    if isinstance(database, PostgresDatabase):
+        _LOGGER.info("the server keeps its data in PostgreSQL (BG_DATABASE_URL)")
+    else:
+        _LOGGER.warning(
+            "BG_DATABASE_URL is not set: the server keeps its matches, guests and "
+            "sessions in memory, and nothing survives a restart"
+        )
+    added = await seed_users(database.unit_of_work, application.bots)
+    resumed = await application.match_sessions.sweep()
+    _LOGGER.info(
+        "the server is ready: %d built-in bots added, %d matches resumed",
+        len(added),
+        len(resumed),
     )
 
 
 async def shutdown_application(application: Application) -> None:
-    """Stop the server's match sessions, then the workers of its pool.
+    """Stop the server's match sessions, then its pool's workers, then its database.
 
     Senders still waiting get ``MatchSessionClosedError``, and bots still thinking are
-    cancelled; a worker stuck in a policy is killed. Call it once the server stops
-    taking requests, for example at the end of the web app's lifespan; calling it
-    again does nothing.
+    cancelled; a worker stuck in a policy is killed. The database's connections close
+    last, once no session uses them. Call it once the server stops taking requests,
+    for example at the end of the web app's lifespan; calling it again does nothing.
 
     :param application: The application :func:`build_application` built.
     """
     await application.match_sessions.close()
     application.pool.close()
+    if isinstance(application.database, PostgresDatabase):
+        await application.database.dispose()
 
 
 def create_app(
@@ -223,32 +356,44 @@ def create_app(
 ) -> FastAPI:
     """Build the web app that uvicorn serves, with ``--factory``.
 
-    It reads the settings, builds the server (:func:`build_application`), and puts the
-    REST API over its use cases, with the matches' live channels, which listen to the
-    application's event and decision buses and admit the pages of the settings' allowed
-    origins. The session cookie is Secure unless the settings turn that off for local
-    development; ``random`` names the built-in Random bot. When the server stops, the
-    app's lifespan closes the channels' sockets, then shuts the application down
-    (:func:`shutdown_application`): its match sessions, then its pool's workers.
+    It reads the settings, builds the server over the store they name
+    (:func:`database_for`, :func:`build_application`), and puts the REST API over its
+    use cases, with the matches' live channels, which listen to the application's event
+    and decision buses and admit the pages of the settings' allowed origins, and a
+    health check that asks the database (:func:`database_probe`). The session cookie
+    is Secure unless the settings turn that off for local development; ``random``
+    names the built-in Random bot.
+
+    The app's lifespan starts the server before it takes requests
+    (:func:`start_application`). When the server stops, or fails to start, it closes
+    the channels' sockets, then shuts the application down
+    (:func:`shutdown_application`): its match sessions, its pool's workers, then its
+    database.
 
     :param environ: The environment the ``BG_`` settings come from; the process's own
         unless given.
-    :param application: The server to serve; a new one from :func:`build_application`
-        unless given.
+    :param application: The server to serve, over its own store; a new one over the
+        settings' store unless given.
     :return: The app.
-    :raises SettingsError: If a setting is not valid, or insecure cookies are asked for
-        outside local development.
+    :raises SettingsError: If a setting is not valid, insecure cookies are asked for
+        outside local development, or ``BG_DATABASE_URL`` names no PostgreSQL
+        database.
     """
     settings = Settings.from_environ(os.environ if environ is None else environ)
-    served = build_application() if application is None else application
+    served = (
+        build_application(database=database_for(settings))
+        if application is None
+        else application
+    )
     channels = MatchChannels(served, allowed_origins=settings.allowed_origins)
     served.events.add_listener(channels)
     served.decisions.add_listener(channels)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        """Serve, then close the sockets and shut the application down."""
+        """Start the server, and serve; then close the sockets and shut it down."""
         try:
+            await start_application(served)
             yield
         finally:
             channels.close()
@@ -260,4 +405,5 @@ def create_app(
         random_bot_id=RANDOM_BOT_ID,
         channels=channels,
         lifespan=lifespan,
+        database_probe=database_probe(served.database),
     )

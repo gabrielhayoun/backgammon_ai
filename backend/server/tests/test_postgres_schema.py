@@ -33,8 +33,8 @@ CREATION: Final = MatchCreated(
 
 INSERT_MATCH: Final = (
     "INSERT INTO matches (id, white_user_id, black_user_id, version, snapshot, "
-    "snapshot_schema_version, created_at, updated_at) "
-    "VALUES (%s, 'alice', 'bob', %s, '{}', 1, now(), now())"
+    "snapshot_schema_version, finished, created_at, updated_at) "
+    "VALUES (%s, 'alice', 'bob', %s, '{}', 1, false, now(), now())"
 )
 INSERT_EVENT: Final = (
     "INSERT INTO match_events (match_id, seq, event_type, schema_version, payload, "
@@ -205,6 +205,7 @@ async def test_a_command_is_stored_as_json_events_and_one_command_row(
     assert match["version"] == 3
     assert match["snapshot"] == json.loads(json.dumps(encode_state(after)))
     assert match["snapshot_schema_version"] == 1
+    assert match["finished"] is False
     assert (match["gnubg_position_id"], match["gnubg_match_id"]) == (
         ids.position_id,
         ids.match_id,

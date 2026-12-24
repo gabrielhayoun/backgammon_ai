@@ -67,7 +67,11 @@ from backgammon_server.api.errors import (
     refusal_for,
 )
 from backgammon_server.api.feed import REPLAY_LIMIT, MatchFeed
-from backgammon_server.api.health import health_router
+from backgammon_server.api.health import (
+    DATABASE_TIMEOUT,
+    DatabaseProbe,
+    health_router,
+)
 from backgammon_server.api.identity import identity_router
 from backgammon_server.api.matches import matches_router
 from backgammon_server.api.origins import admits_origin
@@ -102,6 +106,7 @@ from backgammon_server.api.views import (
 __all__ = [
     "API_PREFIX",
     "API_TITLE",
+    "DATABASE_TIMEOUT",
     "DOCS_URL",
     "GUEST_SESSIONS_PATH",
     "INTERNAL_ERROR_MESSAGE",
@@ -121,6 +126,7 @@ __all__ = [
     "CommandMessage",
     "Connection",
     "ConnectionPorts",
+    "DatabaseProbe",
     "FrameSocket",
     "MatchChannels",
     "MatchFeed",

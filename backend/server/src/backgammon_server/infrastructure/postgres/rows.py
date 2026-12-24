@@ -9,7 +9,7 @@ snapshots go through the storage codec; a snapshot that cannot be read gives ``N
 
 from collections.abc import Mapping, Sequence
 
-from backgammon_engine import MatchState
+from backgammon_engine import MatchState, Phase
 from backgammon_server.application.identity import Role, Session, User, UserKind
 from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
 from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
@@ -118,6 +118,9 @@ def session_of(row: Row) -> Session:
 def match_row(record: MatchRecord) -> dict[str, object]:
     """Return the ``matches`` row of ``record``: its snapshot and GNUBG IDs included.
 
+    ``finished`` is derived from the snapshot, like the IDs: true once the match is
+    over, so that the unfinished matches can be listed without reading snapshots.
+
     :param record: The match's row, as the application holds it.
     """
     ids = gnubg_ids(record.state)
@@ -130,6 +133,7 @@ def match_row(record: MatchRecord) -> dict[str, object]:
         "snapshot_schema_version": SNAPSHOT_SCHEMA_VERSION,
         "gnubg_position_id": ids.position_id,
         "gnubg_match_id": ids.match_id,
+        "finished": record.state.phase is Phase.MATCH_OVER,
         "created_at": record.created_at,
         "updated_at": record.updated_at,
     }

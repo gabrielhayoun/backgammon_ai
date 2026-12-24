@@ -28,7 +28,7 @@ OPERATIONS = {
 }
 
 RESPONSES = {
-    ("/api/v1/health", "get"): {"200": "HealthResponse"},
+    ("/api/v1/health", "get"): {"200": "HealthResponse", "503": "ErrorResponse"},
     ("/api/v1/guest-sessions", "post"): {"200": "UserView", "201": "UserView"},
     ("/api/v1/me", "get"): {"200": "UserView", "401": "ErrorResponse"},
     ("/api/v1/matches", "post"): {

@@ -124,6 +124,16 @@ class MatchRepository(Protocol):
         :return: Its events; none if the match has not recorded it.
         """
 
+    async def unfinished(self, *, user_id: UserId | None = None) -> tuple[MatchId, ...]:
+        """Return the matches that are not over: all of them, or one user's.
+
+        A match is over once its row's state is ``MATCH_OVER``: won, or forfeited.
+
+        :param user_id: Only the matches where this user holds a seat, either one or
+            both; every match unless given.
+        :return: Their ids, oldest first: by creation time, then by id.
+        """
+
 
 class UserRepository(Protocol):
     """The users: guests, registered players and bots."""

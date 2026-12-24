@@ -2,9 +2,11 @@
 
 Spec BG-22, U016 and U017. A "restart" is a new registry over the same in-memory
 database, as a server that restarts over the same PostgreSQL database (M3) would be.
+The sweep that resumes, at startup, the matches waiting on a bot: spec BG-36, U004.
 """
 
 import asyncio
+import logging
 from dataclasses import replace
 from typing import Final
 
@@ -19,6 +21,7 @@ from server_builders import (
     RANDOM,
     WHITE,
     created,
+    match_over,
     principal,
     run_async,
 )
@@ -33,7 +36,14 @@ from server_sessions import (
 )
 
 from backgammon_ai.decisions import Action, Decision
-from backgammon_engine import CreateMatch, MatchDecider, PlayId, SeatId
+from backgammon_engine import (
+    CreateMatch,
+    MatchDecider,
+    MatchState,
+    Phase,
+    PlayId,
+    SeatId,
+)
 from backgammon_server.application.actions import (
     ChoosePlay,
     RollDice,
@@ -270,3 +280,164 @@ async def test_a_snapshot_behind_the_log_still_rebuilds_the_match_as_it_stands()
 
     assert (session.state, session.version) == (played.state, played.version)
     await rig.sessions.close()
+
+
+# --------------------------------------------------------------------- the sweep
+
+
+async def write_match(
+    rig: SessionRig, match_id: str, *, black: UserId, state: MatchState
+) -> MatchId:
+    """Store a match of Alice's by hand, its row in ``state``, its log a creation."""
+    match = MatchId(match_id)
+    create = CreateMatch(
+        settings=FIVE_POINTS, white=SeatId("alice"), black=SeatId(black)
+    )
+    (creation,) = MatchDecider().decide(None, create)
+    async with rig.harness.database.unit_of_work() as uow:
+        await uow.matches.add(
+            MatchRecord(
+                match_id=match,
+                seats=Seats(white=ALICE.id, black=black),
+                state=state,
+                version=1,
+                created_at=NOW,
+                updated_at=NOW,
+            )
+        )
+        await uow.matches.append(
+            match, (creation,), expected_version=0, cmd_id=None, recorded_at=NOW
+        )
+        await uow.commit()
+    return match
+
+
+@run_async
+async def test_the_sweep_asks_a_bot_interrupted_mid_play_again() -> None:
+    gated = GatedAgent()
+    rig = SessionRig(dice=ScriptedDice((1, 3)), agents={RANDOM.id: gated})
+    match = await rig.harness.against_bot()  # Black, the bot, wins the opening
+    await rig.session(match)
+    await eventually(lambda: gated.waiting is not None)
+    await rig.restart()
+
+    resumed = await rig.sessions.sweep()
+
+    assert resumed == (match,)
+    assert rig.sessions.active == {match}
+    await eventually(lambda: gated.waiting is not None)
+    first, second = gated.requests
+    assert second.state == first.state
+    gated.answer(Decision(action=Action.PLAY, play_id=PlayId(0)))
+    session = await rig.session(match)
+    await eventually(lambda: bool(session.pending))
+    assert [(d.user_id, d.side) for d in session.pending] == [(ALICE.id, WHITE)]
+    await rig.sessions.close()
+
+
+@run_async
+async def test_the_sweep_lets_a_bot_start_the_game_its_match_waits_for() -> None:
+    rig = SessionRig(
+        dice=ScriptedDice((3, 1)), agents={RANDOM.id: InstantAgent(ScriptedPolicy())}
+    )
+    match = await rig.harness.against_bot()  # created between games: the bot starts
+
+    resumed = await rig.sessions.sweep()
+
+    assert resumed == (match,)
+    assert rig.sessions.active == {match}
+    session = await rig.session(match)
+    await eventually(lambda: bool(session.pending))
+    assert session.version == 3  # the game started, and Alice won the opening roll
+    assert session.pending[0].user_id == ALICE.id
+    await rig.sessions.close()
+
+
+@run_async
+async def test_the_sweep_leaves_the_matches_that_wait_on_no_bot_lazy() -> None:
+    gated = GatedAgent()
+    rig = SessionRig(dice=ScriptedDice((3, 1)), agents={RANDOM.id: gated})
+    waits_on_alice = await rig.harness.against_bot()
+    session = await rig.session(waits_on_alice)  # the bot starts; Alice opens
+    await eventually(lambda: bool(session.pending))
+    await rig.restart()
+    hot_seat = await rig.harness.hot_seat()
+    over = await write_match(rig, "m-over", black=RANDOM.id, state=match_over())
+
+    resumed = await rig.sessions.sweep()
+
+    assert resumed == ()
+    assert rig.sessions.active == frozenset()
+    assert gated.requests == []
+    pending = await rig.sessions.pending_decisions(ALICE_PLAYS, waits_on_alice)
+    assert [(d.user_id, d.state.phase) for d in pending] == [
+        (ALICE.id, Phase.AWAITING_PLAY)
+    ]
+    assert {hot_seat, over}.isdisjoint(rig.sessions.active)
+    await rig.sessions.close()
+
+
+@run_async
+async def test_the_sweep_keeps_a_live_session_as_it_is() -> None:
+    gated = GatedAgent()
+    rig = SessionRig(dice=ScriptedDice((1, 3)), agents={RANDOM.id: gated})
+    match = await rig.harness.against_bot()
+    live = await rig.session(match)
+    await eventually(lambda: gated.waiting is not None)
+
+    resumed = await rig.sessions.sweep()
+
+    assert resumed == ()
+    assert await rig.session(match) is live
+    assert len(gated.requests) == 1
+    await rig.sessions.close()
+
+
+@run_async
+async def test_the_sweep_skips_a_match_it_cannot_load_and_resumes_the_others(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    ghost = UserId("ghost")
+    bot = InstantAgent(ScriptedPolicy())
+    rig = SessionRig(dice=ScriptedDice((3, 1)), agents={ghost: bot, RANDOM.id: bot})
+    haunted = await write_match(rig, "haunted", black=ghost, state=created())
+    match = await rig.harness.against_bot()
+
+    resumed = await rig.sessions.sweep()
+
+    assert resumed == (match,)
+    assert rig.sessions.active == {match}
+    (record,) = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert record.getMessage() == (
+        f"match {haunted} cannot be resumed; it waits until its session is built"
+    )
+    assert isinstance(record.exc_info, tuple)
+    assert isinstance(record.exc_info[1], UserNotFoundError)
+    await rig.sessions.close()
+
+
+@run_async
+async def test_a_closed_registry_refuses_to_sweep() -> None:
+    rig = SessionRig()
+    await rig.sessions.close()
+
+    with pytest.raises(MatchSessionClosedError):
+        await rig.sessions.sweep()
+
+
+@run_async
+async def test_a_sweep_stops_when_the_registry_closes_meanwhile() -> None:
+    meter = OverlapMeter()  # its units of work yield, so the close comes in between
+    rig = SessionRig(
+        wrap=meter.wrap, agents={RANDOM.id: InstantAgent(ScriptedPolicy())}
+    )
+    await rig.harness.against_bot()
+    sweeping = asyncio.create_task(rig.sessions.sweep())
+    await asyncio.sleep(0)  # the sweep waits in its unit of work
+
+    await rig.sessions.close()
+
+    with pytest.raises(MatchSessionClosedError):
+        await sweeping
+    assert rig.sessions.active == frozenset()
+    assert_no_tasks_left()

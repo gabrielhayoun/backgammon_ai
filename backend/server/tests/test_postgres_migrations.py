@@ -1,16 +1,20 @@
 """The migrations and ``backgammon-db`` (spec BG-35, U012, U013, I002, I003, I009).
 
+Revision ``0002`` adds the flag of the unfinished matches (spec BG-36, U007, I002).
+
 The first tests need no database: Alembic writes the migrations' SQL instead of running
 it (``--sql``), and the command refuses what it cannot run. The others migrate real
 PostgreSQL databases (see ``server_postgres``).
 """
 
+import json
 import shutil
 from importlib.metadata import entry_points
 from importlib.resources import as_file, files
 from pathlib import Path
 from typing import Final
 
+import psycopg
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
@@ -31,6 +35,16 @@ from backgammon_server.infrastructure.postgres.tables import metadata
 TABLES: Final = ("users", "sessions", "matches", "match_events", "match_commands")
 """The tables of the baseline revision, in the order it creates them."""
 
+HEAD: Final = "0002"
+"""The latest revision."""
+
+INSERT_MATCH: Final = (
+    "INSERT INTO matches (id, white_user_id, black_user_id, version, snapshot, "
+    "snapshot_schema_version, created_at, updated_at) "
+    "VALUES (%s, 'alice', 'bob', 3, %s, 1, now(), now())"
+)
+"""A match row as revision ``0001`` stores it, with its snapshot as JSON text."""
+
 HIDDEN: Final = "s3cret-pw"
 """A password that no message may show."""
 
@@ -40,6 +54,26 @@ def table_names(url: str) -> set[str]:
     engine = create_engine(postgres_url(url), poolclass=NullPool)
     try:
         return set(inspect(engine).get_table_names())
+    finally:
+        engine.dispose()
+
+
+def column_names(url: str) -> set[str]:
+    """Return the names of the columns of the ``matches`` table at ``url``."""
+    engine = create_engine(postgres_url(url), poolclass=NullPool)
+    try:
+        return {
+            str(column["name"]) for column in inspect(engine).get_columns("matches")
+        }
+    finally:
+        engine.dispose()
+
+
+def index_names(url: str) -> set[str]:
+    """Return the names of the indexes of the ``matches`` table at ``url``."""
+    engine = create_engine(postgres_url(url), poolclass=NullPool)
+    try:
+        return {str(index["name"]) for index in inspect(engine).get_indexes("matches")}
     finally:
         engine.dispose()
 
@@ -81,6 +115,36 @@ def test_the_baselines_downgrade_drops_its_tables(
     assert (
         "DELETE FROM alembic_version WHERE alembic_version.version_num = '0001'" in sql
     )
+
+
+def test_revision_0002_flags_the_matches_and_indexes_the_unfinished_ones(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["upgrade", "0001:0002", "--sql"], environ={})
+
+    sql = " ".join(capsys.readouterr().out.split())
+    assert "ALTER TABLE matches ADD COLUMN finished BOOLEAN;" in sql
+    assert (
+        "UPDATE matches SET finished = COALESCE(snapshot ->> 'phase' = 'match_over', "
+        "false);" in sql
+    )
+    assert "ALTER TABLE matches ALTER COLUMN finished SET NOT NULL;" in sql
+    assert (
+        "CREATE INDEX ix_matches_unfinished ON matches (created_at, id) "
+        "WHERE NOT finished;" in sql
+    )
+    assert "SET version_num='0002' WHERE alembic_version.version_num = '0001'" in sql
+
+
+def test_revision_0002_downgrades_to_the_baseline(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["downgrade", "0002:0001", "--sql"], environ={})
+
+    sql = " ".join(capsys.readouterr().out.split())
+    assert "DROP INDEX ix_matches_unfinished;" in sql
+    assert "ALTER TABLE matches DROP COLUMN finished;" in sql
+    assert "SET version_num='0001' WHERE alembic_version.version_num = '0002'" in sql
 
 
 def test_migrating_without_a_database_url_is_refused_naming_the_variable(
@@ -132,9 +196,10 @@ def test_the_migrations_ship_inside_the_package() -> None:
     assert (migrations / "env.py").is_file()
     assert (migrations / "script.py.mako").is_file()
     assert (migrations / "versions" / "0001_baseline.py").is_file()
+    assert (migrations / "versions" / "0002_unfinished_matches.py").is_file()
 
 
-def test_a_revision_from_the_template_follows_the_baseline(tmp_path: Path) -> None:
+def test_a_revision_from_the_template_follows_the_head(tmp_path: Path) -> None:
     scripts = tmp_path / "migrations"
     with as_file(files("backgammon_server.infrastructure.postgres")) as package:
         shutil.copytree(
@@ -145,15 +210,15 @@ def test_a_revision_from_the_template_follows_the_baseline(tmp_path: Path) -> No
     config = Config()
     config.set_main_option("script_location", str(scripts))
 
-    command.revision(config, message="add the history", rev_id="0002")
+    command.revision(config, message="add the history", rev_id="0003")
 
-    revision = ScriptDirectory.from_config(config).get_revision("0002")
+    revision = ScriptDirectory.from_config(config).get_revision("0003")
     assert revision is not None
-    assert revision.down_revision == "0001"
-    source = (scripts / "versions" / "0002_add_the_history.py").read_text()
-    compile(source, "0002_add_the_history.py", "exec")
-    assert "revision: str = '0002'" in source
-    assert "down_revision: str | None = '0001'" in source
+    assert revision.down_revision == HEAD
+    source = (scripts / "versions" / "0003_add_the_history.py").read_text()
+    compile(source, "0003_add_the_history.py", "exec")
+    assert "revision: str = '0003'" in source
+    assert f"down_revision: str | None = '{HEAD}'" in source
 
 
 # ---------------------------------------------------------------- with a database
@@ -167,7 +232,7 @@ def test_upgrading_an_empty_database_creates_the_tables(
     command.upgrade(config, "head")
 
     assert table_names(empty_database_url) == {*TABLES, "alembic_version"}
-    assert revision_of(empty_database_url) == "0001"
+    assert revision_of(empty_database_url) == HEAD
 
 
 def test_downgrading_to_base_drops_them_and_upgrading_again_works(
@@ -207,5 +272,41 @@ def test_backgammon_db_migrates_the_database_of_bg_database_url(
     main(["upgrade", "head"], environ=environ)
     main(["current"], environ=environ)
 
-    assert "0001 (head)" in capsys.readouterr().out
+    assert f"{HEAD} (head)" in capsys.readouterr().out
     assert table_names(empty_database_url) == {*TABLES, "alembic_version"}
+
+
+def test_revision_0002_flags_each_stored_match_from_its_snapshot(
+    empty_database_url: str,
+) -> None:
+    config = alembic_config(postgres_url(empty_database_url))
+    command.upgrade(config, "0001")
+    with psycopg.connect(empty_database_url, autocommit=True) as connection:
+        for match_id, snapshot in (
+            ("m-over", {"phase": "match_over"}),
+            ("m-playing", {"phase": "turn_start"}),
+            ("m-damaged", {"phase": None}),
+            ("m-empty", {}),
+        ):
+            connection.execute(INSERT_MATCH, (match_id, json.dumps(snapshot)))
+
+    command.upgrade(config, "0002")
+
+    with psycopg.connect(empty_database_url) as connection:
+        rows = connection.execute("SELECT id, finished FROM matches").fetchall()
+    flags: dict[str, bool] = dict(rows)
+    assert flags == {
+        "m-over": True,
+        "m-playing": False,
+        "m-damaged": False,
+        "m-empty": False,
+    }
+    assert "ix_matches_unfinished" in index_names(empty_database_url)
+
+    command.downgrade(config, "0001")
+
+    with psycopg.connect(empty_database_url) as connection:
+        rows = connection.execute("SELECT * FROM matches ORDER BY id").fetchall()
+    assert len(rows) == 4
+    assert "finished" not in column_names(empty_database_url)
+    assert index_names(empty_database_url) == set()

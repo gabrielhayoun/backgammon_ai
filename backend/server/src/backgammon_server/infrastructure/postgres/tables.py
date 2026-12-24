@@ -9,7 +9,8 @@ checks that both agree.
   list them.
 - ``sessions``: the guests' browser sessions.
 - ``matches``: each match's seats, version and snapshot (JSON), with GNU Backgammon's
-  Position ID and Match ID beside it.
+  Position ID and Match ID beside it, and whether the match is over (``finished``); the
+  partial index ``ix_matches_unfinished`` lists the others (BG-36).
 - ``match_events``: each match's log, keyed by ``(match_id, seq)``.
 - ``match_commands``: one row per command that recorded events, keyed by
   ``(match_id, cmd_id)``, so that a command id is recorded once per match even when its
@@ -24,14 +25,17 @@ from types import MappingProxyType
 from typing import Final
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     MetaData,
     Table,
     Text,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
@@ -95,9 +99,16 @@ matches: Final = Table(
     Column("gnubg_match_id", Text, nullable=True),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("updated_at", DateTime(timezone=True), nullable=False),
+    Column("finished", Boolean, nullable=False),
     CheckConstraint("version >= 1", name="version"),
+    Index(
+        "ix_matches_unfinished",
+        "created_at",
+        "id",
+        postgresql_where=text("NOT finished"),
+    ),
 )
-"""Each match's row: its seats and its latest snapshot."""
+"""Each match's row: its seats, its latest snapshot, and whether the match is over."""
 
 match_events: Final = Table(
     "match_events",

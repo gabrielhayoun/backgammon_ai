@@ -3,7 +3,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckHealthData, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadMeData, ReadMeErrors, ReadMeResponses, StartMatchData, StartMatchErrors, StartMatchResponses } from './types.gen';
+import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadMeData, ReadMeErrors, ReadMeResponses, StartMatchData, StartMatchErrors, StartMatchResponses } from './types.gen';
 import { zCheckHealthResponse, zCreateGuestSessionResponse, zLoadMatchResponse, zReadMeResponse, zStartMatchResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
@@ -37,11 +37,11 @@ export const createGuestSession = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * Check that the server is up
+ * Check that the server and its database are up
  *
- * Answers `{"status": "ok"}` while the server runs. It needs no session.
+ * Answers `{"status": "ok"}` while the server runs and its database answers, and 503 when the database does not answer within a few seconds. It needs no session.
  */
-export const checkHealth = <ThrowOnError extends boolean = false>(options?: Options<CheckHealthData, ThrowOnError>): RequestResult<CheckHealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<CheckHealthResponses, unknown, ThrowOnError>({
+export const checkHealth = <ThrowOnError extends boolean = false>(options?: Options<CheckHealthData, ThrowOnError>): RequestResult<CheckHealthResponses, CheckHealthErrors, ThrowOnError> => (options?.client ?? client).get<CheckHealthResponses, CheckHealthErrors, ThrowOnError>({
     responseValidator: async (data) => await zCheckHealthResponse.parseAsync(data),
     url: '/api/v1/health',
     ...options

@@ -732,7 +732,7 @@ export const zServerMessage = z.discriminatedUnion('type', [
 export const zCreateGuestSessionResponse = zUserView;
 
 /**
- * The server is up.
+ * The server is up, and so is its database.
  */
 export const zCheckHealthResponse = zHealthResponse;
 

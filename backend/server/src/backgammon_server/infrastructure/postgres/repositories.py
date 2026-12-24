@@ -15,10 +15,10 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Final
 
-from sqlalchemy import ColumnElement, Executable, and_, func, select
+from sqlalchemy import ColumnElement, Executable, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backgammon_engine import Event, MatchDecider, MatchState
+from backgammon_engine import Event, MatchDecider, MatchState, Phase
 from backgammon_server.application.errors import (
     DuplicateCommandError,
     DuplicateIdError,
@@ -30,7 +30,12 @@ from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
 from backgammon_server.infrastructure.postgres import tables
 from backgammon_server.infrastructure.postgres.errors import storage_errors
-from backgammon_server.infrastructure.postgres.readers import CodecError, as_int
+from backgammon_server.infrastructure.postgres.readers import (
+    CodecError,
+    as_int,
+    as_moment,
+    as_text,
+)
 from backgammon_server.infrastructure.postgres.rows import (
     record_of,
     recorded_event_of,
@@ -284,6 +289,47 @@ class PostgresMatchRepository:
             .order_by(log.c.seq),
         )
         return tuple(recorded_event_of(row) for row in rows)
+
+    async def unfinished(self, *, user_id: UserId | None = None) -> tuple[MatchId, ...]:
+        """Return the matches not over, all of them or ``user_id``'s, oldest first.
+
+        The stored ones come through the partial index of the unfinished matches; the
+        unit of work's staged rows then replace theirs, as its commit would.
+
+        :param user_id: Only the matches where this user holds a seat.
+        """
+        matches = tables.matches
+        statement = select(matches.c.id, matches.c.created_at).where(
+            ~matches.c.finished
+        )
+        if user_id is not None:
+            statement = statement.where(
+                or_(
+                    matches.c.white_user_id == user_id,
+                    matches.c.black_user_id == user_id,
+                )
+            )
+        where = "an unfinished match"
+        found = {
+            MatchId(as_text(row["id"], f"{where}.id")): as_moment(
+                row["created_at"], f"{where}.created_at"
+            )
+            for row in await _rows(self._session, statement)
+        }
+        staged = (
+            *self._stage.new_matches.values(),
+            *self._stage.updated_matches.values(),
+        )
+        for record in staged:
+            seated = user_id is None or user_id in (
+                record.seats.white,
+                record.seats.black,
+            )
+            if seated and record.state.phase is not Phase.MATCH_OVER:
+                found[record.match_id] = record.created_at
+            else:
+                found.pop(record.match_id, None)
+        return tuple(sorted(found, key=lambda match_id: (found[match_id], match_id)))
 
     async def _exists(self, match_id: MatchId) -> bool:
         """Tell whether the unit of work sees the match's row, staged or stored."""

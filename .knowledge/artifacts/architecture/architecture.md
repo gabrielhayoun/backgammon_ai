@@ -151,7 +151,7 @@ flowchart LR
     end
     subgraph infrastructure ["infrastructure: adapters"]
         memory["InMemoryDatabase<br/>and its units of work"]
-        postgres["PostgresDatabase and its units of work<br/>(M3; wired by BG-36)"]
+        postgres["PostgresDatabase and its units of work<br/>(when BG_DATABASE_URL is set)"]
         sources["SecureDiceSource, SystemClock,<br/>RandomIdSource"]
         bus["LocalEventBus"]
     end
@@ -164,6 +164,7 @@ flowchart LR
     bus -.->|implements| ports
     main --> usecases
     main --> memory
+    main --> postgres
     main --> sources
     main --> bus
 ```
@@ -211,13 +212,14 @@ sequenceDiagram
 
 - **In memory, with real transactions.** In M2 every adapter lives in the process. The units of work of `InMemoryDatabase` stage their writes, read them back, hide them from others until the commit, and check them at the commit against what was committed meanwhile (free ids, the expected version, unique command ids), applying all of them or none.
 - **PostgreSQL** (from M3, [ADR-009](ADR-009-persistence-and-contract-tests.md)). `PostgresDatabase`, in `infrastructure/postgres/`, holds an async SQLAlchemy engine over psycopg 3; its units of work implement the same ports, with the same semantics. Each owns one `AsyncSession`, stages its writes, reads them back first, and writes them all at the commit in one transaction; the keys refuse what other units of work committed meanwhile, so the first to commit wins, and the database's errors become the ports' errors.
-  - **Tables.** `users` (guests and bots), `sessions`, `matches` (the seats, the version, the snapshot as JSON, and GNU Backgammon's Position ID and Match ID), `match_events` (keyed by `(match_id, seq)`) and `match_commands` (keyed by `(match_id, cmd_id)`, one row per command with the range of the log it wrote).
+  - **Tables.** `users` (guests and bots), `sessions`, `matches` (the seats, the version, the snapshot as JSON, GNU Backgammon's Position ID and Match ID, and whether the match is over, `finished`, derived from the snapshot, with a partial index of the unfinished matches), `match_events` (keyed by `(match_id, seq)`) and `match_commands` (keyed by `(match_id, cmd_id)`, one row per command with the range of the log it wrote).
   - **Stored formats.** A storage codec writes each event as its type, a schema version and a JSON payload, and each snapshot as JSON with its own schema version; a snapshot that cannot be read is rebuilt from the log.
   - **Migrations.** Alembic's revisions ship in the package; `backgammon-db` runs Alembic's commands against `BG_DATABASE_URL`, and `make db-migrate` runs `backgammon-db upgrade head`.
 - **Sources.** `SecureDiceSource` draws dice with the `secrets` module; `SeededDiceSource` repeats its dice for a seed, for tests and reproducible runs only. `SystemClock` tells the time in UTC, and `RandomIdSource` makes UUID ids and 256-bit session ids.
 - **Delivery.** `LocalEventBus` hands each commit's events to its listeners, inside the process (ADR-005).
 - **One contract suite.** A repository contract suite in `backend/server/tests/` states what every store must do, and runs unchanged against both: in memory, and against PostgreSQL 17 in a container that testcontainers starts once per test session, with a fresh database per test (ADR-009). Without Docker, a local run skips the PostgreSQL tests and says why; in CI it fails them.
-- **Wiring.** `build_application()` in `main.py` builds all of it and seeds the database with the built-in Random bot. It still uses the in-memory store: BG-36 wires PostgreSQL in when `BG_DATABASE_URL` is set.
+- **Unfinished matches.** `MatchRepository.unfinished` lists the matches that are not over, all of them or one user's, oldest first; both stores implement it, and the contract suite checks it.
+- **Wiring.** `build_application()` in `main.py` builds all of it over one store: the PostgreSQL database that `BG_DATABASE_URL` names, or, without it, the in-memory database, which loses everything when the server stops, as a warning says at startup; the URL is never logged. `start_application()` then seeds the built-in bots, each added only if the store does not hold it, so a restart finds the same users, and sweeps the match sessions (below). `shutdown_application()` disposes of the database last, once the sessions and the pool are closed.
 
 ### Match sessions and seats
 
@@ -247,7 +249,8 @@ sequenceDiagram
 - **Who acts.** After each command that moved the match, `acting_seats` names the seats that must act: in a game, the side the phase waits for; between games, the agent seat when there is one, since the session starts every game of a match against a bot itself, and otherwise every person, asked to be ready; nobody once the match is over.
 - **Decisions to the acting seat only.** A client seat that must act gets a `PendingDecision` (its holder, the side, the turn id and the state) through the `DecisionNotifier` port, once the command's sender has its answer. The delivery layer turns it into `decision_required`, with the graph of a play (BG-24); after a `hello`, it asks `MatchSessions.pending_decisions` for the decisions the seat still owes. An agent seat's agent decides in a task of its own, so the session never waits on a bot, and its decision comes back through the queue as a command with a new command id and the turn id it answers: a decision overtaken meanwhile is refused as stale and changes nothing.
 - **Failures.** A refusal goes back to its sender. An agent or a delivery listener that fails is logged, and the session carries on. A stale turn that shows another writer moved the match makes the session read it again and catch up, so it never leaves its clients behind.
-- **Lifecycle.** A session retires after ten minutes without commands, unless its agent is still deciding. `shutdown_application(app)` in `main.py` closes the sessions, which answers every waiting sender with `MatchSessionClosedError` and cancels the agents still deciding, then closes the process pool. In M3, a sweeper will rebuild the sessions of bot matches at startup.
+- **Lifecycle.** A session retires after ten minutes without commands, unless its agent is still deciding. `shutdown_application(app)` in `main.py` closes the sessions, which answers every waiting sender with `MatchSessionClosedError` and cancels the agents still deciding, then closes the process pool, then the database.
+- **The startup sweep.** No client's `hello` ever waits on a bot, so a bot whose decision a restart interrupted would wait forever. At startup, before the server takes requests, `MatchSessions.sweep()` lists the unfinished matches of each agent's bot and builds the session of each one that waits on an agent: to roll, play or answer, or to start the next game. The session asks the agent again, and its decision comes back through the queue as the bot's command. A match that waits on its person stays lazy until the person's `hello`, a match with client seats only (hot-seat, and later outside bots) is never swept, and a match that cannot be loaded is logged and skipped.
 
 ## The server's delivery layer
 
@@ -289,13 +292,13 @@ flowchart LR
     main --> buses
 ```
 
-- **Endpoints.** `GET /api/v1/health`; `POST /api/v1/guest-sessions`, which creates a guest and its session (or returns the user of a valid one); `GET /api/v1/me`; `POST /api/v1/matches`, against the Random bot or in hot-seat; and `GET /api/v1/matches/{match_id}`, the match's snapshot.
+- **Endpoints.** `GET /api/v1/health`, which answers 503 when the database does not answer within three seconds, for the Compose health check; `POST /api/v1/guest-sessions`, which creates a guest and its session (or returns the user of a valid one); `GET /api/v1/me`; `POST /api/v1/matches`, against the Random bot or in hot-seat; and `GET /api/v1/matches/{match_id}`, the match's snapshot.
 - **Sessions.** A browser carries one opaque cookie, `bg_session`, whose value is its session's id: HttpOnly, SameSite=Lax, `Path=/` so that the WebSocket channel gets it too, Secure unless local development turns it off, and as long-lived as its session. Protected routes resolve it with `ResolvePrincipal`; no cookie, an unknown session or an expired one is 401. The WebSocket channel (BG-24) reuses the same cookie and resolution.
 - **Refusals.** One table maps the application's error groups and the engine's refusals to a status and a stable code (`NOT_AUTHENTICATED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `STALE_TURN` 409, and so on); invalid requests are 422 `INVALID_MESSAGE`; anything unexpected is 500 `INTERNAL_ERROR` with a message that reveals nothing, and is logged. Every refusal is an `ErrorResponse`.
 - **Bodies and the contract.** Responses are the protocol's models, written by `model_dump_json()`; FastAPI validates requests with the same strict models. The OpenAPI document at `/api/v1/openapi.json` holds exactly the protocol's schemas, one per model, which BG-25 exports to `contracts/openapi.json` ([ADR-006](ADR-006-contract-codegen.md)).
 - **The match channel.** `/ws/matches/{match_id}` (BG-24) refuses a page whose `Origin` is not on `BG_ALLOWED_ORIGINS` at the handshake, then closes a socket with a code when the cookie is not valid (4401), the match does not exist (4404) or the user holds no seat (4403, from `GetParticipation`). The client's `hello` catches it up through `CatchUp`: up to 200 missed events, each with the match after it, or a snapshot. Every command goes through `MatchSessions`, one at a time per connection, and gets one `ack` or `error` with its `cmd_id`.
 - **Fan-out without waiting.** `MatchChannels` listens to the event bus and the decision bus: each batch of committed events goes to every connection of the match that has said `hello`, each pending decision to its holder's connections only, and the presence of the seats to all when it changes. Each connection has its own bounded queue and sender task, so a listener never waits and a slow client never holds up its match session; a connection 64 items behind is closed with 1013 and catches up when it reconnects. The sender reads the catch-up and forwards the live events through the same queue, so each connection sends each event once, in order, and only the decisions still current.
-- **Settings and wiring.** `infrastructure/settings.py` reads `BG_ENV`, `BG_COOKIE_SECURE` and `BG_ALLOWED_ORIGINS`, and refuses insecure cookies in production. `create_app()` in `main.py` reads them, builds the server with `build_application()`, subscribes the match channels to its buses, and builds the API over its use cases; uvicorn serves that factory on port 8000, with the `websockets` library for the sockets, which negotiates `permessage-deflate`. The app's lifespan closes every socket (1012), then calls `shutdown_application()`, closing the match sessions and then the policy pool's workers.
+- **Settings and wiring.** `infrastructure/settings.py` reads `BG_ENV`, `BG_COOKIE_SECURE`, `BG_ALLOWED_ORIGINS` and `BG_DATABASE_URL`, and refuses insecure cookies in production. `create_app()` in `main.py` reads them, builds the server with `build_application()`, subscribes the match channels to its buses, and builds the API over its use cases; uvicorn serves that factory on port 8000, with the `websockets` library for the sockets, which negotiates `permessage-deflate`. The app's lifespan starts the server with `start_application()` before it takes requests; a database that does not answer, or is not migrated, fails the start. At the end, the lifespan closes every socket (1012), then calls `shutdown_application()`: the match sessions, the policy pool's workers, then the database.
 - **Boundaries.** import-linter keeps `api` and `infrastructure` apart: `api` imports the application and the protocol but no adapter, and mints no id; `infrastructure` imports no web framework and no protocol model; only `main.py` imports either. No module of the server imports a WebSocket library: it speaks ASGI through Starlette.
 
 ## Runtime and deployment view
@@ -304,7 +307,7 @@ flowchart LR
 
 - `make dev` starts the Vite dev server on `http://localhost:3000`. Until M2 there is no backend to talk to.
 - `make api` runs the API alone on `http://localhost:8000`, with reload and the development settings (BG-23); its browsable documentation is at `/api/v1/docs`.
-- `make db-up` runs a disposable PostgreSQL 17 on `127.0.0.1:55432` and prints the `BG_DATABASE_URL` to export; `make db-migrate` applies the migrations to it, and `make db-down` removes it with its data (BG-35, until Compose takes it over in BG-37).
+- `make db-up` runs a disposable PostgreSQL 17 on `127.0.0.1:55432` and prints the `BG_DATABASE_URL` to export; `make db-migrate` applies the migrations to it, and `make db-down` removes it with its data (BG-35, until Compose takes it over in BG-37). With the variable exported, `make api` keeps its data there, so a match survives a restart; without it, everything lives in memory.
 - From M2, the Compose development override runs the server with reload, and Vite on port 3000 proxies `/api` and `/ws` to it.
 
 ### Docker Compose (from M2)

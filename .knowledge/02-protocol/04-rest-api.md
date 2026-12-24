@@ -6,13 +6,15 @@ Everything that is not live play goes through a REST API under `/api/v1` (ADR-00
 
 | Method and path | Session | Body | Answers |
 |---|---|---|---|
-| `GET /api/v1/health` | None | None | 200 `HealthResponse` |
+| `GET /api/v1/health` | None | None | 200 `HealthResponse`; 503 when the database does not answer |
 | `POST /api/v1/guest-sessions` | Optional | None | 201 `UserView` and the session cookie; 200 `UserView` when the cookie already names a valid session |
 | `GET /api/v1/me` | Required | None | 200 `UserView`; 401 |
 | `POST /api/v1/matches` | Required | `CreateMatchRequest` | 201 `MatchSnapshot` and `Location`; 401, 403, 422 |
 | `GET /api/v1/matches/{match_id}` | Required | None | 200 `MatchSnapshot`; 401, 403, 404, 422 |
 
 Every refusal is an `ErrorResponse`: a stable `code` and a `message` (see [refusals](#refusals)).
+
+The health check is for Docker Compose and load balancers: it answers `{"status": "ok"}` while the server runs and its PostgreSQL database answers within three seconds, and 503 `INTERNAL_ERROR` ("the server is up, but its database does not answer") otherwise (BG-36). A server that keeps its data in memory answers 200 while it runs.
 
 ## Guest sessions
 
