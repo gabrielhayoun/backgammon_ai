@@ -3,7 +3,7 @@ import { AnimationQueue } from "../shared/animation";
 import { SoundBoard } from "../shared/audio";
 import type { GameSession } from "../shared/game-session";
 import {
-  FeelPreferences,
+  Preferences,
   type KeyValueStorage,
   prefersReducedMotion,
 } from "../shared/preferences";
@@ -13,7 +13,7 @@ import { asAudioContext, FakeAudioContext } from "./fake-audio";
 /** The room's animation queue, preferences and sounds, as the app builds them. */
 export interface TestFeel {
   readonly animations: AnimationQueue;
-  readonly preferences: FeelPreferences;
+  readonly preferences: Preferences;
   readonly sounds: SoundBoard;
   /** The fake audio context the sounds play on. */
   readonly audio: FakeAudioContext;
@@ -36,7 +36,7 @@ export function createTestFeel(
   me: UserId,
   storage: KeyValueStorage | null = null,
 ): TestFeel {
-  const preferences = new FeelPreferences(storage);
+  const preferences = new Preferences(storage);
   const audio = new FakeAudioContext();
   const sounds = new SoundBoard({
     createContext: () => asAudioContext(audio),

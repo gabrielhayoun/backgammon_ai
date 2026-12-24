@@ -11,23 +11,28 @@ import {
   useSessionState,
 } from "../../shared/game-session";
 import type { User } from "../../shared/match";
-import type { FeelPreferences } from "../../shared/preferences";
+import {
+  describeEvent,
+  matchTitle,
+  OUTLINED_BUTTON,
+  outcomeText,
+  PANEL,
+  PlayerCards,
+  ScoreBoard,
+} from "../../shared/match-ui";
+import type { Preferences } from "../../shared/preferences";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { FeelSettings } from "./FeelSettings";
-import { describeEvent, matchTitle, outcomeText } from "./game-room-text";
 import { GameTable } from "./GameTable";
 import { MovesTab } from "./MovesTab";
-import { PlayerCards } from "./PlayerCards";
 import { shownPosition, viewerFor } from "./room-view";
-import { ScoreBoard } from "./ScoreBoard";
-import { OUTLINED_BUTTON, PANEL } from "./styles";
 import { useMoveInput } from "./use-move-input";
 
 /** How the room feels (BG-28): its animation queue, the preferences, the sounds. */
 export interface GameFeel {
   /** Plays the session's events on the board; built for this room's session. */
   readonly animations: AnimationQueue;
-  readonly preferences: FeelPreferences;
+  readonly preferences: Preferences;
   readonly sounds: SoundBoard;
 }
 

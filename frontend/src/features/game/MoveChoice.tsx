@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 import { type Destination, formatRoute } from "../../domain/move";
 import { placeName, routeText } from "./move-input-text";
-import { OUTLINED_BUTTON, PANEL } from "./styles";
+import { OUTLINED_BUTTON, PANEL } from "../../shared/match-ui";
 
 /** Props of {@link MoveChoice}. */
 export interface MoveChoiceProps {

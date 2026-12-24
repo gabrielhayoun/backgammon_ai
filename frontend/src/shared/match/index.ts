@@ -9,6 +9,12 @@
 
 export { helloMessage, toClientMessage } from "./client-messages";
 export {
+  toHistoryPage,
+  toMatchSummary,
+  toReplayFrame,
+  toReplayPage,
+} from "./history-mapping";
+export {
   boardViewOf,
   toDecision,
   toMatchEvent,
@@ -32,16 +38,24 @@ export type {
   GameState,
   GraphEdge,
   GraphNode,
+  HistoryPage,
   LegalPlay,
   MatchEvent,
+  MatchFormat,
   MatchMessage,
+  MatchResult,
   MatchSettings,
   MatchSnapshot,
   MatchState,
+  MatchStatus,
+  MatchSummary,
   Phase,
   PlayGraph,
   Presence,
   PresenceStatus,
+  Replay,
+  ReplayFrame,
+  ReplayPage,
   Score,
   Seats,
   ServerMessage,

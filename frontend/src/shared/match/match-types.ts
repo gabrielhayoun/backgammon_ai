@@ -16,6 +16,8 @@ import type {
   DecisionKind,
   DoubleResponse,
   ErrorCode,
+  MatchResult,
+  MatchStatus,
   Phase,
   PresenceStatus,
   UserKind,
@@ -28,6 +30,8 @@ export type {
   DecisionKind,
   DoubleResponse,
   ErrorCode,
+  MatchResult,
+  MatchStatus,
   Phase,
   PresenceStatus,
   UserKind,
@@ -260,3 +264,65 @@ export type GameCommand =
   | { readonly type: "offer_resign"; readonly level: WinLevel }
   | { readonly type: "respond_resign"; readonly accept: boolean }
   | { readonly type: "ready" };
+
+/** How a match is scored, as a history line says it: the length, and the Jacoby rule. */
+export interface MatchFormat {
+  /** The points to win, or `null` for a money session. */
+  readonly length: number | null;
+  /** Whether the Jacoby rule applies (money sessions only). */
+  readonly jacoby: boolean;
+}
+
+/** One line of a guest's history (BG-44, BG-45). */
+export interface MatchSummary {
+  readonly matchId: MatchId;
+  readonly seats: Seats;
+  /** The user on the other side; `null` in hot-seat, where the guest plays both. */
+  readonly opponent: User | null;
+  readonly format: MatchFormat;
+  /** The points each side has won so far. */
+  readonly score: Score;
+  readonly status: MatchStatus;
+  /** The side that won, once the match is finished. */
+  readonly winner: Side | null;
+  /** Whether the guest won or lost; `null` in progress and in hot-seat. */
+  readonly result: MatchResult | null;
+  /** When the match was created (ISO 8601 with an offset). */
+  readonly startedAt: string;
+  /** When it ended, or `null` while it is played. */
+  readonly finishedAt: string | null;
+}
+
+/** A page of a guest's history, newest first. */
+export interface HistoryPage {
+  readonly matches: readonly MatchSummary[];
+  /** What to ask for the next, older page; `null` on the last. */
+  readonly nextCursor: string | null;
+}
+
+/** One step of a replay: an event of the match's log, and the match after it. */
+export interface ReplayFrame {
+  /** The event's position in the log, from 1 and without gaps. */
+  readonly seq: number;
+  readonly event: MatchEvent;
+  /** The match after the event, to be shown as it is (ADR-003). */
+  readonly state: MatchState;
+}
+
+/** A match's replay: who played, how, and every frame of its log. */
+export interface Replay {
+  readonly matchId: MatchId;
+  readonly seats: Seats;
+  readonly settings: MatchSettings;
+  readonly status: MatchStatus;
+  /** The `seq` of the match's last event: the number of frames. */
+  readonly version: number;
+  /** Every frame, in `seq` order: `frames[i].seq` is `i + 1`. */
+  readonly frames: readonly ReplayFrame[];
+}
+
+/** One page of a replay, as the API serves it. */
+export interface ReplayPage extends Replay {
+  /** What to ask as `after` for the next page; `null` on the last. */
+  readonly nextAfter: number | null;
+}

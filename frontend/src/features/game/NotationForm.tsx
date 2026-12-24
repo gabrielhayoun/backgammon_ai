@@ -1,6 +1,6 @@
 import { type Ref, useId, useState } from "react";
 
-import { OUTLINED_BUTTON } from "./styles";
+import { OUTLINED_BUTTON } from "../../shared/match-ui";
 
 /** Props of {@link NotationForm}. */
 export interface NotationFormProps {

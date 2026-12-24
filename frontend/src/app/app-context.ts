@@ -20,7 +20,7 @@ import { SoundBoard } from "../shared/audio";
 import { GameSession, GameSessions } from "../shared/game-session";
 import type { User } from "../shared/match";
 import {
-  FeelPreferences,
+  Preferences,
   type KeyValueStorage,
   prefersReducedMotion,
 } from "../shared/preferences";
@@ -61,7 +61,7 @@ export interface AppContext {
   /** One game session per match, for the page's lifetime. */
   readonly games: GameSessions;
   /** The animation speed and the sound, kept on this device (BG-28). */
-  readonly preferences: FeelPreferences;
+  readonly preferences: Preferences;
   /** The page's sound effects. */
   readonly sounds: SoundBoard;
   /** Builds a room's animation queue over its session, for the user who plays. */
@@ -126,7 +126,7 @@ export function createAppContext(platform: AppPlatform): AppContext {
           }),
       }),
   );
-  const preferences = new FeelPreferences(platform.storage ?? null);
+  const preferences = new Preferences(platform.storage ?? null);
   const sounds = new SoundBoard({
     createContext: platform.createAudioContext ?? (() => null),
     enabled: () => preferences.store.getState().sound,

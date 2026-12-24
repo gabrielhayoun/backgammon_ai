@@ -1,7 +1,7 @@
 import { type BoardPosition, countPips, type Side, SIDES } from "../../domain/board";
-import { CheckerSwatch } from "../../shared/board";
-import type { Presence, PresenceStatus, Seats, User } from "../../shared/match";
-import { SIDE_NAMES } from "./game-room-text";
+import { CheckerSwatch } from "../board";
+import type { Presence, PresenceStatus, Seats, User } from "../match";
+import { SIDE_NAMES } from "./match-text";
 import { BADGE } from "./styles";
 
 /** Props of {@link PlayerCards}. */

@@ -1,18 +1,21 @@
 /**
- * The player's preferences on this device (BG-28): how fast the board animates, whether
- * sound effects play, and the system's reduced-motion setting. Kept in `localStorage`
- * until preferences sync with the server in M3.
+ * The player's preferences on this device (BG-28, BG-42): the theme, how fast the board
+ * animates, whether sound effects play, and the system's reduced-motion setting. Kept in
+ * `localStorage`; nothing goes to the server (ADR-010).
  *
  * @packageDocumentation
  */
 
-export type { AnimationSpeed, Feel, KeyValueStorage } from "./feel-preferences";
+export type { FeelControlsProps } from "./FeelControls";
+export { FeelControls } from "./FeelControls";
+export type { AnimationSpeed, KeyValueStorage, PreferencesState } from "./preferences";
 export {
   ANIMATION_SPEEDS,
-  DEFAULT_FEEL,
-  FEEL_STORAGE_KEY,
-  FeelPreferences,
+  DEFAULT_PREFERENCES,
+  Preferences,
+  PREFERENCES_STORAGE_KEY,
+  PREFERENCES_VERSION,
   speedFactor,
-} from "./feel-preferences";
+} from "./preferences";
 export { prefersReducedMotion, usePrefersReducedMotion } from "./reduced-motion";
-export { useFeel } from "./use-feel";
+export { usePreferences } from "./use-preferences";

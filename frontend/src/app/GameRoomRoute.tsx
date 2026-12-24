@@ -6,7 +6,7 @@ import { GameRoom } from "../features/game";
 const gameRoomRoute = getRouteApi("/matches/$matchId");
 
 const LINK =
-  "justify-self-start rounded-md underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus";
+  "rounded-md underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus";
 
 function reloadPage(): void {
   window.location.reload();
@@ -23,9 +23,18 @@ export function GameRoomRoute() {
       me={me}
       onReload={reloadPage}
     >
-      <Link to="/" className={LINK}>
-        New game
-      </Link>
+      <span className="flex flex-wrap gap-x-4 gap-y-1 justify-self-start">
+        <Link to="/" className={LINK}>
+          New game
+        </Link>
+        <Link
+          to="/matches/$matchId/replay"
+          params={{ matchId: session.matchId }}
+          className={LINK}
+        >
+          Replay this match
+        </Link>
+      </span>
     </GameRoom>
   );
 }

@@ -7,6 +7,7 @@ import {
   BACKGROUND_PATTERNS,
   formatThemeIssue,
   InvalidThemeError,
+  isBackgroundKind,
   parseTheme,
   parseThemeOrThrow,
   type ThemeIssue,
@@ -358,4 +359,17 @@ describe("parseThemeOrThrow", () => {
         'preset midnight is not a valid ThemeV1: ui.text: expected a hex colour such as #1a2b3c, got "ink"; cube: is missing',
     });
   });
+});
+
+describe("isBackgroundKind", () => {
+  it.each(["solid", "gradient", "pattern", "image"])("accepts %s", (kind) => {
+    expect(isBackgroundKind(kind)).toBe(true);
+  });
+
+  it.each(["", "Solid", "texture", "constructor", 1, null, undefined])(
+    "refuses %j",
+    (value) => {
+      expect(isBackgroundKind(value)).toBe(false);
+    },
+  );
 });

@@ -1,12 +1,16 @@
 # Backgammon AI: frontend
 
 The browser client of the backgammon platform. A guest starts a game against the
-Random bot or in hot-seat on the play page and plays it in the game room (see
-[App shell and routes](#app-shell-and-routes) and [Playing locally](#playing-locally)),
-over the session layer that talks to the server (see
+Random bot or in hot-seat on the play page, plays it in the game room, and reviews
+finished games on the history page and in the replay viewer (see
+[App shell and routes](#app-shell-and-routes), [Playing locally](#playing-locally) and
+[History and replay](#history-and-replay)), over the session layer that talks to the server (see
 [Talking to the server](#talking-to-the-server)). Under it sit the board (see
 [Board](#board)), its domain model (see [Board domain](#board-domain)), the themes (see
 [Themes](#themes)) and the generated API client (see [API client](#api-client)). A
+guest chooses a theme, designs their own and sets the game's feel on the settings pages
+(see [Preferences and settings](#preferences-and-settings) and
+[Theme editor](#theme-editor)). A
 dev-only playground shows every board fixture in every preset (see
 [Dev playground](#dev-playground)), and a Playwright suite watches it in four browsers
 (see [Browser tests](#browser-tests)).
@@ -26,6 +30,8 @@ dev-only playground shows every board fixture in every preset (see
 - Tailwind CSS 4 through `@tailwindcss/vite`, with the theme tokens as its only colours
   (see [Themes](#themes))
 - Zod 4 for runtime validation, starting with the theme schema
+- `axe-core` in component tests (jsdom), for the pages' accessibility (see
+  [History and replay](#history-and-replay))
 - `@hey-api/openapi-ts` (pinned exactly) for the API client generated from
   `contracts/openapi.json`: SDK, Zod schemas and TanStack Query 5 options (see
   [API client](#api-client))
@@ -242,15 +248,17 @@ retry is reported as flaky. The specs run on four profiles:
 | `webkit`        | Desktop Safari            | 1280 × 720, scale 1 |
 | `mobile-safari` | iPhone 13 (WebKit, touch) | 390 × 664, scale 3  |
 
-| Spec                             | What it checks                                                                                                                      |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `playground.spec.ts`             | The playground: what the URL selects, the form, the fallbacks, points at least 24 px wide, the arrow keys on a board                |
-| `accessibility.spec.ts`          | axe on every preset (with the drawing cases) and on the default page: no violations, with axe's default rules plus `target-size`    |
-| `visual-presets.spec.ts`         | Screenshots of the 5 drawing cases in the 6 presets                                                                                 |
-| `baselines.spec.ts`              | Each profile's baseline folder holds exactly the files of the matrix                                                                |
-| `playground-fixtures.spec.ts`    | Chromium only: the page with all 66 fixtures lists them in catalogue order                                                          |
-| `accessibility-fixtures.spec.ts` | Chromium only: axe on every preset with all 66 fixtures                                                                             |
-| `visual-fixtures.spec.ts`        | Chromium only: screenshots of the 61 goldens in Classic Tournament, and of the drawing cases from Black's side in Colour-blind Safe |
+| Spec                             | What it checks                                                                                                                                                                                                    |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `playground.spec.ts`             | The playground: what the URL selects, the form, the fallbacks, points at least 24 px wide, the arrow keys on a board                                                                                              |
+| `accessibility.spec.ts`          | axe on every preset (with the drawing cases) and on the default page: no violations, with axe's default rules plus `target-size`                                                                                  |
+| `visual-presets.spec.ts`         | Screenshots of the 5 drawing cases in the 6 presets                                                                                                                                                               |
+| `theme-editor.spec.ts`           | The settings page and the theme editor: axe, the arrow keys on the picker, a theme edited, saved and kept with the keyboard alone, contrast warnings and the simulation, a link opened in a fresh browser context |
+| `visual-theme-editor.spec.ts`    | Chromium only: the editor's preview in a theme edited by hand, and through deuteranopia                                                                                                                           |
+| `baselines.spec.ts`              | Each profile's baseline folder holds exactly the files of the matrix                                                                                                                                              |
+| `playground-fixtures.spec.ts`    | Chromium only: the page with all 66 fixtures lists them in catalogue order                                                                                                                                        |
+| `accessibility-fixtures.spec.ts` | Chromium only: axe on every preset with all 66 fixtures                                                                                                                                                           |
+| `visual-fixtures.spec.ts`        | Chromium only: screenshots of the 61 goldens in Classic Tournament, and of the drawing cases from Black's side in Colour-blind Safe                                                                               |
 
 The specs that walk every fixture are named `*-fixtures.spec.ts` and run on Chromium
 only: they add fixtures, not engines, and a page of 66 boards is heavy.
@@ -280,9 +288,11 @@ The baselines are `e2e/__screenshots__/<profile>/<preset>/<fixture>.png`, with
 runners. Only the image targets need Docker.
 
 - **The matrix**: the 5 drawing cases in all 6 presets on all 4 profiles (120), the 61
-  goldens in Classic Tournament on Chromium, and the 5 drawing cases from Black's side,
-  home left, in Colour-blind Safe on Chromium: 186 PNGs, 4.0 MB (22 KB each on average).
-  The BG-17 spec (Q008) explains why the goldens are not shot in every preset.
+  goldens in Classic Tournament on Chromium, the 5 drawing cases from Black's side,
+  home left, in Colour-blind Safe on Chromium, and the theme editor's two previews
+  (`theme-editor/preview-edited.png` and `theme-editor/preview-deuteranopia.png`, the
+  box of the preview in an edited theme, BG-43 Q008) on Chromium: 188 PNGs. The BG-17
+  spec (Q008) explains why the goldens are not shot in every preset.
 - **Determinism**: the board's box only, at CSS scale, in light mode with reduced motion,
   animations and the caret off, once the fonts have settled. A pixel may differ by 0.05
   in colour (YIQ distance); none may differ more.
@@ -369,14 +379,20 @@ origin, and `GameSessions`, the registry of game sessions, whose sockets renew t
 session when the server answers 4401. `main.tsx` passes `browserPlatform()` (the page's
 location, the browser's WebSocket and timers); tests pass the fake socket and a manual
 clock. `createAppRouter(context, history?)` builds the router over the same services,
-and `App` renders the theme (Classic Tournament when the system is light, Midnight when
-dark), `QueryClientProvider`, `ApiClientProvider` and `RouterProvider`.
+and `App` renders the theme the player chose (see
+[Preferences and settings](#preferences-and-settings); Classic Tournament when the system
+is light and Midnight when dark, until they choose), `QueryClientProvider`,
+`ApiClientProvider` and `RouterProvider`.
 
-| Route               | What it shows                                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `/`                 | The play page (`features/play`): the new-game form beside the board in the opening position                  |
-| `/matches/$matchId` | The game room (`features/game`), after its loader has loaded the guest and the match, and opened its session |
-| anything else       | "Page not found", with a link to a new game                                                                  |
+| Route                              | What it shows                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `/`                                | The play page (`features/play`): the new-game form beside the board in the opening position                  |
+| `/matches/$matchId`                | The game room (`features/game`), after its loader has loaded the guest and the match, and opened its session |
+| `/history`                         | The guest's matches (`features/history`), newest first                                                       |
+| `/matches/$matchId/replay?frame=N` | A match's replay (`features/replay`), at the event numbered `N`                                              |
+| `/settings`                        | The settings page (`features/settings`): the theme picker, the animation speed and the sound                 |
+| `/settings/theme`                  | The theme editor (`features/settings`); `#theme=v1.…` in the address opens a shared theme                    |
+| anything else                      | "Page not found", with a link to a new game                                                                  |
 
 - **The guest session is created on first use**: starting a match or opening a room
   posts `/api/v1/guest-sessions` once, and TanStack Query keeps the user. A REST call
@@ -386,7 +402,9 @@ dark), `QueryClientProvider`, `ApiClientProvider` and `RouterProvider`.
   and "The match could not be loaded" with **Try again**, which runs the loader again.
   Each offers a new game.
 - **Features know no routes**: the play page reports the new match's id with
-  `onStarted`, the room gets its session and the "New game" link from its route.
+  `onStarted`, the room gets its session and its links ("New game", "Replay this
+  match") from its route, and the history and replay pages get link builders (`links`)
+  and, for the replay, the frame and its changes.
 
 ## Talking to the server
 
@@ -554,13 +572,81 @@ on first use and resumed on the room's first press or key, as browsers require. 
 queue's steps and the player's own moves play them.
 
 **Settings and accessibility.** **Settings**, at the bottom of the room, holds the
-animation speed (Slow, Normal, Fast) and **Sound effects**, kept in `localStorage` under
-`bg.feel.v1` (read with Zod; anything unreadable falls back to Normal with sound) until
-preferences sync with the server in M3. When the system asks for reduced motion
+animation speed (Slow, Normal, Fast) and **Sound effects**: the same controls as the
+settings page, over the same preferences, kept in `localStorage` (see
+[Preferences and settings](#preferences-and-settings)). When the system asks for reduced motion
 (`prefers-reduced-motion: reduce`), every update is instant whatever the speed, and the
 settings say so; each event still sounds once. Sound never carries information alone:
 the **Last move** line and the **Moves** tab say what happened. The browser suite runs
 with reduced motion.
+
+## History and replay
+
+A guest reviews its own games: the header's **History** link opens `/history`, and each
+match there opens its replay. Both read BG-44's endpoints as the guest (the guest session
+is created on first use and renewed once when the server no longer knows it) and parse
+every body with the generated Zod schemas before `src/shared/match/history-mapping.ts`
+turns them into read-only domain types (`MatchSummary`, `Replay`, `ReplayFrame`). Nothing
+here works out a position: a replay frame carries the match as it stood after its event,
+and the viewer draws it (ADR-003).
+
+### History page
+
+`src/features/history`: **Match history** lists the guest's matches (`GET
+/api/v1/me/matches`), newest first, 20 at a time, through an infinite TanStack query that
+follows each page's `next_cursor`; **Show older matches** asks for the next page and moves
+the focus to its first match. A row says how the match is scored and against whom ("5-point
+match against Random", "3-point match in hot-seat"), how it stands or ended from the
+guest's side ("Won 3 to 1", "Lost 0 to 5", "In progress, 2 to 1"; in hot-seat the side that
+won), when it started, and links to **Replay** and, while it is played, **Game room**. An
+empty history says how to start a game. The page always says that the history belongs to
+this browser: the guest is a cookie (ADR-010), so clearing it, or playing from another
+browser, starts a new and empty history.
+
+### Replay viewer
+
+`src/features/replay`: the replay of a match (`GET /api/v1/matches/{id}/replay`, read page
+by page into one `Replay`, 500 frames at a time, checked to number `version` frames
+without a gap). It shows, for the event chosen:
+
+- the title, the score with the **Crawford game** badge and the player cards, with the pip
+  counts of the position shown (the room's own panels, shared in `src/shared/match-ui`);
+- the board, read-only (no input, no animation), with the dice and the cube of that moment,
+  the guest's seat at the bottom (White in hot-seat); a moment without a game (before the
+  first game, while one waits for its opening roll) shows the opening set-up;
+- the event in words in a live region, `Event 12 of 23: White played 13/7 8/7.`;
+- the controls: a scrubber (a native range input named **Event**, valued `12 of 23`) and
+  the buttons **Start**, **Previous game**, **Previous turn**, **Previous event**, **Next
+  event**, **Next turn**, **Next game** and **End**. A button with nowhere to go is
+  `aria-disabled`, not `disabled`, so the focus stays on it;
+- the list of every event, each a button that jumps to it, the current one marked
+  `aria-current="step"`; the list scrolls itself, never the page.
+
+A turn ends at its `play_made` or `turn_passed` event and a game starts at its
+`game_started` event; stepping back from the middle of a turn or a game first reaches its
+own start. `src/domain/replay` holds that navigation, over two marks per frame and no rule
+of backgammon.
+
+The event shown is the URL's: `?frame=12` is the event whose `seq` is 12. Every move
+replaces the URL's entry (Back leaves the replay instead of rewinding it), and a link opens
+the same moment; a missing or invalid `frame` means the first event, a too large one the
+last. A match in progress shows its events so far, with a link to its game room. A match
+that is not the guest's says so ("not played in this browser"), and a failure of the
+network or the server offers **Try again**.
+
+**Keyboard.** The keys work while the focus is on the controls or on the list of events,
+not on the board, whose arrow keys move between its points; a key with Control, Alt or
+Meta is the browser's. Each button names its key in `aria-keyshortcuts`, and the viewer
+lists them under **Keyboard shortcuts**.
+
+| Key                    | Does                    |
+| ---------------------- | ----------------------- |
+| Left, Right            | One event back, forward |
+| Shift with Left, Right | One turn back, forward  |
+| Page Up, Page Down     | One game back, forward  |
+| Home, End              | The start, the end      |
+
+Nothing moves on its own, so reduced motion needs no special case.
 
 ## Testing the network edge
 
@@ -568,8 +654,10 @@ Tests fake only the network and the clock (TY741), with helpers in `src/test`:
 
 - `mock-api.ts`: `setupMockApi(...handlers)` starts MSW for a test file, fails on
   unhandled requests, records every request (`calls()` gives `METHOD /path`), and comes
-  with handlers for the guest session, starting and loading a match, refusals and
-  network errors. Paths are relative: MSW resolves them against jsdom's origin,
+  with handlers for the guest session, starting and loading a match, the history
+  (`historyHandler`, by pages and cursors), a replay (`replayHandler`, which pages the
+  frames by `after` and `limit` as the API does), refusals and network errors. Paths
+  are relative: MSW resolves them against jsdom's origin,
   `http://localhost:3000`, the origin the API client is bound to (Node's `fetch` needs
   absolute URLs).
 - `fake-socket.ts`: a `FakeSocketServer` whose factory records each connection; a test
@@ -577,7 +665,11 @@ Tests fake only the network and the clock (TY741), with helpers in `src/test`:
   the client sent.
 - `manual-scheduler.ts`: a scheduler whose time moves only when a test advances it.
 - `protocol-frames.ts`: frames built from the golden protocol fixtures, parsed with
-  their schemas, with a new `seq`, `turn_id` or id.
+  their schemas, with a new `seq`, `turn_id` or id. `replay-fixtures.ts` parses the
+  recorded match (Alice's 23-event match against Random, its final snapshot and a page of
+  her history), which the history and replay tests serve through MSW.
+- `axe.ts`: runs axe-core on a rendered tree, with the rules jsdom can judge (contrast and
+  target size need a browser and are left to the manual run and the Playwright suite).
 - `render-app.tsx` renders a component with a fresh `QueryClient` (no retries), the API
   client and a theme; `game-sessions.ts` creates a session over the fake socket.
 - `setup.ts` also replaces jsdom's `window.scrollTo`, which logs "not implemented" when
@@ -650,8 +742,90 @@ only package; `src/shared/theme/` applies them.
   token on the element it renders, paints the background (`--theme-background`), sets
   `color-scheme`, and provides `useTheme()`. Providers nest and can sit side by side,
   and a new theme re-themes the same element without a reload. Until players choose a
-  theme (M3), the app shows Classic Tournament when the system is light and Midnight
-  when it is dark.
+  theme, the app shows Classic Tournament when the system is light and Midnight when it
+  is dark.
+- **`ThemeV1` is frozen** from M3, when themes are stored and shared (ADR-008, decision
+  7): `theme-v1-frozen.test.ts` holds stored V1 themes of every background kind, and
+  fails if the schema stops accepting one. A change that would reject a stored theme
+  needs a `ThemeV2` and a migration from V1.
+
+### Preferences and settings
+
+The player's choices live in the browser and nowhere else (BG-42, ADR-010: guests only).
+`Preferences` (`src/shared/preferences`) is the one service that owns them, in a Zustand
+vanilla store that components read with `usePreferences(preferences, selector)` and only
+its methods change:
+
+| State         | Holds                                                                                 | Changed by               |
+| ------------- | ------------------------------------------------------------------------------------- | ------------------------ |
+| `theme`       | A `ThemeChoice`: `system` (the default), a `preset` with its id, or `custom`          | `setTheme(choice)`       |
+| `customTheme` | The `ThemeV1` the player designed and saved, or `null`; kept while a preset is chosen | `saveCustomTheme(theme)` |
+| `speed`       | `slow`, `normal` or `fast` (BG-28)                                                    | `setSpeed(speed)`        |
+| `sound`       | Whether the sound effects play (BG-28)                                                | `setSound(sound)`        |
+
+- **Storage.** After each change the state is written to `localStorage` under
+  `bg.preferences.v1` as `{ version: 1, theme, customTheme, speed, sound }`. Another
+  browser, or a cleared site, starts from the defaults; nothing goes to the server. The
+  older `bg.feel.v1` is not read.
+- **Reading is parsing** (TY405). The envelope is read with Zod, the choice with
+  `parseThemeChoice`, a saved theme with `parseTheme`, and each part falls back on its
+  own: a theme that no longer parses, a preset that no longer exists or a `custom`
+  choice without a theme means "follow the system", and the speed and sound stay. Text
+  that is not JSON, another `version`, or a storage that throws on reading give the
+  defaults; a storage that throws on writing leaves the change for this page.
+- **`App`** resolves the theme to wear with `resolveThemeChoice(choice, customTheme,
+scheme)` (`src/domain/theme`) and hands it to the `ThemeProvider`, so a change
+  re-themes the page in place.
+- **`/settings`** (`features/settings`): a radio group of "Match my system", the six
+  presets and, once saved, "Your theme: <name>", each with a strip of its colours drawn
+  in a nested `ThemeProvider` and a line about it, then the animation speed and the
+  sound (`FeelControls`, which the game room's own "Settings" shows too). The widgets
+  are native (radios in fieldsets, TY720), so the arrow keys, names and states come
+  with the platform.
+
+### Theme editor
+
+`/settings/theme` (BG-43, `features/settings`) is where a player designs a theme.
+
+- **Start from** any preset, the saved theme or an imported one; the copy is named
+  `<name> (custom)`. The name, every colour token by group (Interface, Board, Points,
+  Checkers, Dice, Doubling cube), each side's marker shape and the page background
+  (solid, gradient, pattern or texture, chosen by name: no URL and no CSS enters a
+  theme) are edited with a hex field and the browser's colour picker.
+- **The draft is a reducer** (`theme-draft.ts`, TY715). Every edit goes through
+  `parseTheme`: a valid text replaces the colour; a refused one stays in the field, as
+  typed, with a message that names the field, while the preview and the picker keep the
+  last valid colour. Saving waits until no field is refused.
+- **The preview** draws the board (checkers on points, on the bar and borne off, both
+  dice, the cube) and a sample of the interface inside a nested `ThemeProvider`; the
+  page keeps the player's own theme. It is inert (decorative): its caption says what it
+  shows.
+- **Contrast** lists each failing check of `checkThemeContrast`, at the standard or the
+  enhanced level, with its ratio, the minimum it misses and the tokens involved.
+  Warnings do not block saving.
+- **Colour-blind simulation.** "Preview as" re-draws the preview through protanopia,
+  deuteranopia, tritanopia or greyscale. `simulateTheme(theme, vision)` maps every
+  colour token and background colour with Machado, Oliveira and Fernandes' matrices
+  (2009, severity 1.0, applied to linear sRGB) or, for greyscale, the WCAG luminance,
+  so the same board draws the simulation and a test checks it on known colours. It is an
+  approximation of one common condition, not a verdict; the contrast panel stays on the
+  real colours.
+- **Save** calls `preferences.saveCustomTheme`, which applies the theme everywhere and
+  keeps it in `localStorage`.
+- **Export and import.** A theme leaves the browser as a JSON file (`Download JSON`) or
+  a link, and enters through `parseTheme` like any untrusted data.
+
+| Format | Shape                                                                                              | Bound                       |
+| ------ | -------------------------------------------------------------------------------------------------- | --------------------------- |
+| JSON   | The `ThemeV1` as indented JSON, `<name>.theme.json`                                                | 16,384 characters           |
+| Link   | `<origin>/settings/theme#theme=v1.<payload>`; payload = compact JSON, UTF-8, base64url, no padding | 4,096 characters of payload |
+
+The link carries the theme in the URL's fragment, which no server receives. An import
+(a file, pasted JSON, a pasted link or a whole pasted address) that is too long, not
+JSON, not base64url, not UTF-8, of another version, or not a valid theme is refused with
+every failing field named, such as `checkers.white.fill expected a hex colour…`. The
+tests check that the largest possible theme fits the bound. A future `ThemeV2` link
+starts with `v2.`.
 
 ### Using the tokens
 
@@ -702,5 +876,7 @@ The page background is `--theme-background`, a value for the CSS `background` pr
    you do.
 3. Give it a colour in every preset, add a contrast requirement if it carries meaning
    (`theme-contrast.ts`), and add it to the table above.
-4. Once themes are stored (M3), this is a new schema version with a migration from V1
-   (ADR-008).
+4. Themes are stored and shared from M3, so this is a new schema version with a
+   migration from V1 (ADR-008): `theme-v1-frozen.test.ts` fails until it is one. Add the
+   token to the editor's labels (`features/settings/token-labels.ts`; the compiler asks
+   for it).

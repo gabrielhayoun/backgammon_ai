@@ -176,7 +176,7 @@ Every golden carries its `position_id`, the Position ID of its board with its ro
 
 ## Protocol message fixtures
 
-`fixtures/protocol-messages.json` holds examples of the wire protocol defined by `backgammon_protocol` (BG-19): every client message, every server message, every match event, every decision kind, a snapshot, a legal-move graph and every REST body of the playable slice. They come from four scenarios played through the engine's decider and written by the protocol's mappers, so each is a message the server can send: a 5-point match between a guest and the Random bot, a money session in hot-seat with a dropped double, a turn that passes on the bar, and a forfeit. The "Wire protocol" chapter of the knowledge base (`.knowledge/02-protocol/`) describes the messages.
+`fixtures/protocol-messages.json` holds examples of the wire protocol defined by `backgammon_protocol` (BG-19): every client message, every server message, every match event, every decision kind, a snapshot, a legal-move graph and every REST body of the playable slice. They come from four scenarios played through the engine's decider and written by the protocol's mappers, so each is a message the server can send: a 5-point match between a guest and the Random bot, a money session in hot-seat with a dropped double, a turn that passes on the bar, and a forfeit. The first of them is also recorded whole, as the replay of a finished match, with its final snapshot and a page of its guest's history (BG-45): the frontend's replay tests serve them through MSW, and a test checks that the replay's last frame is the snapshot's state. The "Wire protocol" chapter of the knowledge base (`.knowledge/02-protocol/`) describes the messages.
 
 ### The file
 
@@ -189,7 +189,7 @@ Every golden carries its `position_id`, the Position ID of its board with its ro
 | `fixtures` | array | The examples |
 | `fixtures[].id` | string | Kebab-case, unique in the file: `decision-play` |
 | `fixtures[].description` | string | What the example shows |
-| `fixtures[].schema` | string | The schema `value` validates against, as the exported JSON Schema names it: `ClientMessage`, `ServerMessage`, `CreateMatchRequest`, `MatchSnapshot`, `UserView`, `HealthResponse` or `ErrorResponse` |
+| `fixtures[].schema` | string | The schema `value` validates against, as the exported JSON Schema names it: `ClientMessage`, `ServerMessage`, `CreateMatchRequest`, `MatchSnapshot`, `MatchReplay`, `MatchHistory`, `UserView`, `HealthResponse` or `ErrorResponse` |
 | `fixtures[].value` | object | The message or body, exactly as it travels |
 
 pytest reads every value with the protocol's models and checks that it writes back to the same JSON; Vitest reads them with the generated Zod schemas, chosen by `schema`, and checks that nothing is lost (BG-25, `frontend/src/shared/api/protocol-fixtures.test.ts`). A test also checks that the file holds every message type, event, decision kind and body.
