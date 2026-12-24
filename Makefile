@@ -11,7 +11,7 @@ NPM := npm --prefix $(FRONTEND)
 DOCS_OUT := docs/_build/html
 
 .PHONY: help setup dev test test-backend test-frontend lint lint-backend lint-frontend \
-	format typecheck typecheck-backend typecheck-frontend check docs docs-serve \
+	format typecheck typecheck-backend typecheck-frontend check bench docs docs-serve \
 	validate-context format-context clean
 
 help: ## List the available targets
@@ -55,15 +55,19 @@ format: ## Auto-format and auto-fix Python and TypeScript code
 
 typecheck: typecheck-backend typecheck-frontend ## Type-check everything
 
-typecheck-backend: ## mypy --strict on each Python package
+typecheck-backend: ## mypy --strict on each Python package: its code, tests and benchmarks
 	@for pkg in $(PY_PACKAGES); do \
-		echo "mypy $$pkg"; uv run mypy $$pkg/src $$pkg/tests || exit 1; \
+		echo "mypy $$pkg"; benchmarks=$$(test -d $$pkg/benchmarks && echo $$pkg/benchmarks); \
+		uv run mypy $$pkg/src $$pkg/tests $$benchmarks || exit 1; \
 	done
 
 typecheck-frontend: ## TypeScript compiler, no emit
 	$(NPM) run typecheck
 
 check: lint typecheck test validate-context ## Everything CI runs; keep it green before every PR
+
+bench: ## Time the move generators on a fixed, seeded workload (never part of check)
+	uv run python backend/engine/benchmarks/movegen_benchmark.py
 
 docs: ## Build the documentation site (warnings are errors)
 	uv run --group docs sphinx-build -W --keep-going -b html docs $(DOCS_OUT)

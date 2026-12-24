@@ -82,6 +82,7 @@ def test_the_ticket_value_objects_are_exported_from_the_package(name: str) -> No
     "name",
     [
         "reference_plays",
+        "legal_plays",
         "legal_moves",
         "apply_move",
         "apply_play",

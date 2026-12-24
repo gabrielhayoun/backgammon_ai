@@ -52,7 +52,7 @@ Every rule is worked out for the side to move, in its own pip numbers: its home 
 
 ## The reference generator
 
-The reference generator lives in `backgammon_engine.movegen.reference`. It favours clarity over speed: the fast generator that will serve the AI, and the legal-move graph that will serve the interface, are checked against it. Its public functions are:
+The reference generator lives in `backgammon_engine.movegen.reference`. It favours clarity over speed: the fast generator that serves the AI and the server, described on the [fast move generation](03-fast-move-generation.md) page, and the legal-move graph that will serve the interface, are checked against it. Its public functions are:
 
 | Function | What it returns |
 |---|---|
@@ -84,7 +84,7 @@ Two partial branches of one order that reach the same position with the same dic
 
 Several move sequences can reach one position: with 6-5 from the opening, `13/7 7/2`, `13/8 8/2` and `8/2 13/8` all leave a checker on the 2-point instead of the 13. The generator keeps the greatest sequence, comparing sequences move by move, and each move by its starting point, then its die. The checker furthest from home moves first, and of two moves from one point the higher die comes first, so the play above is `13/7 7/2`, a hit belongs to the first checker that lands on the blot, and entering moves always come first. The plays are returned in the same order, greatest first.
 
-The rule does not depend on how a generator searches, so the fast generator and the legal-move graph can reproduce it exactly, and the graph's leaves map back to these plays.
+The rule does not depend on how a generator searches, so the fast generator reproduces it exactly, the legal-move graph will too, and the graph's leaves map back to these plays.
 
 ### Position keys
 
@@ -100,7 +100,7 @@ Eight of the 61 goldens start from the opening position; the others are small, t
 
 ## Properties
 
-Hypothesis properties check the generator over generated positions, at the size of the active profile (100 examples a property locally, 2,000 in CI and 100,000 at night). The positions are drawn so that every rule fires often: checkers on the bar, bearing off and coming home, lone runners facing closed points, and variants with 1 to 15 checkers a side.
+Hypothesis properties check both generators, the reference one and the fast one, over generated positions, at the size of the active profile (100 examples a property locally, 2,000 in CI and 100,000 at night). The positions are drawn so that every rule fires often: checkers on the bar, bearing off and coming home, lone runners facing closed points, and variants with 1 to 15 checkers a side.
 
 - **Soundness:** every play is a sequence of legal moves, each legal where it is played, using dice of the roll.
 - **Completeness:** any way of playing the roll that follows the dice rules ends where some play ends.

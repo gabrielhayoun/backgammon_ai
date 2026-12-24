@@ -241,6 +241,7 @@ make lint              # linters and format checks (make lint-backend / make lin
 make format            # auto-format Python and TypeScript
 make typecheck         # mypy --strict and tsc
 make docs              # build the docs site (make docs-serve to preview on :8001)
+make bench             # move-generation benchmark: reference vs fast generator
 make validate-context  # validate .claude/context XML packs
 make clean             # delete caches and build outputs
 ```

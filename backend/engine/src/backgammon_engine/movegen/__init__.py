@@ -1,17 +1,29 @@
 """Move generation: which checker moves and which plays the rules allow.
 
-:mod:`~backgammon_engine.movegen.reference` is the reference generator, written to be
-obviously right rather than fast. It decides what one checker may do with one die
-(:func:`legal_moves`), applies moves to a board (:func:`apply_move`,
-:func:`apply_play`), and lists every legal play of a roll (:func:`reference_plays`).
-The fast generator that serves the AI and the legal-move graph that serves the
-interface are checked against it.
+Two generators return the legal plays of a roll, and they always agree:
+
+- :func:`legal_plays`, in :mod:`~backgammon_engine.movegen.fast`, is the one to use:
+  a depth-first search with make and unmake, more than ten times faster, which serves
+  the AI and the server;
+- :func:`reference_plays`, in :mod:`~backgammon_engine.movegen.reference`, is written
+  to be obviously right rather than fast. It is the yardstick that the fast generator
+  and the legal-move graph are checked against, and it is checked against
+  hand-verified golden positions.
+
+The reference module also decides what one checker may do with one die
+(:func:`legal_moves`) and applies moves to a board (:func:`apply_move`,
+:func:`apply_play`).
 
 >>> from backgammon_engine import Dice, Side, starting_board
->>> len(reference_plays(starting_board(), Side.WHITE, Dice(6, 5)))
+>>> len(legal_plays(starting_board(), Side.WHITE, Dice(6, 5)))
 7
+>>> legal_plays(starting_board(), Side.WHITE, Dice(6, 5)) == reference_plays(
+...     starting_board(), Side.WHITE, Dice(6, 5)
+... )
+True
 """
 
+from backgammon_engine.movegen.fast import legal_plays
 from backgammon_engine.movegen.reference import (
     apply_move,
     apply_play,
@@ -19,4 +31,4 @@ from backgammon_engine.movegen.reference import (
     reference_plays,
 )
 
-__all__ = ["apply_move", "apply_play", "legal_moves", "reference_plays"]
+__all__ = ["apply_move", "apply_play", "legal_moves", "legal_plays", "reference_plays"]
