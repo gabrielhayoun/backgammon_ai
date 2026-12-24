@@ -2,13 +2,19 @@
 
 The composition root reads them once, when uvicorn builds the app
 (:func:`backgammon_server.main.create_app`), and hands each part to what needs it. M2
-has two settings:
+has three settings:
 
 - ``BG_ENV``: ``production`` (the default) or ``development``;
 - ``BG_COOKIE_SECURE``: whether the session cookie carries the ``Secure`` attribute,
   ``true`` by default. Some browsers refuse a Secure cookie over ``http://localhost``,
   so local development may turn it off, and only local development: production
-  refuses ``false``.
+  refuses ``false``;
+- ``BG_ALLOWED_ORIGINS``: the origins of the pages that may open a match's socket,
+  separated by commas, such as ``https://play.example.com`` (BG-24). A browser names
+  its page's origin on every WebSocket handshake, and the socket refuses any other, so
+  that a hostile site cannot play with its visitors' cookies. In development it allows
+  the frontend's development server (:data:`DEVELOPMENT_ORIGINS`) unless told
+  otherwise; in production it allows none until the deployment names its own.
 
 Unset and empty variables take the defaults, and unknown ``BG_`` variables are ignored,
 so the ones later tickets read (``BG_DATABASE_URL``, ``BG_ANTHROPIC_API_KEY``) may be
@@ -18,17 +24,42 @@ set already. The server reads no ``.env`` file: Docker Compose does, for the con
 >>> settings = Settings.from_environ(environ)
 >>> settings.env, settings.cookie_secure
 ('development', False)
+>>> settings.allowed_origins
+('http://localhost:3000', 'http://127.0.0.1:3000')
+>>> environ = {"BG_ALLOWED_ORIGINS": "https://Play.Example.com:443"}
+>>> Settings.from_environ(environ).allowed_origins
+('https://play.example.com',)
 """
 
 from collections.abc import Mapping
 from typing import Final, Literal, Self
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
-__all__ = ["ENV_PREFIX", "Environment", "Settings", "SettingsError"]
+__all__ = [
+    "DEVELOPMENT_ORIGINS",
+    "ENV_PREFIX",
+    "Environment",
+    "Settings",
+    "SettingsError",
+]
 
 ENV_PREFIX: Final = "BG_"
 """The prefix of every environment variable the server reads."""
+
+DEVELOPMENT_ORIGINS: Final = ("http://localhost:3000", "http://127.0.0.1:3000")
+"""The origins a development server allows by default: the frontend's development
+server, whose proxy forwards the browser's ``Origin`` to the API."""
+
+_DEFAULT_PORTS: Final = {"http": 80, "https": 443}
+"""The schemes an allowed origin may have, and the port each implies."""
 
 type Environment = Literal["development", "production"]
 """Where the server runs: on a developer's machine, or where real users reach it."""
@@ -54,6 +85,35 @@ class Settings(BaseModel):
 
     cookie_secure: bool = True
     """``BG_COOKIE_SECURE``: whether browsers send the session cookie on HTTPS only."""
+
+    allowed_origins: tuple[str, ...] = ()
+    """``BG_ALLOWED_ORIGINS``: the origins whose pages may open a match's socket, each
+    as ``scheme://host[:port]`` in canonical form; by default the frontend's development
+    server in development, and none in production."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _default_origins_by_environment(cls, data: object) -> object:
+        """Allow the frontend's development server in development, unless told."""
+        if isinstance(data, dict) and "allowed_origins" not in data:
+            development = data.get("env") == "development"
+            origins = DEVELOPMENT_ORIGINS if development else ()
+            return {**data, "allowed_origins": origins}
+        return data
+
+    @field_validator("allowed_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        """Read a comma-separated list, ignoring spaces and empty entries."""
+        if isinstance(value, str):
+            return tuple(part.strip() for part in value.split(",") if part.strip())
+        return value
+
+    @field_validator("allowed_origins", mode="after")
+    @classmethod
+    def _canonical_origins(cls, origins: tuple[str, ...]) -> tuple[str, ...]:
+        """Write each origin as browsers do, once each, in the order given."""
+        return tuple(dict.fromkeys(_canonical_origin(origin) for origin in origins))
 
     @model_validator(mode="after")
     def _secure_cookies_outside_development(self) -> Self:
@@ -84,6 +144,47 @@ class Settings(BaseModel):
             return cls.model_validate(values)
         except ValidationError as error:
             raise SettingsError(_describe(error, values)) from error
+
+
+def _canonical_origin(origin: str) -> str:
+    """Return ``origin`` as a browser writes it in its ``Origin`` header.
+
+    The scheme and the host are lower-case, the scheme's default port is left out, and
+    an IPv6 host keeps its brackets.
+
+    :param origin: ``http`` or ``https``, a host in ASCII, an optional port, and nothing
+        else.
+    :raises ValueError: If ``origin`` is anything else.
+    """
+    parts = urlsplit(origin)
+    try:
+        port = parts.port
+    except ValueError:
+        raise _not_an_origin(origin) from None
+    host = parts.hostname
+    if (
+        parts.scheme not in _DEFAULT_PORTS
+        or not host
+        or not host.isascii()
+        or parts.username is not None
+        or parts.path
+        or parts.query
+        or parts.fragment
+    ):
+        raise _not_an_origin(origin)
+    if ":" in host:
+        host = f"[{host}]"
+    if port is None or port == _DEFAULT_PORTS[parts.scheme]:
+        return f"{parts.scheme}://{host}"
+    return f"{parts.scheme}://{host}:{port}"
+
+
+def _not_an_origin(origin: str) -> ValueError:
+    """Return the error that says how to write an origin."""
+    return ValueError(
+        f"{origin!r} is not an origin: write it as scheme://host[:port], with http or "
+        "https and an ASCII host, such as https://play.example.com"
+    )
 
 
 def _describe(error: ValidationError, values: Mapping[str, str]) -> str:

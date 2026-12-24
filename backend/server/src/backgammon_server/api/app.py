@@ -1,8 +1,9 @@
-"""The REST API's application: :func:`create_api` builds it over the wired use cases.
+"""The API's application: :func:`create_api` builds it over the wired use cases.
 
 The API is built by hand from what the composition root gives it (Y103): the use cases
-it calls, how to write the session cookie, and the bot that ``random`` names. There is
-no module-level app and no global state, so every test builds its own over in-memory
+it calls, how to write the session cookie, the bot that ``random`` names, and the live
+channels of the matches, whose WebSocket route it serves when it is given them. There
+is no module-level app and no global state, so every test builds its own over in-memory
 adapters, and :func:`backgammon_server.main.create_app` builds the real one.
 """
 
@@ -13,6 +14,7 @@ from typing import Final, Protocol
 from fastapi import FastAPI
 
 from backgammon_server import __version__
+from backgammon_server.api.channels import MatchChannels, match_channel_router
 from backgammon_server.api.errors import add_error_handlers
 from backgammon_server.api.health import health_router
 from backgammon_server.api.identity import identity_router
@@ -76,16 +78,19 @@ def create_api(
     *,
     session_cookie: SessionCookie,
     random_bot_id: UserId,
+    channels: MatchChannels | None = None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
 ) -> FastAPI:
-    """Build the REST API over the use cases.
+    """Build the API over the use cases: REST, and the matches' live channels.
 
     :param use_cases: The wired use cases.
     :param session_cookie: Writes the session cookie, Secure or not.
     :param random_bot_id: The user of the bot that a request's ``random`` opponent
         names: the built-in Random bot.
+    :param channels: The live channels of the matches, if the app serves them: their
+        WebSocket route is ``/ws/matches/{match_id}``, outside the OpenAPI document.
     :param lifespan: What runs when the server starts and stops, if anything: the
-        composition root shuts the application down there.
+        composition root closes the channels and shuts the application down there.
     :return: The app; its OpenAPI document is at ``/api/v1/openapi.json`` and its
         browsable documentation at ``/api/v1/docs``.
     """
@@ -116,4 +121,6 @@ def create_api(
             random_bot_id,
         )
     )
+    if channels is not None:
+        app.include_router(match_channel_router(channels))
     return app

@@ -1,9 +1,13 @@
-"""The server's settings, read from ``BG_`` environment variables (spec BG-23, U001)."""
+"""The server's settings, read from ``BG_`` environment variables.
+
+Spec BG-23, U001; the origins allowed to open a match's socket: spec BG-24, U001.
+"""
 
 import pytest
 from pydantic import ValidationError
 
 from backgammon_server.infrastructure.settings import (
+    DEVELOPMENT_ORIGINS,
     ENV_PREFIX,
     Settings,
     SettingsError,
@@ -115,3 +119,76 @@ def test_settings_cannot_be_changed_in_place() -> None:
 
     with pytest.raises(ValidationError, match="frozen"):
         setattr(settings, field, False)
+
+
+# --------------------------------------------------------------------- allowed origins
+
+
+def test_development_allows_the_frontend_development_server_by_default() -> None:
+    settings = Settings.from_environ(DEVELOPMENT)
+
+    assert settings.allowed_origins == DEVELOPMENT_ORIGINS
+    assert DEVELOPMENT_ORIGINS == ("http://localhost:3000", "http://127.0.0.1:3000")
+
+
+def test_production_allows_no_browser_origin_by_default() -> None:
+    assert Settings.from_environ({}).allowed_origins == ()
+    assert Settings().allowed_origins == ()
+
+
+def test_allowed_origins_are_a_comma_separated_list_in_canonical_form() -> None:
+    environ = {
+        "BG_ALLOWED_ORIGINS": (
+            " https://Play.Example.com:443 , http://localhost:3000,,"
+            "HTTP://[::1]:8080, http://example.com:80, http://localhost:3000"
+        )
+    }
+
+    assert Settings.from_environ(environ).allowed_origins == (
+        "https://play.example.com",
+        "http://localhost:3000",
+        "http://[::1]:8080",
+        "http://example.com",
+    )
+
+
+def test_an_explicit_list_replaces_the_development_default() -> None:
+    environ = DEVELOPMENT | {"BG_ALLOWED_ORIGINS": "https://play.example.com"}
+
+    assert Settings.from_environ(environ).allowed_origins == (
+        "https://play.example.com",
+    )
+
+
+def test_the_model_takes_a_sequence_of_origins_too() -> None:
+    settings = Settings(allowed_origins=("HTTPS://Example.com:8443",))
+
+    assert settings.allowed_origins == ("https://example.com:8443",)
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "localhost:3000",
+        "ftp://example.com",
+        "https://example.com/",
+        "https://example.com/play",
+        "https://example.com?tab=1",
+        "https://example.com#top",
+        "https://player@example.com",
+        "https://",
+        "http://example.com:99999",
+        "http://example.com:port",
+        "https://bücher.example",
+        "null",
+    ],
+)
+def test_an_entry_that_is_not_an_origin_is_refused_naming_the_variable(
+    origin: str,
+) -> None:
+    with pytest.raises(SettingsError) as raised:
+        Settings.from_environ({"BG_ALLOWED_ORIGINS": f"http://localhost:3000,{origin}"})
+
+    message = str(raised.value)
+    assert "BG_ALLOWED_ORIGINS: " in message
+    assert f"{origin!r} is not an origin" in message

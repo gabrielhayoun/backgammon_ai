@@ -1,11 +1,19 @@
-"""The app uvicorn serves: the settings, the server and the API (spec BG-23, I008)."""
+"""The app uvicorn serves: the settings, the server, the API and the match socket.
+
+Spec BG-23, I008; the match socket and its allowed origins: spec BG-24, I014.
+"""
 
 import uuid
 
 import pytest
 from fastapi.testclient import TestClient
 from server_api import PLAIN_BASE_URL, SECURE_BASE_URL, parse_set_cookie
+from server_sockets import BROWSER, ClientView, Peer, hello, play_to_the_end
+from starlette.websockets import WebSocketDisconnect
 
+from backgammon_protocol import EventMessage
+from backgammon_server.api.paths import match_channel_path
+from backgammon_server.infrastructure.dice import SeededDiceSource
 from backgammon_server.infrastructure.settings import SettingsError
 from backgammon_server.main import RANDOM_BOT_ID, build_application, create_app
 
@@ -73,4 +81,77 @@ def test_stopping_the_app_shuts_the_server_down() -> None:
         assert client.get("/api/v1/health").status_code == 200
         assert not application.match_sessions.closed
 
+    assert application.match_sessions.closed
+
+
+# --------------------------------------------------------------------- the match socket
+
+
+def a_match_of_a_new_guest(client: TestClient, length: int = 3) -> str:
+    """Become a guest, start a match against Random, and return its id."""
+    assert client.post("/api/v1/guest-sessions").status_code == 201
+    started = client.post(
+        "/api/v1/matches",
+        json={"opponent": "random", "format": {"type": "match", "length": length}},
+    )
+    assert started.status_code == 201
+    match_id: str = started.json()["match_id"]
+    return match_id
+
+
+def opens(client: TestClient, url: str, origin: str | None) -> bool:
+    """Tell whether a socket opens on ``url`` from a page of ``origin``, and speaks."""
+    headers = {} if origin is None else {"origin": origin}
+    try:
+        with client.websocket_connect(url, headers=headers) as socket:
+            peer = Peer(socket)
+            peer.send(hello())
+            first = peer.receive()
+    except WebSocketDisconnect:
+        return False
+    return isinstance(first, EventMessage) and first.seq == 1
+
+
+def test_by_default_production_lets_no_browser_page_open_a_match_socket() -> None:
+    with TestClient(create_app({}), base_url=SECURE_BASE_URL) as client:
+        url = f"wss://testserver{match_channel_path(a_match_of_a_new_guest(client))}"
+
+        assert not opens(client, url, BROWSER)
+        assert opens(client, url, origin=None)
+
+
+def test_development_lets_the_frontend_development_server_open_a_match_socket() -> None:
+    with TestClient(create_app(DEVELOPMENT), base_url=PLAIN_BASE_URL) as client:
+        url = match_channel_path(a_match_of_a_new_guest(client))
+
+        assert opens(client, url, "http://localhost:3000")
+        assert opens(client, url, "http://127.0.0.1:3000")
+        assert not opens(client, url, "http://localhost:5173")
+
+
+def test_the_origins_the_settings_name_are_the_ones_allowed() -> None:
+    environ = DEVELOPMENT | {"BG_ALLOWED_ORIGINS": "https://play.example.com"}
+    with TestClient(create_app(environ), base_url=PLAIN_BASE_URL) as client:
+        url = match_channel_path(a_match_of_a_new_guest(client))
+
+        assert opens(client, url, "https://play.example.com")
+        assert not opens(client, url, BROWSER)
+
+
+def test_a_guest_plays_a_whole_match_against_the_random_bot_in_the_pool() -> None:
+    application = build_application(dice=SeededDiceSource(5))
+    app = create_app(DEVELOPMENT, application=application)
+    view = ClientView()
+
+    with TestClient(app, base_url=PLAIN_BASE_URL) as client:
+        url = match_channel_path(a_match_of_a_new_guest(client, length=1))
+        with client.websocket_connect(url, headers={"origin": BROWSER}) as socket:
+            peer = Peer(socket)
+            peer.send(hello())
+            sent = play_to_the_end(peer, view)
+
+    assert view.over
+    assert view.state is not None
+    assert view.state.winner in {"white", "black"}
+    assert all(view.answers[command.cmd_id][0].type == "ack" for command in sent)
     assert application.match_sessions.closed

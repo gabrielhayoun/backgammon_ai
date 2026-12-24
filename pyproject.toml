@@ -269,3 +269,13 @@ name = "Nothing imports the arena: it is the AI package's outer layer"
 type = "protected"
 protected_modules = ["backgammon_ai.arena"]
 allowed_importers = []
+
+# uvicorn serves the match channel's sockets with the websockets library (BG-24); the
+# server itself speaks ASGI through Starlette's WebSocket, so it never imports a WebSocket
+# library and the ASGI server stays free to choose one.
+[[tool.importlinter.contracts]]
+name = "The server speaks ASGI: it imports no WebSocket library"
+type = "forbidden"
+source_modules = ["backgammon_server"]
+forbidden_modules = ["websockets", "wsproto"]
+allow_indirect_imports = true

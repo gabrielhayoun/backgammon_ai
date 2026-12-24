@@ -1,10 +1,13 @@
-"""Where the REST API lives: its prefix, its documents and the paths it points to.
+"""Where the API lives: its prefix, its documents, the paths it points to, its sockets.
 
-Everything the API serves is under ``/api/v1``, which the frontend's development proxy
-forwards to the server and which leaves the rest of the site to the single-page app.
+Everything the REST API serves is under ``/api/v1``, and the live channels are under
+``/ws`` (ADR-005); the frontend's development proxy forwards both to the server, which
+leaves the rest of the site to the single-page app.
 
 >>> match_path("0b7a9a5e-4c8e-4ab0-9d39-2f5f0b9e8a10")
 '/api/v1/matches/0b7a9a5e-4c8e-4ab0-9d39-2f5f0b9e8a10'
+>>> match_channel_path("0b7a9a5e-4c8e-4ab0-9d39-2f5f0b9e8a10")
+'/ws/matches/0b7a9a5e-4c8e-4ab0-9d39-2f5f0b9e8a10'
 """
 
 from typing import Final
@@ -13,7 +16,9 @@ __all__ = [
     "API_PREFIX",
     "DOCS_URL",
     "GUEST_SESSIONS_PATH",
+    "MATCH_CHANNEL_PATH",
     "OPENAPI_URL",
+    "match_channel_path",
     "match_path",
 ]
 
@@ -29,6 +34,9 @@ DOCS_URL: Final = f"{API_PREFIX}/docs"
 GUEST_SESSIONS_PATH: Final = f"{API_PREFIX}/guest-sessions"
 """Where a browser starts a guest session."""
 
+MATCH_CHANNEL_PATH: Final = "/ws/matches/{match_id}"
+"""Where a participant opens the live channel of a match: a WebSocket (BG-24)."""
+
 
 def match_path(match_id: str) -> str:
     """Return the path that loads a match, as a ``Location`` header names it.
@@ -36,3 +44,11 @@ def match_path(match_id: str) -> str:
     :param match_id: The match.
     """
     return f"{API_PREFIX}/matches/{match_id}"
+
+
+def match_channel_path(match_id: str) -> str:
+    """Return the path of a match's live channel, the WebSocket its players open.
+
+    :param match_id: The match.
+    """
+    return MATCH_CHANNEL_PATH.format(match_id=match_id)

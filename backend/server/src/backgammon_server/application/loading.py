@@ -1,21 +1,24 @@
-"""Loading a match for a command or a read: its row, and its state now.
+"""Loading a match for a command or a read: its row, its state now, and its players.
 
 A match's row holds a snapshot of its state at some version (ADR-004's memento). The
 snapshot may lag behind the log, so loading folds the events recorded after it: the
 answer is the same whether the snapshot is current or not, and folding the whole log
 from the start would give it too.
+
+A match's readers also see who plays it: :func:`load_players` reads the users in its
+seats.
 """
 
 from dataclasses import dataclass
 from typing import Final
 
 from backgammon_engine import MatchDecider, MatchState
-from backgammon_server.application.errors import MatchNotFoundError
-from backgammon_server.application.ids import MatchId, TurnId
-from backgammon_server.application.matches import MatchRecord
-from backgammon_server.application.ports import MatchRepository
+from backgammon_server.application.errors import MatchNotFoundError, UserNotFoundError
+from backgammon_server.application.ids import MatchId, TurnId, UserId
+from backgammon_server.application.matches import MatchRecord, Player
+from backgammon_server.application.ports import MatchRepository, UnitOfWork
 
-__all__ = ["LoadedMatch", "load_match"]
+__all__ = ["LoadedMatch", "load_match", "load_players"]
 
 _DECIDER: Final = MatchDecider()
 """The engine's decider; it holds no state, so one serves every match."""
@@ -55,3 +58,26 @@ async def load_match(matches: MatchRepository, match_id: MatchId) -> LoadedMatch
     state = _DECIDER.fold((recorded.event for recorded in newer), record.state)
     version = newer[-1].seq if newer else record.version
     return LoadedMatch(record=record, state=state, version=version)
+
+
+async def load_players(uow: UnitOfWork, record: MatchRecord) -> tuple[Player, Player]:
+    """Return the players of a match: White's, then Black's.
+
+    :param uow: The unit of work in progress.
+    :param record: The match's row, which names the user in each seat.
+    :raises UserNotFoundError: If a seat's user is missing, which only corrupt data can
+        cause.
+    """
+    seats = record.seats
+    white = await _player(uow, record.match_id, seats.white)
+    black = await _player(uow, record.match_id, seats.black)
+    return white, black
+
+
+async def _player(uow: UnitOfWork, match_id: MatchId, user_id: UserId) -> Player:
+    """Return the player in a seat of ``match_id``."""
+    user = await uow.users.get(user_id)
+    if user is None:
+        msg = f"match {match_id} seats user {user_id}, who does not exist"
+        raise UserNotFoundError(msg)
+    return Player.of(user)

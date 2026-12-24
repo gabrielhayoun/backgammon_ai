@@ -109,14 +109,14 @@ sequenceDiagram
     C->>S: roll (cmd_id, turn_id)
     S->>S: draw the dice, decide
     S->>L: append DiceRolled, commit
-    S-->>C: ack, then event DiceRolled (seq)
+    S-->>C: event DiceRolled (seq), then ack
     S-->>O: event DiceRolled (seq)
     S-->>C: decision_required (play, with the graph)
     Note over C: walk the graph locally (click, drag, undo, confirm)
     C->>S: submit_play (cmd_id, turn_id, play_id)
     S->>S: check the leaf, decide
     S->>L: append PlayMade, commit
-    S-->>C: ack, then event PlayMade (seq)
+    S-->>C: event PlayMade (seq), then ack
     S-->>O: event PlayMade (seq)
     S-->>O: decision_required to the other seat
 ```
@@ -124,7 +124,7 @@ sequenceDiagram
 1. At the start of a turn the acting seat receives `decision_required`, whose `kind` says what it may do, for example roll or double.
 2. The client sends `roll` with a fresh `cmd_id` and the current `turn_id`. The command joins the match's queue, so the `MatchSession` handles it alone.
 3. The session draws the dice from its dice source, runs `decide`, and appends `DiceRolled` with the expected version. The dice are committed before anyone sees them ([ADR-004](ADR-004-event-sourced-match-decider.md)).
-4. After the commit, the session acknowledges the command and publishes the event, with its `seq`, to the players and spectators.
+4. After the commit, the session publishes the event, with its `seq`, to the players and spectators, then acknowledges the command; the decision that follows may come before or after the `ack`.
 5. The acting seat receives a new `decision_required` that carries the legal-move graph ([ADR-003](ADR-003-legal-move-graph.md)). The player moves checkers by click, drag or keyboard. The client only follows the graph's edges, with undo and confirm, and does not contact the server meanwhile.
 6. On confirm, the client sends `submit_play` with the id of the leaf it reached. The session checks that the id is a leaf of this turn's graph, appends `PlayMade` (and `GameWon` when the game ends), commits and publishes.
 7. The other seat receives `decision_required` for its turn, and the cycle repeats.
@@ -245,39 +245,52 @@ sequenceDiagram
 
 ## The server's delivery layer
 
-`backgammon_server.api` (from BG-23) serves the REST API v1, a FastAPI app that stays a thin layer over the use cases ([ADR-002](ADR-002-layering-and-package-boundaries.md)). Each route resolves who is asking from the session cookie, turns the protocol's request body into an application value, calls one use case, and turns the result into a protocol model; the use cases check every seat and role. The REST reference is `.knowledge/02-protocol/04-rest-api.md`.
+`backgammon_server.api` (from BG-23) serves the REST API v1, a FastAPI app that stays a thin layer over the use cases ([ADR-002](ADR-002-layering-and-package-boundaries.md)), and, from BG-24, the live channel of each match, a WebSocket. Each route resolves who is asking from the session cookie, turns the protocol's request body or frame into an application value, calls one use case, and turns the result into a protocol model; the use cases check every seat and role. The REST reference is `.knowledge/02-protocol/04-rest-api.md`, and the socket's is `.knowledge/02-protocol/02-handshake-and-reconnect.md`.
 
 ```mermaid
 flowchart LR
     browser["Browser"]
-    subgraph api ["api: REST API v1"]
+    subgraph api ["api: REST API v1 and match channels"]
         routes["Routers: health,<br/>guest sessions and me, matches"]
+        channels["MatchChannels: handshake,<br/>fan-out, presence"]
+        connections["Connections: reader, sender,<br/>bounded queue, feed"]
         sessions["Session cookie<br/>and principal"]
         views["Views: application values<br/>to protocol models"]
         errors["Refusals: errors to<br/>statuses and codes"]
     end
-    usecases["application: CreateGuest, ResolvePrincipal,<br/>StartMatch, GetMatchSnapshot"]
+    usecases["application: CreateGuest, ResolvePrincipal,<br/>StartMatch, GetMatchSnapshot,<br/>GetParticipation, CatchUp"]
+    matchsessions["application: MatchSessions"]
+    buses["infrastructure: event bus<br/>and decision bus"]
     protocol["backgammon_protocol"]
     main["main.py: create_app"]
     settings["infrastructure: Settings<br/>(BG_ variables)"]
 
     browser -->|"JSON, bg_session cookie"| routes
+    browser -->|"/ws/matches/{id}: cookie, Origin, frames"| channels
     routes --> sessions
     routes --> usecases
     routes --> views
     routes --> errors
+    channels --> sessions
+    channels --> usecases
+    channels --> connections
+    connections --> matchsessions
+    buses -.->|"events, decisions"| channels
     views --> protocol
     errors --> protocol
     main --> api
     main --> settings
+    main --> buses
 ```
 
 - **Endpoints.** `GET /api/v1/health`; `POST /api/v1/guest-sessions`, which creates a guest and its session (or returns the user of a valid one); `GET /api/v1/me`; `POST /api/v1/matches`, against the Random bot or in hot-seat; and `GET /api/v1/matches/{match_id}`, the match's snapshot.
 - **Sessions.** A browser carries one opaque cookie, `bg_session`, whose value is its session's id: HttpOnly, SameSite=Lax, `Path=/` so that the WebSocket channel gets it too, Secure unless local development turns it off, and as long-lived as its session. Protected routes resolve it with `ResolvePrincipal`; no cookie, an unknown session or an expired one is 401. The WebSocket channel (BG-24) reuses the same cookie and resolution.
 - **Refusals.** One table maps the application's error groups and the engine's refusals to a status and a stable code (`NOT_AUTHENTICATED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `STALE_TURN` 409, and so on); invalid requests are 422 `INVALID_MESSAGE`; anything unexpected is 500 `INTERNAL_ERROR` with a message that reveals nothing, and is logged. Every refusal is an `ErrorResponse`.
 - **Bodies and the contract.** Responses are the protocol's models, written by `model_dump_json()`; FastAPI validates requests with the same strict models. The OpenAPI document at `/api/v1/openapi.json` holds exactly the protocol's schemas, one per model, which BG-25 exports to `contracts/openapi.json` ([ADR-006](ADR-006-contract-codegen.md)).
-- **Settings and wiring.** `infrastructure/settings.py` reads `BG_ENV` and `BG_COOKIE_SECURE`, and refuses insecure cookies in production. `create_app()` in `main.py` reads them, builds the server with `build_application()` and the API over its use cases; uvicorn serves that factory on port 8000. The app's lifespan calls `shutdown_application()` when the server stops, closing the match sessions and then the policy pool's workers.
-- **Boundaries.** import-linter keeps `api` and `infrastructure` apart: `api` imports the application and the protocol but no adapter, and mints no id; `infrastructure` imports no web framework and no protocol model; only `main.py` imports either.
+- **The match channel.** `/ws/matches/{match_id}` (BG-24) refuses a page whose `Origin` is not on `BG_ALLOWED_ORIGINS` at the handshake, then closes a socket with a code when the cookie is not valid (4401), the match does not exist (4404) or the user holds no seat (4403, from `GetParticipation`). The client's `hello` catches it up through `CatchUp`: up to 200 missed events, each with the match after it, or a snapshot. Every command goes through `MatchSessions`, one at a time per connection, and gets one `ack` or `error` with its `cmd_id`.
+- **Fan-out without waiting.** `MatchChannels` listens to the event bus and the decision bus: each batch of committed events goes to every connection of the match that has said `hello`, each pending decision to its holder's connections only, and the presence of the seats to all when it changes. Each connection has its own bounded queue and sender task, so a listener never waits and a slow client never holds up its match session; a connection 64 items behind is closed with 1013 and catches up when it reconnects. The sender reads the catch-up and forwards the live events through the same queue, so each connection sends each event once, in order, and only the decisions still current.
+- **Settings and wiring.** `infrastructure/settings.py` reads `BG_ENV`, `BG_COOKIE_SECURE` and `BG_ALLOWED_ORIGINS`, and refuses insecure cookies in production. `create_app()` in `main.py` reads them, builds the server with `build_application()`, subscribes the match channels to its buses, and builds the API over its use cases; uvicorn serves that factory on port 8000, with the `websockets` library for the sockets, which negotiates `permessage-deflate`. The app's lifespan closes every socket (1012), then calls `shutdown_application()`, closing the match sessions and then the policy pool's workers.
+- **Boundaries.** import-linter keeps `api` and `infrastructure` apart: `api` imports the application and the protocol but no adapter, and mints no id; `infrastructure` imports no web framework and no protocol model; only `main.py` imports either. No module of the server imports a WebSocket library: it speaks ASGI through Starlette.
 
 ## Runtime and deployment view
 

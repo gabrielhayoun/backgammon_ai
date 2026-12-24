@@ -18,7 +18,8 @@ classifiers = [
 # FastAPI with Starlette, Pydantic reads the settings, and uvicorn serves the app;
 # SQLAlchemy arrives with persistence (M3). New dependencies must have been released for
 # at least two weeks: the upper bounds hold back the younger releases of BG-23's day,
-# for Dependabot to widen.
+# for Dependabot to widen. uvicorn serves the match channel's sockets with websockets
+# (BG-24), whose next major version is Dependabot's to propose.
 dependencies = [
     "backgammon-ai",
     "backgammon-engine",
@@ -27,6 +28,7 @@ dependencies = [
     "pydantic>=2.14",
     "starlette>=1.10.0,<1.11",
     "uvicorn>=0.56.0,<0.57",
+    "websockets>=17.4,<18",
 ]
 
 [tool.uv.sources]
@@ -35,9 +37,10 @@ backgammon-engine = { workspace = true }
 backgammon-protocol = { workspace = true }
 
 # uvicorn serves the app from the command line (`make api`, the Docker image), so no
-# module imports it.
+# module imports it; websockets is uvicorn's WebSocket implementation, and the app
+# speaks ASGI (an import contract keeps it so).
 [tool.deptry.per_rule_ignores]
-DEP002 = ["uvicorn"]
+DEP002 = ["uvicorn", "websockets"]
 
 # `make gen-types` runs it from the repository root to write contracts/openapi.json, the
 # document the TypeScript client is generated from (ADR-006, BG-25).
