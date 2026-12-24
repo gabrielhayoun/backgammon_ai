@@ -43,7 +43,7 @@ Every protected endpoint turns the cookie into the user behind it, the request's
 
 - no cookie, an unknown session or an expired one: 401 `NOT_AUTHENTICATED`;
 - starting a match needs a person with the player role: a bot, or a user without the role, gets 403 `FORBIDDEN`;
-- loading a match needs a seat in it, or the admin role: anyone else gets 403 `FORBIDDEN`. Spectators arrive in M4.
+- loading a match needs a seat in it, or the admin role: anyone else gets 403 `FORBIDDEN`. Watch-only access arrives with M5's live AI arena, for bot-against-bot matches only.
 
 ## Starting and loading a match
 

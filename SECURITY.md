@@ -18,5 +18,5 @@ You should get an acknowledgement within a week. Fixes are released on `main` an
 
 ## Scope notes
 
-- **Secrets.** The server reads secrets, such as the Anthropic API key and the OAuth client secrets, from environment variables. They are never committed. If you find a secret in the history, report it as above.
+- **Secrets.** The server reads secrets, such as the Anthropic API key and the database URL, from environment variables. They are never committed. If you find a secret in the history, report it as above.
 - **Bot API tokens.** Tokens are stored hashed and can be revoked by their owner. A leaked token only grants that bot's seat.

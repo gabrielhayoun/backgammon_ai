@@ -1,28 +1,38 @@
-# EPIC-03-ACCOUNTS-PERSISTENCE: M3 Accounts and Persistence
+# EPIC-03-ACCOUNTS-PERSISTENCE: M3 Persistence and AI Connections
+
+**Scope Change (2026-12-24):** the owner dropped online play between people and user
+accounts (PRD, "Scope Change"; ADR-010), so this epic is re-planned. Its title changes; its
+key and this file keep their names, so links and specs stay valid. BG-38 to BG-41
+(accounts) are dropped and keep only their heading and the reason. BG-42 to BG-46 and BG-49
+to BG-51 are re-scoped, and say how. BG-52 is new: it carries the guest-session hardening
+that BG-38 held.
 
 **Epic Details:**
-Make matches durable and players real, in three lanes that share one foundation: BG-35 puts
-PostgreSQL behind the ports M2 defined, and most of the platform and external AI work builds
-on it. The built-in AI lane needs only M2's AI lane.
+Make matches durable and open the platform to outside AIs, in three lanes that share one
+foundation: BG-35 puts PostgreSQL behind the ports M2 defined, and most of the platform and
+external AI work builds on it. The built-in AI lane needs only M2's AI lane.
 
 - **Platform lane:** PostgreSQL 17+ with SQLAlchemy 2 (async) and Alembic, checked by BG-21's
   repository contract suite through testcontainers (ADR-009); a restart that resumes a match
-  without re-rolling; accounts with email and password (argon2id) or GitHub and Google with
-  PKCE, a guest-to-account upgrade that keeps history and themes, and roles (ADR-010);
-  preference sync and the theme editor; match history and a replay with a scrubber (BG-35 to
-  BG-46).
+  without re-rolling; hardened guest sessions, since a guest's cookie is now the only key to
+  its history (ADR-010); the preset picker and the theme editor, stored in the browser; the
+  history and replay of a guest's own matches (BG-35 to BG-37, BG-42 to BG-46, BG-52).
 - **Built-in AI lane:** an expectiminimax search over the 21 rolls, with a top-k root filter,
   batched evaluation and a transposition table, on an evaluator contract that the M4 network
   will reuse (BG-47, BG-48).
-- **External AI lane:** bot accounts with hashed Bearer tokens, the Bot API (`/ws/bot` and
-  the REST long-poll pair) and the Python SDK `backgammon_bot` (BG-49 to BG-51).
+- **External AI lane:** bot users with hashed Bearer tokens that the operator issues from the
+  server's command line, the Bot API (`/ws/bot` and the REST long-poll pair) and the Python
+  SDK `backgammon_bot` (BG-49 to BG-51).
+- **Dropped on 2026-12-24:** accounts with email and password, GitHub and Google sign-in, the
+  account screens and the account emails (BG-38 to BG-41).
 - **Done when:** a restart mid-match resumes; a replay matches the snapshot; 1-ply beats
-  0-ply; an SDK bot finishes a match.
+  0-ply; an SDK bot finishes a match with a token the operator issued.
 - **First to start:** BG-35 needs only BG-21 and can start at once; BG-47 starts when
-  Heuristic (BG-32) lands. The frontend tickets wait for M2's app shell (BG-26), and the Bot
-  API for the match socket (BG-24).
-- **Owner's setup:** registering the GitHub and Google OAuth apps (BG-39) and approving a
-  free production email provider (BG-41). Until then both stay switched off, and every test
+  Heuristic (BG-32) lands. The frontend tickets wait for M2's app shell (BG-26), and BG-42
+  and BG-43 need no backend at all. The external AI lane waits for the database wiring
+  (BG-36), and the Bot API for the match socket (BG-24) too.
+- **Owner's setup:** none. With no accounts there are no OAuth apps to register and no email
+  provider to approve; the operator issues bot tokens with BG-49's command, and every test
   runs without a secret.
 
 | Key | Title | Lane | Effort | Branch |
@@ -30,20 +40,21 @@ on it. The built-in AI lane needs only M2's AI lane.
 | BG-35 | PostgreSQL repositories with SQLAlchemy and Alembic | Platform | High | `ft/BG-35-postgres-repositories` |
 | BG-36 | Durable matches: database wiring, startup sweeper and restart test | Platform | Medium | `ft/BG-36-durable-matches` |
 | BG-37 | PostgreSQL and the migration job in Docker Compose | Platform | Low | `conf/BG-37-compose-database` |
-| BG-38 | Accounts with email and password, guest upgrade, sessions and roles | Platform | High | `ft/BG-38-accounts-sessions` |
-| BG-39 | GitHub and Google sign-in with OAuth and PKCE | Platform | Medium | `ft/BG-39-oauth-sign-in` |
-| BG-40 | Sign-up, sign-in and account menu in the frontend | Platform | Medium | `ft/BG-40-account-screens` |
-| BG-41 | Account emails: address verification and password reset | Platform | Medium | `ft/BG-41-account-emails` |
-| BG-42 | Preference sync and the preset picker | Platform | Medium | `ft/BG-42-preference-sync` |
-| BG-43 | Theme editor with preview, contrast warnings and colour-blind simulation | Platform | High | `ft/BG-43-theme-editor` |
-| BG-44 | Match history and replay API | Platform | Medium | `ft/BG-44-history-replay-api` |
-| BG-45 | Match history page and replay viewer | Platform | Medium | `ft/BG-45-history-replay-viewer` |
-| BG-46 | M3 end-to-end tests and acceptance runs | Platform | Medium | `test/BG-46-m3-acceptance-e2e` |
+| BG-38 | ~~Accounts with email and password, guest upgrade, sessions and roles~~ **Dropped** (2026-12-24) | Platform | High | none |
+| BG-39 | ~~GitHub and Google sign-in with OAuth and PKCE~~ **Dropped** (2026-12-24) | Platform | Medium | none |
+| BG-40 | ~~Sign-up, sign-in and account menu in the frontend~~ **Dropped** (2026-12-24) | Platform | Medium | none |
+| BG-41 | ~~Account emails: address verification and password reset~~ **Dropped** (2026-12-24) | Platform | Medium | none |
+| BG-42 | Preset picker and preferences in the browser (re-scoped) | Platform | Medium | `ft/BG-42-preset-picker` |
+| BG-43 | Theme editor with preview, contrast warnings and colour-blind simulation (re-scoped) | Platform | High | `ft/BG-43-theme-editor` |
+| BG-44 | Match history and replay API (re-scoped) | Platform | Medium | `ft/BG-44-history-replay-api` |
+| BG-45 | Match history page and replay viewer (re-scoped) | Platform | Medium | `ft/BG-45-history-replay-viewer` |
+| BG-46 | M3 end-to-end tests and acceptance runs (re-scoped) | Platform | Medium | `test/BG-46-m3-acceptance-e2e` |
 | BG-47 | Evaluator contract and expectiminimax n-ply search | Built-in AI | High | `ft/BG-47-expectiminimax-search` |
 | BG-48 | Fast search: batched evaluation, transposition table and time budget | Built-in AI | Medium | `ft/BG-48-fast-search` |
-| BG-49 | Bot accounts and hashed bot tokens | External AI | Medium | `ft/BG-49-bot-tokens` |
-| BG-50 | Bot API: bot WebSocket and REST long-poll | External AI | High | `ft/BG-50-bot-api` |
-| BG-51 | Python bot SDK with an example bot | External AI | High | `ft/BG-51-python-bot-sdk` |
+| BG-49 | Bot users and hashed bot tokens issued by the operator (re-scoped) | External AI | Medium | `ft/BG-49-bot-tokens` |
+| BG-50 | Bot API: bot WebSocket and REST long-poll (re-scoped) | External AI | High | `ft/BG-50-bot-api` |
+| BG-51 | Python bot SDK with an example bot (re-scoped) | External AI | High | `ft/BG-51-python-bot-sdk` |
+| BG-52 | Guest-session hardening: hashed ids, sliding expiry, Origin checks, rate limits and clean-up (new) | Platform | Medium | `ft/BG-52-guest-session-hardening` |
 
 - [ ] **BG-35: PostgreSQL repositories with SQLAlchemy and Alembic**
 
@@ -55,9 +66,9 @@ on it. The built-in AI lane needs only M2's AI lane.
 
 **Labels:** m3, platform, backend, database, persistence
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / Platform lane
+**Milestone / Lane:** M3 Persistence and AI connections / Platform lane
 
 **Branch:** `ft/BG-35-postgres-repositories`
 
@@ -118,7 +129,7 @@ unchanged against PostgreSQL through testcontainers, which keeps the in-memory f
   queries need
 
 **Dependencies:**
-- Blocks: BG-36, BG-37, BG-38, BG-42, BG-44, BG-49
+- Blocks: BG-36, BG-37, BG-44, BG-49, BG-52
 - Is Blocked By: BG-21
 - Related To: BG-22 (match sessions rebuild from the store), BG-23 (browser sessions)
 
@@ -185,9 +196,9 @@ unchanged against PostgreSQL through testcontainers, which keeps the in-memory f
 
 **Labels:** m3, platform, backend, database, reliability
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / Platform lane
+**Milestone / Lane:** M3 Persistence and AI connections / Platform lane
 
 **Branch:** `ft/BG-36-durable-matches`
 
@@ -243,7 +254,7 @@ mid-turn plays on without anyone reconnecting (ADR-005).
   spec
 
 **Dependencies:**
-- Blocks: BG-37, BG-50
+- Blocks: BG-37, BG-49, BG-50, BG-52
 - Is Blocked By: BG-22, BG-35
 - Related To: BG-24 (clients resume with `hello` after a restart), BG-44 (the history reads
   the same row)
@@ -298,9 +309,9 @@ mid-turn plays on without anyone reconnecting (ADR-005).
 
 **Labels:** m3, platform, infrastructure, docker, database
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / Platform lane
+**Milestone / Lane:** M3 Persistence and AI connections / Platform lane
 
 **Branch:** `conf/BG-37-compose-database`
 
@@ -339,7 +350,8 @@ alone for `make api` and local runs.
 **Dependencies:**
 - Blocks: BG-46
 - Is Blocked By: BG-29, BG-35, BG-36
-- Related To: BG-41 (Mailpit joins the development override)
+- Related To: BG-49 (the operator's commands run in the app container, against this
+  database)
 
 **Testing Requirements:**
 - Unit Tests: none
@@ -374,609 +386,127 @@ alone for `make api` and local runs.
 
 - [ ] **BG-38: Accounts with email and password, guest upgrade, sessions and roles**
 
-**Issue Type:** Task
-
-**Summary:** Accounts with email and password, guest upgrade, sessions and roles
-
-**Effort Estimate:** High (for reference only)
-
-**Labels:** m3, platform, backend, api, security, auth
-
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
-
-**Milestone / Lane:** M3 Accounts and persistence / Platform lane
-
-**Branch:** `ft/BG-38-accounts-sessions`
-
-**Description:**
-Turn guests into accounts (ADR-010, US-08). People register with an email and a password
-hashed with argon2id, and sign in and out; a guest who registers keeps its user, so its
-matches and history stay its own (FR-203, FR-204). Sessions harden: ids are stored hashed and
-rotated on sign-in, unsafe requests must come from an allowed origin, sign-in is
-rate-limited, and the player, bot-owner and admin roles get their M3 meaning (FR-205).
-
-**Acceptance Criteria:**
-- [ ] ADR-010 (auth and sessions) is written and accepted. It builds on BG-21 Q008 and Q015
-  and on BG-23 Q003 to Q007 and Q019, and covers browser sessions, password hashing, OAuth
-  with PKCE (BG-39), hashed bot Bearer tokens (BG-49, as ADR-005 announces), the Origin
-  checks and the rate limits
-- [ ] Registration with an email, a password and a display name creates a registered user
-  with the player role and an email-and-password identity; emails are normalised and unique;
-  the password rules (length, a local list of common passwords) are fixed in the spec; only
-  an argon2id hash is stored, with parameters fixed in ADR-010
-- [ ] Registering from a guest session upgrades that guest: same user id, kind `registered`,
-  so its matches, its history and (BG-42) its preferences stay its own; the session id is
-  rotated
-- [ ] Sign-in opens a new session and rotates the cookie; a wrong password and an unknown
-  email get the same answer in about the same time (no account enumeration); sign-out
-  deletes the session and clears the cookie
-- [ ] Session ids are stored as hashes of their 256-bit tokens, so a leaked table opens no
-  session; the migration hashes the existing rows in place, so nobody is signed out; whether
-  the cookie takes the `__Host-` prefix is decided in ADR-010 (BG-23 Q004)
-- [ ] Unsafe cookie-authenticated requests (POST, PUT, PATCH, DELETE) are refused unless
-  their `Origin` is on the allowlist the match socket uses (BG-24, BG-23 Q019)
-- [ ] Registration, sign-in and guest creation are rate-limited per client address and per
-  email, through an in-process limiter behind a port (one instance, ADR-005); the limits are
-  fixed in the spec
-- [ ] Roles: registered users get the player role; a registered user can take the bot-owner
-  role, which bot management needs (BG-49); the admin role is granted only from a server
-  command line, never through the API; every check stays in the use cases (FR-205)
-- [ ] A registered user can change its display name (length, characters and uniqueness fixed
-  in the spec); guests keep their generated name (BG-21 Q024)
-- [ ] `GET /api/v1/auth/methods` lists the sign-in methods the server offers: the password
-  now, and the OAuth providers once BG-39 lands and they are configured
-- [ ] The new and changed tables pass the contract suite on both backends
-
-**Technical Details:**
-
-**Packages and Paths:**
-- `backend/server/src/backgammon_server/application/` (register, sign in, sign out, change
-  the name, grant a role; ports for identities, password hashing and rate limits)
-- `backend/server/src/backgammon_server/infrastructure/` (the argon2id hasher, the limiter,
-  both stores' repositories, the role command line), `api/` (auth routes, the Origin check)
-- `backend/protocol/src/backgammon_protocol/` (bodies), migrations
-- `.knowledge/artifacts/architecture/` (ADR-010), `.knowledge/02-protocol/04-rest-api.md`
-
-**API Endpoints (if any):** proposed paths; final shapes are fixed in the spec.
-- Register:
-  - Method: POST
-  - Path: `/api/v1/auth/register`
-  - Request Schema: email, password, display name
-  - Response Schema: the user (`UserView`); sets a fresh session cookie
-  - Status Codes: 201, 403 (origin), 409 (email in use), 422 (invalid email or weak
-    password), 429
-- Sign in:
-  - Method: POST
-  - Path: `/api/v1/auth/sign-in`
-  - Request Schema: email, password
-  - Response Schema: the user; sets a fresh session cookie
-  - Status Codes: 200, 401, 403, 429
-- Sign out:
-  - Method: POST
-  - Path: `/api/v1/auth/sign-out`
-  - Request Schema: empty body
-  - Response Schema: none; clears the cookie
-  - Status Codes: 204, 401, 403
-- List the sign-in methods:
-  - Method: GET
-  - Path: `/api/v1/auth/methods`
-  - Request Schema: none
-  - Response Schema: the methods on offer
-  - Status Codes: 200
-- Change the display name:
-  - Method: PATCH
-  - Path: `/api/v1/me`
-  - Request Schema: display name
-  - Response Schema: the user
-  - Status Codes: 200, 401, 403, 409, 422
-- Take the bot-owner role:
-  - Method: POST
-  - Path: `/api/v1/me/roles/bot-owner`
-  - Request Schema: empty body
-  - Response Schema: the user, with its roles
-  - Status Codes: 200, 401, 403 (guests)
-
-**Database Changes (if any):**
-- Table: `identities` (user; kind: password now, GitHub and Google with BG-39; normalised
-  email or provider subject; password hash; creation time)
-- Columns: `sessions` keeps a hash of the id instead of the id
-- Migrations: one revision, which hashes the existing session ids in place
-- Indexes: unique normalised email; unique `(kind, subject)`
-
-**Dependencies:**
-- Blocks: BG-39, BG-40, BG-41, BG-42, BG-49, BG-51
-- Is Blocked By: BG-23, BG-24, BG-35
-- Related To: BG-44 (history kept on upgrade)
-
-**Testing Requirements:**
-- Unit Tests: password rules; email normalisation; the upgrade keeps the user id; answers
-  that reveal no account; role grants; the limiter with a fake clock
-- Integration Tests: FastAPI's test client on both backends: register, sign in, sign out;
-  upgrade a guest that has a finished match and find the match still its own; session
-  rotation; Origin refusals; the 429s; the argon2id hash carries the configured parameters
-- E2E Tests: BG-46 (a guest registers and keeps its history and theme)
-- Manual Testing: register, sign out, sign in from another browser; grant the admin role from
-  the command line
-
-**Related Sections from Blueprint:**
-- Technical Decisions > Decision 10: Authentication and Sessions; Decision 14 (registered
-  users only, for the M5 Claude opponent)
-- Major Components > Component 3 (accounts use cases); Component 4 (auth)
-- Data Architecture > Data Models (identity); Data Security
-- Risks and Mitigations > Risk 8
-- Open Questions (data retention, PRD OQ-06)
-- PRD: FR-203, FR-204, FR-205, FR-601, FR-607, US-08, UF-06, DATA-01, DATA-02, DATA-03,
-  OQ-06
-
-**Implementation Notes:**
-- The upgrade keeps the user id because events name seats by user id (`MatchCreated` carries
-  `SeatId(user_id)`) and events are never rewritten (ADR-004). Signing in to another
-  existing account from a guest session therefore leaves the guest's matches with the guest:
-  the UI warns first (BG-40), and merging stays an open question.
-- `application/` may not import `secrets`, `random` or `uuid` (import-linter), so secrets and
-  hashes come from ports implemented in `infrastructure/`: `argon2-cffi` for passwords
-  (released at least 14 days earlier), SHA-256 for random tokens.
-- Never log a password, a session id or a token; compare secrets in constant time.
-- Open question for the owner, PRD OQ-06 (guest retention). Proposal: keep the guests that
-  have matches; delete guests without matches 30 days after their last session expires;
-  account deletion and data export come with the admin pages (M6). ADR-010 records what is
-  agreed.
-- Standards: Y100, Y103, Y104, PY105, PY501, PY507, PY512, PY513, Y414, Z200, Z304.
-
-**Definition of Done:**
-- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-38/`
-- [ ] Code implemented test-first (Y415) and reviewed in a pull request from
-  `ft/BG-38-accounts-sessions`
-- [ ] Tests written and passing on both backends; backend coverage at least 90%
-- [ ] `make check` passes and `ci-ok` is green
-- [ ] Documentation updated (reST docstrings; the REST reference; the architecture page's
-  delivery section)
-- [ ] API documented (OpenAPI)
-- [ ] ADR written and accepted
-- [ ] Migration tested (upgrade and downgrade)
-- [ ] No linter errors
-- [ ] Meets acceptance criteria
+**Status:** Dropped (scope change 2026-12-24): nobody has an account any more, so there is
+nothing to register, upgrade or sign in to; ADR-010 now records guest-only identity, and
+the guest-session hardening this ticket held (hashed session ids, Origin checks on unsafe
+requests, rate limits, guest clean-up) moved to BG-52.
 
 ---
 
 - [ ] **BG-39: GitHub and Google sign-in with OAuth and PKCE**
 
-**Issue Type:** Task
-
-**Summary:** GitHub and Google sign-in with OAuth and PKCE
-
-**Effort Estimate:** Medium (for reference only)
-
-**Labels:** m3, platform, backend, api, security, auth, integration
-
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
-
-**Milestone / Lane:** M3 Accounts and persistence / Platform lane
-
-**Branch:** `ft/BG-39-oauth-sign-in`
-
-**Description:**
-Add social sign-in (ADR-010, INT-02, INT-03): GitHub and Google through Authlib's OAuth 2
-client, with PKCE, a single-use `state` and, for Google, OpenID Connect. A known identity
-signs in to its user, a guest who signs in this way is upgraded, and a new identity becomes a
-registered user. A provider is offered only when its credentials are configured, so the
-platform runs, and every test passes, without a secret.
-
-**Acceptance Criteria:**
-- [ ] `GET /api/v1/auth/oauth/{provider}/start` redirects to GitHub or Google with a PKCE
-  challenge (S256), a fresh `state` and, for Google, a `nonce`; the verifier and the `state`
-  live on the server for a few minutes and are used once
-- [ ] The callback checks the `state`, exchanges the code with the verifier, and reads the
-  provider's stable subject id and its verified email. It then signs in to the user of a
-  known identity, upgrades the current guest (as in BG-38), or creates a registered user, and
-  redirects to the app with a fresh session
-- [ ] A cancelled consent, a provider error, or an unknown or reused `state` returns to the
-  sign-in page with a stable error code, never a stack trace (INT-02)
-- [ ] An email that already belongs to another account is never linked automatically, which
-  would allow an account takeover; the linking rules are fixed in ADR-010 and the spec
-- [ ] Each provider is configured by `BG_` settings (client id, client secret, and the public
-  base URL for the redirects; names fixed in the spec); a provider without credentials is
-  not listed by `GET /api/v1/auth/methods`, and its routes answer 404
-- [ ] Tests run against a fake provider served in-process (authorise, token and user-info
-  endpoints, plus Google's discovery document and keys), so CI needs no secret and no
-  network
-- [ ] The return path after sign-in may only be on the same origin (no open redirect)
-
-**Technical Details:**
-
-**Packages and Paths:**
-- `backend/server/src/backgammon_server/infrastructure/` (the OAuth clients, behind an
-  application port), `application/` (sign in with an identity), `api/` (the start and
-  callback routes), settings
-- `backend/server/tests/` (the fake provider)
-
-**API Endpoints (if any):** proposed paths; final shapes are fixed in the spec.
-- Start a sign-in:
-  - Method: GET
-  - Path: `/api/v1/auth/oauth/{provider}/start`
-  - Request Schema: the provider (`github` or `google`); an optional same-origin return path
-  - Response Schema: a redirect to the provider
-  - Status Codes: 302, 404 (provider not configured), 429
-- Finish a sign-in:
-  - Method: GET
-  - Path: `/api/v1/auth/oauth/{provider}/callback`
-  - Request Schema: `code` and `state`, or the provider's `error`
-  - Response Schema: a redirect to the app with a session cookie, or to the sign-in page
-    with an error code
-  - Status Codes: 302
-
-**Database Changes (if any):**
-- `identities` gains provider identities (provider and subject), unique per provider
-- The short-lived OAuth state lives in memory (one instance) or in a table; fixed in the
-  spec
-
-**Dependencies:**
-- Blocks: none in M3
-- Is Blocked By: BG-38
-- Related To: BG-40 (the provider buttons and the error messages)
-
-**Testing Requirements:**
-- Unit Tests: identity resolution (known identity, guest upgrade, new user, an email already
-  in use); return-path checks; the expiry and single use of the `state`
-- Integration Tests: complete flows against the fake provider: success, cancelled consent,
-  reused `state`, wrong verifier, unverified email; a provider without credentials stays
-  hidden
-- E2E Tests: none (a real provider cannot run in CI)
-- Manual Testing: sign in with GitHub and with Google, once the owner has registered the apps
-
-**Related Sections from Blueprint:**
-- Technical Decisions > Decision 10: Authentication and Sessions
-- Integration Points > External Integrations > GitHub and Google OAuth
-- Dependencies > External Dependencies (the OAuth apps need the owner's OK)
-- Risks and Mitigations > Risk 8
-- PRD: FR-203, FR-601, INT-02, INT-03, DEP-07, PRE-10, UF-06
-
-**Implementation Notes:**
-- **Owner's setup, needed only for the manual run:** register a GitHub OAuth app and a
-  Google OAuth client (a consent screen in testing mode is enough), both free, with the
-  development callback URLs, such as
-  `http://localhost:3000/api/v1/auth/oauth/github/callback` (final paths fixed in the spec).
-  Put the ids and secrets in the git-ignored `.env`, never in a committed file. Until then
-  the providers stay hidden and nothing fails.
-- Confirm at implementation time rather than from memory: GitHub's PKCE support for OAuth
-  apps, Google's discovery document, and Authlib's Starlette or httpx client API.
-- Authlib, and anything new it pulls in, must have been released at least 14 days earlier.
-- Standards: Y114, Y103, Y104, PY502, PY513, Z303, Y406, Z304.
-
-**Definition of Done:**
-- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-39/`
-- [ ] Code implemented test-first (Y415) and reviewed in a pull request from
-  `ft/BG-39-oauth-sign-in`
-- [ ] Tests written and passing; backend coverage at least 90%
-- [ ] `make check` passes and `ci-ok` is green
-- [ ] Documentation updated (the REST reference; how to register the apps, in the
-  getting-started chapter; `.env.example` lists the settings)
-- [ ] API documented (OpenAPI)
-- [ ] Migration tested (upgrade and downgrade)
-- [ ] No linter errors
-- [ ] Meets acceptance criteria
+**Status:** Dropped (scope change 2026-12-24): with no accounts there is nothing to sign in
+to, so neither GitHub nor Google sign-in, nor the OAuth apps the owner would have
+registered, is needed.
 
 ---
 
 - [ ] **BG-40: Sign-up, sign-in and account menu in the frontend**
 
-**Issue Type:** Task
-
-**Summary:** Sign-up, sign-in and account menu in the frontend
-
-**Effort Estimate:** Medium (for reference only)
-
-**Labels:** m3, platform, frontend, auth, accessibility
-
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
-
-**Milestone / Lane:** M3 Accounts and persistence / Platform lane
-
-**Branch:** `ft/BG-40-account-screens`
-
-**Description:**
-Give players the account screens (UF-06): sign-up and sign-in with an email and a password,
-or with GitHub or Google when the server offers them; an account menu with the display name
-and sign-out; and a prompt that invites a guest to save its progress after a match. Forms use
-React Hook Form with Zod, and every answer from the server comes through the generated
-client.
-
-**Acceptance Criteria:**
-- [ ] Sign-up and sign-in routes use React Hook Form with Zod: inline validation; the
-  server's refusals (email in use, weak password, wrong credentials, too many attempts) shown
-  next to the right field; focus moved to the first error
-- [ ] One button per OAuth provider that `GET /api/v1/auth/methods` lists, each a plain
-  navigation to its start URL; the error codes that the OAuth callback puts in the URL show
-  as messages
-- [ ] An account menu in the shell shows the display name; a guest is offered sign-up and
-  sign-in, and a registered user its account settings (the display name) and sign-out
-- [ ] When a guest's match ends, a dismissible prompt offers to sign up and says that the
-  history and the theme are kept; signing in to an existing account from a guest warns that
-  the guest's matches stay with the guest (BG-38)
-- [ ] After sign-up, sign-in or sign-out, the current-user query and everything that depends
-  on the user are refreshed, and an open match socket reconnects with the new session
-- [ ] Menus and dialogs use React Aria Components; axe reports no violations on the new pages
-- [ ] Coverage: `src/features` at least 80%, `src/shared` at least 90%
-
-**Technical Details:**
-
-**Packages and Paths:**
-- `frontend/src/features/auth/`, `frontend/src/app/` (routes; the account menu in the
-  shell), `frontend/src/shared/` (the current-user query)
-
-**Frontend Components (if any):**
-- Component Name: sign-up page, sign-in page, account menu, upgrade prompt, account settings
-  (names fixed in the spec)
-- Props: route search parameters (the OAuth error code, a return path)
-- State: the current user through TanStack Query; the forms through React Hook Form
-- Styling: Tailwind v4 with theme tokens; React Aria Components
-
-**Dependencies:**
-- Blocks: BG-41, BG-46
-- Is Blocked By: BG-26, BG-38
-- Related To: BG-39 (provider buttons and errors), BG-42 (preferences follow the upgrade)
-
-**Testing Requirements:**
-- Unit Tests: the form schemas; the mapping from error codes to messages
-- Integration Tests: the features with MSW at the network edge: register, each refusal,
-  sign-out, provider buttons only for the listed providers
-- E2E Tests: BG-46
-- Manual Testing: sign up from a guest that has played a match, then check its history
-  (BG-45) and its theme (BG-42)
-
-**Related Sections from Blueprint:**
-- Major Components > Component 10: Frontend SPA (features: auth)
-- Technical Decisions > Decision 6 and Decision 10
-- PRD: FR-203, FR-204, US-08, UF-06
-
-**Implementation Notes:**
-- Nothing secret lives in the client: the session stays in the HttpOnly cookie, and
-  passwords never reach any storage.
-- Every response is validated at the boundary (TY405), and server data stays in TanStack
-  Query, never copied into a store (TZ415).
-- Standards: TY405, TY711, TY720, TY721, TY722, TY723, TY740, TY741, TZ415.
-
-**Definition of Done:**
-- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-40/`
-- [ ] Code implemented test-first (Y415) and reviewed in a pull request from
-  `ft/BG-40-account-screens`
-- [ ] Tests written and passing; coverage gates met
-- [ ] `make check` passes and `ci-ok` is green
-- [ ] Documentation updated (the frontend docs page)
-- [ ] No linter errors
-- [ ] Meets acceptance criteria
+**Status:** Dropped (scope change 2026-12-24): with no accounts there are no sign-up,
+sign-in or account screens, and every visitor plays as a guest.
 
 ---
 
 - [ ] **BG-41: Account emails: address verification and password reset**
 
-**Issue Type:** Task
-
-**Summary:** Account emails: address verification and password reset
-
-**Effort Estimate:** Medium (for reference only)
-
-**Labels:** m3, platform, backend, frontend, email, security
-
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
-
-**Milestone / Lane:** M3 Accounts and persistence / Platform lane
-
-**Branch:** `ft/BG-41-account-emails`
-
-**Description:**
-Send the account emails that PRD OQ-07 asks about: a check of the address after
-registration, and a password reset. A `Mailer` port has an SMTP adapter; Mailpit catches
-every email in development; production sends nothing until the owner approves a free
-provider, and the features that need email say so instead of failing. This ticket is a
-Should: no M3 done-when criterion needs it, and it can move to M4 if the owner prefers.
-
-**Acceptance Criteria:**
-- [ ] A `Mailer` port with an SMTP adapter, and an in-memory outbox for tests; SMTP settings
-  (host, port, credentials and sender; names fixed in the spec); without them nothing is
-  sent, and `GET /api/v1/auth/methods` reports that the email features are off
-- [ ] After registration, an email carries a single-use, expiring link that verifies the
-  address; its token is stored hashed. What an unverified account may do is decided in
-  ADR-010 (proposal: play as usual; only the password reset needs a verified address)
-- [ ] "Forgot password" answers the same way whether or not the account exists; a reset link
-  is single-use and expires (lifetime fixed in the spec); a reset ends every session of the
-  user
-- [ ] Email requests are rate-limited per address and per client, with BG-38's limiter
-- [ ] Frontend: a forgot-password page, a reset-password page and a verification page, linked
-  from the sign-in page and the account settings
-- [ ] `compose.override.yaml` runs Mailpit under a `mail` profile, and the getting-started
-  chapter shows where to read the emails
-- [ ] The pull request answers PRD OQ-07: which emails exist, and a proposed production
-  provider, which must be free and needs the owner's OK
-
-**Technical Details:**
-
-**Packages and Paths:**
-- `backend/server/src/backgammon_server/application/` (verification and reset use cases; the
-  `Mailer` port), `infrastructure/` (the SMTP adapter), `api/`, migrations
-- `frontend/src/features/auth/`, `compose.override.yaml`, `.knowledge/00-getting-started/`
-
-**API Endpoints (if any):** proposed paths; final shapes are fixed in the spec.
-- Verify an address:
-  - Method: POST
-  - Path: `/api/v1/auth/email-verification`
-  - Request Schema: the token from the link
-  - Response Schema: none
-  - Status Codes: 204, 400 (invalid or expired token), 429
-- Ask for a password reset:
-  - Method: POST
-  - Path: `/api/v1/auth/password-reset`
-  - Request Schema: email
-  - Response Schema: none (the same answer whether or not the account exists)
-  - Status Codes: 202, 422, 429
-- Reset the password:
-  - Method: POST
-  - Path: `/api/v1/auth/password-reset/confirm`
-  - Request Schema: the token, the new password
-  - Response Schema: none
-  - Status Codes: 204, 400, 422, 429
-
-**Database Changes (if any):**
-- Table: single-use email tokens (user, purpose, hash, expiry, time of use)
-- Columns: `identities` records when an address was verified
-
-**Dependencies:**
-- Blocks: none in M3
-- Is Blocked By: BG-29, BG-38, BG-40
-- Related To: BG-37 (the same override file), BG-39
-
-**Testing Requirements:**
-- Unit Tests: tokens (single use, expiry, stored hashed); answers that reveal no account
-- Integration Tests: the flows through the in-memory outbox on both backends; the SMTP
-  adapter against a local SMTP test server
-- E2E Tests: none (checked by hand through Mailpit)
-- Manual Testing: register, open Mailpit, follow the link; reset a password and check that
-  another browser is signed out
-
-**Related Sections from Blueprint:**
-- Integration Points > External Integrations > Email (M3)
-- Major Components > Component 11 (Mailpit under a Compose profile)
-- Technical Decisions > Decision 10
-- Open Questions (email provider, PRD OQ-07)
-- PRD: FR-203, FR-601, INT-08, OQ-07
-
-**Implementation Notes:**
-- No paid service: a production provider is used only if it is free, and only with the
-  owner's OK; until then production sends no email.
-- An email carries only its link: never a password, a session or a token other than its own.
-- Standards: Y104, Y114, PY507, PY513, Z303, Y406, TY405, TY740.
-
-**Definition of Done:**
-- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-41/`
-- [ ] Code implemented test-first (Y415) and reviewed in a pull request from
-  `ft/BG-41-account-emails`
-- [ ] Tests written and passing; backend coverage at least 90%; frontend coverage gates met
-- [ ] `make check` passes and `ci-ok` is green
-- [ ] Documentation updated (the REST reference; Mailpit in the getting-started chapter;
-  `.env.example` lists the SMTP settings)
-- [ ] API documented (OpenAPI)
-- [ ] Migration tested (upgrade and downgrade)
-- [ ] No linter errors
-- [ ] Meets acceptance criteria
+**Status:** Dropped (scope change 2026-12-24): without accounts there is no address to
+verify and no password to reset, so no email is sent and neither an email provider nor
+Mailpit is needed (PRD OQ-07 is closed).
 
 ---
 
-- [ ] **BG-42: Preference sync and the preset picker**
+- [ ] **BG-42: Preset picker and preferences in the browser**
 
 **Issue Type:** Task
 
-**Summary:** Preference sync and the preset picker
+**Summary:** Preset picker and preferences in the browser
 
 **Effort Estimate:** Medium (for reference only)
 
-**Labels:** m3, platform, backend, frontend, themes
+**Labels:** m3, platform, frontend, themes
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / Platform lane
+**Milestone / Lane:** M3 Persistence and AI connections / Platform lane
 
-**Branch:** `ft/BG-42-preference-sync`
+**Branch:** `ft/BG-42-preset-picker`
+
+**Scope Change (2026-12-24):** re-scoped from "Preference sync and the preset picker". With
+no accounts nothing is stored on the server: no preferences endpoint, no `preferences`
+table, no upload on sign-up, and no dependency on BG-35 or BG-38. The branch is renamed to
+match.
 
 **Description:**
-Remember each player's look and feel (FR-410, US-12): the active theme (a preset or a custom
-`ThemeV1`), the animation speed and sound. A preferences service in the frontend owns the
-choice in a Zustand vanilla store, as BG-16 planned: guests keep it in local storage,
-accounts at `/api/v1/me/preferences`, and a guest who registers takes its choice along. The
-settings page gains the preset picker.
+Remember each player's look and feel in the browser (FR-410, US-12): the active theme (a
+preset or a custom `ThemeV1`), the animation speed and sound. A preferences service in the
+frontend owns the choice in a Zustand vanilla store, as BG-16 planned, and keeps it in local
+storage. The settings page gains the preset picker.
 
 **Acceptance Criteria:**
-- [ ] `GET` and `PUT /api/v1/me/preferences` read and replace a registered user's
-  preferences: the theme (a preset id or a custom `ThemeV1`), the animation speed and sound,
-  with a version field; guests get 403 and keep theirs locally
-- [ ] The server bounds what it stores (size and shape, fixed in the spec), and the client
-  parses every stored or received theme with `parseTheme` before use (TY405); whether the
-  server also validates the whole `ThemeV1` is settled in the spec (see the implementation
-  notes)
-- [ ] A preferences service with a Zustand vanilla store (TY712) owns the active choice:
-  local storage for guests, the server for accounts, and BG-16's light and dark default when
-  nothing is stored; when local storage is unavailable, the default applies and the page
-  still works
-- [ ] A guest who registers keeps its look: the local choice is uploaded to the new account;
-  signing in to an account that already has preferences adopts the account's (rule fixed in
-  the spec)
+- [ ] A preferences service with a Zustand vanilla store (TY712) owns the active choice: the
+  theme (a preset id or a custom `ThemeV1`), the animation speed and sound, with a version
+  field, kept in local storage; BG-16's light and dark default applies when nothing is
+  stored
+- [ ] Every stored theme is parsed with `parseTheme` before use (TY405); a stored value that
+  no longer parses, or local storage that is unavailable or full, falls back to the
+  default, and the page still works
 - [ ] A settings page offers the six presets with React Aria Components (BG-16 Q009), the
-  animation speed and sound; a change applies at once, without a reload
+  animation speed and sound; a change applies at once, without a reload, and survives a
+  reload
 - [ ] `ThemeV1` is frozen from this release on (ADR-008, decision 7): a test fails if the
   schema stops accepting a stored V1 theme
-- [ ] The `preferences` table passes the contract suite on both backends
+- [ ] Nothing reaches the server: no endpoint and no table are added
+- [ ] Coverage: `src/shared` at least 90%, `src/features` at least 80%
 
 **Technical Details:**
 
 **Packages and Paths:**
-- Backend: `backend/server/src/backgammon_server/application/` (read and save the
-  preferences), `infrastructure/` (repositories), `api/`,
-  `backend/protocol/src/backgammon_protocol/` (bodies), migrations
-- Frontend: `frontend/src/shared/` (the preferences service and its store),
+- `frontend/src/shared/` (the preferences service and its store),
   `frontend/src/features/settings/`, `frontend/src/app/` (providers)
-
-**API Endpoints (if any):** proposed paths; final shapes are fixed in the spec.
-- Read my preferences:
-  - Method: GET
-  - Path: `/api/v1/me/preferences`
-  - Request Schema: none
-  - Response Schema: the preferences, or the defaults when none are stored (fixed in the
-    spec)
-  - Status Codes: 200, 401, 403 (guests)
-- Replace my preferences:
-  - Method: PUT
-  - Path: `/api/v1/me/preferences`
-  - Request Schema: the preferences
-  - Response Schema: the stored preferences
-  - Status Codes: 200, 401, 403, 413, 422
-
-**Database Changes (if any):**
-- Table: `preferences` (user, version, theme as JSON, settings as JSON, update time)
 
 **Frontend Components (if any):**
 - Component Name: settings page, preset picker, speed and sound controls (names fixed in the
   spec)
 - Props: none (the page reads the preferences service)
-- State: the preferences service's Zustand vanilla store; the server copy through TanStack
-  Query
+- State: the preferences service's Zustand vanilla store, kept in local storage
 - Styling: Tailwind v4 with theme tokens; React Aria Components
 
 **Dependencies:**
 - Blocks: BG-43, BG-46
-- Is Blocked By: BG-26, BG-35, BG-38
-- Related To: BG-16, BG-28 (animation speed and sound), BG-40 (the upgrade path)
+- Is Blocked By: BG-16, BG-26
+- Related To: BG-28 (animation speed and sound)
 
 **Testing Requirements:**
-- Unit Tests: the store's transitions (guest, account, upgrade, sign-in to an account that
-  has preferences, storage failure); the schema freeze
-- Integration Tests: the API on both backends; the settings page with MSW
-- E2E Tests: BG-46 (persistence across reloads and browsers, UAT-17)
-- Manual Testing: choose a preset as a guest, register, then sign in from another browser
+- Unit Tests: the store's transitions (nothing stored, a stored preset, a stored custom
+  theme, a stored value that no longer parses, a storage failure); the schema freeze
+- Integration Tests: the settings page with Testing Library, by role and name
+- E2E Tests: BG-46 (persistence across reloads, UAT-17)
+- Manual Testing: choose a preset, reload, open a new tab; clear the site's data and find
+  the default again
 
 **Related Sections from Blueprint:**
-- Major Components > Component 10: Frontend SPA (themes: local storage for guests,
-  `/api/v1/me/preferences` for accounts)
+- Major Components > Component 10: Frontend SPA (themes: preferences in the browser's local
+  storage)
 - Technical Decisions > Decision 8: Theme System
-- Data Architecture > Data Models (preferences)
 - PRD: FR-402, FR-410, US-12, UAT-17, DATA-08
 
 **Implementation Notes:**
-- Open question, settled in the spec: either the server stores the theme as bounded, opaque
-  JSON and the client parses it with `parseTheme`, which keeps ADR-008's single Zod schema;
-  or `ThemeV1` is mirrored as a Pydantic model, and both schemas are checked against shared
-  fixtures in `contracts/fixtures/`. The second changes ADR-008's "one schema", so it needs a
-  new ADR that supersedes that point: an accepted ADR is never rewritten.
-- The last write wins between browsers; concurrent edits are not merged.
-- Standards: TY405, TY711, TY712, TY107, TZ410, TZ415, Y233, Z113.
+- The scope change settles the old open question of how the server would store a theme: it
+  stores none, so ADR-008's single Zod schema stays the only one.
+- Local storage belongs to one browser: another browser, or a cleared site, starts from the
+  default (ADR-010).
+- BG-28's animation speed, already kept in local storage until this ticket, moves into the
+  preferences service.
+- Standards: TY405, TY712, TY107, TZ410, Z113.
 
 **Definition of Done:**
 - [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-42/`
 - [ ] Code implemented test-first (Y415) and reviewed in a pull request from
-  `ft/BG-42-preference-sync`
-- [ ] Tests written and passing; backend coverage at least 90%; frontend coverage gates met
+  `ft/BG-42-preset-picker`
+- [ ] Tests written and passing; frontend coverage gates met
 - [ ] `make check` passes and `ci-ok` is green
-- [ ] Documentation updated (the REST reference; the frontend docs page on preferences)
-- [ ] API documented (OpenAPI)
-- [ ] Migration tested (upgrade and downgrade)
+- [ ] Documentation updated (the frontend docs page on preferences)
 - [ ] No linter errors
 - [ ] Meets acceptance criteria
 
@@ -992,18 +522,22 @@ settings page gains the preset picker.
 
 **Labels:** m3, platform, frontend, themes, accessibility
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / Platform lane
+**Milestone / Lane:** M3 Persistence and AI connections / Platform lane
 
 **Branch:** `ft/BG-43-theme-editor`
+
+**Scope Change (2026-12-24):** re-scoped to browser storage only: a saved theme lives in the
+browser's local storage, through BG-42's preferences service, and is shared only as a JSON
+file or a link, never through the server.
 
 **Description:**
 Let players design their own theme (FR-409, UF-07): start from a preset, edit the colour
 tokens with a live board preview, read the contrast checks as warnings, look at the board
-through a colour-blind simulation, then save the theme, or share it as JSON or a link. The
-editor reuses the theme domain (`parseTheme`, `COLOR_TOKENS`, `checkThemeContrast`; BG-16
-D008) and saves through the preferences service (BG-42).
+through a colour-blind simulation, then save the theme in the browser, or share it as JSON
+or a link. The editor reuses the theme domain (`parseTheme`, `COLOR_TOKENS`,
+`checkThemeContrast`; BG-16 D008) and saves through the preferences service (BG-42).
 
 **Acceptance Criteria:**
 - [ ] The editor starts from any preset and edits every colour token by group (UI chrome,
@@ -1021,7 +555,8 @@ D008) and saves through the preferences service (BG-42).
 - [ ] Export and import as a JSON file, and as a link that carries the theme in the URL
   fragment (encoding and size bound fixed in the spec); every import goes through
   `parseTheme`, and a malformed or oversize theme is refused with the failing field named
-- [ ] Saving applies the theme everywhere and stores it through the preferences service
+- [ ] Saving applies the theme everywhere and stores it in the browser's local storage,
+  through the preferences service; nothing is sent to the server
 - [ ] The editor works with the keyboard alone; axe reports no violations; a visual baseline
   of the editor and its preview is committed
 - [ ] Coverage: `src/domain` at least 95%, `src/features` at least 80%
@@ -1062,6 +597,8 @@ D008) and saves through the preferences service (BG-42).
 
 **Implementation Notes:**
 - No free CSS and no URL ever enters a theme: textures are chosen by id (ADR-008).
+- A saved theme belongs to one browser; to use it elsewhere, a player exports it as a file or
+  a link (ADR-010).
 - Proposed: simulate by transforming the theme's colours, so the same board draws the
   simulation and a test can check it, rather than with a CSS filter over the page (decided in
   the spec).
@@ -1090,18 +627,22 @@ D008) and saves through the preferences service (BG-42).
 
 **Labels:** m3, platform, backend, api, database
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / Platform lane
+**Milestone / Lane:** M3 Persistence and AI connections / Platform lane
 
 **Branch:** `ft/BG-44-history-replay-api`
 
+**Scope Change (2026-12-24):** re-scoped to a guest's own matches: the history belongs to
+the guest behind the session cookie, no role reads another guest's matches, and there is no
+upgrade to an account to survive.
+
 **Description:**
-Give every player a match history and every match a replay (FR-207, US-10). A history read
-model, written in the same unit of work as the events (ADR-004), lists a player's matches
-with the opponent, the result and the dates. The replay endpoint folds the log with the
-engine and returns one frame per event, the event and the match view after it, so the client
-shows any moment of a match without rules code (ADR-003, BG-19 Q006).
+Give every guest the history of its own matches, and every match a replay (FR-207, US-10).
+A history read model, written in the same unit of work as the events (ADR-004), lists a
+guest's matches with the opponent, the result and the dates. The replay endpoint folds the
+log with the engine and returns one frame per event, the event and the match view after it,
+so the client shows any moment of a match without rules code (ADR-003, BG-19 Q006).
 
 **Acceptance Criteria:**
 - [ ] `GET /api/v1/me/matches` lists the principal's matches, newest first and page by page:
@@ -1115,8 +656,10 @@ shows any moment of a match without rules code (ADR-003, BG-19 Q006).
   (UF-10)
 - [ ] The last frame's view equals the view of the stored snapshot, and a property test
   checks it on generated matches
-- [ ] Participants read their own matches and admins any match; others get 403. A guest's
-  history stays its own after the upgrade, since its user id does not change (BG-38)
+- [ ] A guest lists only its own matches, and only a match's participants read its replay;
+  anyone else gets 403, and no role reads another guest's matches (ADR-010; the admin role
+  goes away in BG-52). A guest reaches its history through its session cookie alone, so a
+  new guest starts with an empty history
 - [ ] Response sizes are bounded: a long money session is paged or capped (fixed in the
   spec)
 - [ ] PRD OQ-08 is settled in the spec. Proposal: the scrubber ships now, and the
@@ -1152,8 +695,8 @@ shows any moment of a match without rules code (ADR-003, BG-19 Q006).
 **Dependencies:**
 - Blocks: BG-45
 - Is Blocked By: BG-19, BG-23, BG-35
-- Related To: BG-25 (the generated client), BG-36 (the same match row), BG-38 (history kept
-  on upgrade)
+- Related To: BG-25 (the generated client), BG-36 (the same match row), BG-52 (the guest
+  session that keys the history)
 
 **Testing Requirements:**
 - Unit Tests: the result of each kind of finished match, hot-seat included; the frame of each
@@ -1201,21 +744,26 @@ shows any moment of a match without rules code (ADR-003, BG-19 Q006).
 
 **Labels:** m3, platform, frontend, accessibility
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / Platform lane
+**Milestone / Lane:** M3 Persistence and AI connections / Platform lane
 
 **Branch:** `ft/BG-45-history-replay-viewer`
 
+**Scope Change (2026-12-24):** re-scoped to a guest's own matches; the page also tells the
+guest that its history belongs to this browser.
+
 **Description:**
-Let players review their games (US-10, UF-10): a history page lists their matches, and a
+Let guests review their own games (US-10, UF-10): a history page lists their matches, and a
 replay viewer shows any match on the board, with a scrubber over every event, a move list in
 step with it, and full keyboard control. The viewer only shows the frames the server sends;
 it works out no position itself (ADR-003).
 
 **Acceptance Criteria:**
-- [ ] A history page lists the player's matches (opponent, result, score, date) page by
+- [ ] A history page lists the guest's own matches (opponent, result, score, date) page by
   page; each row opens its replay; an empty history says how to start a match
+- [ ] The page says that the history belongs to this browser: clearing its cookies, or
+  playing from another browser, starts a new and empty history (ADR-010)
 - [ ] The replay viewer shows the board read-only at the current frame, with the dice, the
   cube, the score and the Crawford badge, and highlights the current event in the move list
 - [ ] A scrubber (a React Aria slider) reaches any event; buttons and keys step one event,
@@ -1282,33 +830,36 @@ it works out no position itself (ADR-003).
 
 **Labels:** m3, platform, testing, e2e
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / Platform lane
+**Milestone / Lane:** M3 Persistence and AI connections / Platform lane
 
 **Branch:** `test/BG-46-m3-acceptance-e2e`
+
+**Scope Change (2026-12-24):** re-scoped without the account flows: no sign-up, sign-in or
+sign-out, no guest upgrade (UAT-16 removed), and theme persistence within one browser
+instead of across browsers (UAT-17 re-scoped).
 
 **Description:**
 Prove the milestone's journeys in real browsers against the PostgreSQL stack, and gather the
 evidence that closes M3: a restart mid-match that resumes without re-rolling, a guest who
-registers and keeps its history and theme, preferences that follow an account to another
-browser, and a replay whose end equals the final snapshot.
+keeps its history and its theme across reloads, and a replay whose end equals the final
+snapshot.
 
 **Acceptance Criteria:**
 - [ ] Playwright specs on Chromium, Firefox, WebKit and mobile, against `compose.e2e.yaml`
-  with PostgreSQL, cover: sign-up, sign-out and sign-in; a guest who plays, changes the
-  theme and registers, then still has both (UAT-16); a theme chosen by an account showing in
-  a second browser context (UAT-17); a finished match replayed to its final position
-  (UAT-18)
+  with PostgreSQL, cover: a guest who plays a match, changes the theme and reloads, then
+  still has both, the match in its history and the theme on the board (UAT-17); a second
+  browser context that starts as a new guest, with an empty history and the default theme
+  (ADR-010); a finished match replayed to its final position (UAT-18)
 - [ ] A spec restarts the app mid-match and checks that the board resyncs with the dice
   already rolled and that the match goes on (UAT-15); if a spec cannot restart the container
   reliably (decided in the spec), the recorded manual run covers it
-- [ ] axe reports no violations on the sign-in, sign-up, settings, history and replay pages
+- [ ] axe reports no violations on the settings, theme editor, history and replay pages
 - [ ] The suite runs in `e2e.yml` on pull requests and is green
-- [ ] The pull request records the manual runs (`docker compose restart app` mid-match, a
-  guest upgrade, theme persistence across browsers, a replay checked against its snapshot)
-  and links BG-47's arena run and BG-51's SDK run, so the four M3 done-when criteria are
-  evidenced in one place
+- [ ] The pull request records the manual runs (`docker compose restart app` mid-match,
+  theme persistence across reloads, a replay checked against its snapshot) and links BG-47's
+  arena run and BG-51's SDK run, so the four M3 done-when criteria are evidenced in one place
 
 **Technical Details:**
 
@@ -1318,8 +869,8 @@ browser, and a replay whose end equals the final snapshot.
 
 **Dependencies:**
 - Blocks: completion of EPIC-03-ACCOUNTS-PERSISTENCE
-- Is Blocked By: BG-30, BG-37, BG-40, BG-42, BG-45
-- Related To: BG-36, BG-43, BG-47, BG-51
+- Is Blocked By: BG-30, BG-37, BG-42, BG-45
+- Related To: BG-36, BG-43, BG-47, BG-51, BG-52
 
 **Testing Requirements:**
 - Unit Tests: none
@@ -1328,11 +879,11 @@ browser, and a replay whose end equals the final snapshot.
 - Manual Testing: the recorded runs listed above
 
 **Related Sections from Blueprint:**
-- Implementation Phases > Phase 4: M3 Accounts and Persistence (validated by)
+- Implementation Phases > Phase 4: M3 Persistence and AI Connections (done when)
 - Major Components > Component 10: Frontend SPA; Component 11: Tooling, CI, Containers and
   Docs
 - Risks and Mitigations > Risk 4 and Risk 10
-- PRD: SM-08, SM-09, UAT-15 to UAT-18
+- PRD: SM-08, SM-09, UAT-15, UAT-17, UAT-18 (UAT-16 was removed)
 
 **Implementation Notes:**
 - Reuse BG-30's set-up: a fresh database per run, reduced motion, traces kept on failure.
@@ -1362,9 +913,9 @@ browser, and a replay whose end equals the final snapshot.
 
 **Labels:** m3, ai-builtin, backend, ai, search
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / Built-in AI lane
+**Milestone / Lane:** M3 Persistence and AI connections / Built-in AI lane
 
 **Branch:** `ft/BG-47-expectiminimax-search`
 
@@ -1462,9 +1013,9 @@ the M4 network without change. The gate: the search at 1-ply beats the same eval
 
 **Labels:** m3, ai-builtin, backend, ai, performance
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / Built-in AI lane
+**Milestone / Lane:** M3 Persistence and AI connections / Built-in AI lane
 
 **Branch:** `ft/BG-48-fast-search`
 
@@ -1537,88 +1088,70 @@ checked against the oracle (BG-8, BG-9).
 
 ---
 
-- [ ] **BG-49: Bot accounts and hashed bot tokens**
+- [ ] **BG-49: Bot users and hashed bot tokens issued by the operator**
 
 **Issue Type:** Task
 
-**Summary:** Bot accounts and hashed bot tokens
+**Summary:** Bot users and hashed bot tokens issued by the operator
 
 **Effort Estimate:** Medium (for reference only)
 
-**Labels:** m3, ai-external, backend, api, security
+**Labels:** m3, ai-external, backend, cli, security
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / External AI lane
+**Milestone / Lane:** M3 Persistence and AI connections / External AI lane
 
 **Branch:** `ft/BG-49-bot-tokens`
 
+**Scope Change (2026-12-24):** re-scoped from "Bot accounts and hashed bot tokens". With no
+accounts, bots have no owners: the operator registers them and issues their tokens from the
+server's command line (ADR-010). The bot-owner role, the bot-management endpoints and the
+dependency on BG-38 are gone.
+
 **Description:**
-Let bot owners register external bots and give them credentials (FR-308, US-20), as ADR-010
-decides. A bot is a user of kind bot, owned by a registered user; its tokens are random
-Bearer secrets, shown once, stored only as hashes and revocable at once. A request with a
-valid token acts as the bot's `Principal`, so external bots meet the same seat and role
-checks as everyone else (FR-205).
+Let outside bots in without accounts (FR-308, US-20, ADR-010). The operator, whoever runs
+the server, registers each outside bot as a user of kind bot, owned by nobody, and issues its
+credentials: random Bearer secrets, shown once, stored only as hashes and revocable at once.
+The operator does this from the server's command line, against the server's database; no
+HTTP request can. A request with a valid token acts as the bot's `Principal`, so outside
+bots meet the same seat and permission checks as everyone else (FR-205).
 
 **Acceptance Criteria:**
-- [ ] A registered user with the bot-owner role creates bots (a display name), lists them,
-  and renames or retires them; the number of bots per owner is limited (PRD OQ-11;
-  proposal: 5)
-- [ ] A bot's owner creates tokens with an optional label, sees each secret once, at
-  creation, lists the tokens by label, prefix, creation and last use, and revokes them
+- [ ] A server command line (names fixed in the spec, for example
+  `backgammon-server bots ...`) lets the operator register a bot (a display name), list the
+  bots, rename one and retire one. It runs against `BG_DATABASE_URL`, and refuses with a
+  clear message without it, since the in-memory store lives inside the server's process;
+  whether development without a database gets a token another way is fixed in the spec
+- [ ] The same command line issues a token for a bot, with an optional label, and prints its
+  secret once; lists a bot's tokens by label, prefix, creation and last use; and revokes a
+  token
 - [ ] A token has a recognisable prefix, for secret scanners, and 256 random bits; only its
-  hash is stored, and checks compare in constant time
+  SHA-256 hash is stored, and checks compare in constant time (ADR-010)
 - [ ] `Authorization: Bearer <token>` resolves to the bot's principal through a use case; a
   missing, unknown or revoked token, or a retired bot, gives 401; a revoked token is refused
   from the very next request (UAT-24)
-- [ ] Only the owner, or an admin, manages a bot and its tokens (others get 404, fixed in the
-  spec); the checks run in the use cases
+- [ ] The operator's use cases are wired into the command line only: no HTTP route registers
+  a bot or issues a token, so no guest session and no bot token can reach them
 - [ ] `GET /api/v1/bot/me` answers with the bot's user, so a client can check its token
 - [ ] A Bearer token is never accepted where a cookie is expected, and the bot endpoints
   ignore cookies, so a browser session can never act as a bot
 - [ ] The new tables pass the contract suite on both backends
-- [ ] The docs show how to create and revoke a token from the interactive API docs while
-  signed in; the bot-owner pages come in M5 (FR-316)
+- [ ] The docs show how the operator issues and revokes a token, locally (against
+  `make db-up`) and in the Compose stack (`docker compose exec app ...`); an operator page
+  may follow in M5 (FR-316)
 
 **Technical Details:**
 
 **Packages and Paths:**
-- `backend/server/src/backgammon_server/application/` (bot management, token resolution),
-  `infrastructure/` (token generation and hashing, repositories), `api/` (the routes and the
-  Bearer dependency)
+- `backend/server/src/backgammon_server/application/` (registering and retiring bots,
+  issuing and revoking tokens, resolving a token), `infrastructure/` (token generation and
+  hashing, repositories), `api/` (`GET /api/v1/bot/me` and the Bearer dependency)
+- The command line's module and its console script, beside `main.py`, whose composition
+  root it reuses (place fixed in the spec)
 - `backend/protocol/src/backgammon_protocol/` (bodies), migrations
 
-**API Endpoints (if any):** proposed paths; final shapes are fixed in the spec.
-- Create a bot:
-  - Method: POST
-  - Path: `/api/v1/bots`
-  - Request Schema: display name
-  - Response Schema: the bot
-  - Status Codes: 201, 401, 403 (not a bot owner), 409 (bot limit reached), 422
-- List my bots:
-  - Method: GET
-  - Path: `/api/v1/bots`
-  - Request Schema: none
-  - Response Schema: the owner's bots
-  - Status Codes: 200, 401, 403
-- Create a token:
-  - Method: POST
-  - Path: `/api/v1/bots/{bot_id}/tokens`
-  - Request Schema: an optional label
-  - Response Schema: the token's metadata and its secret, shown this once
-  - Status Codes: 201, 401, 404
-- List a bot's tokens:
-  - Method: GET
-  - Path: `/api/v1/bots/{bot_id}/tokens`
-  - Request Schema: none
-  - Response Schema: label, prefix, creation, last use and revocation of each token
-  - Status Codes: 200, 401, 404
-- Revoke a token:
-  - Method: DELETE
-  - Path: `/api/v1/bots/{bot_id}/tokens/{token_id}`
-  - Request Schema: none
-  - Response Schema: none
-  - Status Codes: 204, 401, 404
+**API Endpoints (if any):** proposed path; the final shape is fixed in the spec.
 - Read the bot behind a token:
   - Method: GET
   - Path: `/api/v1/bot/me`
@@ -1627,35 +1160,39 @@ checks as everyone else (FR-205).
   - Status Codes: 200, 401
 
 **Database Changes (if any):**
-- Bots are `users` rows of kind bot with their owner (`User.owner_id` exists since BG-21);
-  bot-specific fields go into a `bots` table if the spec needs one, as the blueprint lists
+- Bots are `users` rows of kind bot, owned by nobody (`User.owner_id` stays empty);
+  bot-specific fields go into a `bots` table only if the spec needs one
 - Table: `bot_tokens` (id, bot, label, prefix, hash, creation, last use, revocation)
 - Indexes: unique hash
 
 **Dependencies:**
-- Blocks: BG-50
-- Is Blocked By: BG-35, BG-38
-- Related To: BG-23 (the principal resolution it mirrors)
+- Blocks: BG-50, BG-51
+- Is Blocked By: BG-35, BG-36
+- Related To: BG-23 (the principal resolution it mirrors), BG-37 (the commands run in the app
+  container, against the Compose database), BG-52 (the cookie side of ADR-010)
 
 **Testing Requirements:**
-- Unit Tests: token generation and hashing; each refusal of the Bearer resolution; ownership
-  checks; the bot limit
-- Integration Tests: the API on both backends; a revocation takes effect at once
+- Unit Tests: token generation and hashing; each refusal of the Bearer resolution; the
+  command line's arguments and output (the secret printed once, and never again)
+- Integration Tests: the use cases on both backends; the command line against PostgreSQL; a
+  revocation takes effect at once; no HTTP route reaches an operator use case
 - E2E Tests: none (BG-51's runs use real tokens)
-- Manual Testing: create a token from the API docs, call `GET /api/v1/bot/me` with it,
-  revoke it and call again
+- Manual Testing: issue a token with the command line against `make db-up`, call
+  `GET /api/v1/bot/me` with it, revoke it and call again
 
 **Related Sections from Blueprint:**
-- Technical Decisions > Decision 10: Authentication and Sessions
-- Major Components > Component 4 (hashed bot tokens)
+- Technical Decisions > Decision 10: Guest-Only Identity
+- Major Components > Component 4 (hashed bot tokens that the operator issues); Component 8:
+  Bot SDK
 - Data Architecture > Data Models (identity); Data Security
 - Risks and Mitigations > Risk 8
 - PRD: FR-205, FR-308, FR-601, FR-608, US-20, UAT-24, DATA-04, OQ-11
 
 **Implementation Notes:**
-- A token never appears in logs, error messages or URLs; a fast hash suits a high-entropy
-  secret, so tokens are not hashed with argon2id (ADR-010).
-- Guests cannot own bots: the bot-owner role comes from BG-38.
+- A token never appears in logs, error messages or URLs. A fast hash suits a high-entropy
+  secret, so tokens are not hashed with a password hash (ADR-010).
+- No per-owner limit on bots any more (PRD OQ-11): the operator decides which bots exist,
+  and the Bot API's abuse limits stay in BG-50.
 - Standards: Y233, Y103, PY105, PY501, PY507, Z200, Z304.
 
 **Definition of Done:**
@@ -1664,7 +1201,8 @@ checks as everyone else (FR-205).
   `ft/BG-49-bot-tokens`
 - [ ] Tests written and passing on both backends; backend coverage at least 90%
 - [ ] `make check` passes and `ci-ok` is green
-- [ ] Documentation updated (the REST reference; how to create a token)
+- [ ] Documentation updated (the REST reference; how the operator issues and revokes a
+  token; the `AGENTS.md` quick reference)
 - [ ] API documented (OpenAPI)
 - [ ] Migration tested (upgrade and downgrade)
 - [ ] No linter errors
@@ -1682,11 +1220,15 @@ checks as everyone else (FR-205).
 
 **Labels:** m3, ai-external, backend, api, realtime, protocol
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / External AI lane
+**Milestone / Lane:** M3 Persistence and AI connections / External AI lane
 
 **Branch:** `ft/BG-50-bot-api`
+
+**Scope Change (2026-12-24):** re-scoped only in who bots meet: people are never matched
+with outside bots, and a bot's token comes from the operator (BG-49). The dependencies still
+hold.
 
 **Description:**
 Open the seat contract to external bots (ADR-005, FR-308, US-22). A bot connects to
@@ -1711,9 +1253,9 @@ against a built-in bot, so it can play without a person.
   sends the pending decisions of every match the bot plays and takes commands for them; it
   ignores cookies, and the open sockets of a revoked token are closed
 - [ ] `POST /api/v1/bot/matches` starts a match between the bot and a built-in bot, in the
-  formats people have; bots cannot yet challenge people or other external bots (the lobby is
-  M4, the live arena M5); the rule that only people start matches is relaxed for this case
-  alone
+  formats people have. Bots never challenge people, who are not matched online (scope change
+  of 2026-12-24); challenges between outside bots come with the M4 MCP server and the M5
+  arena. The rule that only people start matches is relaxed for this case alone
 - [ ] An illegal or outdated command is refused with an error code and never applied, and a
   repeated `cmd_id` gets the same answer again (US-22)
 - [ ] Abuse limits (FR-608, PRD OQ-11): matches in progress per bot, commands per minute per
@@ -1816,11 +1358,16 @@ against a built-in bot, so it can play without a person.
 
 **Labels:** m3, ai-external, sdk, python, ai
 
-**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Accounts and Persistence)
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
 
-**Milestone / Lane:** M3 Accounts and persistence / External AI lane
+**Milestone / Lane:** M3 Persistence and AI connections / External AI lane
 
 **Branch:** `ft/BG-51-python-bot-sdk`
+
+**Scope Change (2026-12-24):** re-scoped where it met accounts: the integration test and the
+quick start get their token from the operator's command (BG-49) instead of an owner's
+account, so the test runs the server over PostgreSQL, and the dependency on BG-38 becomes
+one on BG-49.
 
 **Description:**
 Make writing an external bot a matter of minutes (Component 8, US-21). `sdk/python`
@@ -1844,12 +1391,14 @@ finishes a whole match against a built-in bot.
   UUIDv7 `cmd_id`, resends an unacknowledged command with the same id after a reconnect, and
   never sends a decision twice (US-21)
 - [ ] An example bot in `sdk/python/examples/` (proposal: a greedy bot that prefers hitting
-  and making points, in about 50 lines) and a README quick start: create a token, set
-  `BG_BOT_TOKEN`, run the bot
-- [ ] An integration test starts the real server as a separate process (in-memory store,
-  development settings), registers an owner, creates a bot and a token over HTTP, and runs
-  the example bot through a whole match against the Random bot, once over each transport
-  (SM-09, UAT-19)
+  and making points, in about 50 lines) and a README quick start: get a token from the
+  operator (on your own server, issue one with BG-49's command), set `BG_BOT_TOKEN`, run the
+  bot
+- [ ] An integration test starts the real server as a separate process, over PostgreSQL in a
+  testcontainer (BG-35) with development settings, issues a bot and a token with BG-49's
+  command against the same database, and runs the example bot through a whole match against
+  the Random bot, once over each transport (SM-09, UAT-19); like BG-35's suite, it is
+  skipped locally without Docker, with the reason, and always runs in CI
 - [ ] A test drops the connection in the middle of a turn and shows that the runner resumes
   and that the command is applied once
 - [ ] The manual run against `make docker-up` is recorded in the pull request
@@ -1865,7 +1414,7 @@ finishes a whole match against a built-in bot.
 **Dependencies:**
 - Blocks: completion of EPIC-03-ACCOUNTS-PERSISTENCE (the SDK criterion); the M4 MCP server
   builds on it
-- Is Blocked By: BG-38, BG-50
+- Is Blocked By: BG-49, BG-50
 - Related To: BG-37 (the manual run against Compose), BG-47 (a stronger built-in opponent,
   once one is seated)
 
@@ -1898,6 +1447,128 @@ finishes a whole match against a built-in bot.
 - [ ] Tests written and passing; coverage at least 90%
 - [ ] `make check` passes and `ci-ok` is green
 - [ ] Documentation updated (reST docstrings; the SDK README; the SDK page)
+- [ ] No linter errors
+- [ ] Meets acceptance criteria
+
+---
+
+- [ ] **BG-52: Guest-session hardening: hashed ids, sliding expiry, Origin checks, rate limits and clean-up**
+
+**Issue Type:** Task
+
+**Summary:** Guest-session hardening: hashed ids, sliding expiry, Origin checks, rate limits
+and clean-up
+
+**Effort Estimate:** Medium (for reference only)
+
+**Labels:** m3, platform, backend, api, security, auth
+
+**Parent Epic:** EPIC-03-ACCOUNTS-PERSISTENCE (M3 Persistence and AI Connections)
+
+**Milestone / Lane:** M3 Persistence and AI connections / Platform lane
+
+**Branch:** `ft/BG-52-guest-session-hardening`
+
+**Scope Change (2026-12-24):** new. It carries the parts of the dropped BG-38 that guests
+still need, as ADR-010 decides.
+
+**Description:**
+Protect the guest session now that it is the only key to a guest's history (ADR-010).
+Session ids are stored hashed; a session in use slides forward, so a returning guest keeps
+its history; unsafe requests that rely on the cookie must come from an allowed origin, which
+closes BG-23's R006 and BG-24's R007; guest creation is rate-limited; guests that never
+started a match are cleaned up; and the code drops what only accounts needed.
+
+**Acceptance Criteria:**
+- [ ] Session ids are stored as SHA-256 hashes of their 256-bit tokens, in both stores; a
+  migration hashes the existing rows in place, so no guest loses its session; resolving a
+  cookie hashes it first, and a leaked table opens no session
+- [ ] Sliding expiry: a session used again is extended to its full lifetime, at most once per
+  interval, and the cookie's `Max-Age` follows; the lifetime and the interval are settings
+  (`BG_` names and defaults fixed in the spec), and tests control them through the injected
+  clock
+- [ ] Unsafe requests that rely on the cookie (`POST`, `PUT`, `PATCH`, `DELETE`) are refused
+  with 403 unless their `Origin` is on `BG_ALLOWED_ORIGINS`, through the same
+  `admits_origin` the match socket uses (BG-24); how a request without an `Origin`, or with
+  `Origin: null`, is treated is fixed in the spec (BG-24 Q004 warns about strict referrer
+  policies); Bearer requests to the bot endpoints are not affected
+- [ ] Guest creation is rate-limited per client address, through an in-process limiter behind
+  a port (one instance, ADR-005), and answers 429 with `Retry-After`; the limits, and how
+  the address is read behind a proxy, are fixed in the spec
+- [ ] Guest clean-up (PRD OQ-06): a command removes the guests that have no match and whose
+  session expired more than a set time ago (proposal: 30 days); a guest with any match is
+  never removed; each run reports what it removed
+- [ ] The `registered` user kind and the bot-owner and admin roles, which nobody can be
+  granted any more, are removed from the application, the protocol and the generated client
+  (ADR-010); whether `protocol_version` changes is decided in the spec
+- [ ] The contract suite covers the hashed sessions, the sliding expiry and the clean-up on
+  both backends
+
+**Technical Details:**
+
+**Packages and Paths:**
+- `backend/server/src/backgammon_server/application/` (resolving a session, the limiter's
+  port, the clean-up use case, the principal), `infrastructure/` (the hasher, the limiter,
+  both stores, the settings), `api/` (the Origin check, renewing the cookie, the 429
+  answer), `main.py`
+- `backend/protocol/src/backgammon_protocol/` (`UserKind`), `contracts/openapi.json` and
+  `frontend/src/shared/api/generated/` (regenerated, never edited), migrations
+- `.knowledge/artifacts/architecture/architecture.md` (the delivery section),
+  `.knowledge/02-protocol/` (the REST reference and the message reference)
+
+**API Endpoints (if any):**
+- No new endpoint. Every unsafe route that relies on the cookie gains the Origin check
+  (403 `FORBIDDEN`), and `POST /api/v1/guest-sessions` gains a 429.
+
+**Database Changes (if any):**
+- Columns: `sessions` keeps a hash of the id instead of the id, and its expiry moves when it
+  slides
+- Migrations: one revision, which hashes the existing session ids in place
+- Indexes: the hash keys the table; the clean-up's query gets what it needs (fixed in the
+  spec)
+
+**Dependencies:**
+- Blocks: none in M3
+- Is Blocked By: BG-24, BG-35, BG-36
+- Related To: BG-23 (the cookie), BG-44 (the history a guest keeps), BG-49 (the Bearer side
+  of ADR-010)
+
+**Testing Requirements:**
+- Unit Tests: hashing and resolving; the sliding expiry with a fake clock; the Origin rule
+  for each method, with and without an `Origin`; the limiter with a fake clock; the
+  clean-up's choice of guests
+- Integration Tests: FastAPI's test client on both backends: a cross-site `POST` refused and
+  a same-site one accepted; a session renewed and its cookie sent again; a 429 past the
+  limit; the migration hashing existing rows; a guest with a match surviving the clean-up
+- E2E Tests: none beyond BG-46's journeys, which keep passing
+- Manual Testing: post to `/api/v1/guest-sessions` from a page on another origin and see the
+  refusal; inspect `sessions` with `psql` and find only hashes
+
+**Related Sections from Blueprint:**
+- Technical Decisions > Decision 10: Guest-Only Identity
+- Major Components > Component 4 (auth)
+- Data Architecture > Data Models (identity); Data Storage (retention); Data Security
+- Risks and Mitigations > Risk 8
+- PRD: FR-201, FR-205, FR-601, FR-607, DATA-01, DATA-03, OQ-06, RISK-07
+
+**Implementation Notes:**
+- `application/` may not import `secrets`, `random` or `uuid` (import-linter), so hashes
+  and limits come from ports implemented in `infrastructure/`.
+- Never log a session id; compare secrets in constant time.
+- Removing the `registered` kind changes the wire contract (`UserKind`) and the generated
+  client: the frontend must not rely on it.
+- Standards: Y100, Y103, Y104, PY105, PY501, PY507, Y414, Z200, Z304.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-52/`
+- [ ] Code implemented test-first (Y415) and reviewed in a pull request from
+  `ft/BG-52-guest-session-hardening`
+- [ ] Tests written and passing on both backends; backend coverage at least 90%
+- [ ] `make check` passes and `ci-ok` is green
+- [ ] Documentation updated (reST docstrings; the REST reference; the architecture page's
+  delivery section; `AGENTS.md` lists the new settings)
+- [ ] API documented (OpenAPI)
+- [ ] Migration tested (upgrade and downgrade)
 - [ ] No linter errors
 - [ ] Meets acceptance criteria
 

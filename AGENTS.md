@@ -39,9 +39,11 @@ This file gives AI agents (and humans) the context, defaults and standards for t
 
 **Project name:** backgammon_ai
 
-**Description:** An online backgammon platform with a pure rules engine, a FastAPI backend, a React frontend, and AI players:
+**Description:** A web backgammon platform with a pure rules engine, a FastAPI backend, a React frontend, and AI players:
 - built-in bots, up to a TD-Gammon network that learns by self-play;
-- external AIs that join through a Bot API and an MCP server.
+- external AIs that join through a Bot API and an MCP server, with bot tokens that the operator issues.
+
+People play as guests, against the AIs or hot-seat on one device: there are no accounts and no online play between people (ADR-010, scope change of 2026-12-24).
 
 **Purpose:** a complete, polished game that is also a portfolio showcase of clean architecture, typing, tests and documentation.
 

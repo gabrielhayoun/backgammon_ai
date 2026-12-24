@@ -5,7 +5,7 @@
 [![Docs](https://github.com/gabrielhayoun/backgammon_ai/actions/workflows/docs.yml/badge.svg)](https://github.com/gabrielhayoun/backgammon_ai/actions/workflows/docs.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-An online backgammon platform where people and AIs play each other. The AIs range from a heuristic bot to a neural network that teaches itself by self-play, and external AIs such as Claude can join through a Bot API or an MCP server.
+A backgammon platform in the browser where people play AIs, and AIs play each other. The AIs range from a heuristic bot to a neural network that teaches itself by self-play, and external AIs such as Claude can join through a Bot API or an MCP server.
 
 It is also a portfolio project: the code is meant to be read. The rules engine is pure and dependency-free, the layers are enforced in CI, every decision has an ADR, and everything is tested first.
 
@@ -14,7 +14,7 @@ It is also a portfolio project: the code is meant to be read. The rules engine i
 ## Features (planned)
 
 - **Full match play.** Doubling cube, gammons and backgammons, matches to N points with the Crawford rule, and money games with the Jacoby rule.
-- **Online multiplayer.** Guests play instantly. Accounts (email or GitHub/Google sign-in) get a rating, history and saved themes. You can invite friends, use quick match, or spectate live games.
+- **Play at once, no sign-up.** Everyone plays as a guest: your match history and replays are tied to your browser, which also keeps your themes. Play the bots, or a friend on the same device.
 - **A board that feels good.** SVG board, animated moves, click or drag, keyboard play, and sounds. Six themes, including colour-blind-safe and high-contrast ones, plus a theme editor for colours and backgrounds.
 - **AI players:**
   - built-in: random → heuristic → PubEval → n-ply search → a TD-Gammon network trained by self-play;
@@ -78,10 +78,10 @@ make docs    # documentation site in docs/_build/html
 | **M0 Foundations** | Repo reset, uv workspace, frontend skeleton, CI, docs, PRD, blueprint, ADRs |
 | **M1 Engine & board** | Rules engine with property tests; the themed SVG board |
 | **M2 Playable slice** | REST/WebSocket server, play vs a bot in the browser; heuristic and Claude bots |
-| **M3 Accounts & persistence** | PostgreSQL, guests → accounts, OAuth, replays; n-ply search; Bot API + SDK |
-| **M4 Online play** | Lobby, invites, spectators, ratings; TD-Gammon training; MCP server |
-| **M5 AI in the product** | Difficulty ladder, Claude commentary, live AI arena, bot leaderboard |
-| **M6 Ship** | Admin, clocks, performance and accessibility budgets, docs site, deployment (only if a free host exists) |
+| **M3 Persistence & AI connections** | PostgreSQL, durable matches, history and replays; theme editor; n-ply search; Bot API + SDK with operator-issued tokens |
+| **M4 TD-Gammon & MCP** | TD-Gammon training; MCP server; bot ratings |
+| **M5 AI in the product** | Difficulty ladder, Claude commentary, live AI arena, bot leaderboard, bot management |
+| **M6 Ship** | Observability, performance and accessibility budgets, docs site, deployment (only if a free host exists) |
 
 ## Engineering practices
 
