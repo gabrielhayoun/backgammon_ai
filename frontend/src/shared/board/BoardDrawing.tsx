@@ -18,9 +18,11 @@ import {
   stackCounts,
   trayCompartment,
 } from "./board-drawing";
+import { liftedChecker } from "./board-pointer";
 import { Checker } from "./Checker";
 import { Dice } from "./Dice";
 import { DoublingCube } from "./DoublingCube";
+import type { FloatingChecker } from "./use-board-drag";
 
 /** Props of {@link BoardDrawing}. */
 export interface BoardDrawingProps {
@@ -28,7 +30,14 @@ export interface BoardDrawingProps {
   readonly geometry: BoardGeometry;
   readonly view: BoardView;
   readonly highlights: readonly BoardTarget[];
+  /** The target whose checker is picked up, outlined with dashes (BG-27). */
+  readonly selected?: BoardTarget | null;
+  /** A checker being dragged: drawn under the pointer instead of on its stack. */
+  readonly floating?: FloatingChecker | null;
 }
+
+/** The dash and the gap of the selection's outline, in checker diameters. */
+const SELECTION_DASH: readonly number[] = Object.freeze([0.25, 0.15]);
 
 function rectAttributes(rect: Rect) {
   return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
@@ -37,14 +46,30 @@ function rectAttributes(rect: Rect) {
 /**
  * Draws the board as SVG from its geometry, in the theme's token colours: the frame, the
  * fields, the bar, the cube rail and the trays, the points, the checkers (keyed by their
- * ids, with their markers), the counts of tall stacks, the highlights, the dice and the
- * cube. The drawing is decorative: `aria-hidden`, with nothing focusable inside; the
- * overlay gives the board its roles, names and focus (ADR-007).
+ * ids, with their markers), the counts of tall stacks, the highlights, the selection
+ * (dashed), the dice, the cube, and a dragged checker under the pointer. The drawing is
+ * decorative: `aria-hidden`, with nothing focusable inside; the overlay gives the board
+ * its roles, names and focus (ADR-007).
  */
-export function BoardDrawing({ geometry, view, highlights }: BoardDrawingProps) {
+export function BoardDrawing({
+  geometry,
+  view,
+  highlights,
+  selected = null,
+  floating = null,
+}: BoardDrawingProps) {
   const theme = useTheme();
   const unit = geometry.unit;
-  const checkers = geometry.layoutCheckers(view.position);
+  const placed = geometry.layoutCheckers(view.position);
+  const floatingAt = floating?.at ?? null;
+  const lifted =
+    floating === null || floatingAt === null
+      ? undefined
+      : liftedChecker(placed, floating.side, floating.target);
+  const checkers =
+    lifted === undefined
+      ? placed
+      : placed.filter((checker) => checker.id !== lifted.id);
   const highlightWidth = DRAWING.highlightWidth * unit;
   // Each highlighted target once, in the targets' order, however the caller lists them.
   const highlighted = new Set(highlights.map(targetKey));
@@ -133,6 +158,33 @@ export function BoardDrawing({ geometry, view, highlights }: BoardDrawingProps) 
         anchor={geometry.cubeAnchor(view.cube.owner)}
         unit={unit}
       />
+      {selected === null ? null : (
+        <rect
+          data-selected={targetKey(selected)}
+          className={BOARD_COLORS.highlight}
+          fill="none"
+          strokeWidth={highlightWidth}
+          strokeDasharray={SELECTION_DASH.map((dash) => dash * unit).join(" ")}
+          {...rectAttributes(
+            insetRect(targetRect(geometry, selected), highlightWidth / 2),
+          )}
+        />
+      )}
+      {lifted === undefined || floatingAt === null ? null : (
+        <Checker
+          checker={{
+            ...lifted,
+            rect: {
+              x: floatingAt.x - unit / 2,
+              y: floatingAt.y - unit / 2,
+              width: unit,
+              height: unit,
+            },
+          }}
+          marker={theme.checkers[lifted.side].marker.shape}
+          unit={unit}
+        />
+      )}
     </svg>
   );
 }

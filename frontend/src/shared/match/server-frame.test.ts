@@ -275,6 +275,27 @@ describe("parseServerFrame on frames it must refuse", () => {
     });
   });
 
+  it("reports a graph that cannot be walked, at the graph (BG-27)", () => {
+    const frame = decisionFrame("decision-play", 4);
+    const [root, ...others] = frame.graph?.nodes ?? [];
+    const looping =
+      root === undefined ? [] : [{ ...root, edges: [{ ...root.edges[0], target: 0 }] }];
+    const broken = {
+      ...frame,
+      graph: { ...frame.graph, nodes: [...looping, ...others] },
+    };
+
+    expect(parseServerFrame(JSON.stringify(broken))).toEqual({
+      ok: false,
+      issues: [
+        {
+          path: "graph",
+          message: "Invalid legal-move graph: node 0 has an edge to node 0.",
+        },
+      ],
+    });
+  });
+
   it("reports a decision of another kind that carries a graph", () => {
     const graph = decisionFrame("decision-play", 4).graph;
     const frame = { ...decisionFrame("decision-turn", 5), graph };

@@ -1,9 +1,9 @@
 /**
- * The game feature (BG-26): the game room's shell over a `GameSession`. BG-27 adds the
- * move input on the board, the player cards and the action bar.
+ * The game feature (BG-26, BG-27): the game room over a `GameSession`: the player
+ * cards, the score, the board with the move input, the action bar and the moves tab.
  *
  * @packageDocumentation
  */
 
-export type { GameRoomProps } from "./GameRoom";
+export type { GameFeel, GameRoomProps } from "./GameRoom";
 export { GameRoom } from "./GameRoom";

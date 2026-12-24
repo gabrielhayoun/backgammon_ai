@@ -70,6 +70,28 @@ export function markHighlighted(name: string): string {
   return `${name}, highlighted`;
 }
 
+/**
+ * Adds the input's state to a target's name (BG-27): the target whose checker is picked
+ * up, or a target whose checker can be picked up.
+ *
+ * @param name - The target's name.
+ * @param state - `selected`, `movable` or `none`.
+ * @returns The name followed by `, selected` or `, can move`, or the name alone.
+ */
+export function markInput(
+  name: string,
+  state: "selected" | "movable" | "none",
+): string {
+  switch (state) {
+    case "selected":
+      return `${name}, selected`;
+    case "movable":
+      return `${name}, can move`;
+    case "none":
+      return name;
+  }
+}
+
 /** Dice that a side has rolled. */
 export type RolledDice = Extract<DiceState, { readonly kind: "rolled" }>;
 

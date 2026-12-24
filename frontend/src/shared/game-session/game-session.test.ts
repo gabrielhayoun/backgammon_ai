@@ -74,6 +74,7 @@ describe("GameSession's state, in seq order", () => {
       seq: 0,
       match: null,
       lastEvent: null,
+      log: [],
       decision: null,
       answering: null,
       presence: null,
@@ -176,6 +177,23 @@ describe("GameSession's state, in seq order", () => {
       match: { phase: "turn_start", game: { cube: { value: 2, owner: "white" } } },
       lastEvent: null,
     });
+  });
+
+  it("logs the events it applies, until a snapshot replaces them (BG-27)", () => {
+    const { session, connection } = setup({ loadSeq: 7 });
+
+    connection.deliver(eventFrame("event-dice-rolled", 8));
+    connection.deliver(eventFrame("event-play-made", 9));
+    connection.deliver(eventFrame("event-play-made", 9));
+
+    expect(
+      session.store.getState().log.map(({ seq, event }) => [seq, event.type]),
+    ).toEqual([
+      [8, "dice_rolled"],
+      [9, "play_made"],
+    ]);
+    connection.deliver(snapshotFrame(12));
+    expect(session.store.getState().log).toEqual([]);
   });
 
   it("keeps the presence", () => {

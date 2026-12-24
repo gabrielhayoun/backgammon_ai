@@ -15,6 +15,24 @@ Object.defineProperty(window, "scrollTo", {
   value: () => undefined,
 });
 
+// jsdom does not implement pointer capture, which the board's drags use (BG-27): a
+// platform shim, so capturing a pointer does nothing instead of throwing.
+for (const method of ["setPointerCapture", "releasePointerCapture"] as const) {
+  Object.defineProperty(Element.prototype, method, {
+    configurable: true,
+    writable: true,
+    value: () => undefined,
+  });
+}
+
+// jsdom does not implement the Web Animations API, which the board's motion uses
+// (BG-28): a platform shim whose animations end at once and can be cancelled.
+Object.defineProperty(Element.prototype, "animate", {
+  configurable: true,
+  writable: true,
+  value: () => ({ cancel: () => undefined, finished: Promise.resolve() }),
+});
+
 // Vitest globals are off, so Testing Library cannot register its own cleanup.
 afterEach(() => {
   cleanup();

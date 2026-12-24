@@ -3,7 +3,8 @@
  * camel-case names, branded ids, and the board's own values for positions and the cube.
  * They take values the generated Zod schemas have already parsed, and check what the
  * schemas cannot express: a decision carries a graph exactly when it is a play decision,
- * a board has no point held by both sides, and a cube shows a power of two. A failure
+ * a graph can be walked to a leaf (BG-27), a board has no point held by both sides, and a
+ * cube shows a power of two. A failure
  * is a {@link WireMappingError} naming the faulty field, never a value cast into shape.
  *
  * @packageDocumentation
@@ -17,6 +18,7 @@ import {
   type Side,
   toCubeValue,
 } from "../../domain/board";
+import { checkMoveGraph } from "../../domain/move";
 import {
   toCommandId,
   toMatchId,
@@ -224,13 +226,15 @@ export function toMatchEvent(event: WireMatchEvent): MatchEvent {
 }
 
 /**
- * Maps a legal-move graph.
+ * Maps a legal-move graph, and checks that it can be walked (`checkMoveGraph`): nodes in
+ * id order, edges to later nodes, leaves exactly at the nodes without edges.
  *
  * @param graph - A `PlayGraphView` from the wire.
  * @returns The graph, with branded play ids.
+ * @throws RangeError naming the faulty node.
  */
 export function toPlayGraph(graph: PlayGraphView): PlayGraph {
-  return {
+  const mapped: PlayGraph = {
     nodes: graph.nodes.map((node) => ({
       id: node.id,
       diceLeft: node.dice_left,
@@ -248,6 +252,8 @@ export function toPlayGraph(graph: PlayGraphView): PlayGraph {
       moves: play.moves.map(toMove),
     })),
   };
+  checkMoveGraph(mapped);
+  return mapped;
 }
 
 /**

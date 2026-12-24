@@ -12,6 +12,7 @@ import type { ConnectionStatus } from "../../shared/ws";
 import {
   actionsOf,
   connectionText,
+  crawfordText,
   decisionPrompt,
   describeEvent,
   matchTitle,
@@ -97,10 +98,20 @@ describe("scoreText", () => {
     expect(scoreText(state({ settings: MONEY }))).toBe("Score: White 1, Black 3");
   });
 
-  it("names the Crawford game", () => {
+  it("leaves the Crawford game to its badge", () => {
     expect(scoreText(state({ crawford: "crawford" }))).toBe(
-      "Score: White 1, Black 3, playing to 5. Crawford game: no doubling",
+      "Score: White 1, Black 3, playing to 5",
     );
+  });
+});
+
+describe("crawfordText", () => {
+  it.each([
+    { crawford: "crawford", text: "Crawford game: no doubling" },
+    { crawford: "post_crawford", text: null },
+    { crawford: "none", text: null },
+  ] as const)("badges $crawford with $text", ({ crawford, text }) => {
+    expect(crawfordText(state({ crawford }))).toBe(text);
   });
 });
 
@@ -121,7 +132,10 @@ describe("decisionPrompt", () => {
       }),
       prompt: "Black to play: roll the dice.",
     },
-    { decision: decision({ kind: "play" }), prompt: "White to play: choose a play." },
+    {
+      decision: decision({ kind: "play" }),
+      prompt: "White to play: move the checkers, then confirm the play.",
+    },
     {
       decision: decision({ kind: "double", actions: ["respond_double"] }),
       prompt: "White: Black doubles. Take or drop?",

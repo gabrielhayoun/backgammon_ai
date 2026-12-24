@@ -15,6 +15,7 @@ import {
   zServerMessage,
   zUserView,
 } from "../shared/api/generated/zod.gen";
+import { playGraph } from "./play-graphs";
 
 /** A server message as it travels, after the generated schema has read it. */
 export type WireServerMessage = z.output<typeof zServerMessage>;
@@ -135,4 +136,59 @@ export function errorFrame(
   message = "refused",
 ): WireServerMessage {
   return { type: "error", cmd_id: cmdId, code, message };
+}
+
+/**
+ * The roll of a graph fixture (BG-27): a `dice_rolled` event whose state holds the
+ * fixture's position, its roller on turn with its dice, and a centred cube.
+ *
+ * @param graphId - A fixture of `play-graphs.json`, such as `hit-or-not`.
+ * @param seq - The event's `seq`.
+ * @returns The event message.
+ */
+export function graphRollFrame(graphId: string, seq: number): WireEventMessage {
+  const fixture = playGraph(graphId);
+  const [first, second] = fixture.dice;
+  const base = eventFrame("event-dice-rolled", seq);
+  return {
+    ...base,
+    event: { type: "dice_rolled", side: fixture.roller, dice: [first, second] },
+    state: {
+      ...base.state,
+      phase: "awaiting_play",
+      game: {
+        board: fixture.wireBoard,
+        turn: fixture.roller,
+        cube: { value: 1, owner: null },
+        dice: [first, second],
+        position_id: fixture.positionId,
+      },
+    },
+  };
+}
+
+/**
+ * The play decision of a graph fixture (BG-27), for its roller.
+ *
+ * @param graphId - A fixture of `play-graphs.json`.
+ * @param turnId - The decision's `turn_id`.
+ * @returns The decision message, carrying the fixture's graph.
+ */
+export function graphPlayFrame(graphId: string, turnId: number): WireDecision {
+  const fixture = playGraph(graphId);
+  return {
+    ...decisionFrame("decision-play", turnId, fixture.roller),
+    graph: fixture.wireGraph,
+  };
+}
+
+/**
+ * A hot-seat match's snapshot: the new match of the fixtures, with Alice in both seats.
+ *
+ * @param seq - The snapshot's `seq`.
+ * @returns The snapshot.
+ */
+export function hotSeatSnapshot(seq = 1): WireSnapshot {
+  const snapshot = newMatchSnapshot(seq);
+  return { ...snapshot, seats: { white: GUEST_ALICE, black: GUEST_ALICE } };
 }

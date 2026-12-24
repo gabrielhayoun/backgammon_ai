@@ -14,9 +14,15 @@ function reloadPage(): void {
 
 /** The game room at `/matches/$matchId`, with its session from the route's loader. */
 export function GameRoomRoute() {
-  const { me, session } = gameRoomRoute.useLoaderData();
+  const { me, session, feel } = gameRoomRoute.useLoaderData();
   return (
-    <GameRoom key={session.matchId} session={session} me={me} onReload={reloadPage}>
+    <GameRoom
+      key={session.matchId}
+      session={session}
+      feel={feel}
+      me={me}
+      onReload={reloadPage}
+    >
       <Link to="/" className={LINK}>
         New game
       </Link>

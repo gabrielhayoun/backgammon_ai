@@ -4,6 +4,7 @@ import {
   BOARD_TARGETS,
   type BoardGeometry,
   type BoardTarget,
+  type BoardTargetKey,
   type BoardView,
   type FocusCursor,
   focusCursorAt,
@@ -21,7 +22,10 @@ import {
   describeDice,
   describeTarget,
   markHighlighted,
+  markInput,
 } from "./board-labels";
+import type { BoardInput } from "./board-input";
+import type { TargetHandlers } from "./use-board-drag";
 
 /** Props of {@link BoardOverlay}. */
 export interface BoardOverlayProps {
@@ -29,6 +33,10 @@ export interface BoardOverlayProps {
   readonly geometry: BoardGeometry;
   readonly view: BoardView;
   readonly highlights: readonly BoardTarget[];
+  /** The board's input; the buttons do nothing without it. */
+  readonly input: BoardInput | undefined;
+  /** The press and drag handlers of a target (`useBoardDrag`). */
+  readonly handlersOf: (target: BoardTarget) => TargetHandlers;
 }
 
 /** The tab stop when the board is first entered. */
@@ -52,16 +60,32 @@ const BUTTON_CLASSES = [
  * dice and one for the cube, then one native button per target, in numeric order, each
  * placed exactly over its target and named after what it holds. The 27 buttons are one
  * tab stop; arrow keys, Home and End move the focus as the board is laid out, and the
- * focused button becomes the tab stop. The buttons do nothing yet: move input comes with
- * BG-27.
+ * focused button becomes the tab stop. With an input (BG-27), the buttons report presses
+ * and drags, and their names say which checker is picked up and which can move; the
+ * movable ones take touch drags instead of scrolling the page.
  */
-export function BoardOverlay({ geometry, view, highlights }: BoardOverlayProps) {
+export function BoardOverlay({
+  geometry,
+  view,
+  highlights,
+  input,
+  handlersOf,
+}: BoardOverlayProps) {
   const idPrefix = useId();
   const [tabStop, setTabStop] = useState<FocusCursor>(() =>
     focusCursorAt(geometry, FIRST_TARGET),
   );
   const viewer = geometry.orientation.viewer;
   const highlighted = new Set(highlights.map(targetKey));
+  const movable = new Set(input?.movable.map(targetKey));
+  const selectedTarget = input?.selected ?? null;
+  const selected = selectedTarget === null ? null : targetKey(selectedTarget);
+  const inputState = (key: BoardTargetKey) => {
+    if (key === selected) {
+      return "selected";
+    }
+    return movable.has(key) ? "movable" : "none";
+  };
   const buttonId = (target: BoardTarget) => `${idPrefix}${targetKey(target)}`;
 
   function handleKeyDown(target: BoardTarget, event: KeyboardEvent<HTMLButtonElement>) {
@@ -110,9 +134,10 @@ export function BoardOverlay({ geometry, view, highlights }: BoardOverlayProps) 
       />
       {BOARD_TARGETS.map((target) => {
         const key = targetKey(target);
-        const name = describeTarget(
-          target,
-          targetCounts(view.position, viewer, target),
+        const state = inputState(key);
+        const name = markInput(
+          describeTarget(target, targetCounts(view.position, viewer, target)),
+          state,
         );
         return (
           <button
@@ -121,7 +146,11 @@ export function BoardOverlay({ geometry, view, highlights }: BoardOverlayProps) 
             type="button"
             tabIndex={key === targetKey(tabStop.target) ? 0 : -1}
             aria-label={highlighted.has(key) ? markHighlighted(name) : name}
-            className={BUTTON_CLASSES}
+            className={
+              state === "none"
+                ? BUTTON_CLASSES
+                : `${BUTTON_CLASSES} cursor-grab touch-none`
+            }
             style={percentBox(geometry, targetRect(geometry, target))}
             onFocus={() => {
               handleFocus(target);
@@ -129,6 +158,7 @@ export function BoardOverlay({ geometry, view, highlights }: BoardOverlayProps) 
             onKeyDown={(event) => {
               handleKeyDown(target, event);
             }}
+            {...(input === undefined ? {} : handlersOf(target))}
           />
         );
       })}
