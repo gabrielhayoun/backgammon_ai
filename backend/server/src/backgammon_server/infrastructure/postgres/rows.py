@@ -9,7 +9,8 @@ snapshots go through the storage codec; a snapshot that cannot be read gives ``N
 
 from collections.abc import Mapping, Sequence
 
-from backgammon_engine import MatchState, Phase
+from backgammon_engine import MatchState, Phase, Score, Side
+from backgammon_server.application.history import HistoryEntry
 from backgammon_server.application.identity import Role, Session, User, UserKind
 from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
 from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
@@ -23,6 +24,7 @@ from backgammon_server.infrastructure.postgres.codec import (
 )
 from backgammon_server.infrastructure.postgres.readers import (
     CodecError,
+    as_bool,
     as_int,
     as_member,
     as_moment,
@@ -35,7 +37,10 @@ from backgammon_server.infrastructure.postgres.readers import (
 __all__ = [
     "Row",
     "command_row",
+    "entry_of",
     "event_row",
+    "history_result",
+    "history_rows",
     "match_row",
     "record_of",
     "recorded_event_of",
@@ -182,6 +187,75 @@ def record_of(row: Row, state: MatchState, version: int) -> MatchRecord:
         state=state,
         version=version,
         created_at=as_moment(field(row, "created_at", where), f"{where}.created_at"),
+        updated_at=as_moment(field(row, "updated_at", where), f"{where}.updated_at"),
+    )
+
+
+def history_rows(record: MatchRecord) -> list[dict[str, object]]:
+    """Return the ``match_history`` rows of ``record``: one for each seat's user.
+
+    A hot-seat match, whose two seats hold one user, has one row.
+
+    :param record: The match's row, as the application holds it.
+    """
+    entry = HistoryEntry.of(record)
+    users = dict.fromkeys((record.seats.white, record.seats.black))
+    return [
+        {
+            "match_id": entry.match_id,
+            "user_id": user_id,
+            "white_user_id": entry.seats.white,
+            "black_user_id": entry.seats.black,
+            "length": entry.length,
+            "jacoby": entry.jacoby,
+            "started_at": entry.started_at,
+            **history_result(record),
+        }
+        for user_id in users
+    ]
+
+
+def history_result(record: MatchRecord) -> dict[str, object]:
+    """Return the columns of a ``match_history`` row that follow the match.
+
+    :param record: The match's row, as the application holds it.
+    """
+    entry = HistoryEntry.of(record)
+    return {
+        "white_score": entry.score.white,
+        "black_score": entry.score.black,
+        "winner": None if entry.winner is None else entry.winner.value,
+        "updated_at": entry.updated_at,
+    }
+
+
+def entry_of(row: Row) -> HistoryEntry:
+    """Return the history entry a ``match_history`` row holds.
+
+    :param row: The row.
+    :raises CodecError: If a column cannot be read.
+    """
+    where = "a match_history row"
+    length = field(row, "length", where)
+    winner = field(row, "winner", where)
+    return HistoryEntry(
+        match_id=MatchId(as_text(field(row, "match_id", where), f"{where}.match_id")),
+        seats=Seats(
+            white=UserId(
+                as_text(field(row, "white_user_id", where), f"{where}.white_user_id")
+            ),
+            black=UserId(
+                as_text(field(row, "black_user_id", where), f"{where}.black_user_id")
+            ),
+        ),
+        length=None if length is None else as_int(length, f"{where}.length"),
+        jacoby=as_bool(field(row, "jacoby", where), f"{where}.jacoby"),
+        score=Score(
+            white=as_int(field(row, "white_score", where), f"{where}.white_score"),
+            black=as_int(field(row, "black_score", where), f"{where}.black_score"),
+        ),
+        winner=None if winner is None else as_member(Side, winner, f"{where}.winner"),
+        started_at=as_moment(field(row, "started_at", where), f"{where}.started_at"),
         updated_at=as_moment(field(row, "updated_at", where), f"{where}.updated_at"),
     )
 

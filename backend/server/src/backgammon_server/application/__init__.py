@@ -11,6 +11,8 @@ The use cases, one class each:
 - :class:`StartMatch`: a match against a bot, or in hot-seat;
 - :class:`HandleTurnCommand`: every seat's action, as one unit of work;
 - :class:`GetMatchSnapshot`: the match as it stands;
+- :class:`ListMyMatches` and :class:`GetMatchReplay`: a guest's own history, and the
+  replay of any of its matches, event by event (BG-44);
 - :class:`GetParticipation` and :class:`CatchUp`: a participant's place in its match,
   and what it missed, for the match's live channel.
 
@@ -72,10 +74,26 @@ from backgammon_server.application.errors import (
     UserNotFoundError,
     VersionConflictError,
 )
+from backgammon_server.application.get_match_replay import (
+    DEFAULT_REPLAY_LIMIT,
+    MAX_REPLAY_LIMIT,
+    GetMatchReplay,
+    MatchReplay,
+)
 from backgammon_server.application.get_match_snapshot import GetMatchSnapshot
 from backgammon_server.application.handle_turn_command import (
     MAX_OPENING_ROLLS,
     HandleTurnCommand,
+)
+from backgammon_server.application.history import (
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
+    HistoryCursor,
+    HistoryEntry,
+    HistoryPage,
+    MatchResult,
+    MatchSummary,
+    newest_first,
 )
 from backgammon_server.application.identity import (
     Principal,
@@ -91,6 +109,7 @@ from backgammon_server.application.ids import (
     TurnId,
     UserId,
 )
+from backgammon_server.application.list_my_matches import ListMyMatches
 from backgammon_server.application.loading import (
     LoadedMatch,
     load_match,
@@ -145,8 +164,12 @@ from backgammon_server.application.start_match import (
 
 __all__ = [
     "DEFAULT_IDLE_TIMEOUT",
+    "DEFAULT_PAGE_SIZE",
+    "DEFAULT_REPLAY_LIMIT",
     "DEFAULT_SESSION_LIFETIME",
     "MAX_OPENING_ROLLS",
+    "MAX_PAGE_SIZE",
+    "MAX_REPLAY_LIMIT",
     "ActingSeat",
     "AgainstBot",
     "AgentSeat",
@@ -169,22 +192,30 @@ __all__ = [
     "DuplicateIdError",
     "EventPublisher",
     "FoldedEvent",
+    "GetMatchReplay",
     "GetMatchSnapshot",
     "GetParticipation",
     "GuestSession",
     "HandleTurnCommand",
+    "HistoryCursor",
+    "HistoryEntry",
+    "HistoryPage",
     "HotSeat",
     "IdSource",
+    "ListMyMatches",
     "LoadedMatch",
     "MatchId",
     "MatchNotFoundError",
     "MatchRecord",
+    "MatchReplay",
     "MatchRepository",
+    "MatchResult",
     "MatchSeats",
     "MatchSession",
     "MatchSessionClosedError",
     "MatchSessions",
     "MatchSnapshot",
+    "MatchSummary",
     "MissedEvents",
     "NewMatch",
     "NotAParticipantError",
@@ -230,6 +261,7 @@ __all__ = [
     "fold_events",
     "load_match",
     "load_players",
+    "newest_first",
     "require_human_player",
     "require_participant",
     "require_player",

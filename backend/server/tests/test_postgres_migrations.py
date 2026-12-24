@@ -1,6 +1,7 @@
 """The migrations and ``backgammon-db`` (spec BG-35, U012, U013, I002, I003, I009).
 
 Revision ``0002`` adds the flag of the unfinished matches (spec BG-36, U007, I002).
+Revision ``0003`` adds the history read model and backfills it (spec BG-44, U007, I002).
 
 The first tests need no database: Alembic writes the migrations' SQL instead of running
 it (``--sql``), and the command refuses what it cannot run. The others migrate real
@@ -35,7 +36,10 @@ from backgammon_server.infrastructure.postgres.tables import metadata
 TABLES: Final = ("users", "sessions", "matches", "match_events", "match_commands")
 """The tables of the baseline revision, in the order it creates them."""
 
-HEAD: Final = "0002"
+TABLES_AT_HEAD: Final = (*TABLES, "match_history")
+"""The tables of the latest revision: the baseline's and the history read model."""
+
+HEAD: Final = "0003"
 """The latest revision."""
 
 INSERT_MATCH: Final = (
@@ -147,6 +151,38 @@ def test_revision_0002_downgrades_to_the_baseline(
     assert "SET version_num='0001' WHERE alembic_version.version_num = '0002'" in sql
 
 
+def test_revision_0003_creates_the_history_read_model_and_fills_it(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["upgrade", "0002:0003", "--sql"], environ={})
+
+    sql = " ".join(capsys.readouterr().out.split())
+    assert "CREATE TABLE match_history (" in sql
+    assert "CONSTRAINT pk_match_history PRIMARY KEY (match_id, user_id)" in sql
+    assert (
+        "CONSTRAINT fk_match_history_match_id_matches FOREIGN KEY(match_id) "
+        "REFERENCES matches (id)" in sql
+    )
+    assert (
+        "CREATE INDEX ix_match_history_user_started ON match_history "
+        "(user_id, started_at, match_id);" in sql
+    )
+    assert "INSERT INTO match_history (" in sql
+    assert "FROM matches AS m" in sql
+    assert "SET version_num='0003' WHERE alembic_version.version_num = '0002'" in sql
+
+
+def test_revision_0003_downgrades_to_the_unfinished_flag(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["downgrade", "0003:0002", "--sql"], environ={})
+
+    sql = " ".join(capsys.readouterr().out.split())
+    assert "DROP INDEX ix_match_history_user_started;" in sql
+    assert "DROP TABLE match_history;" in sql
+    assert "SET version_num='0002' WHERE alembic_version.version_num = '0003'" in sql
+
+
 def test_migrating_without_a_database_url_is_refused_naming_the_variable(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -197,6 +233,7 @@ def test_the_migrations_ship_inside_the_package() -> None:
     assert (migrations / "script.py.mako").is_file()
     assert (migrations / "versions" / "0001_baseline.py").is_file()
     assert (migrations / "versions" / "0002_unfinished_matches.py").is_file()
+    assert (migrations / "versions" / "0003_match_history.py").is_file()
 
 
 def test_a_revision_from_the_template_follows_the_head(tmp_path: Path) -> None:
@@ -210,14 +247,14 @@ def test_a_revision_from_the_template_follows_the_head(tmp_path: Path) -> None:
     config = Config()
     config.set_main_option("script_location", str(scripts))
 
-    command.revision(config, message="add the history", rev_id="0003")
+    command.revision(config, message="add the history", rev_id="0004")
 
-    revision = ScriptDirectory.from_config(config).get_revision("0003")
+    revision = ScriptDirectory.from_config(config).get_revision("0004")
     assert revision is not None
     assert revision.down_revision == HEAD
-    source = (scripts / "versions" / "0003_add_the_history.py").read_text()
-    compile(source, "0003_add_the_history.py", "exec")
-    assert "revision: str = '0003'" in source
+    source = (scripts / "versions" / "0004_add_the_history.py").read_text()
+    compile(source, "0004_add_the_history.py", "exec")
+    assert "revision: str = '0004'" in source
     assert f"down_revision: str | None = '{HEAD}'" in source
 
 
@@ -231,7 +268,7 @@ def test_upgrading_an_empty_database_creates_the_tables(
 
     command.upgrade(config, "head")
 
-    assert table_names(empty_database_url) == {*TABLES, "alembic_version"}
+    assert table_names(empty_database_url) == {*TABLES_AT_HEAD, "alembic_version"}
     assert revision_of(empty_database_url) == HEAD
 
 
@@ -248,7 +285,7 @@ def test_downgrading_to_base_drops_them_and_upgrading_again_works(
 
     command.upgrade(config, "head")
 
-    assert table_names(empty_database_url) == {*TABLES, "alembic_version"}
+    assert table_names(empty_database_url) == {*TABLES_AT_HEAD, "alembic_version"}
 
 
 def test_the_migrated_schema_is_the_one_the_tables_describe(database_url: str) -> None:
@@ -273,7 +310,7 @@ def test_backgammon_db_migrates_the_database_of_bg_database_url(
     main(["current"], environ=environ)
 
     assert f"{HEAD} (head)" in capsys.readouterr().out
-    assert table_names(empty_database_url) == {*TABLES, "alembic_version"}
+    assert table_names(empty_database_url) == {*TABLES_AT_HEAD, "alembic_version"}
 
 
 def test_revision_0002_flags_each_stored_match_from_its_snapshot(
@@ -310,3 +347,79 @@ def test_revision_0002_flags_each_stored_match_from_its_snapshot(
     assert len(rows) == 4
     assert "finished" not in column_names(empty_database_url)
     assert index_names(empty_database_url) == set()
+
+
+def a_snapshot(
+    *,
+    length: object = 5,
+    jacoby: object = False,
+    white: object = 0,
+    black: object = 0,
+    winner: object = None,
+) -> dict[str, object]:
+    """Return the parts of a snapshot that the history read model reads."""
+    return {
+        "phase": "turn_start",
+        "settings": {"length": length, "jacoby": jacoby},
+        "score": {"white": white, "black": black},
+        "winner": winner,
+    }
+
+
+def test_revision_0003_gives_each_stored_match_its_history_rows(
+    empty_database_url: str,
+) -> None:
+    config = alembic_config(postgres_url(empty_database_url))
+    command.upgrade(config, "0002")
+    with psycopg.connect(empty_database_url, autocommit=True) as connection:
+        for match_id, white, black, snapshot in (
+            (
+                "m-won",
+                "alice",
+                "bob",
+                a_snapshot(length=3, white=3, black=1, winner="white"),
+            ),
+            ("m-money", "alice", "alice", a_snapshot(length=None, jacoby=True)),
+            ("m-empty", "carol", "bob", {}),
+            (
+                "m-damaged",
+                "carol",
+                "bob",
+                a_snapshot(length="long", white="many", winner="nobody"),
+            ),
+        ):
+            connection.execute(
+                "INSERT INTO matches (id, white_user_id, black_user_id, version, "
+                "snapshot, snapshot_schema_version, finished, created_at, updated_at) "
+                "VALUES (%s, %s, %s, 3, %s, 1, false, now(), now())",
+                (match_id, white, black, json.dumps(snapshot)),
+            )
+
+    command.upgrade(config, "0003")
+
+    with psycopg.connect(empty_database_url) as connection:
+        rows = connection.execute(
+            "SELECT history.match_id, history.user_id, history.white_user_id, "
+            "history.black_user_id, history.length, history.jacoby, "
+            "history.white_score, history.black_score, history.winner, "
+            "history.started_at = matches.created_at, "
+            "history.updated_at = matches.updated_at "
+            "FROM match_history AS history "
+            "JOIN matches ON matches.id = history.match_id "
+            "ORDER BY history.match_id, history.user_id"
+        ).fetchall()
+    assert rows == [
+        ("m-damaged", "bob", "carol", "bob", None, False, 0, 0, None, True, True),
+        ("m-damaged", "carol", "carol", "bob", None, False, 0, 0, None, True, True),
+        ("m-empty", "bob", "carol", "bob", None, False, 0, 0, None, True, True),
+        ("m-empty", "carol", "carol", "bob", None, False, 0, 0, None, True, True),
+        ("m-money", "alice", "alice", "alice", None, True, 0, 0, None, True, True),
+        ("m-won", "alice", "alice", "bob", 3, False, 3, 1, "white", True, True),
+        ("m-won", "bob", "alice", "bob", 3, False, 3, 1, "white", True, True),
+    ]
+
+    command.downgrade(config, "0002")
+
+    assert "match_history" not in table_names(empty_database_url)
+    with psycopg.connect(empty_database_url) as connection:
+        assert connection.execute("SELECT count(*) FROM matches").fetchone() == (4,)

@@ -22,7 +22,8 @@ The package follows the layers of ADR-002:
   both stores; its PostgreSQL run starts a container with testcontainers.
 - `api/`: the REST API v1 under `/api/v1` (BG-23), a thin FastAPI layer over the use
   cases: guest sessions behind an opaque HttpOnly cookie, the current user, starting and
-  loading a match, a health check. Every body is a protocol model, every refusal an
+  loading a match, a guest's own match history and the replay of a match (BG-44), a
+  health check. Every body is a protocol model, every refusal an
   `ErrorResponse` with a stable code, and the OpenAPI document is served at
   `/api/v1/openapi.json`. And the live channel of each match, the WebSocket
   `/ws/matches/{match_id}` (BG-24): an Origin allowlist, the session cookie and the

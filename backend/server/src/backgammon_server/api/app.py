@@ -18,13 +18,16 @@ from backgammon_server import __version__
 from backgammon_server.api.channels import MatchChannels, match_channel_router
 from backgammon_server.api.errors import add_error_handlers
 from backgammon_server.api.health import DatabaseProbe, health_router
+from backgammon_server.api.history import history_router
 from backgammon_server.api.identity import identity_router
 from backgammon_server.api.matches import matches_router
 from backgammon_server.api.paths import DOCS_URL, OPENAPI_URL
 from backgammon_server.api.sessions import SessionCookie
 from backgammon_server.application import (
     CreateGuest,
+    GetMatchReplay,
     GetMatchSnapshot,
+    ListMyMatches,
     ResolvePrincipal,
     StartMatch,
     UserId,
@@ -36,8 +39,9 @@ API_TITLE: Final = "Backgammon AI"
 """The title of the OpenAPI document."""
 
 _DESCRIPTION: Final = (
-    "The REST API of the backgammon platform: guest sessions, starting a match and "
-    "loading it. Live play goes through the WebSocket channel.\n\n"
+    "The REST API of the backgammon platform: guest sessions, starting a match, "
+    "loading it, a guest's own history and the replay of a match. Live play goes "
+    "through the WebSocket channel.\n\n"
     "A browser authenticates with the `bg_session` cookie that "
     "`POST /api/v1/guest-sessions` sets. Every refusal is an `ErrorResponse` whose "
     "`code` is stable."
@@ -47,6 +51,10 @@ _TAGS: Final = (
     {"name": "health", "description": "Whether the server is up."},
     {"name": "sessions", "description": "Guest sessions and the current user."},
     {"name": "matches", "description": "Starting a match, and loading it."},
+    {
+        "name": "history",
+        "description": "A guest's own matches, and the replay of each.",
+    },
 )
 
 
@@ -72,6 +80,14 @@ class RestUseCases(Protocol):
     @property
     def get_match_snapshot(self) -> GetMatchSnapshot:
         """Reads a match."""
+
+    @property
+    def list_my_matches(self) -> ListMyMatches:
+        """Lists the principal's own matches."""
+
+    @property
+    def get_match_replay(self) -> GetMatchReplay:
+        """Reads a page of a match's replay."""
 
 
 def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only)
@@ -124,6 +140,13 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
             use_cases.get_match_snapshot,
             use_cases.resolve_principal,
             random_bot_id,
+        )
+    )
+    app.include_router(
+        history_router(
+            use_cases.list_my_matches,
+            use_cases.get_match_replay,
+            use_cases.resolve_principal,
         )
     )
     if channels is not None:

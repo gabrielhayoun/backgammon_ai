@@ -11,6 +11,10 @@ checks that both agree.
 - ``matches``: each match's seats, version and snapshot (JSON), with GNU Backgammon's
   Position ID and Match ID beside it, and whether the match is over (``finished``); the
   partial index ``ix_matches_unfinished`` lists the others (BG-36).
+- ``match_history``: the history read model (BG-44): one row for each user who holds a
+  seat in a match, with what a list line says (the seats, the length, the score, the
+  winner and the times), so that a user's matches are one range of the index
+  ``ix_match_history_user_started``. Its rows are written with the match's.
 - ``match_events``: each match's log, keyed by ``(match_id, seq)``.
 - ``match_commands``: one row per command that recorded events, keyed by
   ``(match_id, cmd_id)``, so that a command id is recorded once per match even when its
@@ -43,6 +47,7 @@ __all__ = [
     "NAMING_CONVENTION",
     "match_commands",
     "match_events",
+    "match_history",
     "matches",
     "metadata",
     "sessions",
@@ -109,6 +114,24 @@ matches: Final = Table(
     ),
 )
 """Each match's row: its seats, its latest snapshot, and whether the match is over."""
+
+match_history: Final = Table(
+    "match_history",
+    metadata,
+    Column("match_id", Text, ForeignKey("matches.id"), primary_key=True),
+    Column("user_id", Text, primary_key=True),
+    Column("white_user_id", Text, nullable=False),
+    Column("black_user_id", Text, nullable=False),
+    Column("length", Integer, nullable=True),
+    Column("jacoby", Boolean, nullable=False),
+    Column("white_score", Integer, nullable=False),
+    Column("black_score", Integer, nullable=False),
+    Column("winner", Text, nullable=True),
+    Column("started_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+    Index("ix_match_history_user_started", "user_id", "started_at", "match_id"),
+)
+"""The history read model: a match's line for each user who holds a seat in it."""
 
 match_events: Final = Table(
     "match_events",

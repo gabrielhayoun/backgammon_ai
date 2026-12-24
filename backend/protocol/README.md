@@ -6,7 +6,7 @@ It provides:
 
 - the WebSocket messages, as two unions discriminated on `type`: `ClientMessage` (`hello`, `roll`, `submit_play`, `offer_double`, `respond_double`, `offer_resign`, `respond_resign`, `ready`) and `ServerMessage` (`snapshot`, `event`, `ack`, `error`, `presence`, `decision_required`), with `PROTOCOL_VERSION`;
 - the values they carry: the match snapshot, the match events and the legal-move graph;
-- the REST bodies of the playable slice;
+- the REST bodies of the playable slice, and of a guest's match history and the replay of a match (`MatchHistory`, `MatchReplay`);
 - mappers from engine values to those wire values;
 - a deterministic JSON Schema export, from which the TypeScript client is generated.
 

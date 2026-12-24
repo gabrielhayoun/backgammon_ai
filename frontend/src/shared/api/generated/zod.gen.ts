@@ -127,6 +127,10 @@ export const zHelloMessage = z.object({
 
 export const zIdentifier = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
 
+export const zMatchResult = z.enum(['won', 'lost']);
+
+export const zMatchStatus = z.enum(['in_progress', 'finished']);
+
 /**
  * MatchToPoints
  *
@@ -178,6 +182,8 @@ export const zCreateMatchRequest = z.object({
     format: zMatchFormat,
     opponent: zOpponent
 });
+
+export const zPageCursor = z.string().min(1).max(200);
 
 export const zPhase = z.enum([
     'turn_start',
@@ -592,6 +598,34 @@ export const zSeatsView = z.object({
     white: zUserView
 });
 
+/**
+ * MatchSummary
+ *
+ * One line of a guest's history: who it played, how, and how it stands or ended.
+ */
+export const zMatchSummary = z.object({
+    finished_at: z.iso.datetime({ offset: true }).nullable(),
+    format: zMatchFormat,
+    match_id: zIdentifier,
+    opponent: zUserView.nullable(),
+    result: zMatchResult.nullable(),
+    score: zScoreView,
+    seats: zSeatsView,
+    started_at: z.iso.datetime({ offset: true }),
+    status: zMatchStatus,
+    winner: zSide.nullable()
+});
+
+/**
+ * MatchHistory
+ *
+ * A page of a guest's matches, newest first.
+ */
+export const zMatchHistory = z.object({
+    matches: z.array(zMatchSummary).max(100),
+    next_cursor: zPageCursor.nullable()
+});
+
 export const zWinLevel = z.enum([
     'single',
     'gammon',
@@ -708,6 +742,35 @@ export const zEventMessage = z.object({
 });
 
 /**
+ * ReplayFrame
+ *
+ * One step of a replay: an event of the match's log, and the match after it.
+ */
+export const zReplayFrame = z.object({
+    event: zMatchEvent,
+    seq: z.int().gte(1),
+    state: zMatchView
+});
+
+/**
+ * MatchReplay
+ *
+ * A page of a match's replay: its frames in ``seq`` order, after the ``seq`` asked.
+ *
+ * The first frame of a match is its ``match_created`` event, whose state is the match
+ * before its first game. A match in progress replays the events it has so far.
+ */
+export const zMatchReplay = z.object({
+    frames: z.array(zReplayFrame).max(500),
+    match_id: zIdentifier,
+    next_after: z.int().gte(1).nullable(),
+    seats: zSeatsView,
+    settings: zSettingsView,
+    status: zMatchStatus,
+    version: z.int().gte(1)
+});
+
+/**
  * SnapshotMessage
  *
  * The whole match, after a reconnect that missed too many events, or a resync.
@@ -752,7 +815,31 @@ export const zLoadMatchPath = z.object({
  */
 export const zLoadMatchResponse = zMatchSnapshot;
 
+export const zReplayMatchPath = z.object({
+    match_id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
+});
+
+export const zReplayMatchQuery = z.object({
+    after: z.int().gte(0).optional().default(0),
+    limit: z.int().gte(1).lte(500).optional().default(250)
+});
+
+/**
+ * A page of the match's events and the match after each.
+ */
+export const zReplayMatchResponse = zMatchReplay;
+
 /**
  * The user behind the session.
  */
 export const zReadMeResponse = zUserView;
+
+export const zListMyMatchesQuery = z.object({
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    cursor: z.string().min(1).max(200).nullish()
+});
+
+/**
+ * A page of the user's matches, newest first.
+ */
+export const zListMyMatchesResponse = zMatchHistory;

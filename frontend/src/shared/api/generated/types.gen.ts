@@ -611,6 +611,71 @@ export type MatchFormat = ({
 } & MoneySession);
 
 /**
+ * MatchHistory
+ *
+ * A page of a guest's matches, newest first.
+ */
+export type MatchHistory = {
+    /**
+     * Matches
+     *
+     * The matches of this page, newest first.
+     */
+    matches: Array<MatchSummary>;
+    /**
+     * What to send as ``cursor`` to get the next, older page; ``null`` on the last.
+     */
+    next_cursor: PageCursor | null;
+};
+
+/**
+ * MatchReplay
+ *
+ * A page of a match's replay: its frames in ``seq`` order, after the ``seq`` asked.
+ *
+ * The first frame of a match is its ``match_created`` event, whose state is the match
+ * before its first game. A match in progress replays the events it has so far.
+ */
+export type MatchReplay = {
+    /**
+     * Frames
+     *
+     * This page's frames, in ``seq`` order; none past the end.
+     */
+    frames: Array<ReplayFrame>;
+    /**
+     * The match's id.
+     */
+    match_id: Identifier;
+    /**
+     * Next After
+     *
+     * What to send as ``after`` to get the next page, or ``null`` on the last.
+     */
+    next_after: number | null;
+    /**
+     * Who sat on each side.
+     */
+    seats: SeatsView;
+    /**
+     * How the match is played.
+     */
+    settings: SettingsView;
+    /**
+     * Whether the match is still being played.
+     */
+    status: MatchStatus;
+    /**
+     * Version
+     *
+     * The ``seq`` of the match's last event now: the replay's length so far.
+     */
+    version: number;
+};
+
+export type MatchResult = 'won' | 'lost';
+
+/**
  * MatchSnapshot
  *
  * The whole match at a point of its log: what a client needs to show it.
@@ -638,6 +703,61 @@ export type MatchSnapshot = {
      * The match after that event.
      */
     state: MatchView;
+};
+
+export type MatchStatus = 'in_progress' | 'finished';
+
+/**
+ * MatchSummary
+ *
+ * One line of a guest's history: who it played, how, and how it stands or ended.
+ */
+export type MatchSummary = {
+    /**
+     * Finished At
+     *
+     * When the match ended, or ``null`` while it is played.
+     */
+    finished_at: string | null;
+    /**
+     * How the match is scored.
+     */
+    format: MatchFormat;
+    /**
+     * The match's id; ``GET /api/v1/matches/{match_id}/replay`` replays it.
+     */
+    match_id: Identifier;
+    /**
+     * The user on the other side; ``null`` in hot-seat, where the guest plays both.
+     */
+    opponent: UserView | null;
+    /**
+     * Whether the guest won or lost; ``null`` while the match is played, and in
+     * hot-seat, where the guest plays both sides and ``winner`` says which won.
+     */
+    result: MatchResult | null;
+    /**
+     * The points each side has won so far.
+     */
+    score: ScoreView;
+    /**
+     * Who sat on each side; in hot-seat, the guest holds both.
+     */
+    seats: SeatsView;
+    /**
+     * Started At
+     *
+     * When the match was created.
+     */
+    started_at: string;
+    /**
+     * Whether the match is still being played.
+     */
+    status: MatchStatus;
+    /**
+     * The side that won, once the match is finished; ``null`` before.
+     */
+    winner: Side | null;
 };
 
 /**
@@ -812,6 +932,8 @@ export type OpeningRolledEvent = {
 
 export type Opponent = 'random' | 'hot_seat';
 
+export type PageCursor = string;
+
 export type Phase = 'turn_start' | 'awaiting_play' | 'cube_offered' | 'resign_offered' | 'game_over' | 'match_over';
 
 /**
@@ -920,6 +1042,28 @@ export type ReadyMessage = {
      * Type
      */
     type: 'ready';
+};
+
+/**
+ * ReplayFrame
+ *
+ * One step of a replay: an event of the match's log, and the match after it.
+ */
+export type ReplayFrame = {
+    /**
+     * What happened.
+     */
+    event: MatchEvent;
+    /**
+     * Seq
+     *
+     * The event's position in the match's log, from 1, without gaps.
+     */
+    seq: number;
+    /**
+     * The match after the event: a viewer shows it as it is.
+     */
+    state: MatchView;
 };
 
 /**
@@ -1375,6 +1519,63 @@ export type LoadMatchResponses = {
 
 export type LoadMatchResponse = LoadMatchResponses[keyof LoadMatchResponses];
 
+export type ReplayMatchData = {
+    body?: never;
+    path: {
+        /**
+         * Match Id
+         *
+         * The match's id.
+         */
+        match_id: string;
+    };
+    query?: {
+        /**
+         * After
+         *
+         * The `seq` of the last frame the client has; 0 to start.
+         */
+        after?: number;
+        /**
+         * Limit
+         *
+         * How many frames the page holds.
+         */
+        limit?: number;
+    };
+    url: '/api/v1/matches/{match_id}/replay';
+};
+
+export type ReplayMatchErrors = {
+    /**
+     * `NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired.
+     */
+    401: ErrorResponse;
+    /**
+     * `FORBIDDEN`: the user holds no seat in the match; no role reads another guest's match.
+     */
+    403: ErrorResponse;
+    /**
+     * `NOT_FOUND`: no match has this id.
+     */
+    404: ErrorResponse;
+    /**
+     * `INVALID_MESSAGE`: the match id is not a valid identifier, or `after` or `limit` is out of range.
+     */
+    422: ErrorResponse;
+};
+
+export type ReplayMatchError = ReplayMatchErrors[keyof ReplayMatchErrors];
+
+export type ReplayMatchResponses = {
+    /**
+     * A page of the match's events and the match after each.
+     */
+    200: MatchReplay;
+};
+
+export type ReplayMatchResponse = ReplayMatchResponses[keyof ReplayMatchResponses];
+
 export type ReadMeData = {
     body?: never;
     path?: never;
@@ -1399,3 +1600,45 @@ export type ReadMeResponses = {
 };
 
 export type ReadMeResponse = ReadMeResponses[keyof ReadMeResponses];
+
+export type ListMyMatchesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * How many matches the page lists.
+         */
+        limit?: number;
+        /**
+         * Cursor
+         *
+         * The previous page's `next_cursor`; none for the first.
+         */
+        cursor?: string | null;
+    };
+    url: '/api/v1/me/matches';
+};
+
+export type ListMyMatchesErrors = {
+    /**
+     * `NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired.
+     */
+    401: ErrorResponse;
+    /**
+     * `INVALID_MESSAGE`: `limit` is out of range, or `cursor` is not a `next_cursor` this API gave.
+     */
+    422: ErrorResponse;
+};
+
+export type ListMyMatchesError = ListMyMatchesErrors[keyof ListMyMatchesErrors];
+
+export type ListMyMatchesResponses = {
+    /**
+     * A page of the user's matches, newest first.
+     */
+    200: MatchHistory;
+};
+
+export type ListMyMatchesResponse = ListMyMatchesResponses[keyof ListMyMatchesResponses];

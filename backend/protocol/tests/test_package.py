@@ -16,6 +16,7 @@ MODULES: Final = [
     "errors",
     "events",
     "graph",
+    "history",
     "mappers",
     "messages",
     "rest",

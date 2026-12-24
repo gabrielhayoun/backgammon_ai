@@ -29,6 +29,7 @@ from types import TracebackType
 from typing import Protocol, Self
 
 from backgammon_engine import Dice, Event
+from backgammon_server.application.history import HistoryCursor, HistoryEntry
 from backgammon_server.application.identity import Session, User
 from backgammon_server.application.ids import (
     CmdId,
@@ -132,6 +133,23 @@ class MatchRepository(Protocol):
         :param user_id: Only the matches where this user holds a seat, either one or
             both; every match unless given.
         :return: Their ids, oldest first: by creation time, then by id.
+        """
+
+    async def history(
+        self, user_id: UserId, *, limit: int, before: HistoryCursor | None = None
+    ) -> tuple[HistoryEntry, ...]:
+        """Return a user's matches, newest first: the history read model (BG-44).
+
+        The matches where the user holds a seat, either one or both (a hot-seat match
+        is listed once), finished or not. The unit of work's own staged rows count.
+
+        :param user_id: The user whose seats to look for.
+        :param limit: The most entries to return; at least 1.
+        :param before: Only the matches that come after this one in the order below:
+            the previous page's last match; the newest ones when ``None``.
+        :return: At most ``limit`` entries, by creation time then by match id, both
+            descending.
+        :raises ValueError: If ``limit`` is below 1.
         """
 
 

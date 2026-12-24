@@ -23,6 +23,7 @@ from typing import Final
 from pydantic import JsonValue, TypeAdapter
 
 from backgammon_protocol.events import MatchEvent
+from backgammon_protocol.history import MatchHistory, MatchReplay
 from backgammon_protocol.messages import PROTOCOL_VERSION, ClientMessage, ServerMessage
 from backgammon_protocol.rest import CreateMatchRequest, ErrorResponse, HealthResponse
 from backgammon_protocol.snapshot import MatchSnapshot, UserView
@@ -47,6 +48,8 @@ _ROOTS: Final[tuple[tuple[str, TypeAdapter[object]], ...]] = (
     ("CreateMatchRequest", TypeAdapter[object](CreateMatchRequest)),
     ("MatchSnapshot", TypeAdapter[object](MatchSnapshot)),
     ("UserView", TypeAdapter[object](UserView)),
+    ("MatchHistory", TypeAdapter[object](MatchHistory)),
+    ("MatchReplay", TypeAdapter[object](MatchReplay)),
     ("HealthResponse", TypeAdapter[object](HealthResponse)),
     ("ErrorResponse", TypeAdapter[object](ErrorResponse)),
 )

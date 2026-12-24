@@ -3,8 +3,8 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadMeData, ReadMeErrors, ReadMeResponses, StartMatchData, StartMatchErrors, StartMatchResponses } from './types.gen';
-import { zCheckHealthResponse, zCreateGuestSessionResponse, zLoadMatchResponse, zReadMeResponse, zStartMatchResponse } from './zod.gen';
+import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionResponses, ListMyMatchesData, ListMyMatchesErrors, ListMyMatchesResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReplayMatchData, ReplayMatchErrors, ReplayMatchResponses, StartMatchData, StartMatchErrors, StartMatchResponses } from './types.gen';
+import { zCheckHealthResponse, zCreateGuestSessionResponse, zListMyMatchesResponse, zLoadMatchResponse, zReadMeResponse, zReplayMatchResponse, zStartMatchResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -84,6 +84,22 @@ export const loadMatch = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
+ * Replay a match
+ *
+ * Returns the match's events in `seq` order, each with the match view after it, so that a viewer shows any moment without computing one. The first frame is `match_created`; a match in progress returns the events it has so far. A page holds `limit` frames after the `seq` `after`; `next_after`, when it is not null, is the `after` of the next page.
+ */
+export const replayMatch = <ThrowOnError extends boolean = false>(options: Options<ReplayMatchData, ThrowOnError>): RequestResult<ReplayMatchResponses, ReplayMatchErrors, ThrowOnError> => (options.client ?? client).get<ReplayMatchResponses, ReplayMatchErrors, ThrowOnError>({
+    responseValidator: async (data) => await zReplayMatchResponse.parseAsync(data),
+    security: [{
+            in: 'cookie',
+            name: 'bg_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/matches/{match_id}/replay',
+    ...options
+});
+
+/**
  * Read the current user
  *
  * Returns the user behind the session cookie.
@@ -96,5 +112,21 @@ export const readMe = <ThrowOnError extends boolean = false>(options?: Options<R
             type: 'apiKey'
         }],
     url: '/api/v1/me',
+    ...options
+});
+
+/**
+ * List my matches
+ *
+ * Lists the matches where the user holds a seat, newest first, with the opponent, the format, the score, the status and the result from the user's side. A hot-seat match has no opponent and no result; its `winner` says which side won. The history belongs to the browser's session: another browser, or a cleared cookie, starts an empty one. Send `next_cursor` back as `cursor` for the next page.
+ */
+export const listMyMatches = <ThrowOnError extends boolean = false>(options?: Options<ListMyMatchesData, ThrowOnError>): RequestResult<ListMyMatchesResponses, ListMyMatchesErrors, ThrowOnError> => (options?.client ?? client).get<ListMyMatchesResponses, ListMyMatchesErrors, ThrowOnError>({
+    responseValidator: async (data) => await zListMyMatchesResponse.parseAsync(data),
+    security: [{
+            in: 'cookie',
+            name: 'bg_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/me/matches',
     ...options
 });

@@ -120,3 +120,42 @@ def test_an_app_whose_database_does_not_answer_does_not_start() -> None:
 
     assert str(raised.value).startswith("the database failed: OperationalError:")
     assert HIDDEN not in str(raised.value)
+
+
+def test_a_restarted_app_still_lists_the_guests_matches_and_replays_them(
+    database_url: str,
+) -> None:
+    """Spec BG-44, I005: the history is the guest's, and it outlives the server."""
+    with TestClient(create_app(over(database_url)), base_url=PLAIN_BASE_URL) as client:
+        client.post("/api/v1/guest-sessions")
+        started = client.post("/api/v1/matches", json=TO_THREE).json()
+        cookie = client.cookies[SESSION_COOKIE_NAME]
+        before = client.get("/api/v1/me/matches").json()
+
+    with TestClient(create_app(over(database_url)), base_url=PLAIN_BASE_URL) as client:
+        client.cookies.set(SESSION_COOKIE_NAME, cookie)
+        history = client.get("/api/v1/me/matches").json()
+        replay = eventually_get(
+            client,
+            f"/api/v1/matches/{started['match_id']}/replay",
+            lambda body: body["version"] >= 3,
+        )
+        snapshot = client.get(f"/api/v1/matches/{started['match_id']}").json()
+
+        stranger = TestClient(client.app, base_url=PLAIN_BASE_URL)
+        stranger.post("/api/v1/guest-sessions")
+        theirs = stranger.get("/api/v1/me/matches").json()
+        refused = stranger.get(f"/api/v1/matches/{started['match_id']}/replay")
+
+    (line,) = before["matches"]
+    assert (line["match_id"], line["status"], line["result"]) == (
+        started["match_id"],
+        "in_progress",
+        None,
+    )
+    assert line["opponent"] == started["seats"]["black"]
+    assert history["matches"][0]["match_id"] == started["match_id"]
+    assert replay["frames"][-1]["state"] == snapshot["state"]
+    assert replay["frames"][-1]["seq"] == snapshot["seq"] == replay["version"]
+    assert theirs == {"matches": [], "next_cursor": None}
+    assert refused.status_code == 403
