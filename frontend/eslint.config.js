@@ -15,6 +15,7 @@ export default defineConfig(
     // Playwright's outputs (BG-17).
     "playwright-report",
     "test-results",
+    "stack-results",
   ]),
 
   js.configs.recommended,

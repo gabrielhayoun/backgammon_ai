@@ -44,6 +44,7 @@ make docs        # build the documentation site; any warning fails the build
 make docs-serve  # build it, then serve it on http://localhost:8001
 make dev         # start the frontend dev server on http://localhost:3000
 make e2e         # run the browser suite on Chromium, Firefox, WebKit and an iPhone profile
+make e2e-stack   # play real games in those browsers against the Docker stack (needs Docker)
 ```
 
 The first `make docs` also installs the documentation tools (the `docs` dependency group). `make dev` only starts the frontend for now; the backend server arrives in M2. Before the first `make e2e`, install the browsers it drives with `npx --prefix frontend playwright install chromium firefox webkit`; they go to your user cache, not to the repository. The [daily workflow](03-daily-workflow.md) explains the browser suite and its visual baselines.

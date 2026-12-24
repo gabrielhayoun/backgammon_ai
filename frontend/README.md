@@ -45,20 +45,21 @@ dev-only playground shows every board fixture in every preset (see
 
 Run them from `frontend/`, after `npm ci`.
 
-| Script                  | What it does                                                |
-| ----------------------- | ----------------------------------------------------------- |
-| `npm run dev`           | Start the dev server on port 3000                           |
-| `npm run build`         | Type-check, then build to `dist/`                           |
-| `npm run preview`       | Serve `dist/` on port 3000                                  |
-| `npm run lint`          | ESLint, failing on any warning                              |
-| `npm run format`        | Format every file with Prettier                             |
-| `npm run format:check`  | Check formatting without writing                            |
-| `npm run typecheck`     | `tsc -b`, no emit                                           |
-| `npm run test`          | Run the unit tests once                                     |
-| `npm run test:watch`    | Run the unit tests in watch mode                            |
-| `npm run test:coverage` | Run the unit tests with V8 coverage                         |
-| `npm run e2e`           | Run the browser suite (see [Browser tests](#browser-tests)) |
-| `npm run gen:api`       | Regenerate the API client (see [API client](#api-client))   |
+| Script                  | What it does                                                       |
+| ----------------------- | ------------------------------------------------------------------ |
+| `npm run dev`           | Start the dev server on port 3000                                  |
+| `npm run build`         | Type-check, then build to `dist/`                                  |
+| `npm run preview`       | Serve `dist/` on port 3000                                         |
+| `npm run lint`          | ESLint, failing on any warning                                     |
+| `npm run format`        | Format every file with Prettier                                    |
+| `npm run format:check`  | Check formatting without writing                                   |
+| `npm run typecheck`     | `tsc -b`, no emit                                                  |
+| `npm run test`          | Run the unit tests once                                            |
+| `npm run test:watch`    | Run the unit tests in watch mode                                   |
+| `npm run test:coverage` | Run the unit tests with V8 coverage                                |
+| `npm run e2e`           | Run the browser suite (see [Browser tests](#browser-tests))        |
+| `npm run e2e:stack`     | Play games against a running app (see [Stack suite](#stack-suite)) |
+| `npm run gen:api`       | Regenerate the API client (see [API client](#api-client))          |
 
 ## Layering
 
@@ -307,6 +308,39 @@ runners. Only the image targets need Docker.
 - **Behind a proxy that intercepts TLS**, `make e2e-image` hands `npm ci` the root
   certificate that `NODE_EXTRA_CA_CERTS` names, as a build secret: only that step sees
   it, and the image does not keep it.
+
+## Stack suite
+
+`e2e/stack/` plays the platform (BG-30): real games, in the four profiles above, against
+a running server that serves the app, its API and its match sockets from one origin.
+`playwright.stack.config.ts` starts no dev server, runs with reduced motion and keeps a
+trace of every failed test; the playground's config ignores the folder.
+
+| Spec                        | What it checks                                                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `random-bot.spec.ts`        | A guest plays three turns against the Random bot, resigns a backgammon, the bot accepts, the score changes and the next game starts                     |
+| `reconnect.spec.ts`         | A connection dropped after the roll, and a page reloaded, resume with the pending decision: the same dice and moves, the turn finishes                  |
+| `duplicate-command.spec.ts` | A `roll` that arrives twice (its answer lost, then resent after the reconnect; or a frame doubled) is acknowledged once as a duplicate and applied once |
+| `keyboard.spec.ts`          | A turn from the play page to the bot's reply with the keyboard alone; Escape and U take a move back                                                     |
+| `hot-seat.spec.ts`          | Two players take turns on one device, and a resignation the other side accepts ends a 1-point match                                                     |
+| `accessibility.spec.ts`     | axe on the game room in six states and on the play page: no violations                                                                                  |
+
+- **Any dice.** The server's dice are random, so no spec assumes a roll. `GameRoom`
+  (`e2e/support/game-room.ts`) plays what the page offers: the first checker the board
+  names `, can move`, the first place it names `, highlighted`, the first route when
+  asked, then Confirm. A spec finds things by role and accessible name, like a person.
+- **The relay** (`e2e/support/match-socket.ts`) sits between the page's own socket and
+  the real server with `page.routeWebSocket`. It forwards and records every frame, and
+  can drop the connection, lose the answer to the next command of a type, or send the
+  command twice. It is how the reconnect and duplicate specs make the network misbehave
+  without touching the server.
+- **Running it.** `make e2e-stack` builds the production image and runs the suite in the
+  Linux image against it and PostgreSQL (`compose.e2e.yaml`), then removes the stack; the
+  report is in `stack-results/report`. For a quick loop against a stack that is already
+  up, such as `make docker-up`'s Vite on port 3000:
+  `E2E_BASE_URL=http://localhost:3000 npm run e2e:stack -- --project=chromium`.
+- **In CI**, `e2e.yml` runs it after the playground suite, and keeps `stack-results/` on
+  failure.
 
 ## Game rules live on the server
 

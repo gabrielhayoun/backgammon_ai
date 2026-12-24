@@ -96,7 +96,7 @@ People play as guests, against the AIs or hot-seat on one device: there are no a
 - Node.js 24 LTS with npm;
 - GNU make, git;
 - xmllint (preinstalled on macOS; `libxml2-utils` on Debian/Ubuntu);
-- Docker: from M1 for the browser suite's visual baselines (`make e2e-docker`, `make e2e-update`), from M3 for the PostgreSQL tests (skipped locally without it, failed in CI) and `make db-up`, and for the Compose stack (`make docker-up`, BG-29);
+- Docker: from M1 for the browser suite's visual baselines (`make e2e-docker`, `make e2e-update`), from M3 for the PostgreSQL tests (skipped locally without it, failed in CI) and `make db-up`, and for the Compose stack (`make docker-up`, BG-29) and the stack suite (`make e2e-stack`, BG-30, which needs Docker Compose 2.24.4 or later);
 - Playwright's browsers, for `make e2e`: `npx --prefix frontend playwright install chromium firefox webkit` (into the user cache).
 
 ```bash
@@ -161,8 +161,9 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 - **Frameworks:**
   - Python: pytest and Hypothesis.
   - Frontend: Vitest and Testing Library.
-  - End-to-end: Playwright, from M1 (visual baselines and axe checks of the board playground), in `frontend/e2e/`. `make e2e` runs it on this machine; screenshots are compared only in the Linux image (`make e2e-docker`), and `make e2e-update` regenerates the baselines there. `make check` starts no browser. CI runs it in the image (`e2e.yml`) on pull requests that touch `frontend/`, `contracts/fixtures/` or the `Makefile`; that check is not part of the required `ci-ok` yet.
-- **Nightly:** `e2e.yml`'s nightly run (by hand, or every night once the repository variable `NIGHTLY_ENABLED` is `true`) runs the browser suite, the properties at 100,000 examples (`HYPOTHESIS_PROFILE=nightly`, one job per backend package) and `make bench`.
+  - End-to-end: Playwright, from M1 (visual baselines and axe checks of the board playground), in `frontend/e2e/`. `make e2e` runs it on this machine; screenshots are compared only in the Linux image (`make e2e-docker`), and `make e2e-update` regenerates the baselines there. `make check` starts no browser. CI runs it in the image (`e2e.yml`) on pull requests that touch `frontend/`, `contracts/fixtures/`, the backend's sources, the image's and the stack's files or the `Makefile`; that check is not part of the required `ci-ok` yet.
+  - Stack suite (BG-30): `frontend/e2e/stack/` plays real games on the same four profiles against the production image with PostgreSQL, laid out in `compose.e2e.yaml` (a guest against the Random bot, a reconnect mid-turn, a duplicated command, a keyboard-only turn, hot-seat, axe on the game room). `make e2e-stack` runs it in the Linux image (`E2E_STACK_PROJECT`, `E2E_APP_IMAGE` and `E2E_IMAGE` name the project and the images), `E2E_BASE_URL=http://localhost:3000 npm --prefix frontend run e2e:stack` runs it against a stack already up, and `e2e.yml` runs it after the playground suite. The dice are random: specs read the legal moves the page offers and never assume a roll.
+- **Nightly:** `e2e.yml`'s nightly run (by hand, or every night once the repository variable `NIGHTLY_ENABLED` is `true`) runs the browser suites, the properties at 100,000 examples (`HYPOTHESIS_PROFILE=nightly`, one job per backend package) and `make bench`.
 - **Approach:** TDD (Y415). Use in-memory fakes rather than mocks (Z303), and test behaviour, not implementation (Z300).
 - **PostgreSQL:** the repository contract suite runs against the in-memory store and against PostgreSQL 17 in a testcontainer (ADR-009): one container per test session, a fresh database per test. Without Docker a local run skips those tests and says why; with `CI` set it fails them. The reaper container (Ryuk) stays off (`TESTCONTAINERS_RYUK_DISABLED=true`, exported by the Makefile).
 - **Coverage:**
@@ -207,12 +208,12 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 ├── Makefile              # Single entry point for every task
 ├── compose.yaml          # The local stack: PostgreSQL, the migration job and the app (BG-29)
 ├── compose.override.yaml # Development: reload, Vite on :3000 proxying /api and /ws, the database on 127.0.0.1:55432
+├── compose.e2e.yaml      # The stack of the browser tests: the production image, PostgreSQL, a runner (BG-30)
 └── pyproject.toml        # uv workspace root + shared ruff/mypy/pytest/import-linter config
 ```
 
 Planned additions:
-- `sdk/` (Python bot SDK and MCP server, M3–M4);
-- `compose.e2e.yaml`, the stack for the browser tests (BG-30).
+- `sdk/` (Python bot SDK and MCP server, M3–M4).
 
 ---
 
@@ -289,6 +290,7 @@ make bench             # move-generation benchmark: reference vs fast generator
 make e2e               # Playwright browser suite here (screenshots compare only in the image)
 make e2e-docker        # the whole browser suite in the Linux image, screenshots included
 make e2e-update        # regenerate the visual baselines in the Linux image
+make e2e-stack         # real games in four browser profiles against the production image with PostgreSQL (compose.e2e.yaml)
 make validate-context  # validate .claude/context XML packs
 make clean             # delete caches and build outputs
 uv run backgammon-arena random random --seed 1  # two bots, 100 games; human plays one

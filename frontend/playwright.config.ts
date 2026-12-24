@@ -1,5 +1,6 @@
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig } from "@playwright/test";
 
+import { BROWSER_PROFILES } from "./e2e/support/profiles";
 import { BASELINE_FOLDER, FIXTURE_CASES_PROJECT } from "./e2e/support/visual-matrix";
 
 // The browser suite (BG-17): the dev-only board playground on Chromium, Firefox, WebKit
@@ -12,9 +13,6 @@ const PORT = 3100;
 const BASE_URL = `http://localhost:${String(PORT)}`;
 const IN_CI = Boolean(process.env.CI);
 
-/** One compact, fixed viewport and scale for the desktop browsers (Desktop Safari's is 2). */
-const DESKTOP = { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 };
-
 /**
  * The specs that walk every fixture (`*-fixtures.spec.ts`: the golden screenshots, axe
  * on 66-board pages, the full list) run on one profile only (spec Q008, Q013): what they
@@ -22,10 +20,17 @@ const DESKTOP = { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }
  */
 const EVERY_FIXTURE_SPECS = /-fixtures\.spec\.ts$/;
 
-function profile(name: string, use: (typeof devices)[string]) {
+/**
+ * The specs of the stack suite (`e2e/stack/`, BG-30) play games against a running server:
+ * they have a config of their own (`playwright.stack.config.ts`) and no place here, where
+ * no server runs, only the dev server's playground.
+ */
+const STACK_SPECS = /[\\/]stack[\\/]/;
+
+function profile({ name, use }: (typeof BROWSER_PROFILES)[number]) {
   return name === FIXTURE_CASES_PROJECT
-    ? { name, use }
-    : { name, use, testIgnore: EVERY_FIXTURE_SPECS };
+    ? { name, use, testIgnore: STACK_SPECS }
+    : { name, use, testIgnore: [EVERY_FIXTURE_SPECS, STACK_SPECS] };
 }
 
 export default defineConfig({
@@ -64,13 +69,7 @@ export default defineConfig({
     reducedMotion: "reduce",
     trace: "retain-on-failure",
   },
-  projects: [
-    profile("chromium", { ...devices["Desktop Chrome"], ...DESKTOP }),
-    profile("firefox", { ...devices["Desktop Firefox"], ...DESKTOP }),
-    profile("webkit", { ...devices["Desktop Safari"], ...DESKTOP }),
-    // 390 CSS px wide: the phone of FR-401, in WebKit like every iOS browser (spec Q007).
-    profile("mobile-safari", devices["iPhone 13"]),
-  ],
+  projects: BROWSER_PROFILES.map(profile),
   webServer: {
     command: `npm run dev -- --port ${String(PORT)}`,
     url: `${BASE_URL}/dev/playground`,

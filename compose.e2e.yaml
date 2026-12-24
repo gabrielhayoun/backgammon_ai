@@ -1,0 +1,75 @@
+# The stack of the browser tests (BG-30): the production image with PostgreSQL, and a
+# runner that plays against it in Chromium, Firefox, WebKit and an iPhone profile. It
+# is laid over compose.yaml, and never over compose.override.yaml (naming the files
+# leaves the development override out):
+#
+#   docker compose -p bg-e2e -f compose.yaml -f compose.e2e.yaml run --rm e2e
+#
+# `make e2e-stack` does that, with the image builds around it, then copies the report
+# out of the runner and removes the stack; the daily-workflow page explains it. What
+# differs from compose.yaml:
+#
+#   db      keeps its data in memory, so every start finds an empty database;
+#   app     the same production image, tagged :e2e so that it never replaces the :local
+#           image of compose.yaml; no port on this machine, since only the runner
+#           reaches it;
+#   e2e     the browser suite's Linux image (frontend/e2e/Dockerfile), which runs
+#           `playwright.stack.config.ts`. It shares the app's network, so the browsers
+#           open http://localhost:8000: a secure context in every engine, and an origin
+#           that compose.yaml already admits (BG_ALLOWED_ORIGINS), with the session
+#           cookie it sets over plain HTTP (BG_ENV=development, BG_COOKIE_SECURE=false).
+#
+# The dice are the server's secure random dice, as in production: the specs read the
+# legal moves the page offers and never assume a roll (BG-30 spec Q003). Nothing is
+# mounted from this machine, and the report leaves the container as a tar stream.
+#
+# Variables, set by the Makefile; none has a default that would hide a mistake:
+#   PLAYWRIGHT_VERSION  the @playwright/test version, which the image's tag and base
+#                       image carry (make e2e-image-tag prints it)
+#   E2E_IMAGE           the runner image's tag, backgammon-ai-e2e:<PLAYWRIGHT_VERSION>
+#   E2E_APP_IMAGE       the app image's tag; backgammon-ai-app:e2e by default
+
+services:
+  db:
+    # An empty database per start: Compose merges volumes by their mount path, so this
+    # tmpfs replaces compose.yaml's named volume on the same path.
+    volumes:
+      - type: tmpfs
+        target: /var/lib/postgresql/data
+
+  migrate:
+    image: &app-image ${E2E_APP_IMAGE:-backgammon-ai-app:e2e}
+
+  app:
+    image: *app-image
+    ports: !reset []
+    # The runner waits for this: checking every 2 seconds instead of every 10 starts the
+    # suite about 8 seconds earlier. The check itself is the image's.
+    healthcheck:
+      interval: 2s
+
+  # Started by `run`, never by `up`: the profile keeps it out of a plain `up`.
+  e2e:
+    profiles: [e2e]
+    build:
+      context: .
+      dockerfile: frontend/e2e/Dockerfile
+      args:
+        PLAYWRIGHT_VERSION: ${PLAYWRIGHT_VERSION:?set by make e2e-stack}
+      secrets:
+        - source: build-ca
+          target: npm-ca
+    image: ${E2E_IMAGE:?set by make e2e-stack}
+    pull_policy: never
+    # linux/amd64, like GitHub's runners and the playground suite's runs (BG-17).
+    platform: linux/amd64
+    network_mode: "service:app"
+    # Chromium needs more shared memory than a container has by default.
+    ipc: host
+    init: true
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      E2E_BASE_URL: http://localhost:8000
+    command: ["npx", "playwright", "test", "--config", "playwright.stack.config.ts"]

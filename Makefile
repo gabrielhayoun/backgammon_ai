@@ -46,10 +46,34 @@ E2E_BASELINES = set -o pipefail; $(E2E_RUN) sh -c \
 	'npx playwright test visual- --update-snapshots >&2 && tar -cf - -C e2e __screenshots__' \
 	| tar -C $(FRONTEND)/e2e -xf -
 
+# The stack suite (BG-30) plays real games against the production image with PostgreSQL:
+# compose.e2e.yaml, laid over compose.yaml (never over the development override), runs
+# the app and, as a one-off service, the browser suite's image with its own config
+# (playwright.stack.config.ts). The runner shares the app's network, so no port opens
+# on this machine. The runner keeps its name until the report has been copied out with
+# `docker cp` (a tar stream, like the playground suite's; Compose's own progress lines
+# would corrupt a stream on stdout), then it and the stack, the database included, are
+# removed whatever the result. A run that was killed leaves its runner behind: remove it
+# with `docker rm bg-e2e-runner` (the project's name and -runner) before the next run.
+# E2E_STACK_PROJECT names the Compose project, so two checkouts never share containers;
+# E2E_APP_IMAGE tags the app image, which never replaces compose.yaml's :local one.
+E2E_STACK_PROJECT ?= bg-e2e
+E2E_APP_IMAGE ?= backgammon-ai-app:e2e
+E2E_STACK_RUNNER = $(E2E_STACK_PROJECT)-runner
+E2E_STACK = PLAYWRIGHT_VERSION=$(PLAYWRIGHT_VERSION) E2E_IMAGE=$(E2E_IMAGE) \
+	E2E_APP_IMAGE=$(E2E_APP_IMAGE) docker compose --project-name $(E2E_STACK_PROJECT) \
+	--file compose.yaml --file compose.e2e.yaml
+E2E_STACK_SUITE = result=0; \
+	$(E2E_STACK) run --name $(E2E_STACK_RUNNER) --no-TTY e2e || result=$$?; \
+	docker cp $(E2E_STACK_RUNNER):/repo/frontend/stack-results - | tar -C $(FRONTEND) -xf - || true; \
+	docker rm $(E2E_STACK_RUNNER) > /dev/null 2>&1; \
+	$(E2E_STACK) down --volumes --remove-orphans; exit $$result
+
 .PHONY: help setup dev test test-backend test-properties test-frontend e2e e2e-image \
-	e2e-image-tag e2e-docker e2e-docker-run e2e-update e2e-update-run lint lint-backend \
-	lint-frontend format typecheck typecheck-backend typecheck-frontend check bench \
-	bench-search docs docs-serve validate-context format-context clean
+	e2e-image-tag e2e-docker e2e-docker-run e2e-update e2e-update-run e2e-stack \
+	e2e-stack-build e2e-stack-run lint lint-backend lint-frontend format typecheck \
+	typecheck-backend typecheck-frontend check bench bench-search docs docs-serve \
+	validate-context format-context clean
 
 help: ## List the available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -99,17 +123,27 @@ e2e-image: ## Build the browser suite's Linux image (the Playwright image at the
 		--secret id=npm-ca,env=E2E_NPM_CA \
 		--build-arg PLAYWRIGHT_VERSION=$(PLAYWRIGHT_VERSION) --tag $(E2E_IMAGE) .
 
-# The name=value lines suit $GITHUB_OUTPUT: e2e.yml builds the image from them with its
-# own cache, so the tag and the version have one source, this Makefile.
-e2e-image-tag: ## Print the image's Playwright version and tag as name=value lines (e2e.yml builds the image from them)
+# The name=value lines suit $GITHUB_OUTPUT: e2e.yml builds the images from them with its
+# own cache, so the tags and the version have one source, this Makefile.
+e2e-image-tag: ## Print the browser image's Playwright version and tag, and the app image's tag, as name=value lines (e2e.yml builds the images from them)
 	@echo "version=$(PLAYWRIGHT_VERSION)"
 	@echo "tag=$(E2E_IMAGE)"
+	@echo "app_tag=$(E2E_APP_IMAGE)"
 
 e2e-docker: e2e-image ## Run the whole Playwright suite in the Linux image, screenshots included; copies the report back
 	$(E2E_SUITE)
 
 e2e-docker-run: ## Like e2e-docker, in the image already built (CI builds it with its layer cache)
 	$(E2E_SUITE)
+
+e2e-stack-build: ## Build the stack suite's two images: the app (the production image) and the browser runner
+	$(E2E_STACK) build app e2e
+
+e2e-stack: e2e-stack-build ## Play real games in the four browser profiles against the production image with PostgreSQL (compose.e2e.yaml); copies the report to frontend/stack-results/
+	@$(E2E_STACK_SUITE)
+
+e2e-stack-run: ## Like e2e-stack, with the two images already built (CI builds them with its layer cache)
+	@$(E2E_STACK_SUITE)
 
 e2e-update: e2e-image ## Regenerate changed and missing visual baselines in the Linux image, into frontend/e2e/
 	$(E2E_BASELINES)

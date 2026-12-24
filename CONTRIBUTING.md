@@ -27,7 +27,7 @@ make check   # lint, type checks, tests and context validation
 Two workflows check pull requests, both through the same `make` targets you run. The daily-workflow page in `.knowledge/00-getting-started/` has the details.
 
 - **`ci.yml`** runs the jobs whose files changed (backend, frontend, agent context): the checks of `make check`, plus `make test-properties`. Its `ci-ok` check is the one a pull request needs to merge.
-- **`e2e.yml`** runs the browser suite in its Linux image (`make e2e-docker-run`) when a pull request changes `frontend/` (Markdown aside), `contracts/fixtures/`, the `Makefile` or the workflow itself. It is not a required check yet, but a red run blocks the merge all the same.
+- **`e2e.yml`** runs the browser suite in its Linux image (`make e2e-docker-run`), then the stack suite, real games against the production image with PostgreSQL (`make e2e-stack-run`), when a pull request changes `frontend/` (Markdown aside), `contracts/fixtures/`, `backend/server/src/`, `backend/protocol/src/`, `Dockerfile`, `.dockerignore`, `compose.yaml`, `compose.e2e.yaml`, the `Makefile` or the workflow itself. It is not a required check yet, but a red run blocks the merge all the same.
 
 ### When the browser suite fails
 
