@@ -55,9 +55,9 @@ People play as guests, against the AIs or hot-seat on one device: there are no a
 
 | Area | Stack |
 |---|---|
-| Backend | Python 3.13, uv workspace; FastAPI, Pydantic v2, SQLAlchemy 2 + Alembic arrive in M2/M3 |
+| Backend | Python 3.13, uv workspace; FastAPI, Pydantic v2; SQLAlchemy 2 (async) + Alembic over psycopg 3 (M3, ADR-009) |
 | Frontend | React 19 + TypeScript (strict), Vite, React Compiler, Tailwind CSS 4, Zod 4 |
-| Database | PostgreSQL 17+ (from M3) |
+| Database | PostgreSQL 17 (from M3; tests run `postgres:17.11` with testcontainers) |
 | AI | numpy (built-in bots, TD training), Anthropic SDK (Claude opponent), MCP Python SDK |
 | Testing | pytest + Hypothesis, Vitest + Testing Library; Playwright + axe from M1 (Chromium, Firefox, WebKit, iPhone 13) |
 | Code quality | ruff (lint + format, 88 cols), mypy `--strict`, import-linter, deptry; ESLint + Prettier (88 cols) |
@@ -96,7 +96,7 @@ People play as guests, against the AIs or hot-seat on one device: there are no a
 - Node.js 24 LTS with npm;
 - GNU make, git;
 - xmllint (preinstalled on macOS; `libxml2-utils` on Debian/Ubuntu);
-- Docker: from M1 for the browser suite's visual baselines (`make e2e-docker`, `make e2e-update`), for everything else from M2;
+- Docker: from M1 for the browser suite's visual baselines (`make e2e-docker`, `make e2e-update`), from M3 for the PostgreSQL tests (skipped locally without it, failed in CI) and `make db-up`, for everything else from M2;
 - Playwright's browsers, for `make e2e`: `npx --prefix frontend playwright install chromium firefox webkit` (into the user cache).
 
 ```bash
@@ -110,7 +110,7 @@ make api     # backend API on http://localhost:8000, with reload and development
 - `BG_ENV`: `production` (the default) or `development`;
 - `BG_COOKIE_SECURE`: whether the session cookie is `Secure`; `true` by default, and `false` is refused unless `BG_ENV` is `development` (`make api` sets both for local development);
 - `BG_ALLOWED_ORIGINS`: the origins whose pages may open a match's WebSocket, separated by commas; by default the frontend's development server in development, and none in production, which must name its own;
-- `BG_DATABASE_URL` (M3);
+- `BG_DATABASE_URL`: the PostgreSQL database, a secret never logged; `make db-migrate` (`backgammon-db`) migrates it, and the server uses it from BG-36. `make db-up` prints a local one;
 - `BG_ANTHROPIC_API_KEY` (optional; it enables the Claude opponent).
 
 Keep secrets out of committed files: the server reads only its process environment, and a git-ignored `.env` is for Docker Compose (from BG-29).
@@ -151,6 +151,7 @@ Keep secrets out of committed files: the server reads only its process environme
   - End-to-end: Playwright, from M1 (visual baselines and axe checks of the board playground), in `frontend/e2e/`. `make e2e` runs it on this machine; screenshots are compared only in the Linux image (`make e2e-docker`), and `make e2e-update` regenerates the baselines there. `make check` starts no browser. CI runs it in the image (`e2e.yml`) on pull requests that touch `frontend/`, `contracts/fixtures/` or the `Makefile`; that check is not part of the required `ci-ok` yet.
 - **Nightly:** `e2e.yml`'s nightly run (by hand, or every night once the repository variable `NIGHTLY_ENABLED` is `true`) runs the browser suite, the properties at 100,000 examples (`HYPOTHESIS_PROFILE=nightly`, one job per backend package) and `make bench`.
 - **Approach:** TDD (Y415). Use in-memory fakes rather than mocks (Z303), and test behaviour, not implementation (Z300).
+- **PostgreSQL:** the repository contract suite runs against the in-memory store and against PostgreSQL 17 in a testcontainer (ADR-009): one container per test session, a fresh database per test. Without Docker a local run skips those tests and says why; with `CI` set it fails them. The reaper container (Ryuk) stays off (`TESTCONTAINERS_RYUK_DISABLED=true`, exported by the Makefile).
 - **Coverage:**
   - backend ≥ 90%, with the engine at 100% branch coverage from M1;
   - frontend: domain ≥ 95%, shared ≥ 90%, features ≥ 80%.
@@ -257,6 +258,9 @@ make typecheck         # mypy --strict and tsc
 make gen-types         # export contracts/openapi.json and regenerate the TypeScript client
 make check-types       # fail if regenerating would change them (CI's contract-drift job)
 make docs              # build the docs site (make docs-serve to preview on :8001)
+make db-up             # disposable PostgreSQL 17 on 127.0.0.1:55432; prints its BG_DATABASE_URL
+make db-migrate        # apply the migrations to BG_DATABASE_URL (refuses when it is unset)
+make db-down           # stop and remove the db-up database
 make bench             # move-generation benchmark: reference vs fast generator
 make e2e               # Playwright browser suite here (screenshots compare only in the image)
 make e2e-docker        # the whole browser suite in the Linux image, screenshots included

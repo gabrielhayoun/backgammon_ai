@@ -21,11 +21,14 @@ classifiers = [
 # for Dependabot to widen. uvicorn serves the match channel's sockets with websockets
 # (BG-24), whose next major version is Dependabot's to propose.
 dependencies = [
+    "alembic>=1.20.1",
     "backgammon-ai",
     "backgammon-engine",
     "backgammon-protocol",
     "fastapi>=0.166.0,<0.167",
+    "psycopg[binary]>=3.3.10,<3.3.11",
     "pydantic>=2.14",
+    "sqlalchemy[asyncio]>=2.1.10",
     "starlette>=1.10.0,<1.11",
     "uvicorn>=0.56.0,<0.57",
     "websockets>=17.4,<18",
@@ -43,8 +46,11 @@ backgammon-protocol = { workspace = true }
 DEP002 = ["uvicorn", "websockets"]
 
 # `make gen-types` runs it from the repository root to write contracts/openapi.json, the
-# document the TypeScript client is generated from (ADR-006, BG-25).
+# document the TypeScript client is generated from (ADR-006, BG-25). `backgammon-db`
+# runs Alembic's commands on the server's migrations; `make db-migrate` runs
+# `backgammon-db upgrade head` (ADR-009, BG-35).
 [project.scripts]
+backgammon-db = "backgammon_server.infrastructure.postgres.migrate:main"
 export-contracts = "backgammon_server.contracts:main"
 
 [build-system]

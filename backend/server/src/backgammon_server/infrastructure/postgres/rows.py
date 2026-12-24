@@ -1,0 +1,237 @@
+"""The application's values as rows of the tables, and back (ADR-009).
+
+Each ``*_row`` function gives the columns a value is written with, and each ``*_of``
+function rebuilds the value from a row as the database hands it back, reading every
+column through :mod:`~backgammon_server.infrastructure.postgres.readers`. Events and
+snapshots go through the storage codec; a snapshot that cannot be read gives ``None``
+(:func:`snapshot_of`), and the repository then rebuilds it from the log.
+"""
+
+from collections.abc import Mapping, Sequence
+
+from backgammon_engine import MatchState
+from backgammon_server.application.identity import Role, Session, User, UserKind
+from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
+from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
+from backgammon_server.infrastructure.postgres.codec import (
+    SNAPSHOT_SCHEMA_VERSION,
+    decode_event,
+    decode_state,
+    encode_event,
+    encode_state,
+    gnubg_ids,
+)
+from backgammon_server.infrastructure.postgres.readers import (
+    CodecError,
+    as_int,
+    as_member,
+    as_moment,
+    as_optional_text,
+    as_sequence,
+    as_text,
+    field,
+)
+
+__all__ = [
+    "Row",
+    "command_row",
+    "event_row",
+    "match_row",
+    "record_of",
+    "recorded_event_of",
+    "session_of",
+    "session_row",
+    "snapshot_of",
+    "user_of",
+    "user_row",
+]
+
+type Row = Mapping[str, object]
+"""A row as the database hands it back, by column name."""
+
+
+def user_row(user: User) -> dict[str, object]:
+    """Return the ``users`` row of ``user``; its roles sorted by value.
+
+    :param user: The user.
+    """
+    return {
+        "id": user.id,
+        "kind": user.kind.value,
+        "display_name": user.display_name,
+        "roles": sorted(role.value for role in user.roles),
+        "owner_id": user.owner_id,
+        "created_at": user.created_at,
+    }
+
+
+def user_of(row: Row) -> User:
+    """Return the user a ``users`` row holds.
+
+    :param row: The row.
+    :raises CodecError: If a column cannot be read, such as a kind or a role the
+        application does not define.
+    """
+    where = "a users row"
+    owner_id = as_optional_text(field(row, "owner_id", where), f"{where}.owner_id")
+    roles = as_sequence(field(row, "roles", where), f"{where}.roles")
+    return User(
+        id=UserId(as_text(field(row, "id", where), f"{where}.id")),
+        kind=as_member(UserKind, field(row, "kind", where), f"{where}.kind"),
+        display_name=as_text(
+            field(row, "display_name", where), f"{where}.display_name"
+        ),
+        roles=frozenset(as_member(Role, role, f"{where}.roles") for role in roles),
+        created_at=as_moment(field(row, "created_at", where), f"{where}.created_at"),
+        owner_id=None if owner_id is None else UserId(owner_id),
+    )
+
+
+def session_row(session: Session) -> dict[str, object]:
+    """Return the ``sessions`` row of ``session``.
+
+    :param session: The session.
+    """
+    return {
+        "id": session.id,
+        "user_id": session.user_id,
+        "created_at": session.created_at,
+        "expires_at": session.expires_at,
+    }
+
+
+def session_of(row: Row) -> Session:
+    """Return the session a ``sessions`` row holds.
+
+    :param row: The row.
+    :raises CodecError: If a column cannot be read.
+    """
+    where = "a sessions row"
+    return Session(
+        id=SessionId(as_text(field(row, "id", where), f"{where}.id")),
+        user_id=UserId(as_text(field(row, "user_id", where), f"{where}.user_id")),
+        created_at=as_moment(field(row, "created_at", where), f"{where}.created_at"),
+        expires_at=as_moment(field(row, "expires_at", where), f"{where}.expires_at"),
+    )
+
+
+def match_row(record: MatchRecord) -> dict[str, object]:
+    """Return the ``matches`` row of ``record``: its snapshot and GNUBG IDs included.
+
+    :param record: The match's row, as the application holds it.
+    """
+    ids = gnubg_ids(record.state)
+    return {
+        "id": record.match_id,
+        "white_user_id": record.seats.white,
+        "black_user_id": record.seats.black,
+        "version": record.version,
+        "snapshot": encode_state(record.state),
+        "snapshot_schema_version": SNAPSHOT_SCHEMA_VERSION,
+        "gnubg_position_id": ids.position_id,
+        "gnubg_match_id": ids.match_id,
+        "created_at": record.created_at,
+        "updated_at": record.updated_at,
+    }
+
+
+def snapshot_of(row: Row) -> tuple[MatchState, int] | None:
+    """Return a ``matches`` row's snapshot and its version, if it can be read.
+
+    :param row: The row.
+    :return: The state and the version it was folded to; ``None`` when the snapshot
+        is of another schema version or cannot be decoded, so that the caller rebuilds
+        it from the log.
+    :raises CodecError: If the version column itself cannot be read.
+    """
+    where = "a matches row"
+    version = as_int(field(row, "version", where), f"{where}.version")
+    schema = field(row, "snapshot_schema_version", where)
+    if schema != SNAPSHOT_SCHEMA_VERSION:
+        return None
+    try:
+        state = decode_state(field(row, "snapshot", where))
+    except CodecError:
+        return None
+    return state, version
+
+
+def record_of(row: Row, state: MatchState, version: int) -> MatchRecord:
+    """Return the match a ``matches`` row holds, with its snapshot read or rebuilt.
+
+    :param row: The row.
+    :param state: The match's state at ``version``.
+    :param version: The ``seq`` of the last event folded into ``state``.
+    :raises CodecError: If a column cannot be read.
+    """
+    where = "a matches row"
+    return MatchRecord(
+        match_id=MatchId(as_text(field(row, "id", where), f"{where}.id")),
+        seats=Seats(
+            white=UserId(
+                as_text(field(row, "white_user_id", where), f"{where}.white_user_id")
+            ),
+            black=UserId(
+                as_text(field(row, "black_user_id", where), f"{where}.black_user_id")
+            ),
+        ),
+        state=state,
+        version=version,
+        created_at=as_moment(field(row, "created_at", where), f"{where}.created_at"),
+        updated_at=as_moment(field(row, "updated_at", where), f"{where}.updated_at"),
+    )
+
+
+def event_row(match_id: MatchId, recorded: RecordedEvent) -> dict[str, object]:
+    """Return the ``match_events`` row of an event of ``match_id``.
+
+    :param match_id: The match.
+    :param recorded: The event, as the log holds it.
+    """
+    encoded = encode_event(recorded.event)
+    return {
+        "match_id": match_id,
+        "seq": recorded.seq,
+        "event_type": encoded.event_type,
+        "schema_version": encoded.schema_version,
+        "payload": encoded.payload,
+        "cmd_id": recorded.cmd_id,
+        "recorded_at": recorded.recorded_at,
+    }
+
+
+def recorded_event_of(row: Row) -> RecordedEvent:
+    """Return the event a ``match_events`` row holds.
+
+    :param row: The row.
+    :raises CodecError: If a column or the payload cannot be read.
+    """
+    where = "a match_events row"
+    cmd_id = as_optional_text(field(row, "cmd_id", where), f"{where}.cmd_id")
+    return RecordedEvent(
+        seq=as_int(field(row, "seq", where), f"{where}.seq"),
+        event=decode_event(
+            as_text(field(row, "event_type", where), f"{where}.event_type"),
+            as_int(field(row, "schema_version", where), f"{where}.schema_version"),
+            field(row, "payload", where),
+        ),
+        cmd_id=None if cmd_id is None else CmdId(cmd_id),
+        recorded_at=as_moment(field(row, "recorded_at", where), f"{where}.recorded_at"),
+    )
+
+
+def command_row(
+    match_id: MatchId, cmd_id: CmdId, events: Sequence[RecordedEvent]
+) -> dict[str, object]:
+    """Return the ``match_commands`` row of a command and the events it recorded.
+
+    :param match_id: The match.
+    :param cmd_id: The command.
+    :param events: Its events, in order; at least one.
+    """
+    return {
+        "match_id": match_id,
+        "cmd_id": cmd_id,
+        "first_seq": events[0].seq,
+        "last_seq": events[-1].seq,
+    }

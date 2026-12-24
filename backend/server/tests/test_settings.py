@@ -97,9 +97,25 @@ def test_a_settings_error_is_a_value_error_raised_from_the_validation() -> None:
     assert isinstance(raised.value.__cause__, ValidationError)
 
 
+def test_the_database_url_is_read_as_a_secret() -> None:
+    url = "postgresql://backgammon:hunter2@db.example:5432/backgammon"
+
+    settings = Settings.from_environ({"BG_DATABASE_URL": url})
+
+    assert settings.database_url is not None
+    assert settings.database_url.get_secret_value() == url
+    assert "hunter2" not in repr(settings)
+    assert "hunter2" not in str(settings)
+
+
+@pytest.mark.parametrize("environ", [{}, {"BG_DATABASE_URL": ""}])
+def test_without_a_database_url_there_is_none(environ: dict[str, str]) -> None:
+    assert Settings.from_environ(environ).database_url is None
+
+
 def test_unknown_bg_variables_and_other_variables_are_ignored() -> None:
     environ = {
-        "BG_DATABASE_URL": "postgresql://localhost/backgammon",
+        "BG_NOT_A_SETTING": "ignored",
         "BG_ANTHROPIC_API_KEY": "not-a-real-key",
         "ENV": "development",
         "bg_env": "development",

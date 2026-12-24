@@ -4,7 +4,8 @@ The backgammon server. It turns what players, bots and later LLM clients ask for
 commands for the rules engine, keeps every match as an event log, and checks who may do
 what. Its use cases depend on `backgammon-engine` and on the agent contract of
 `backgammon-ai` (for the bots' seats); the delivery layer adds the wire protocol
-(`backgammon-protocol`) and FastAPI, and PostgreSQL arrives in M3.
+(`backgammon-protocol`) and FastAPI, and the PostgreSQL adapters add SQLAlchemy, Alembic
+and psycopg (M3).
 
 The package follows the layers of ADR-002:
 
@@ -14,6 +15,11 @@ The package follows the layers of ADR-002:
 - `infrastructure/`: the adapters behind the ports. In M2: an in-memory database with
   real commit and rollback, secure and seeded dice sources, the system clock, random ids
   and an in-process event bus; and the settings, read from `BG_` environment variables.
+  In M3, `infrastructure/postgres/`: the PostgreSQL store (ADR-009), whose units of work
+  stage their writes and commit them in one transaction, a storage codec that keeps
+  events and snapshots as versioned JSON, and the Alembic migrations with the
+  `backgammon-db` command (`make db-migrate`). The same repository contract suite checks
+  both stores; its PostgreSQL run starts a container with testcontainers.
 - `api/`: the REST API v1 under `/api/v1` (BG-23), a thin FastAPI layer over the use
   cases: guest sessions behind an opaque HttpOnly cookie, the current user, starting and
   loading a match, a health check. Every body is a protocol model, every refusal an
