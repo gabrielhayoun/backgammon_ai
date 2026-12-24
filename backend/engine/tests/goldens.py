@@ -63,6 +63,8 @@ class Golden:
     :param side: The side to move: the fixture's ``dice.roller``.
     :param dice: The roll.
     :param plays: Every legal play, as checker moves in ``side``'s numbering.
+    :param position_id: The GNU Backgammon Position ID of ``board`` with ``side`` on
+        roll, or ``None`` if the fixture does not give it (spec BG-11, Q013).
     """
 
     id: str
@@ -72,6 +74,7 @@ class Golden:
     side: Side
     dice: Dice
     plays: tuple[ExpectedPlay, ...]
+    position_id: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,6 +167,7 @@ def _golden(value: object, where: str) -> Golden:
         msg = f"{where}.dice.values: expected two dice, got {len(values)}"
         raise GoldenFileError(msg)
     plays = _array(fixture.get("plays"), f"{where}.plays")
+    position_id = fixture.get("position_id")
     return Golden(
         id=golden_id,
         description=_text(fixture.get("description"), f"{where}.description"),
@@ -182,6 +186,9 @@ def _golden(value: object, where: str) -> Golden:
         ),
         plays=tuple(
             _play(play, f"{where}.plays[{index}]") for index, play in enumerate(plays)
+        ),
+        position_id=(
+            None if position_id is None else _text(position_id, f"{where}.position_id")
         ),
     )
 

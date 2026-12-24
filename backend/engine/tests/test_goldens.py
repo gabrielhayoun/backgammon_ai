@@ -24,6 +24,7 @@ from goldens import (
 )
 
 from backgammon_engine.board import Board
+from backgammon_engine.codecs import decode_position_id, encode_position_id
 from backgammon_engine.dice import Dice
 from backgammon_engine.movegen import apply_play, legal_plays, reference_plays
 from backgammon_engine.play import Play
@@ -99,6 +100,17 @@ def test_the_golden_is_a_standard_position_with_distinct_expected_plays(
     assert len(set(finals)) == len(finals)
 
 
+@pytest.mark.parametrize("golden", GOLDENS, ids=golden_id)
+def test_the_golden_carries_the_position_id_of_its_board(golden: Golden) -> None:
+    # The roller is on roll (spec BG-11, Q013); the field must follow the board.
+    expected = encode_position_id(golden.board, golden.side)
+
+    assert golden.position_id == expected, (
+        f'{golden.id}: write "position_id": "{expected}" after its dice'
+    )
+    assert decode_position_id(expected, golden.side) == golden.board
+
+
 # ------------------------------------------------------------------ the loader
 
 
@@ -124,6 +136,11 @@ def test_the_golden_is_a_standard_position_with_distinct_expected_plays(
             ("[[24, 18], [18, 13]]", "[[24, 18], [18, 13, 1]]"),
             r"fixtures\[0\]\.plays\[0\]\[1\]: expected \[from, to\]",
             id="a move that is not a pair",
+        ),
+        pytest.param(
+            ('"position_id": "4HPwATDgc/ABMA"', '"position_id": 14'),
+            r"fixtures\[0\]\.position_id: expected a non-empty string, got 14",
+            id="a Position ID that is not a string",
         ),
     ],
 )

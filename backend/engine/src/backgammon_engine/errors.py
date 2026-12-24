@@ -5,7 +5,9 @@ catch all of them with one ``except`` clause, or a single kind precisely:
 
 - :class:`InvalidValueError` and its subclasses report a value object built from data
   that breaks one of its invariants. They are also :class:`ValueError` instances, so
-  generic validation code (Pydantic validators, for example) handles them too.
+  generic validation code (Pydantic validators, for example) handles them too. Two of
+  them report GNU Backgammon IDs that cannot be decoded, or values that the IDs cannot
+  hold: :class:`InvalidPositionIdError` and :class:`InvalidMatchIdError`.
 - :class:`UnknownVariantError` and :class:`UnknownPlayError` report a lookup that
   found nothing: no variant under a name, no play under an id. They are also
   :class:`LookupError` instances.
@@ -32,8 +34,10 @@ __all__ = [
     "InvalidCubeError",
     "InvalidDiceError",
     "InvalidGraphError",
+    "InvalidMatchIdError",
     "InvalidMoveError",
     "InvalidPointError",
+    "InvalidPositionIdError",
     "InvalidSettingsError",
     "InvalidStateError",
     "InvalidValueError",
@@ -112,6 +116,24 @@ class InvalidGraphError(InvalidValueError):
 
     A node's id is not its place in the list, an edge leads back or nowhere, a node
     cannot be reached, or the leaves do not match the plays.
+    """
+
+
+class InvalidPositionIdError(InvalidValueError):
+    """A string is not a valid GNU Backgammon Position ID, or a position cannot be one.
+
+    A Position ID has 14 characters of the base64 alphabet and describes a possible
+    position of the variant it is read for. A variant with more than 15 checkers a side
+    does not fit its 80 bits.
+    """
+
+
+class InvalidMatchIdError(InvalidValueError):
+    """A string is not a valid GNU Backgammon Match ID, or a match state cannot be one.
+
+    A Match ID has 12 characters of the base64 alphabet, and its fields must describe
+    a match state the engine can hold, in agreement with the settings it is read with.
+    Lengths and scores above 32767, and cubes above 32768, do not fit its fields.
     """
 
 

@@ -22,7 +22,7 @@ Every type below is importable from `backgammon_engine`. All of them are frozen,
 | `MatchState` | `state` | The match: its settings, its phase, the score, the current game, and what the match decider records (the game's number and Crawford status, a pending resignation's level, the winner) |
 | `WinLevel`, `CrawfordStatus` | `state` | Enums: how much a game is won by (single, gammon or backgammon), and where a game stands under the Crawford rule |
 
-Behaviour stays out of the dataclasses. `flip`, `pip_count` and `starting_board` are plain functions in `board`; move generation is a set of functions in `movegen`, described on the [move rules](02-move-rules.md) page, with the legal-move graph's own values (`PlayGraph`, `GraphNode`, `GraphEdge`) on the [legal-move graph](04-legal-move-graph.md) page; the match decider, its commands and its events are on the [match flow](05-match-flow.md) page.
+Behaviour stays out of the dataclasses. `flip`, `pip_count` and `starting_board` are plain functions in `board`; move generation is a set of functions in `movegen`, described on the [move rules](02-move-rules.md) page, with the legal-move graph's own values (`PlayGraph`, `GraphNode`, `GraphEdge`) on the [legal-move graph](04-legal-move-graph.md) page; the match decider, its commands and its events are on the [match flow](05-match-flow.md) page; GNU Backgammon's Position and Match IDs, which `codecs` writes and reads, are on the [Position and Match IDs](06-position-and-match-ids.md) page.
 
 ## Pip numbers and the board
 
@@ -90,12 +90,14 @@ The other values check their own rules:
 | A match is played to at least 1 point; the Crawford rule only applies to matches and the Jacoby rule only to money games; the maximum cube is a power of two | `MatchSettings` | `InvalidSettingsError` |
 | No score is negative; a turn, a double or a resignation has a game in progress; a resignation level is recorded exactly while one is pending, and a winner exactly once the match is over; the game number is not negative; a Crawford or post-Crawford game needs the Crawford rule, and its cube stays centred in the Crawford game; the board belongs to the match's variant; the cube is not above the match's maximum | `Score`, `MatchState` | `InvalidStateError` |
 | `opposite` only takes points 1 to 24, and `counts_from` only slots 0 to 25 | `points` | `InvalidPointError` |
+| A Position ID is 14 base64 characters with zero padding bits, describing a possible position of the variant it is read for; a position fits one when its variant has at most 15 checkers a side | `codecs` | `InvalidPositionIdError` |
+| A Match ID is 12 base64 characters whose fields describe a match state the engine can hold, in agreement with the settings it is read with; a state fits one when its length and scores are at most 32767 and its cube at most 32768 | `codecs` | `InvalidMatchIdError` |
 
 A board reports the first broken rule in a fixed order: for White, then Black, the slot count, negative counts and the total; then shared points. A board and its flip therefore always raise the same kind of error.
 
 ### The error hierarchy
 
-Everything the engine raises on purpose is an `EngineError`. The errors raised while building a value are also `ValueError`s, so generic validation code handles them. `UnknownVariantError`, which `get_variant` raises for a name that is not registered, and `UnknownPlayError`, raised for a play id that names no legal play, are also `LookupError`s. `IllegalMoveError` is raised when a move is applied to a position that does not allow it, and `IllegalCommandError` and its subclasses when the match cannot accept a command in its current state (see the [match flow](05-match-flow.md)); the move or the command itself is a valid value, so neither is an `InvalidValueError`, but both are `ValueError`s.
+Everything the engine raises on purpose is an `EngineError`. The errors raised while building a value are also `ValueError`s, so generic validation code handles them. `UnknownVariantError`, which `get_variant` raises for a name that is not registered, and `UnknownPlayError`, raised for a play id that names no legal play, are also `LookupError`s. `IllegalMoveError` is raised when a move is applied to a position that does not allow it, and `IllegalCommandError` and its subclasses when the match cannot accept a command in its current state (see the [match flow](05-match-flow.md)); the move or the command itself is a valid value, so neither is an `InvalidValueError`, but both are `ValueError`s. `InvalidPositionIdError` and `InvalidMatchIdError` report a GNU Backgammon ID that cannot be decoded, or a value its format cannot hold (see [Position and Match IDs](06-position-and-match-ids.md)).
 
 ```mermaid
 flowchart BT
@@ -113,6 +115,8 @@ flowchart BT
     InvalidSettingsError --> InvalidValueError
     InvalidStateError --> InvalidValueError
     InvalidGraphError --> InvalidValueError
+    InvalidPositionIdError --> InvalidValueError
+    InvalidMatchIdError --> InvalidValueError
     NegativeCountError --> InvalidBoardError
     CheckerCountError --> InvalidBoardError
     SharedPointError --> InvalidBoardError
