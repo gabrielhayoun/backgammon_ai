@@ -5,6 +5,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 # Python workspace members that get type-checked and dependency-checked one by one.
+# The nightly run of .github/workflows/e2e.yml lists them too, one job per package.
 PY_PACKAGES := backend/engine backend/ai backend/protocol backend/server
 FRONTEND := frontend
 NPM := npm --prefix $(FRONTEND)
@@ -19,10 +20,22 @@ PLAYWRIGHT_VERSION = $(shell node -p "require('./$(FRONTEND)/package.json').devD
 E2E_IMAGE = backgammon-ai-e2e:$(PLAYWRIGHT_VERSION)
 E2E_PLATFORM := linux/amd64
 E2E_RUN = docker run --rm --ipc=host --platform $(E2E_PLATFORM) $(E2E_IMAGE)
+# What runs in the image: the whole suite, whose report and traces come back into
+# frontend/, or the visual specs with --update-snapshots, whose baselines come back into
+# frontend/e2e/. Playwright writes to stderr, the archive to stdout, and pipefail keeps
+# the suite's exit status. The *-run targets use an image that is already built: CI
+# builds it once with its layer cache (BG-18).
+E2E_SUITE = set -o pipefail; $(E2E_RUN) sh -c \
+	'npx playwright test >&2; status=$$?; tar -cf - playwright-report test-results; exit $$status' \
+	| tar -C $(FRONTEND) -xf -
+E2E_BASELINES = set -o pipefail; $(E2E_RUN) sh -c \
+	'npx playwright test visual- --update-snapshots >&2 && tar -cf - -C e2e __screenshots__' \
+	| tar -C $(FRONTEND)/e2e -xf -
 
-.PHONY: help setup dev test test-backend test-properties test-frontend e2e e2e-image e2e-docker \
-	e2e-update lint lint-backend lint-frontend format typecheck typecheck-backend \
-	typecheck-frontend check bench docs docs-serve validate-context format-context clean
+.PHONY: help setup dev test test-backend test-properties test-frontend e2e e2e-image \
+	e2e-image-tag e2e-docker e2e-docker-run e2e-update e2e-update-run lint lint-backend \
+	lint-frontend format typecheck typecheck-backend typecheck-frontend check bench docs \
+	docs-serve validate-context format-context clean
 
 help: ## List the available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -51,8 +64,10 @@ test-backend: ## Run the Python tests with branch coverage (fails under 90%, or 
 # Coverage tracing roughly doubles the cost of the property tests, and it does not need
 # 2,000 examples per property to reach every branch. CI therefore checks coverage with
 # the quick default profile (test-backend) and runs the strong profile here, untraced.
-test-properties: ## Run the Python tests at the ci Hypothesis profile (2,000 examples per property), without coverage
-	HYPOTHESIS_PROFILE=$${HYPOTHESIS_PROFILE:-ci} uv run pytest -q
+# PYTEST_ARGS adds pytest arguments: the nightly run of e2e.yml runs one package per job,
+# as in: HYPOTHESIS_PROFILE=nightly make test-properties PYTEST_ARGS=backend/engine
+test-properties: ## Run the Python tests at the ci Hypothesis profile (2,000 examples per property), without coverage; PYTEST_ARGS adds pytest arguments
+	HYPOTHESIS_PROFILE=$${HYPOTHESIS_PROFILE:-ci} uv run pytest -q $(PYTEST_ARGS)
 
 test-frontend: ## Run the frontend unit tests with the coverage gates (src/domain >= 95%, src/shared >= 90%)
 	$(NPM) run test:coverage
@@ -70,15 +85,23 @@ e2e-image: ## Build the browser suite's Linux image (the Playwright image at the
 		--secret id=npm-ca,env=E2E_NPM_CA \
 		--build-arg PLAYWRIGHT_VERSION=$(PLAYWRIGHT_VERSION) --tag $(E2E_IMAGE) .
 
+# The name=value lines suit $GITHUB_OUTPUT: e2e.yml builds the image from them with its
+# own cache, so the tag and the version have one source, this Makefile.
+e2e-image-tag: ## Print the image's Playwright version and tag as name=value lines (e2e.yml builds the image from them)
+	@echo "version=$(PLAYWRIGHT_VERSION)"
+	@echo "tag=$(E2E_IMAGE)"
+
 e2e-docker: e2e-image ## Run the whole Playwright suite in the Linux image, screenshots included; copies the report back
-	set -o pipefail; $(E2E_RUN) sh -c \
-		'npx playwright test >&2; status=$$?; tar -cf - playwright-report test-results; exit $$status' \
-		| tar -C $(FRONTEND) -xf -
+	$(E2E_SUITE)
+
+e2e-docker-run: ## Like e2e-docker, in the image already built (CI builds it with its layer cache)
+	$(E2E_SUITE)
 
 e2e-update: e2e-image ## Regenerate changed and missing visual baselines in the Linux image, into frontend/e2e/
-	set -o pipefail; $(E2E_RUN) sh -c \
-		'npx playwright test visual- --update-snapshots >&2 && tar -cf - -C e2e __screenshots__' \
-		| tar -C $(FRONTEND)/e2e -xf -
+	$(E2E_BASELINES)
+
+e2e-update-run: ## Like e2e-update, in the image already built (CI's manual run with task: baselines)
+	$(E2E_BASELINES)
 
 lint: lint-backend lint-frontend ## Lint everything and check formatting
 

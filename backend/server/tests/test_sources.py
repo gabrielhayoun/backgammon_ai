@@ -1,8 +1,11 @@
 """The production and seeded sources: dice, the clock and new ids."""
 
+import re
 import string
+import time
 import uuid
 from datetime import timedelta
+from typing import Final
 
 import pytest
 
@@ -84,3 +87,29 @@ def test_session_ids_are_long_url_safe_and_distinct() -> None:
     assert len(set(made)) == 50
     assert all(len(session_id) >= 43 for session_id in made)
     assert all(set(session_id) <= url_safe for session_id in made)
+
+
+UUID7: Final = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+)
+"""A UUIDv7 in its canonical form, as the protocol checks a client's command id."""
+
+
+def test_command_ids_are_distinct_uuid7_strings_in_their_canonical_form() -> None:
+    ids: IdSource = RandomIdSource()
+
+    made = [ids.new_cmd_id() for _ in range(100)]
+
+    assert len(set(made)) == 100
+    assert all(UUID7.match(cmd_id) for cmd_id in made)
+    assert {uuid.UUID(cmd_id).version for cmd_id in made} == {7}
+    assert {uuid.UUID(cmd_id).variant for cmd_id in made} == {uuid.RFC_4122}
+
+
+def test_a_command_id_starts_with_the_millisecond_it_was_made() -> None:
+    before = time.time_ns() // 1_000_000
+
+    cmd_id = RandomIdSource().new_cmd_id()
+
+    after = time.time_ns() // 1_000_000
+    assert before <= uuid.UUID(cmd_id).int >> 80 <= after

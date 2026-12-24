@@ -24,6 +24,7 @@ This file gives AI agents (and humans) the context, defaults and standards for t
 **Approval required:**
 - installing global tools;
 - changing CI/CD workflows or build pipelines;
+- starting a workflow by hand (such as `e2e.yml`'s nightly run) or setting a repository variable (such as `NIGHTLY_ENABLED`): both spend the private repository's Actions minutes;
 - deleting data sources or untracked files;
 - committing, pushing or opening PRs (unless asked).
 
@@ -121,6 +122,7 @@ Keep secrets out of committed files: the server reads only its process environme
   - `uv add --dev <tool>` adds a shared dev tool;
   - `uv sync` installs everything.
 - **Frontend:** `npm --prefix frontend install --save-exact <pkg>`.
+- **Age:** add or upgrade a dependency only to a release at least 14 days old (for npm, `--min-release-age=14`); Dependabot waits as long (its `cooldown`).
 
 ### Code quality
 - **Python:**
@@ -143,7 +145,8 @@ Keep secrets out of committed files: the server reads only its process environme
 - **Frameworks:**
   - Python: pytest and Hypothesis.
   - Frontend: Vitest and Testing Library.
-  - End-to-end: Playwright, from M1 (visual baselines and axe checks of the board playground), in `frontend/e2e/`. `make e2e` runs it on this machine; screenshots are compared only in the Linux image (`make e2e-docker`), and `make e2e-update` regenerates the baselines there. `make check` starts no browser.
+  - End-to-end: Playwright, from M1 (visual baselines and axe checks of the board playground), in `frontend/e2e/`. `make e2e` runs it on this machine; screenshots are compared only in the Linux image (`make e2e-docker`), and `make e2e-update` regenerates the baselines there. `make check` starts no browser. CI runs it in the image (`e2e.yml`) on pull requests that touch `frontend/`, `contracts/fixtures/` or the `Makefile`; that check is not part of the required `ci-ok` yet.
+- **Nightly:** `e2e.yml`'s nightly run (by hand, or every night once the repository variable `NIGHTLY_ENABLED` is `true`) runs the browser suite, the properties at 100,000 examples (`HYPOTHESIS_PROFILE=nightly`, one job per backend package) and `make bench`.
 - **Approach:** TDD (Y415). Use in-memory fakes rather than mocks (Z303), and test behaviour, not implementation (Z300).
 - **Coverage:**
   - backend ≥ 90%, with the engine at 100% branch coverage from M1;

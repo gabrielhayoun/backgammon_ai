@@ -12,6 +12,11 @@ The use cases, one class each:
 - :class:`HandleTurnCommand`: every seat's action, as one unit of work;
 - :class:`GetMatchSnapshot`: the match as it stands.
 
+Every command of an active match goes through its single writer, a
+:class:`MatchSession`, which tells the seat that must act what it must decide, and asks
+the bots' agents for theirs; :class:`MatchSessions` builds the sessions from the store
+on first use, and stops them at shutdown.
+
 Every public name of the layer's modules is importable from the package itself.
 """
 
@@ -48,6 +53,7 @@ from backgammon_server.application.errors import (
     DuplicateCommandError,
     DuplicateIdError,
     MatchNotFoundError,
+    MatchSessionClosedError,
     NotAParticipantError,
     NotFoundError,
     PermissionDeniedError,
@@ -78,6 +84,11 @@ from backgammon_server.application.ids import (
     UserId,
 )
 from backgammon_server.application.loading import LoadedMatch, load_match
+from backgammon_server.application.match_session import MatchSession, SessionPorts
+from backgammon_server.application.match_sessions import (
+    DEFAULT_IDLE_TIMEOUT,
+    MatchSessions,
+)
 from backgammon_server.application.matches import (
     MatchRecord,
     MatchSnapshot,
@@ -87,6 +98,7 @@ from backgammon_server.application.matches import (
 )
 from backgammon_server.application.ports import (
     Clock,
+    DecisionNotifier,
     DiceSource,
     EventPublisher,
     IdSource,
@@ -97,6 +109,16 @@ from backgammon_server.application.ports import (
     UserRepository,
 )
 from backgammon_server.application.resolve_principal import ResolvePrincipal
+from backgammon_server.application.seats import (
+    ActingSeat,
+    AgentSeat,
+    ClientSeat,
+    MatchSeats,
+    PendingDecision,
+    Seat,
+    acting_seats,
+    agent_action,
+)
 from backgammon_server.application.start_match import (
     AgainstBot,
     HotSeat,
@@ -106,19 +128,24 @@ from backgammon_server.application.start_match import (
 )
 
 __all__ = [
+    "DEFAULT_IDLE_TIMEOUT",
     "DEFAULT_SESSION_LIFETIME",
     "MAX_OPENING_ROLLS",
+    "ActingSeat",
     "AgainstBot",
+    "AgentSeat",
     "AnswerDouble",
     "AnswerResignation",
     "ApplicationError",
     "AuthenticationError",
     "BotNotFoundError",
     "ChoosePlay",
+    "ClientSeat",
     "Clock",
     "CmdId",
     "ConflictError",
     "CreateGuest",
+    "DecisionNotifier",
     "DiceSource",
     "Double",
     "DuplicateCommandError",
@@ -134,11 +161,16 @@ __all__ = [
     "MatchNotFoundError",
     "MatchRecord",
     "MatchRepository",
+    "MatchSeats",
+    "MatchSession",
+    "MatchSessionClosedError",
+    "MatchSessions",
     "MatchSnapshot",
     "NewMatch",
     "NotAParticipantError",
     "NotFoundError",
     "Opponent",
+    "PendingDecision",
     "PermissionDeniedError",
     "Player",
     "Principal",
@@ -148,11 +180,13 @@ __all__ = [
     "Role",
     "RoleRequiredError",
     "RollDice",
+    "Seat",
     "Seats",
     "Session",
     "SessionExpiredError",
     "SessionId",
     "SessionNotFoundError",
+    "SessionPorts",
     "SessionRepository",
     "StaleTurnError",
     "StartMatch",
@@ -169,7 +203,9 @@ __all__ = [
     "UserNotFoundError",
     "UserRepository",
     "VersionConflictError",
+    "acting_seats",
     "acting_side",
+    "agent_action",
     "load_match",
     "require_human_player",
     "require_participant",

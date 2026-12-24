@@ -10,6 +10,7 @@ from backgammon_server.application.errors import (
     DuplicateCommandError,
     DuplicateIdError,
     MatchNotFoundError,
+    MatchSessionClosedError,
     NotAParticipantError,
     NotFoundError,
     PermissionDeniedError,
@@ -75,3 +76,16 @@ def test_a_stale_turn_carries_both_turn_ids_and_names_them() -> None:
         "the command acts on turn 9, but the match is at turn 12: "
         "it was meant for a decision that has already been taken"
     )
+
+
+def test_a_stopped_match_session_has_an_error_of_its_own() -> None:
+    groups = (
+        AuthenticationError,
+        PermissionDeniedError,
+        NotFoundError,
+        ConflictError,
+        StaleTurnError,
+    )
+
+    assert issubclass(MatchSessionClosedError, ApplicationError)
+    assert not issubclass(MatchSessionClosedError, groups)

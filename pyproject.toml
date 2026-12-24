@@ -70,7 +70,8 @@ enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "po
 # The protocol's models are Pydantic models: the plugin types their constructors.
 plugins = ["pydantic.mypy"]
 # The protocol's tests import the engine's test helpers, as pytest's pythonpath allows.
-mypy_path = ["backend/engine/tests"]
+# The server's tests import the AI's test policies, which spawned workers can unpickle.
+mypy_path = ["backend/engine/tests", "backend/ai/tests"]
 
 [tool.pydantic-mypy]
 init_forbid_extra = true
@@ -234,6 +235,20 @@ type = "forbidden"
 source_modules = ["backgammon_server.api"]
 forbidden_modules = ["random", "secrets", "uuid"]
 allow_indirect_imports = true
+
+# The match sessions drive bot seats through the Agent contract only (ADR-012): the
+# server's application imports backgammon_ai.agent and backgammon_ai.decisions, never a
+# policy, the pool or the agents built on it, which the composition root wires in.
+# Indirect imports count, so importing the package's root, which imports the pool, is
+# caught too.
+[[tool.importlinter.contracts]]
+name = "The server's application reaches the AI package through its agent contract only"
+type = "forbidden"
+source_modules = ["backgammon_server.application"]
+forbidden_modules = [
+    "backgammon_ai.policies", "backgammon_ai.policy", "backgammon_ai.policy_agent",
+    "backgammon_ai.pool", "backgammon_ai.resignation",
+]
 
 # The arena plays its bots in-process, on the engine and the decider (BG-31): no
 # process pool, no policy agent, no worker process. Agents run on an event loop.

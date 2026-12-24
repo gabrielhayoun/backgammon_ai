@@ -208,6 +208,7 @@ name = "backgammon-server"
 version = "0.1.0"
 source = { editable = "backend/server" }
 dependencies = [
+    { name = "backgammon-ai" },
     { name = "backgammon-engine" },
     { name = "backgammon-protocol" },
     { name = "fastapi" },
@@ -218,6 +219,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "backgammon-ai", editable = "backend/ai" },
     { name = "backgammon-engine", editable = "backend/engine" },
     { name = "backgammon-protocol", editable = "backend/protocol" },
     { name = "fastapi", specifier = ">=0.166.0,<0.167" },

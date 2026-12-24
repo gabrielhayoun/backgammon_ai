@@ -11,7 +11,7 @@ from types import TracebackType
 from typing import Self
 
 from backgammon_engine import Dice, DieFace
-from backgammon_server.application.ids import MatchId, SessionId, UserId
+from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
 from backgammon_server.application.matches import RecordedEvent
 from backgammon_server.application.ports import (
     MatchRepository,
@@ -74,7 +74,8 @@ class ManualClock:
 
 
 class CountingIds:
-    """An id source that counts: ``user-1``, ``match-1``, ``session-1`` and so on."""
+    """An id source that counts: ``user-1``, ``match-1``, ``session-1``, ``command-1``
+    and so on; the harness names its own commands ``cmd-1``, so they never clash."""
 
     def __init__(self) -> None:
         self._counts: dict[str, int] = {}
@@ -90,6 +91,10 @@ class CountingIds:
     def new_session_id(self) -> SessionId:
         """Return the next session id."""
         return SessionId(self._next("session"))
+
+    def new_cmd_id(self) -> CmdId:
+        """Return the next command id."""
+        return CmdId(self._next("command"))
 
     def _next(self, kind: str) -> str:
         self._counts[kind] = self._counts.get(kind, 0) + 1

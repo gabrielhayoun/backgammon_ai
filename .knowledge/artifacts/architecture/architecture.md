@@ -213,6 +213,36 @@ sequenceDiagram
 - **One contract suite.** A repository contract suite in `backend/server/tests/` states what every store must do. It runs against the in-memory store now and will run unchanged against PostgreSQL in M3 (ADR-009, planned).
 - **Wiring.** `build_application()` in `main.py` builds all of it and seeds the database with the built-in Random bot.
 
+### Match sessions and seats
+
+Every command of an active match goes through its `MatchSession`, the match's single writer ([ADR-005](ADR-005-real-time-protocol.md)). The registry, `MatchSessions`, keeps one session per active match and builds it on first use, a command or a `hello`: it loads the match's snapshot and the events after it, and the match's seats, then starts the session. A server that restarts, or a session that retired when idle, picks the match up where the store left it.
+
+```mermaid
+sequenceDiagram
+    participant C as Client seat
+    participant R as MatchSessions
+    participant S as MatchSession
+    participant U as HandleTurnCommand
+    participant N as DecisionNotifier
+    participant A as Agent seat
+    C->>R: submit(principal, command)
+    R->>S: the match's session, built if needed
+    S->>S: queue the command, take one at a time
+    S->>U: execute(principal, command)
+    U-->>S: TurnOutcome: events committed, then published
+    S-->>C: the outcome
+    S->>N: the decision of the client seat that must act
+    S->>A: decide(request), in a task of its own
+    A-->>S: the decision, queued as the bot's command
+```
+
+- **One writer per match.** A session takes its commands one at a time from an `asyncio.Queue`, whatever their source: a browser, a bot's decision, or the session itself. It runs each through `HandleTurnCommand` as one unit of work and hands each sender its own answer, the outcome or the error. Two commands of a match never decide on the same state, and the store never sees two of its units of work at once. Sessions share nothing mutable: each owns its queue, its view of the match and its tasks, and matches go on independently.
+- **Seats.** A client seat decides from outside the server: a person, the same person on both sides in hot-seat, and from M3 an external bot. An agent seat is a bot's: the composition root maps each built-in bot's user to an `Agent` ([ADR-012](ADR-012-policy-agent-split-and-process-pool.md)), and the session sends the agent's decisions as the bot's principal, so they meet the same checks as anyone's.
+- **Who acts.** After each command that moved the match, `acting_seats` names the seats that must act: in a game, the side the phase waits for; between games, the agent seat when there is one, since the session starts every game of a match against a bot itself, and otherwise every person, asked to be ready; nobody once the match is over.
+- **Decisions to the acting seat only.** A client seat that must act gets a `PendingDecision` (its holder, the side, the turn id and the state) through the `DecisionNotifier` port, once the command's sender has its answer. The delivery layer turns it into `decision_required`, with the graph of a play (BG-24); after a `hello`, it asks `MatchSessions.pending_decisions` for the decisions the seat still owes. An agent seat's agent decides in a task of its own, so the session never waits on a bot, and its decision comes back through the queue as a command with a new command id and the turn id it answers: a decision overtaken meanwhile is refused as stale and changes nothing.
+- **Failures.** A refusal goes back to its sender. An agent or a delivery listener that fails is logged, and the session carries on. A stale turn that shows another writer moved the match makes the session read it again and catch up, so it never leaves its clients behind.
+- **Lifecycle.** A session retires after ten minutes without commands, unless its agent is still deciding. `shutdown_application(app)` in `main.py` closes the sessions, which answers every waiting sender with `MatchSessionClosedError` and cancels the agents still deciding, then closes the process pool. In M3, a sweeper will rebuild the sessions of bot matches at startup.
+
 ## The server's delivery layer
 
 `backgammon_server.api` (from BG-23) serves the REST API v1, a FastAPI app that stays a thin layer over the use cases ([ADR-002](ADR-002-layering-and-package-boundaries.md)). Each route resolves who is asking from the session cookie, turns the protocol's request body into an application value, calls one use case, and turns the result into a protocol model; the use cases check every seat and role. The REST reference is `.knowledge/02-protocol/04-rest-api.md`.
@@ -246,7 +276,7 @@ flowchart LR
 - **Sessions.** A browser carries one opaque cookie, `bg_session`, whose value is its session's id: HttpOnly, SameSite=Lax, `Path=/` so that the WebSocket channel gets it too, Secure unless local development turns it off, and as long-lived as its session. Protected routes resolve it with `ResolvePrincipal`; no cookie, an unknown session or an expired one is 401. The WebSocket channel (BG-24) reuses the same cookie and resolution.
 - **Refusals.** One table maps the application's error groups and the engine's refusals to a status and a stable code (`NOT_AUTHENTICATED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `STALE_TURN` 409, and so on); invalid requests are 422 `INVALID_MESSAGE`; anything unexpected is 500 `INTERNAL_ERROR` with a message that reveals nothing, and is logged. Every refusal is an `ErrorResponse`.
 - **Bodies and the contract.** Responses are the protocol's models, written by `model_dump_json()`; FastAPI validates requests with the same strict models. The OpenAPI document at `/api/v1/openapi.json` holds exactly the protocol's schemas, one per model, which BG-25 exports to `contracts/openapi.json` ([ADR-006](ADR-006-contract-codegen.md)).
-- **Settings and wiring.** `infrastructure/settings.py` reads `BG_ENV` and `BG_COOKIE_SECURE`, and refuses insecure cookies in production. `create_app()` in `main.py` reads them, builds the server with `build_application()` and the API over its use cases; uvicorn serves that factory on port 8000.
+- **Settings and wiring.** `infrastructure/settings.py` reads `BG_ENV` and `BG_COOKIE_SECURE`, and refuses insecure cookies in production. `create_app()` in `main.py` reads them, builds the server with `build_application()` and the API over its use cases; uvicorn serves that factory on port 8000. The app's lifespan calls `shutdown_application()` when the server stops, closing the match sessions and then the policy pool's workers.
 - **Boundaries.** import-linter keeps `api` and `infrastructure` apart: `api` imports the application and the protocol but no adapter, and mints no id; `infrastructure` imports no web framework and no protocol model; only `main.py` imports either.
 
 ## Runtime and deployment view

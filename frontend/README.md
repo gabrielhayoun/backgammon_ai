@@ -242,6 +242,11 @@ The first time, install the browsers (into your user cache, not the repository):
 - `make e2e-docker` builds the image and runs the whole suite in it, screenshots
   included, then copies `playwright-report/` and `test-results/` back into `frontend/`;
   `npx playwright show-report` opens the report.
+- In CI, `.github/workflows/e2e.yml` builds the image once per run, with a layer cache,
+  and runs `make e2e-docker-run` (the same suite, without the build) on pull requests
+  that touch `frontend/` (Markdown aside), the shared fixtures or the Makefile, and in
+  the nightly run. A failed run keeps `playwright-report/` and `test-results/` for 7
+  days; `CONTRIBUTING.md` says how to read them.
 - Part of the suite: `npx playwright test --project chromium -g bear-off`; Playwright's
   UI mode: `npx playwright test --ui`.
 
@@ -266,7 +271,9 @@ runners. Only the image targets need Docker.
   deletes a file: when `baselines.spec.ts` lists unexpected files (a renamed fixture),
   delete those.
 - **Upgrading Playwright** changes the image and its browsers: run `make e2e-update` in
-  the same pull request.
+  the same pull request. Dependabot proposes `@playwright/test` in a pull request of its
+  own (the `playwright` group): check out its branch, run `make e2e-update`, commit the
+  changed baselines there, and let the E2E job confirm.
 - **Behind a proxy that intercepts TLS**, `make e2e-image` hands `npm ci` the root
   certificate that `NODE_EXTRA_CA_CERTS` names, as a build secret: only that step sees
   it, and the image does not keep it.

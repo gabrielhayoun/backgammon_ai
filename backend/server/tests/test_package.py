@@ -8,16 +8,21 @@ from importlib.metadata import requires, version
 from importlib.resources import files
 
 import pytest
+from ai_test_policies import ScriptedPolicy
 from server_builders import ALICE, NOW, RANDOM, created
+from server_sessions import InstantAgent, SessionRig
 
 import backgammon_server
-from backgammon_engine import MatchCreated, PlayId, SeatId, WinLevel
+from backgammon_engine import MatchCreated, PlayId, SeatId, Side, WinLevel
 from backgammon_server import application
 from backgammon_server.application import (
+    ActingSeat,
     AgainstBot,
+    AgentSeat,
     AnswerDouble,
     AnswerResignation,
     ChoosePlay,
+    ClientSeat,
     CmdId,
     Double,
     GuestSession,
@@ -25,8 +30,10 @@ from backgammon_server.application import (
     LoadedMatch,
     MatchId,
     MatchRecord,
+    MatchSeats,
     MatchSnapshot,
     NewMatch,
+    PendingDecision,
     Player,
     Principal,
     RecordedEvent,
@@ -51,13 +58,20 @@ MODULES = [
     "identity",
     "ids",
     "loading",
+    "match_session",
+    "match_sessions",
     "matches",
     "ports",
     "resolve_principal",
+    "seats",
     "start_match",
 ]
 
 SEATS = Seats(white=ALICE.id, black=RANDOM.id)
+CLIENT_SEAT = ClientSeat(user_id=ALICE.id)
+AGENT_SEAT = AgentSeat(
+    principal=Principal.of(RANDOM), agent=InstantAgent(ScriptedPolicy())
+)
 RECORD = MatchRecord(
     match_id=MatchId("m-1"),
     seats=SEATS,
@@ -118,6 +132,18 @@ VALUE_OBJECTS = [
     NewMatch(settings=created().settings, opponent=HotSeat()),
     GuestSession(principal=Principal.of(ALICE), session=SESSION),
     LoadedMatch(record=RECORD, state=created(), version=1),
+    CLIENT_SEAT,
+    AGENT_SEAT,
+    MatchSeats(white=CLIENT_SEAT, black=AGENT_SEAT),
+    ActingSeat(side=Side.WHITE, seat=CLIENT_SEAT),
+    PendingDecision(
+        match_id=MatchId("m-1"),
+        user_id=ALICE.id,
+        side=Side.WHITE,
+        turn_id=TurnId(1),
+        state=created(),
+    ),
+    SessionRig().ports,
 ]
 
 
@@ -129,7 +155,7 @@ def test_ships_the_py_typed_marker_so_type_checkers_trust_it() -> None:
     assert files("backgammon_server").joinpath("py.typed").is_file()
 
 
-def test_the_runtime_dependencies_are_the_engine_the_protocol_and_the_web() -> None:
+def test_the_runtime_dependencies_are_the_engine_ai_protocol_and_web() -> None:
     def name(requirement: str) -> str:
         found = re.match(r"[A-Za-z0-9._-]+", requirement)
         assert found is not None, requirement
@@ -138,6 +164,7 @@ def test_the_runtime_dependencies_are_the_engine_the_protocol_and_the_web() -> N
     names = {name(requirement) for requirement in requires("backgammon-server") or []}
 
     assert names == {
+        "backgammon-ai",
         "backgammon-engine",
         "backgammon-protocol",
         "fastapi",
