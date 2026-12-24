@@ -7,6 +7,7 @@ import {
   type PointNumber,
   toOtherSidePoint,
 } from "./board-position";
+import { type CheckerId, checkerIdOf } from "./checker-id";
 import type { CubeOwner } from "./dice-and-cube";
 import { type Side, SIDES } from "./side";
 
@@ -27,6 +28,8 @@ export type Field = "home" | "outer";
 
 /** One checker of a position, with where to draw it. */
 export interface PlacedChecker {
+  /** Its side, pip number and rank, such as `white-6-0`; see {@link CheckerId}. */
+  readonly id: CheckerId;
   readonly side: Side;
   readonly place: BoardPlace;
   /** The checker's rank in its stack; 0 is the one at the stack's base. */
@@ -565,14 +568,15 @@ export class BoardGeometry {
    * Places every checker of a position.
    *
    * @param position - The position to draw.
-   * @returns One entry per checker: white's first, then black's, each side by pip number
-   *   from 0 (off) to 25 (bar), and each stack from its base.
+   * @returns One entry per checker, with its stable id: white's first, then black's, each
+   *   side by pip number from 0 (off) to 25 (bar), and each stack from its base.
    */
   layoutCheckers(position: BoardPosition): readonly PlacedChecker[] {
     return SIDES.flatMap((side) =>
       position[side].flatMap((stackSize, pipNumber) => {
         const place = this.placeOf(side, pipNumber);
         return Array.from({ length: stackSize }, (_, stackIndex) => ({
+          id: checkerIdOf(side, pipNumber, stackIndex),
           side,
           place,
           stackIndex,

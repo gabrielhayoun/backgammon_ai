@@ -496,6 +496,7 @@ describe("BoardGeometry.layoutCheckers", () => {
     const [first, second] = geometry.layoutCheckers(opening);
 
     expect(first).toEqual({
+      id: "white-6-0",
       side: "white",
       place: { kind: "point", point: 6 },
       stackIndex: 0,

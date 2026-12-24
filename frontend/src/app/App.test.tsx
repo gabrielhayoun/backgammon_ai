@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { getThemePreset, type ThemeV1 } from "../domain/theme";
@@ -20,6 +20,30 @@ describe("App", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Backgammon AI" }),
     ).toBeInTheDocument();
+  });
+
+  it("shows the board in the opening position, with White at the bottom", () => {
+    render(<App />);
+    const board = within(screen.getByRole("group", { name: "Backgammon board" }));
+
+    expect(board.getAllByRole("button")).toHaveLength(27);
+    expect(
+      board.getByRole("button", { name: "Point 6: 5 White checkers" }),
+    ).toBeVisible();
+    expect(
+      board.getByRole("button", { name: "Point 19: 5 Black checkers" }),
+    ).toBeVisible();
+    expect(
+      board.getByRole("img", { name: "Doubling cube: 1, in the middle" }),
+    ).toBeInTheDocument();
+    expect(board.queryByRole("img", { name: /dice/ })).not.toBeInTheDocument();
+  });
+
+  it("says the board is a preview, and gives both pip counts", () => {
+    render(<App />);
+
+    expect(screen.getByText(/Playing arrives in milestone M2/)).toBeInTheDocument();
+    expect(screen.getByText("Pip counts: White 167, Black 167")).toBeInTheDocument();
   });
 
   it("wears Classic Tournament when the system is light", () => {

@@ -1,0 +1,9 @@
+/**
+ * The backgammon board (BG-15, ADR-007): an SVG drawing under an HTML overlay of buttons,
+ * both placed by one `BoardGeometry` and coloured by the active theme.
+ *
+ * @packageDocumentation
+ */
+
+export type { BoardProps } from "./Board";
+export { Board } from "./Board";

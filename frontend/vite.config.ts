@@ -28,9 +28,12 @@ export default defineConfig({
       include: ["src/**/*.{ts,tsx}"],
       exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/main.tsx"],
       // Gates from AGENTS.md, enforced by `npm run test:coverage` (plain `npm run test`
-      // skips coverage to stay fast). shared (90%) and features (80%) join with their code.
+      // skips coverage to stay fast). src/shared counts lines and functions only: the
+      // React Compiler adds memo-cache statements and branches to components that no
+      // behaviour can reach (BG-15 spec, Q010). features (80%) joins with its code.
       thresholds: {
         "src/domain/**": { lines: 95, branches: 95, functions: 95, statements: 95 },
+        "src/shared/**": { lines: 90, functions: 90 },
       },
     },
   },

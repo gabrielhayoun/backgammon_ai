@@ -17,6 +17,7 @@ These complement `AGENTS.md`; the standard IDs refer to `.claude/context/coding-
   - Data is read-only by default (TY300).
 - **Boundaries.** Validate everything that crosses the network with the generated Zod schemas (TY405). Generated code under `src/shared/api/generated/` is never edited by hand.
 - **Colours come from the theme (ADR-008).** Use the `--theme-*` variables or the Tailwind colours mapped from them (`bg-ui-surface`, `fill-points-odd`), never a literal colour; Tailwind's default palette is removed. A theme enters the app only through `parseTheme`, and components render inside a `ThemeProvider`.
+- **The board is `Board` from `src/shared/board` (ADR-007).** Its SVG is decorative; input, focus and names go through the overlay's buttons, never through SVG shapes (TZ422). Layout comes from `BoardGeometry`, keyboard movement from `moveFocus`, and legal destinations reach the board as `highlights` built from the move graph.
 - **Classes for services, functions for components.** `WsClient`, `GameSession`, `BoardGeometry` and `MoveGraph` are classes; components and hooks follow the React rules TY7xx and avoid TZ4xx: pure renders (TY702), no rules or services in components (TY703), one owner per piece of state (TY710), effects only for synchronisation (TY714), accessible widgets (TY720 to TY725).
 - **No default exports** in `src/`. Config files are the exception.
 - **Tests.** Query by role and text, not test ids or internals (TY740, Z300). Mock only the network edge, with MSW (TY741, TY604).

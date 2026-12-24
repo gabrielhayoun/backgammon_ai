@@ -14,7 +14,7 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make test` | Runs all the unit tests, backend and frontend |
 | `make test-backend` | Runs pytest with branch coverage, and fails under 90% overall or under 100% for the engine |
 | `make test-properties` | Runs pytest at the `ci` Hypothesis profile (2,000 examples per property) without coverage; CI runs it after `make test-backend` |
-| `make test-frontend` | Runs Vitest with the coverage gates (`src/domain` at least 95%) |
+| `make test-frontend` | Runs Vitest with the coverage gates (`src/domain` at least 95%, `src/shared` at least 90% of lines and functions) |
 | `make lint` | Runs the linters and format checks: ruff, import-linter, deptry, ESLint and Prettier |
 | `make format` | Formats and auto-fixes the Python and TypeScript code |
 | `make typecheck` | Runs mypy in strict mode and the TypeScript compiler |
