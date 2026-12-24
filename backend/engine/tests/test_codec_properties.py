@@ -52,7 +52,7 @@ ALPHABET: Final = string.ascii_uppercase + string.ascii_lowercase + string.digit
 """The 64 base64 characters, in the order of their values."""
 
 PROFILE_EXAMPLES: Final = settings().max_examples
-"""The active Hypothesis profile's examples per property (see ``conftest.py``)."""
+"""Examples per property in the active profile (see ``backend/conftest.py``)."""
 
 A_QUARTER: Final = settings(max_examples=max(100, PROFILE_EXAMPLES // 4))
 """For the round trips: a quarter of the profile's examples, at least 100."""

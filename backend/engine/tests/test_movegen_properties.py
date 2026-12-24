@@ -15,7 +15,8 @@ in ``test_fast_plays.py``.
 
 The checks use only :func:`legal_moves` and :func:`apply_move`, never a generator's
 own search, and ``most_dice`` finds by brute force how many dice a roll allows. The
-number of examples comes from the active Hypothesis profile (see ``conftest.py``).
+number of examples comes from the active Hypothesis profile (see
+``backend/conftest.py``).
 """
 
 from collections.abc import Callable, Iterator
