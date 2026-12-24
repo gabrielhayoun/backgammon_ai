@@ -2,8 +2,8 @@
 generated: 2026-12-23
 source_blueprint: .knowledge/artifacts/blueprints/bg-platform--backgammon-platform/blueprint.md
 blueprint_id: bg-platform
-total_tickets: 34
-epics_count: 3
+total_tickets: 51
+epics_count: 4
 ---
 
 # Implementation Tickets: Backgammon Platform
@@ -12,15 +12,16 @@ epics_count: 3
 
 ## Summary
 
-This document contains 34 implementation tickets decomposed from the Backgammon Platform
-blueprint, organized into 3 epics: one per milestone, M0 to M2. Milestones M3 to M6 are
-decomposed when they start.
+This document contains 51 implementation tickets decomposed from the Backgammon Platform
+blueprint, organized into 4 epics: one per milestone, M0 to M3. M3 was decomposed on
+2026-12-24, while M2 was still in progress; milestones M4 to M6 are decomposed when they
+start.
 
 **Conventions:**
 - **Keys:** one global sequence, `BG-1`, `BG-2` and so on (`PROJECT_KEY: BG` in `AGENTS.md`),
   instead of a per-epic prefix. BG-1 is the M0 work already in progress.
-- **Epics are milestones:** `EPIC-00` is M0, `EPIC-01` is M1, `EPIC-02` is M2. Within M1 and M2
-  each ticket names its lane: platform, built-in AI or external AI.
+- **Epics are milestones:** `EPIC-00` is M0, `EPIC-01` is M1, `EPIC-02` is M2, `EPIC-03` is
+  M3. From M1 on, each ticket names its lane: platform, built-in AI or external AI.
 - **Extra fields:** every ticket adds `Milestone / Lane` and `Branch`. Branches follow
   `<prefix>/BG-<n>-<slug>`, with a prefix from `ft/`, `fix/`, `rf/`, `doc/`, `test/` and
   `conf/`. The M0 subtasks BG-2 to BG-6 add `Parent Task: BG-1` and share its branch.
@@ -35,20 +36,22 @@ decomposed when they start.
 - **Commands:** `make setup`, `make dev`, `make check`, `make test`, `make test-backend`,
   `make test-frontend`, `make lint`, `make format`, `make typecheck`, `make docs` and
   `make validate-context` exist from M0. `make e2e` arrives in M1 (BG-17), `make gen-types`
-  (BG-25) and `make docker-up` (BG-29) in M2, and `make db-migrate` in M3.
+  (BG-25) and `make docker-up` (BG-29) in M2, and `make db-migrate` (BG-35) and `make db-up`
+  (BG-37) in M3.
 
 **Quick Stats:**
-- Total Tickets: 34 (plus 3 epic tickets)
-- Total Epics: 3
-- Epic Effort Breakdown: 2 High, 1 Medium, 0 Low
-- Ticket Types: 29 Tasks, 5 Subtasks
-- Ticket Effort Breakdown: 13 High, 18 Medium, 3 Low
-- Lanes: 29 platform, 4 built-in AI, 1 external AI
+- Total Tickets: 51 (plus 4 epic tickets)
+- Total Epics: 4
+- Epic Effort Breakdown: 3 High, 1 Medium, 0 Low
+- Ticket Types: 46 Tasks, 5 Subtasks
+- Ticket Effort Breakdown: 19 High, 28 Medium, 4 Low
+- Lanes: 41 platform, 6 built-in AI, 4 external AI
 
 **Epics Overview:**
 - EPIC-00-FOUNDATIONS: M0 Foundations (6 tickets, Effort: Medium)
 - EPIC-01-ENGINE-BOARD: M1 Engine and Board (12 tickets, Effort: High)
 - EPIC-02-PLAYABLE-SLICE: M2 Playable Slice (16 tickets, Effort: High)
+- EPIC-03-ACCOUNTS-PERSISTENCE: M3 Accounts and Persistence (17 tickets, Effort: High)
 
 **Ticket Index:**
 
@@ -88,6 +91,23 @@ decomposed when they start.
 | BG-32 | HeuristicPolicy | Task | M2 / Built-in AI | Medium | `ft/BG-32-heuristic-policy` |
 | BG-33 | PubEvalPolicy | Task | M2 / Built-in AI | Medium | `ft/BG-33-pubeval-policy` |
 | BG-34 | Claude agent with fake-client tests | Task | M2 / External AI | High | `ft/BG-34-claude-agent` |
+| BG-35 | PostgreSQL repositories with SQLAlchemy and Alembic | Task | M3 / Platform | High | `ft/BG-35-postgres-repositories` |
+| BG-36 | Durable matches: database wiring, startup sweeper and restart test | Task | M3 / Platform | Medium | `ft/BG-36-durable-matches` |
+| BG-37 | PostgreSQL and the migration job in Docker Compose | Task | M3 / Platform | Low | `conf/BG-37-compose-database` |
+| BG-38 | Accounts with email and password, guest upgrade, sessions and roles | Task | M3 / Platform | High | `ft/BG-38-accounts-sessions` |
+| BG-39 | GitHub and Google sign-in with OAuth and PKCE | Task | M3 / Platform | Medium | `ft/BG-39-oauth-sign-in` |
+| BG-40 | Sign-up, sign-in and account menu in the frontend | Task | M3 / Platform | Medium | `ft/BG-40-account-screens` |
+| BG-41 | Account emails: address verification and password reset | Task | M3 / Platform | Medium | `ft/BG-41-account-emails` |
+| BG-42 | Preference sync and the preset picker | Task | M3 / Platform | Medium | `ft/BG-42-preference-sync` |
+| BG-43 | Theme editor with preview, contrast warnings and colour-blind simulation | Task | M3 / Platform | High | `ft/BG-43-theme-editor` |
+| BG-44 | Match history and replay API | Task | M3 / Platform | Medium | `ft/BG-44-history-replay-api` |
+| BG-45 | Match history page and replay viewer | Task | M3 / Platform | Medium | `ft/BG-45-history-replay-viewer` |
+| BG-46 | M3 end-to-end tests and acceptance runs | Task | M3 / Platform | Medium | `test/BG-46-m3-acceptance-e2e` |
+| BG-47 | Evaluator contract and expectiminimax n-ply search | Task | M3 / Built-in AI | High | `ft/BG-47-expectiminimax-search` |
+| BG-48 | Fast search: batched evaluation, transposition table and time budget | Task | M3 / Built-in AI | Medium | `ft/BG-48-fast-search` |
+| BG-49 | Bot accounts and hashed bot tokens | Task | M3 / External AI | Medium | `ft/BG-49-bot-tokens` |
+| BG-50 | Bot API: bot WebSocket and REST long-poll | Task | M3 / External AI | High | `ft/BG-50-bot-api` |
+| BG-51 | Python bot SDK with an example bot | Task | M3 / External AI | High | `ft/BG-51-python-bot-sdk` |
 
 **Recommended Implementation Order:**
 1. EPIC-00-FOUNDATIONS - everything else builds on the workspace, the tooling and CI; BG-1 is
@@ -97,6 +117,13 @@ decomposed when they start.
 3. EPIC-02-PLAYABLE-SLICE - the platform lane (BG-19, BG-21 to BG-30) needs the engine's graph
    and decider; BG-20 opens the built-in AI lane (BG-31 to BG-33) and unblocks bot seats;
    the external AI lane (BG-34) follows the arena and the heuristic bot.
+4. EPIC-03-ACCOUNTS-PERSISTENCE - BG-35 needs only BG-21's contract suite, so it can start
+   at once, and the durable server (BG-36), accounts (BG-38) and the history API (BG-44)
+   follow it. The frontend tickets (BG-40, BG-42, BG-43, BG-45) wait for M2's app shell
+   (BG-26), and BG-37 and BG-46 for M2's Compose stack and end-to-end suite (BG-29, BG-30).
+   The built-in AI lane (BG-47, BG-48) needs only M2's AI lane and starts when Heuristic
+   (BG-32) lands. The external AI lane (BG-49 to BG-51) follows accounts and the match socket
+   (BG-24); BG-46 and BG-51 close the milestone.
 
 **Dependency Graph:**
 
@@ -105,7 +132,8 @@ Epics
   EPIC-00-FOUNDATIONS (M0)
     -> EPIC-01-ENGINE-BOARD (M1)
          -> EPIC-02-PLAYABLE-SLICE (M2)
-              -> M3 Accounts and persistence (not yet decomposed)
+              -> EPIC-03-ACCOUNTS-PERSISTENCE (M3)
+                   -> M4 Online play (not yet decomposed)
 
 EPIC-00 (M0, all on conf/BG-1-foundations)
   BG-2 to BG-6 (subtasks) -> BG-1 (umbrella closes last)
@@ -132,6 +160,23 @@ EPIC-02 (M2)
   Built-in AI:  BG-9, BG-12 -> BG-20 -> BG-22 (bot seats)
                 BG-20 -> BG-31 -> BG-32, BG-33
   External AI:  BG-20, BG-31, BG-32 -> BG-34
+
+EPIC-03 (M3)
+  Platform:     BG-21 -> BG-35
+                BG-22, BG-35 -> BG-36
+                BG-29, BG-35, BG-36 -> BG-37
+                BG-23, BG-24, BG-35 -> BG-38 -> BG-39
+                BG-26, BG-38 -> BG-40
+                BG-29, BG-38, BG-40 -> BG-41
+                BG-26, BG-35, BG-38 -> BG-42
+                BG-16, BG-26, BG-42 -> BG-43
+                BG-19, BG-23, BG-35 -> BG-44
+                BG-26, BG-27, BG-44 -> BG-45
+                BG-30, BG-37, BG-40, BG-42, BG-45 -> BG-46
+  Built-in AI:  BG-20, BG-31, BG-32 -> BG-47 -> BG-48
+  External AI:  BG-35, BG-38 -> BG-49
+                BG-19, BG-22, BG-24, BG-36, BG-49 -> BG-50
+                BG-38, BG-50 -> BG-51
 ```
 
 ---
@@ -285,7 +330,7 @@ agent, tested through the arena and a fake client.
 
 **Dependencies:**
 - Depends on: EPIC-01-ENGINE-BOARD
-- Blocks: M3 Accounts and persistence (not yet decomposed)
+- Blocks: EPIC-03-ACCOUNTS-PERSISTENCE
 
 **Acceptance Criteria:**
 - [ ] A 5-point match against Random can be played in the browser after `make docker-up`
@@ -308,6 +353,75 @@ for bot seats. The Claude agent is not exposed to players until M5, where the co
 
 ---
 
+- [ ] **EPIC-03-ACCOUNTS-PERSISTENCE: M3 Accounts and Persistence**
+
+**Issue Type:** Epic
+
+**Summary:** M3 Accounts and Persistence
+
+**Effort Estimate:** High (for reference only)
+
+**Labels:** m3, platform, ai-builtin, ai-external, backend, frontend, database, security
+
+**Description:**
+Make matches durable and players real. Platform lane: PostgreSQL behind the ports M2
+defined, a restart that resumes a match without re-rolling, accounts with email and password
+or GitHub and Google, roles, preferences that follow an account, the theme editor, and match
+history with a replay. Built-in AI lane: an expectiminimax search over the 21 rolls. External
+AI lane: bot tokens, the Bot API and the Python SDK, so an outside bot can play a whole
+match.
+
+**Scope:**
+- [ ] Platform: PostgreSQL repositories (BG-35), durable matches and the startup sweeper
+  (BG-36), the database in Compose (BG-37), accounts and sessions (BG-38), OAuth sign-in
+  (BG-39), account screens (BG-40), account emails (BG-41), preference sync (BG-42), the
+  theme editor (BG-43), history and replay (BG-44, BG-45), end-to-end acceptance (BG-46)
+- [ ] Built-in AI: the evaluator contract and expectiminimax search (BG-47), fast search
+  (BG-48)
+- [ ] External AI: bot accounts and tokens (BG-49), the Bot API (BG-50), the Python SDK
+  (BG-51)
+
+**Key Deliverables:**
+- PostgreSQL 17+ adapters that pass BG-21's contract suite, Alembic migrations,
+  `make db-migrate` and `make db-up`, and Compose with the database and a migration job
+- Registered accounts (argon2id; GitHub and Google with PKCE), the guest upgrade, roles,
+  hashed sessions and hashed bot tokens
+- Preference sync, the theme editor, the history page and the replay viewer
+- `SearchPolicy` on the `Evaluator` contract, registered in the arena
+- `/ws/bot`, the REST long-poll pair, and `backgammon_bot` with an example bot
+- ADR-009 (persistence and contract tests) and ADR-010 (auth and sessions)
+
+**Dependencies:**
+- Depends on: EPIC-02-PLAYABLE-SLICE
+- Blocks: M4 Online play (not yet decomposed)
+
+**Acceptance Criteria:**
+- [ ] A restart mid-match resumes without re-rolling: BG-36's restart test passes over
+  PostgreSQL, and `docker compose restart app` mid-match is recorded (BG-37, BG-46)
+- [ ] A replay matches the snapshot: the replay's last frame equals the stored final
+  snapshot, in the API's tests and in the browser (BG-44 to BG-46)
+- [ ] 1-ply beats 0-ply: a duplicate-dice arena run shows the search at 1-ply beating its own
+  0-ply play with 95% confidence (BG-47)
+- [ ] An SDK bot finishes a match: the example bot plays a whole match against a built-in
+  bot, over the bot socket and over long-poll (BG-51)
+
+**Related Blueprint Sections:**
+- Implementation Phases > Phase 4: M3 Accounts and Persistence
+- Major Components > Components 3, 4, 5, 8 and 10
+- Technical Decisions > Decisions 9, 10, 12 and 14
+- Data Architecture
+
+**Notes:**
+BG-35 is the shared foundation: most platform tickets and the external AI lane build on it,
+while the built-in AI lane needs only M2's AI lane. The owner must register the GitHub and
+Google OAuth apps (BG-39) and approve a free production email provider (BG-41); until then
+those features stay off, and every test runs without secrets. Open product questions settled
+in M3 specs: guest retention (PRD OQ-06, BG-38), account emails (OQ-07, BG-41), the replay's
+win-probability chart (OQ-08, BG-44, proposed for M4) and Bot API limits (OQ-11, BG-49 and
+BG-50).
+
+---
+
 ## Implementation Tickets by Epic
 
 Detailed implementation tickets for each epic have been separated into individual files within the `bg-platform-tickets/` subdirectory. Each epic's tickets are organized in their own file for easier navigation and management.
@@ -316,5 +430,6 @@ Detailed implementation tickets for each epic have been separated into individua
 - [EPIC-00-FOUNDATIONS](./bg-platform-tickets/EPIC-00-FOUNDATIONS.md) - M0 Foundations (6 tickets)
 - [EPIC-01-ENGINE-BOARD](./bg-platform-tickets/EPIC-01-ENGINE-BOARD.md) - M1 Engine and Board (12 tickets)
 - [EPIC-02-PLAYABLE-SLICE](./bg-platform-tickets/EPIC-02-PLAYABLE-SLICE.md) - M2 Playable Slice (16 tickets)
+- [EPIC-03-ACCOUNTS-PERSISTENCE](./bg-platform-tickets/EPIC-03-ACCOUNTS-PERSISTENCE.md) - M3 Accounts and Persistence (17 tickets)
 
 **Note:** Epic definitions and summaries remain in this document above. For detailed task breakdowns, acceptance criteria, and implementation notes, please refer to the individual epic files linked above.
