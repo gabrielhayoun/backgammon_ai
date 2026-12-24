@@ -10,6 +10,8 @@ sphinx-autoapi.
 import shutil
 from pathlib import Path
 
+from sphinx.application import Sphinx
+
 DOCS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = DOCS_DIR.parent
 KNOWLEDGE_DIR = REPO_ROOT / ".knowledge"
@@ -20,6 +22,7 @@ MIRRORED_SECTIONS = (
     (KNOWLEDGE_DIR / "00-getting-started", "getting-started", "Getting started"),
     (KNOWLEDGE_DIR / "01-game-domain", "game-domain", "Game domain"),
     (KNOWLEDGE_DIR / "artifacts" / "architecture", "architecture", "Architecture"),
+    (KNOWLEDGE_DIR / "02-protocol", "protocol", "Wire protocol"),
 )
 SKIPPED_PAGES = frozenset({"index.md", "README.md"})
 
@@ -75,6 +78,7 @@ myst_heading_anchors = 3
 autoapi_type = "python"
 autoapi_dirs = [
     str(REPO_ROOT / "backend" / "engine" / "src"),
+    str(REPO_ROOT / "backend" / "protocol" / "src"),
     str(REPO_ROOT / "backend" / "server" / "src"),
 ]
 autoapi_root = "reference"
@@ -92,3 +96,22 @@ html_theme = "furo"
 html_title = "Backgammon AI"
 # No "edit/view source" buttons: most pages are mirrored from .knowledge/, so links
 # into docs/ would point at git-ignored copies. The index page links the repository.
+
+
+# -- API reference: the protocol's discriminators -----------------------------------
+# Every wire model of backgammon_protocol has a ``type`` field, the constant tag of its
+# union. Listed as attributes, they would all be targets for the builtin ``type`` that
+# annotations such as ``type[Command]`` mention, and Sphinx would find dozens. The
+# "Wire protocol" chapter gives every model's tag, so the reference leaves them out.
+def _skip_discriminators(
+    _app: Sphinx, what: str, name: str, _obj: object, skip: bool, _options: object
+) -> bool:
+    """Skip the ``type`` attributes of the protocol's models in the API reference."""
+    if what == "attribute" and name.startswith("backgammon_protocol."):
+        return skip or name.endswith(".type")
+    return skip
+
+
+def setup(app: Sphinx) -> None:
+    """Connect the handler that leaves the protocol's discriminators out."""
+    app.connect("autoapi-skip-member", _skip_discriminators)

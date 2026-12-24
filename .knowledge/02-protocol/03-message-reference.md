@@ -1,0 +1,268 @@
+# Message Reference
+
+Every message of the wire protocol, version 1, with its fields and an example. The models live in `backgammon_protocol`; the [overview](01-overview.md) explains how they are built and checked, and the [handshake and reconnect](02-handshake-and-reconnect.md) page how they are exchanged. More examples, one or more for every message, event, decision kind and body, are in `contracts/fixtures/protocol-messages.json`.
+
+## Conventions
+
+- A frame is one JSON object; its `type` names its message.
+- Every key is always present; a value that does not apply is `null`.
+- Nothing is coerced, and no unknown field is accepted.
+- Points are in the pip numbers of the side the value belongs to: 0 is that side's borne-off tray, 1 to 24 its points, 25 its bar. White's point `p` is Black's point `25 - p`.
+- Dice are two faces in the order rolled, such as `[5, 2]`.
+
+## Client messages
+
+### hello
+
+The first frame of a connection.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `protocol_version` | integer, from 1 | The version the client speaks |
+| `last_seq` | integer, from 0 | The `seq` of the last event the client applied; 0 for none |
+
+```json
+{ "type": "hello", "protocol_version": 1, "last_seq": 7 }
+```
+
+### Game commands
+
+Every game command has these fields, besides `type`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `cmd_id` | `CommandId` | A UUIDv7 in canonical text, created by the client, kept when the command is sent again |
+| `turn_id` | `TurnId`, integer from 0 | The `turn_id` of the decision the command answers |
+
+| `type` | More fields | What it asks |
+|---|---|---|
+| `roll` | None | Roll the dice; the server draws them |
+| `submit_play` | `play_id` (integer from 0): the id of the leaf reached in the turn's graph | Play the dice |
+| `offer_double` | None | Double, before rolling |
+| `respond_double` | `response`: `take` or `drop` | Answer a double |
+| `offer_resign` | `level`: `single`, `gammon` or `backgammon` | Offer to resign, on one's own turn, before or after rolling |
+| `respond_resign` | `accept`: boolean | Answer a resignation |
+| `ready` | None | Start the next game; the server rolls its opening |
+
+```json
+{
+  "type": "submit_play",
+  "cmd_id": "01a2a7ec-2200-7000-8000-000000000001",
+  "turn_id": 4,
+  "play_id": 5
+}
+```
+
+## Server messages
+
+### snapshot
+
+The whole match, after a `hello` that missed more than 200 events, or a resync.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `snapshot` | `MatchSnapshot` | The match at the `seq` it names (see [the match view](#the-match-view)) |
+
+### event
+
+One event of the match's log, and the match after it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `seq` | integer, from 1 | The event's position in the log, without gaps |
+| `event` | `MatchEvent` | What happened (see [match events](#match-events)) |
+| `state` | `MatchView` | The match after the event; the client shows it as it is |
+
+```json
+{
+  "type": "event",
+  "seq": 8,
+  "event": { "type": "dice_rolled", "side": "black", "dice": [5, 2] },
+  "state": { "settings": "...", "phase": "awaiting_play", "game": "..." }
+}
+```
+
+The `state` is shortened here; it is a full [match view](#the-match-view).
+
+### ack
+
+| Field | Type | Meaning |
+|---|---|---|
+| `cmd_id` | `CommandId` | The command answered |
+| `duplicate` | boolean | `true` when the command had been applied already, under the same id, and changed nothing now |
+
+### error
+
+| Field | Type | Meaning |
+|---|---|---|
+| `cmd_id` | `CommandId` or `null` | The refused command; `null` when the frame had no readable command id |
+| `code` | `ErrorCode` | Why it was refused (see [error codes](#error-codes)) |
+| `message` | text, not empty | What was wrong, in words, for logs and developers |
+
+```json
+{
+  "type": "error",
+  "cmd_id": "01a2a7ec-2200-7000-8000-00000000000a",
+  "code": "STALE_TURN",
+  "message": "the command answers turn 5, but the current decision is turn 7"
+}
+```
+
+### presence
+
+| Field | Type | Meaning |
+|---|---|---|
+| `white`, `black` | `online` or `offline` | Whether each seat's player is connected; a bot's seat is online while its agent runs |
+
+### decision_required
+
+Sent to the side that must act, and only to it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `turn_id` | `TurnId` | The decision's id, which the answering command echoes |
+| `side` | `white` or `black` | The side that must act |
+| `kind` | `DecisionKind` | What it must decide |
+| `actions` | array of `CommandType`, at least one, each once | The command types the side may send now, in canonical order |
+| `graph` | `PlayGraphView` or `null` | The legal-move graph of the roll, for a play decision only |
+| `deadline` | ISO 8601 date and time with an offset, or `null` | When the decision times out, if it does |
+
+| Phase of the match | `kind` | `actions` | `graph` |
+|---|---|---|---|
+| `turn_start` | `turn` | `roll`; `offer_double` when the cube may be turned; `offer_resign` | `null` |
+| `awaiting_play` | `play` | `submit_play`, `offer_resign` | The roll's graph |
+| `cube_offered` | `double` | `respond_double` | `null` |
+| `resign_offered` | `resignation` | `respond_resign` | `null` |
+| `game_over` | `next_game` | `ready` | `null` |
+| `match_over` | No decision | None | None |
+
+The cube may not be turned in the Crawford game, when the opponent owns it, or when doubling would pass the match's maximum; the server asks the engine, and the list says the result.
+
+```json
+{
+  "type": "decision_required",
+  "turn_id": 7,
+  "side": "black",
+  "kind": "turn",
+  "actions": ["roll", "offer_resign"],
+  "graph": null,
+  "deadline": null
+}
+```
+
+## Match events
+
+An `event` message's `event` is one of these, named after the engine's events in snake case.
+
+| `type` | Fields besides `type` | What happened |
+|---|---|---|
+| `match_created` | `settings`, `white`, `black` (seat ids) | A match was created, before its first game |
+| `game_started` | `number` (from 1), `score` (before the game), `crawford` | A game started; its opening roll follows |
+| `opening_rolled` | `dice` (White's die, Black's die), `opener` (a side, or `null` on a tie) | The opening roll; a tie starts nothing |
+| `dice_rolled` | `side`, `dice` | The side on turn rolled |
+| `play_made` | `side`, `moves` (up to four moves: `from`, `to`, `die`, `hit`) | The side on turn played: the canonical play |
+| `turn_passed` | `side` | The roll allowed no move; the opponent's turn starts |
+| `cube_offered` | `side`, the doubler | A double |
+| `cube_taken` | `side`, the taker | The double was taken: the taker owns the cube at twice its value |
+| `cube_dropped` | `side`, the side that dropped | The double was dropped; `game_won` follows |
+| `resign_offered` | `side`, `level` | A resignation was offered |
+| `resign_accepted` | `side`, the side that accepted | The resignation was accepted; `game_won` follows |
+| `resign_rejected` | `side`, the side that rejected | The resignation was rejected; play goes on where it stopped |
+| `game_won` | `winner`, `level`, `points` (from 1) | A game ended, and what it scored |
+| `match_won` | `winner` | A side reached the match's length |
+| `match_forfeited` | `side`, the side that gave up | The match ended by forfeit; the opponent wins it |
+
+## The match view
+
+A `MatchView` mirrors the engine's match state.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `settings` | `SettingsView` | `length` (from 1, or `null` for a money session), `crawford`, `jacoby`, `max_cube` (from 1) and `variant` (its name) |
+| `phase` | `Phase` | `turn_start`, `awaiting_play`, `cube_offered`, `resign_offered`, `game_over` or `match_over` |
+| `score` | `ScoreView` | `white`, `black`: the points each side has won |
+| `game_number` | integer, from 0 | The current or last game; 0 before the first |
+| `crawford` | `CrawfordStatus` | `none`, `crawford` or `post_crawford` |
+| `game` | `GameView` or `null` | The game in progress or just ended; `null` before the first game and while a new game waits for its opening roll |
+| `resignation` | `WinLevel` or `null` | The level offered while a resignation is pending |
+| `winner` | `white`, `black` or `null` | The match's winner, once it is over |
+
+A `GameView` holds:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `board` | `CheckerCounts` | `white`, `black`: 26 counts each, in that side's own pip numbers |
+| `turn` | `white` or `black` | The side on turn; while an offer is pending, the side that made it |
+| `cube` | `CubeView` | `value` (1, 2, 4...) and `owner` (a side, or `null` while centred) |
+| `dice` | two faces, or `null` | The dice to play, as rolled; after the opening roll, White's die then Black's |
+| `position_id` | `PositionId` | GNU Backgammon's Position ID of the board with `turn` on roll, for export and bug reports |
+
+A `MatchSnapshot` adds what the server knows: `match_id`, `seq` (the last event folded into `state`), `seats` (`white` and `black`, each a `UserView`) and `state`, the `MatchView`.
+
+## The legal-move graph
+
+A `PlayGraphView` has the shape of `contracts/fixtures/play-graphs.json`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `nodes` | array, at least one | Every node, in id order: the root (0) first, the leaves last, in play order |
+| `nodes[].id` | integer | The node's index |
+| `nodes[].dice_left` | up to four faces | The dice still to play, the higher first; `[]` at a leaf |
+| `nodes[].play_id` | integer or `null` | A leaf's play id |
+| `nodes[].edges` | array | The moves from here, in decreasing order of `from`, then `die`: `from`, `to`, `die`, `hit`, and `target`, the later node the move leads to |
+| `plays` | array, at least one | The legal plays in play-id order, each with its `id` and its canonical `moves` |
+
+Every path from the root ends in a leaf, and every order of every legal play is a path. A roll with no legal move has a single node, the root, which is the leaf of play 0, the empty play.
+
+## Error codes
+
+| Code | Meaning |
+|---|---|
+| `INVALID_MESSAGE` | The frame, or a REST body, is not a valid message |
+| `UNSUPPORTED_PROTOCOL_VERSION` | `hello` names a version the server does not speak |
+| `STALE_TURN` | The command's `turn_id` is not the current decision's |
+| `WRONG_PHASE` | The match's phase does not accept the command |
+| `WRONG_SIDE` | The sender may not act now |
+| `UNKNOWN_PLAY` | The `play_id` names no leaf of the turn's graph |
+| `CUBE_UNAVAILABLE` | The cube may not be turned: the Crawford game, the opponent's cube, or the maximum |
+| `NOT_AUTHENTICATED` | No session (HTTP 401) |
+| `FORBIDDEN` | The principal may not act on this match (HTTP 403) |
+| `NOT_FOUND` | No such match (HTTP 404) |
+| `INTERNAL_ERROR` | A failure the client cannot fix |
+
+## REST bodies
+
+The routes are BG-23's; the bodies are these.
+
+| Body | Fields | Used by |
+|---|---|---|
+| `CreateMatchRequest` | `opponent` (`random` or `hot_seat`); `format`: `{ "type": "match", "length": 1 to 64 }` or `{ "type": "money", "jacoby": boolean }` | `POST /api/v1/matches` |
+| `MatchSnapshot` | See [the match view](#the-match-view) | The answer to starting and to loading a match |
+| `UserView` | `id`, `display_name` (1 to 64 characters), `kind` (`guest`, `registered` or `bot`) | `POST /api/v1/guest-sessions`, `GET /api/v1/me`, and the seats |
+| `HealthResponse` | `status`: `ok` | `GET /api/v1/health` |
+| `ErrorResponse` | `code`, `message` | Every refused request |
+
+A match always uses the Crawford rule; a money session chooses the Jacoby rule.
+
+```json
+{ "opponent": "random", "format": { "type": "match", "length": 5 } }
+```
+
+## The closed sets
+
+Each is a named type of the JSON Schema, and of the generated TypeScript.
+
+| Name | Values |
+|---|---|
+| `Side` | `white`, `black` |
+| `DieFace` | 1 to 6 |
+| `Phase` | `turn_start`, `awaiting_play`, `cube_offered`, `resign_offered`, `game_over`, `match_over` |
+| `WinLevel` | `single`, `gammon`, `backgammon` |
+| `CrawfordStatus` | `none`, `crawford`, `post_crawford` |
+| `DecisionKind` | `turn`, `play`, `double`, `resignation`, `next_game` |
+| `CommandType` | `roll`, `submit_play`, `offer_double`, `respond_double`, `offer_resign`, `respond_resign`, `ready` |
+| `DoubleResponse` | `take`, `drop` |
+| `PresenceStatus` | `online`, `offline` |
+| `UserKind` | `guest`, `registered`, `bot` |
+| `Opponent` | `random`, `hot_seat` |
+| `ErrorCode` | The codes of [error codes](#error-codes) |

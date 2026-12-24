@@ -90,7 +90,7 @@ graph.play(leaf.play_id)  # the canonical play: 13/7 8/7
 uv run python backend/engine/tests/graph_fixtures.py
 ```
 
-The wire format of the graph belongs to the protocol package (M2), which can adopt the fixture's shape.
+The wire format of the graph belongs to the protocol package, which adopts the fixture's shape unchanged as its `PlayGraphView` (BG-19): a test checks that every graph of the file is a protocol graph and equals what the protocol's mapper writes. The "Wire protocol" chapter (`.knowledge/02-protocol/`) describes it.
 
 ## Cost
 

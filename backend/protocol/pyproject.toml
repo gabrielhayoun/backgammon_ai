@@ -1,0 +1,25 @@
+[project]
+name = "backgammon-protocol"
+version = "0.1.0"
+description = "The wire contract of the backgammon platform: Pydantic models for every WebSocket message and REST body, and mappers from engine values."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Gabriel Hayoun" }]
+requires-python = ">=3.13"
+classifiers = [
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment :: Board Games",
+    "Typing :: Typed",
+]
+# The engine and Pydantic only (ADR-002): the protocol is the delivery edge's contract.
+dependencies = [
+    "backgammon-engine",
+    "pydantic>=2.14",
+]
+
+[tool.uv.sources]
+backgammon-engine = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"

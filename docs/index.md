@@ -32,6 +32,13 @@ knowledge/architecture/index
 
 ```{toctree}
 :maxdepth: 2
+:caption: Wire protocol
+
+knowledge/protocol/index
+```
+
+```{toctree}
+:maxdepth: 2
 :caption: Reference
 
 api
