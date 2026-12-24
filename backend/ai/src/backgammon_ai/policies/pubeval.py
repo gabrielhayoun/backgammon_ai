@@ -303,12 +303,12 @@ class PubEvalPolicy(Policy):
 
     @override
     def cube_action(self, request: DecisionRequest) -> CubeAction:
-        """Follow the baseline: never double."""
+        """Answer as the shared cube baseline does (:mod:`.cube_baseline`)."""
         return baseline_cube_action(request)
 
     @override
     def respond_double(self, request: DecisionRequest) -> DoubleResponse:
-        """Follow the baseline: take every double."""
+        """Answer as the shared cube baseline does (:mod:`.cube_baseline`)."""
         return baseline_double_response(request)
 
 

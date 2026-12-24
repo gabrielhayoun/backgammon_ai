@@ -512,8 +512,6 @@ def test_it_follows_the_baseline_cube_rule() -> None:
 
     assert PubEvalPolicy().cube_action(roll) is baseline_cube_action(roll)
     assert PubEvalPolicy().respond_double(double) is baseline_double_response(double)
-    assert PubEvalPolicy().cube_action(roll) is Action.ROLL
-    assert PubEvalPolicy().respond_double(double) is Action.TAKE
 
 
 def test_a_single_play_is_play_zero() -> None:

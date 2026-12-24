@@ -10,7 +10,7 @@ The rules engine's vocabulary (its value objects, how the board counts checkers 
 The wire contract between the server and its clients: the WebSocket messages and REST bodies that `backgammon_protocol` defines, how a connection says hello, catches up and sends commands, the mappers from engine values, the JSON Schema export and the golden protocol fixtures, a reference of every message, and the REST API with its guest sessions.
 
 ## 03-ai - AI Players
-The bots' two contracts, a synchronous policy and an asynchronous agent, with the decisions they share and how policy bots answer resignation offers; the process pool that runs policies within a deadline and heals itself; the ladder of bots, with Tesauro's PubEval as its published benchmark; and the arena that measures them, where a person can also play a bot from the terminal.
+The bots' two contracts, a synchronous policy and an asynchronous agent, with the decisions they share and how policy bots answer resignation offers; the process pool that runs policies within a deadline and heals itself; the ladder of bots, with Tesauro's PubEval as its published benchmark; and the arena that measures them, where a person can also play a bot from the terminal; and the heuristic bot, with its evaluation and the baseline cube rule.
 
 ## artifacts - Workflow Artifacts
 Design documents, specs, plans, blueprints, and architecture decisions produced by agent workflows

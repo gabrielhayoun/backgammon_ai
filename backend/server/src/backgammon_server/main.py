@@ -31,7 +31,7 @@ from typing import Final
 from fastapi import FastAPI
 
 from backgammon_ai.agent import Agent
-from backgammon_ai.policies import RandomPolicy
+from backgammon_ai.policies import HeuristicPolicy, RandomPolicy
 from backgammon_ai.policy_agent import PolicyAgent
 from backgammon_ai.pool import PolicyPool
 from backgammon_server.api import MatchChannels, SessionCookie, create_api
@@ -103,8 +103,9 @@ def built_in_bots(created_at: datetime) -> tuple[User, ...]:
 def built_in_agents(pool: PolicyPool) -> Mapping[UserId, Agent]:
     """Return the agents that decide for the built-in bots, thinking in ``pool``.
 
-    The Random bot's fallback is another random policy until the heuristic bot
-    arrives (BG-32): it decides in microseconds, in-process, when the pool cannot.
+    When the pool cannot decide in time, the heuristic bot decides instead (BG-32):
+    in-process, on the event loop, in a fraction of a millisecond typically, and in
+    about a twentieth of a second in the worst position measured.
 
     :param pool: The process pool every bot shares.
     """
@@ -112,7 +113,7 @@ def built_in_agents(pool: PolicyPool) -> Mapping[UserId, Agent]:
     random_bot = PolicyAgent(
         RandomPolicy(random.Random()),  # noqa: S311
         pool=pool,
-        fallback=RandomPolicy(random.Random()),  # noqa: S311
+        fallback=HeuristicPolicy(),
         deadline=BOT_DEADLINE,
     )
     return {RANDOM_BOT_ID: random_bot}

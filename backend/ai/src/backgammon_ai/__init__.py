@@ -12,8 +12,11 @@ Both speak one vocabulary: :func:`pending_decision` builds the
 :func:`to_command` turns the decision into the engine's command. A policy becomes an
 agent through :class:`PolicyAgent`, which runs it in a :class:`PolicyPool` of worker
 processes within a deadline, with a fallback policy. :class:`RandomPolicy` is the
-first bot, and :class:`PubEvalPolicy` plays by Tesauro's published evaluation, the
-benchmark of the ladder. :func:`play_notation` writes plays as text, and
+first bot, :class:`HeuristicPolicy`, which plays by a hand-written evaluation, the
+first real one and every agent's fallback, and :class:`PubEvalPolicy`, which plays
+by Tesauro's published evaluation, the benchmark of the ladder;
+:func:`baseline_cube_action` and :func:`baseline_double_response` are the cube rule
+the M2 policy bots share. :func:`play_notation` writes plays as text, and
 :func:`find_play` finds the legal play a text names.
 
 Every public name of the modules is importable from the package itself. The
@@ -63,7 +66,19 @@ from backgammon_ai.errors import (
     WorkerLostError,
 )
 from backgammon_ai.notation import find_play, play_notation
-from backgammon_ai.policies import PubEvalPolicy, RandomPolicy
+from backgammon_ai.policies import (
+    Features,
+    HeuristicPolicy,
+    PubEvalPolicy,
+    RandomPolicy,
+    baseline_cube_action,
+    baseline_double_response,
+    features,
+    in_contact,
+    keith_count,
+    shots,
+    wastage,
+)
 from backgammon_ai.policy import CubeAction, DoubleResponse, Policy, policy_decision
 from backgammon_ai.policy_agent import PolicyAgent
 from backgammon_ai.pool import PolicyPool
@@ -79,6 +94,8 @@ __all__ = [
     "DecisionKind",
     "DecisionRequest",
     "DoubleResponse",
+    "Features",
+    "HeuristicPolicy",
     "InvalidConfigurationError",
     "InvalidDecisionError",
     "InvalidRequestError",
@@ -94,14 +111,21 @@ __all__ = [
     "WorkerLostError",
     "__version__",
     "answer_resignation",
+    "baseline_cube_action",
+    "baseline_double_response",
     "best_reachable_level",
     "check_decision",
+    "features",
     "find_play",
     "forced_decision",
+    "in_contact",
+    "keith_count",
     "pending_decision",
     "play_notation",
     "policy_decision",
+    "shots",
     "to_command",
+    "wastage",
 ]
 
 __version__: str = version("backgammon-ai")
