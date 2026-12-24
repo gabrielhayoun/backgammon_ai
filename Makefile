@@ -208,6 +208,25 @@ db-down: ## Stop the PostgreSQL that db-up started; it is removed, with its data
 db-migrate: ## Apply the database migrations to BG_DATABASE_URL (refuses when it is unset)
 	uv run backgammon-db upgrade head
 
+# The Docker Compose stack (BG-29): compose.yaml, with compose.override.yaml merged in by
+# Compose itself. The build downloads through a network that intercepts TLS when
+# BG_BUILD_CA_FILE names its root certificate, which NODE_EXTRA_CA_CERTS does by default.
+# COMPOSE_FILE=compose.yaml runs the production file alone. Nothing here deletes the
+# database: it lives in the named volume db-data, which only `docker compose down
+# --volumes` removes.
+export BG_BUILD_CA_FILE ?= $(NODE_EXTRA_CA_CERTS)
+
+.PHONY: docker-up docker-down docker-logs
+docker-up: ## Build and start the Compose stack, and wait until it is healthy: the app at http://localhost:3000 (Vite, reload), the API on :8000
+	docker compose up --build --detach --wait --remove-orphans
+	@echo 'The stack is up: see make docker-logs, stop it with make docker-down.'
+
+docker-down: ## Stop and remove the Compose stack's containers; the database's data volume stays
+	docker compose down --remove-orphans
+
+docker-logs: ## Follow the Compose stack's logs (the last 100 lines first)
+	docker compose logs --follow --tail 100
+
 validate-context: ## Validate the .claude/context coding-standards packs (needs xmllint)
 	uv run python .claude/tools/context/validate_context.py
 

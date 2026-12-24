@@ -315,7 +315,7 @@ Open <http://localhost:3000>, choose an opponent and a format, and press **Start
 game**. The dev server (and `npm run preview`) forwards `/api` and `/ws` to the API, so
 the page, its session cookie and its socket stay on port 3000, the origin the API's
 `BG_ALLOWED_ORIGINS` admits in development. `BG_DEV_API_URL` points the proxy elsewhere,
-such as `BG_DEV_API_URL=http://localhost:8001 npm run dev` (BG-29's Compose points it at
+such as `BG_DEV_API_URL=http://localhost:8001 npm run dev` (the Compose development stack points it at
 the app's container).
 
 - The API keeps everything in memory until M3: restarting it (and `make api` restarts on

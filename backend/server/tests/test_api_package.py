@@ -1,4 +1,4 @@
-"""The delivery layer's public names (spec BG-23, U006; spec BG-24, U002)."""
+"""The delivery layer's public names (spec BG-23, U006; BG-24, U002; BG-29, U001)."""
 
 import pkgutil
 from importlib import import_module
@@ -18,6 +18,7 @@ MODULES = [
     "origins",
     "paths",
     "sessions",
+    "spa",
     "views",
 ]
 

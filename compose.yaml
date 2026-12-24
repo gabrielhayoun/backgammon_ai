@@ -1,0 +1,100 @@
+# The local stack (BG-29): PostgreSQL, a one-shot job that migrates it, and the app, which
+# serves the API, the match sockets and the built single-page app on one port. It runs
+# the production image, mounts nothing from this machine and keeps the database in a
+# named volume. `make docker-up` starts it with the development override
+# (compose.override.yaml) that Compose merges in by itself; to run this file alone, as
+# it would run elsewhere: COMPOSE_FILE=compose.yaml make docker-up
+#
+# One app container, one uvicorn worker: the match sessions and the event fan-out live
+# in that process, so there is no Redis and no second replica (ADR-005).
+#
+# Compose reads these variables from the environment, or from a git-ignored .env file
+# beside this one. Every one has a safe default for a developer's machine, and none is
+# stored in an image or in the repository:
+#   BG_PORT              the port the app is published on, on 127.0.0.1 only (8000)
+#   BG_ENV               development (here; the image's own default is production)
+#   BG_COOKIE_SECURE     false: this stack speaks plain HTTP, and a Secure cookie
+#                        would not stay in every browser. Behind TLS, run it with
+#                        BG_ENV=production BG_COOKIE_SECURE=true
+#   BG_ALLOWED_ORIGINS   the pages that may open a socket: the published port's page
+#   BG_DATABASE_PASSWORD the database's password ("backgammon": development only; the
+#                        data volume keeps the password it was created with)
+name: backgammon-ai
+
+services:
+  db:
+    image: postgres:17.11
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: backgammon
+      POSTGRES_PASSWORD: ${BG_DATABASE_PASSWORD:-backgammon}
+      POSTGRES_DB: backgammon
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # The image's first, temporary server does not listen on TCP, so asking over TCP
+    # answers only once the server that stays is up.
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "backgammon", "--dbname", "backgammon"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  # Runs once per start, from the app's own image, and exits: the migrations are the
+  # package's (`backgammon-db upgrade head`), and a second run changes nothing.
+  migrate:
+    image: &app-image backgammon-ai-app:local
+    pull_policy: never
+    command: ["backgammon-db", "upgrade", "head"]
+    restart: "no"
+    environment: &database
+      BG_DATABASE_URL: postgresql://backgammon:${BG_DATABASE_PASSWORD:-backgammon}@db:5432/backgammon
+    depends_on:
+      db:
+        condition: service_healthy
+    # The image's health check asks the web server, which this job does not run.
+    healthcheck:
+      disable: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # The image's HEALTHCHECK asks GET /api/v1/health, which answers 503 when the
+  # database is down (BG-36). Nothing writes to the image at run time, so its root file
+  # system is read-only, with a /tmp for the bots' worker processes.
+  app:
+    build:
+      context: .
+      target: server
+      secrets:
+        - source: build-ca
+          target: ca
+    image: *app-image
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${BG_PORT:-8000}:8000"
+    environment:
+      <<: *database
+      BG_ENV: ${BG_ENV:-development}
+      BG_COOKIE_SECURE: ${BG_COOKIE_SECURE:-false}
+      BG_ALLOWED_ORIGINS: ${BG_ALLOWED_ORIGINS:-http://localhost:${BG_PORT:-8000},http://127.0.0.1:${BG_PORT:-8000}}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  db-data:
+
+# The root certificate of a network that intercepts TLS, for the image's downloads only:
+# the Makefile points BG_BUILD_CA_FILE at the file NODE_EXTRA_CA_CERTS names. Elsewhere
+# it is /dev/null, an empty secret the Dockerfile ignores.
+secrets:
+  build-ca:
+    file: ${BG_BUILD_CA_FILE:-/dev/null}

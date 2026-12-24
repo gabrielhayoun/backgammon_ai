@@ -55,9 +55,11 @@ Prerequisites: [uv](https://docs.astral.sh/uv/), Node.js 24 LTS, GNU make. uv in
 ```bash
 make setup   # Python + Node dependencies and git hooks
 make check   # lint, type checks, tests, context validation
-make dev     # frontend on http://localhost:3000
+make dev     # frontend on http://localhost:3000 (run make api beside it to play)
 make docs    # documentation site in docs/_build/html
 ```
+
+With Docker, `make docker-up` starts everything instead, PostgreSQL and the migrations included, and serves the app on <http://localhost:3000>; `make docker-down` stops it.
 
 ## Repository layout
 

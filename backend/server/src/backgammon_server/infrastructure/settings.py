@@ -21,6 +21,9 @@ settings are:
   keeps its data there, and the migrations (``backgammon-db``) apply to it; without it,
   the server keeps everything in memory, and warns at startup that nothing survives a
   restart (BG-36).
+- ``BG_STATIC_DIR``: the folder of the built frontend, such as ``/app/static`` in the
+  Docker image (BG-29), unset by default. When it is set, the server also serves the
+  single-page app from it, and refuses to start if it holds no ``index.html``.
 
 Unset and empty variables take the defaults, and unknown ``BG_`` variables are ignored,
 so the ones later tickets read (``BG_ANTHROPIC_API_KEY``) may be set already. The server
@@ -38,6 +41,7 @@ reads no ``.env`` file: Docker Compose does, for the containers.
 """
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Final, Literal, Self
 from urllib.parse import urlsplit
 
@@ -100,6 +104,10 @@ class Settings(BaseModel):
     """``BG_ALLOWED_ORIGINS``: the origins whose pages may open a match's socket, each
     as ``scheme://host[:port]`` in canonical form; by default the frontend's development
     server in development, and none in production."""
+
+    static_dir: Path | None = None
+    """``BG_STATIC_DIR``: the folder of the built frontend, which the server serves
+    beside the API; none by default."""
 
     @model_validator(mode="before")
     @classmethod

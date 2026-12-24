@@ -37,6 +37,7 @@ backgammon_ai/
 | `.claude/context/` | The coding-standards packs: general (Y/Z), Python (PY/PZ) and TypeScript (TY/TZ) | Cite rules by ID; `make validate-context` checks the packs |
 | `.claude/rules/` | Path-scoped rules for the backend, the frontend, the contracts and the docs | Read the rule for the area you change |
 | `.claude/skills/` | The workflow skills: `/prd`, `/blueprint`, `/spec`, `/plan`, `/implement`, `/adr` and more | `.claude/skills/SKILLS.md` lists them all |
+| `Dockerfile`, `compose.yaml`, `compose.override.yaml` | The multi-stage image (the frontend's build, the server's dependency closure, a non-root runtime) and the Compose stack: PostgreSQL, the migration job and the app, with Vite and reload in the development override | `make docker-up`; the daily workflow's "Running the stack in Docker" explains them |
 | `.github/workflows/` | `ci.yml` (path-filtered jobs rolled up into the `ci-ok` check), `e2e.yml` (the browser suite on pull requests that touch the frontend, and the nightly run with the 100,000-example properties and the benchmark), `docs.yml` and `pr-summary.yml` | Changes to CI need the maintainer's approval |
 
 ## What later milestones add

@@ -65,8 +65,8 @@ People play as guests, against the AIs or hot-seat on one device: there are no a
 | Version control | Git, GitHub, GitHub Actions |
 
 **Key ports:**
-- `8000`: backend API (`make api`; from M2);
-- `3000`: frontend dev server;
+- `8000`: backend API (`make api`; the Compose app, which also serves the built frontend);
+- `3000`: frontend dev server (`make dev`, or Vite in the Compose development stack);
 - `3100`: the dev server of the browser suite (`make e2e`);
 - `8001`: docs preview.
 
@@ -96,7 +96,7 @@ People play as guests, against the AIs or hot-seat on one device: there are no a
 - Node.js 24 LTS with npm;
 - GNU make, git;
 - xmllint (preinstalled on macOS; `libxml2-utils` on Debian/Ubuntu);
-- Docker: from M1 for the browser suite's visual baselines (`make e2e-docker`, `make e2e-update`), from M3 for the PostgreSQL tests (skipped locally without it, failed in CI) and `make db-up`, for everything else from M2;
+- Docker: from M1 for the browser suite's visual baselines (`make e2e-docker`, `make e2e-update`), from M3 for the PostgreSQL tests (skipped locally without it, failed in CI) and `make db-up`, and for the Compose stack (`make docker-up`, BG-29);
 - Playwright's browsers, for `make e2e`: `npx --prefix frontend playwright install chromium firefox webkit` (into the user cache).
 
 ```bash
@@ -111,11 +111,21 @@ make api     # backend API on http://localhost:8000, with reload and development
 - `BG_COOKIE_SECURE`: whether the session cookie is `Secure`; `true` by default, and `false` is refused unless `BG_ENV` is `development` (`make api` sets both for local development);
 - `BG_ALLOWED_ORIGINS`: the origins whose pages may open a match's WebSocket, separated by commas; by default the frontend's development server in development, and none in production, which must name its own;
 - `BG_DATABASE_URL`: the PostgreSQL database, a secret never logged. The server keeps its data there; without it, the server keeps everything in memory and warns at startup that nothing survives a restart. `make db-migrate` (`backgammon-db`) migrates it, and `make db-up` prints a local one;
+- `BG_STATIC_DIR`: the folder of the built frontend, which the server then serves beside the API, with `index.html` for the app's routes (the Docker image sets it to `/app/static`); unset by default, and the server refuses to start if the folder holds no `index.html`;
 - `BG_ANTHROPIC_API_KEY` (optional; it enables the Claude opponent);
 - `BG_CLAUDE_KILL_SWITCH`: `true` turns the Claude opponent off, even with a key; `false` by default;
 - `BG_CLAUDE_MODEL` and `BG_CLAUDE_DIFFICULTY`: the Claude opponent's model, `claude-opus-5-5` by default, and its difficulty, `easy`, `medium` (the default) or `hard`, which sets the effort of its calls.
 
-Keep secrets out of committed files: the server reads only its process environment, and a git-ignored `.env` is for Docker Compose (from BG-29).
+Keep secrets out of committed files: the server reads only its process environment, and a git-ignored `.env` is for Docker Compose.
+
+**Compose variables** (BG-29): `compose.yaml` reads these from the environment, or from a git-ignored `.env` beside it, and each has a safe default for a developer's machine; none is baked into an image:
+- `BG_PORT`: the port the app is published on, on `127.0.0.1` only; `8000` by default;
+- `BG_ENV` and `BG_COOKIE_SECURE`: `development` and `false` by default, because the stack speaks plain HTTP on a developer's machine (the image itself defaults to `production` with secure cookies); behind TLS set `BG_ENV=production BG_COOKIE_SECURE=true`;
+- `BG_ALLOWED_ORIGINS`: the pages that may open a socket; by default the published port's page on `localhost` and `127.0.0.1`, and the development override adds port 3000;
+- `BG_DATABASE_PASSWORD`: the database's password, `backgammon` by default, for development only; the data volume keeps the password it was created with;
+- `BG_BUILD_CA_FILE`: the root certificate of a network that intercepts TLS, for the image's downloads only; the Makefile sets it from `NODE_EXTRA_CA_CERTS`.
+
+Compose never reads `BG_DATABASE_URL` from the host (it builds the container's URL from the password), so a URL exported for `make api` cannot leak into the stack.
 
 ---
 
@@ -189,15 +199,19 @@ Keep secrets out of committed files: the server reads only its process environme
 ├── contracts/            # Golden fixtures (fixtures/) and the generated wire contract (openapi.json)
 ├── docs/                 # Sphinx site (conf.py mirrors .knowledge pages at build time)
 ├── frontend/             # React + TypeScript app (Vite)
+├── .dockerignore         # What the image's build context leaves out (an allowlist)
 ├── AGENTS.md             # This file
 ├── CLAUDE.md             # Imports AGENTS.md for Claude Code
+├── Dockerfile            # Multi-stage image: the SPA, the server's dependency closure, a non-root runtime
 ├── Makefile              # Single entry point for every task
+├── compose.yaml          # The local stack: PostgreSQL, the migration job and the app (BG-29)
+├── compose.override.yaml # Development: reload, and Vite on :3000 proxying /api and /ws
 └── pyproject.toml        # uv workspace root + shared ruff/mypy/pytest/import-linter config
 ```
 
 Planned additions:
 - `sdk/` (Python bot SDK and MCP server, M3–M4);
-- `Dockerfile` and the `compose*.yaml` files (M2).
+- `compose.e2e.yaml`, the stack for the browser tests (BG-30).
 
 ---
 
@@ -263,6 +277,9 @@ make docs              # build the docs site (make docs-serve to preview on :800
 make db-up             # disposable PostgreSQL 17 on 127.0.0.1:55432; prints its BG_DATABASE_URL
 make db-migrate        # apply the migrations to BG_DATABASE_URL (refuses when it is unset)
 make db-down           # stop and remove the db-up database
+make docker-up         # build and start the Compose stack (dev override: Vite on :3000, API on :8000)
+make docker-down       # stop it; the database volume stays (docker compose down --volumes deletes it)
+make docker-logs       # follow its logs
 make bench             # move-generation benchmark: reference vs fast generator
 make e2e               # Playwright browser suite here (screenshots compare only in the image)
 make e2e-docker        # the whole browser suite in the Linux image, screenshots included
