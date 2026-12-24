@@ -46,8 +46,8 @@ E2E_BASELINES = set -o pipefail; $(E2E_RUN) sh -c \
 
 .PHONY: help setup dev test test-backend test-properties test-frontend e2e e2e-image \
 	e2e-image-tag e2e-docker e2e-docker-run e2e-update e2e-update-run lint lint-backend \
-	lint-frontend format typecheck typecheck-backend typecheck-frontend check bench docs \
-	docs-serve validate-context format-context clean
+	lint-frontend format typecheck typecheck-backend typecheck-frontend check bench \
+	bench-search docs docs-serve validate-context format-context clean
 
 help: ## List the available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -176,6 +176,12 @@ check: lint typecheck test validate-context check-types ## Everything CI runs; k
 
 bench: ## Time the move generators on a fixed, seeded workload (never part of check)
 	uv run python backend/engine/benchmarks/movegen_benchmark.py
+
+# The nightly run of .github/workflows/e2e.yml runs make bench only: adding the search
+# benchmark to it changes CI, which awaits the owner's approval (BG-48). ARGS passes
+# options, as in: make bench-search ARGS="--games 60 --every 50"
+bench-search: ## Time the 1- and 2-ply search on seeded game positions, about two minutes (never part of check)
+	uv run python backend/ai/benchmarks/search_benchmark.py $(ARGS)
 
 docs: ## Build the documentation site (warnings are errors)
 	uv run --group docs sphinx-build -W --keep-going -b html docs $(DOCS_OUT)

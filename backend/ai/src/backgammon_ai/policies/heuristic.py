@@ -66,7 +66,14 @@ from backgammon_engine import (
     Side,
 )
 
-__all__ = ["Features", "HeuristicPolicy", "features", "features_from_counts", "shots"]
+__all__ = [
+    "Features",
+    "HeuristicPolicy",
+    "features",
+    "features_from_counts",
+    "own_terms_from_counts",
+    "shots",
+]
 
 _POINT_MADE: Final = 2
 """Two or more checkers on a point close it to the opponent; one is a blot."""
@@ -89,6 +96,9 @@ _BACK_POINTS: Final = POINTS[18:]
 
 _ROLLS: Final = 36
 """The rolls of two dice, each order of a non-double counted apart."""
+
+_SLOT_NUMBERS: Final = range(BAR + 1)
+"""Each slot's number, 0 (borne off) to 25 (the bar): the pips a checker there needs."""
 
 _AVERAGE_ROLL: Final = 49 / 6
 """The pips of an average roll, a double counting four times its number."""
@@ -303,6 +313,45 @@ def features_from_counts(mine: Counts, theirs: Counts) -> Features:
     return _features(mine, theirs)
 
 
+def own_terms_from_counts(mine: Counts, theirs: Counts) -> float:
+    """Return the terms of ``mine``'s evaluation that describe only its own checkers.
+
+    They are its made points, its prime, its back checkers, its borne-off checkers
+    and, in a race, its bear-in: the sum of those fields of
+    :func:`features_from_counts`, to the last bit, without working out the blots,
+    the bar and the race, which only the side that has just played needs. The search
+    asks it of the side on roll, whose own assets count against the side that has
+    just played (:func:`~backgammon_ai.evaluators.position_score`; spec BG-48, Q003).
+
+    :param mine: The counts of the side whose own terms these are.
+    :param theirs: The counts of its opponent, whose rearmost checker a prime must
+        stand in front of.
+    :return: The sum of those terms, in pips.
+
+    >>> from backgammon_engine import STANDARD
+    >>> start = STANDARD.start_layout
+    >>> own_terms_from_counts(start, start)  # the 6-, 8- and 24-points, two back
+    4.0
+    """
+    borne_off = _BORNE_OFF_VALUE * mine[OFF]
+    if not in_contact(mine, theirs):
+        outside = sum(mine[point] for point in _OUTSIDE_POINTS)
+        return float(borne_off - wastage(mine) - _OUTSIDE_COST * outside)
+    rearmost = _rearmost_shooter(theirs)
+    points = run = prime = 0
+    for point in POINTS:
+        if mine[point] >= _POINT_MADE:
+            points += _POINT_VALUES[point]
+            if point > rearmost:
+                run += 1
+                prime = max(prime, run)
+        else:
+            run = 0
+    back = _BACK_CHECKER_COST * sum(mine[point] for point in _BACK_POINTS)
+    prime_value = _PRIME_VALUES[min(prime, len(_PRIME_VALUES) - 1)]
+    return float(points + prime_value - back + borne_off)
+
+
 def _features(mine: Counts, theirs: Counts) -> Features:
     """Evaluate the position of ``mine`` against ``theirs``, each in its numbering."""
     race = _pips(theirs) - _pips(mine)
@@ -358,8 +407,13 @@ def _features(mine: Counts, theirs: Counts) -> Features:
 
 
 def _pips(counts: Counts) -> int:
-    """Return a side's pip count: each checker its slot number, 25 on the bar."""
-    return sum(slot * count for slot, count in enumerate(counts))
+    """Return a side's pip count: each checker its slot number, 25 on the bar.
+
+    ``math.sumprod`` adds the products in C: the evaluation's costliest line when it
+    was a generator expression (spec BG-48, Q003). On whole numbers it returns a whole
+    number, which ``int`` only tells the type checker.
+    """
+    return int(math.sumprod(counts, _SLOT_NUMBERS))
 
 
 def _made_home_points(counts: Counts) -> int:
@@ -442,6 +496,22 @@ def _shooters(theirs: Counts) -> tuple[int, ...]:
     if theirs[BAR]:
         return (_EDGE,)
     return tuple(
+        _OPPOSITE_SUM - their_point
+        for their_point in reversed(POINTS)
+        if theirs[their_point]
+    )
+
+
+def _rearmost_shooter(theirs: Counts) -> int:
+    """Return where the rearmost opposing checker that may shoot stands.
+
+    It is the first of :func:`_shooters`, without the others: the edge, point 0,
+    while the opponent has a checker on the bar. In contact the opponent has a
+    checker on the board or the bar, so there is one.
+    """
+    if theirs[BAR]:
+        return _EDGE
+    return next(
         _OPPOSITE_SUM - their_point
         for their_point in reversed(POINTS)
         if theirs[their_point]

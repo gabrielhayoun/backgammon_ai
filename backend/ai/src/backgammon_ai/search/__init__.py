@@ -10,7 +10,12 @@ and reply (spec BG-47):
 - :mod:`~backgammon_ai.search.expectiminimax` holds :class:`Expectiminimax`, which
   values plays and positions to any depth, with a top-k filter, and scores finished
   games exactly;
-- :mod:`~backgammon_ai.search.policy` holds :class:`SearchPolicy`, the bot.
+- :mod:`~backgammon_ai.search.fast` holds :class:`FastExpectiminimax`, which gives
+  the same values sooner, with batches of a chance node, a transposition table
+  (:mod:`~backgammon_ai.search.table`) and iterative deepening within a time budget
+  (spec BG-48);
+- :mod:`~backgammon_ai.search.policy` holds :class:`SearchPolicy`, the bot, which
+  searches with the fast search.
 
 The search knows evaluators only through their contract: the concrete ones live in
 :mod:`backgammon_ai.evaluators`, and an import contract keeps it that way. Every
@@ -32,20 +37,42 @@ from backgammon_ai.search.expectiminimax import (
     child,
     points_won,
 )
+from backgammon_ai.search.fast import (
+    MAX_PLIES,
+    Clock,
+    Deepening,
+    FastExpectiminimax,
+    check_budget,
+    check_depth,
+)
 from backgammon_ai.search.policy import DEFAULT_PLIES, SearchPolicy
 from backgammon_ai.search.rolls import ORDERED_ROLLS, ROLLS, Roll
+from backgammon_ai.search.table import (
+    DEFAULT_TABLE_SIZE,
+    TranspositionTable,
+    table_key,
+)
 
 __all__ = [
     "DEFAULT_PLIES",
+    "DEFAULT_TABLE_SIZE",
     "DEFAULT_TOP_K",
+    "MAX_PLIES",
     "ORDERED_ROLLS",
     "ROLLS",
+    "Clock",
+    "Deepening",
     "Evaluator",
     "Expectiminimax",
+    "FastExpectiminimax",
     "Position",
     "Roll",
     "SearchPolicy",
+    "TranspositionTable",
+    "check_budget",
+    "check_depth",
     "check_settings",
     "child",
     "points_won",
+    "table_key",
 ]

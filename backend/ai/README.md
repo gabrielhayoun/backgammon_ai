@@ -14,7 +14,7 @@ It also provides:
 - `RandomPolicy`, the first bot, and `HeuristicPolicy`, the first real one, which plays the play a hand-written evaluation scores best and is every agent's fallback;
 - `PubEvalPolicy`, which plays by PubEval, the benchmark evaluation that Gerald Tesauro published in 1993; its weights ship verbatim in `policies/pubeval_weights.py`, and `policies/pubeval.py` follows the reference step by step;
 - `baseline_cube_action` and `baseline_double_response`, the cube rule the M2 policy bots share until the TD network's cube strategy;
-- the n-ply search (`backgammon_ai.search`): the `Evaluator` contract, which values positions for their side on roll as a cubeless equity, `Expectiminimax` over the 21 distinct rolls with a top-k filter, and `SearchPolicy`, the search as a bot; the evaluators (`backgammon_ai.evaluators`) adapt the heuristic's evaluation (`HeuristicEvaluator`, calibrated on self-play games) and PubEval's (`PubEvalEvaluator`);
+- the n-ply search (`backgammon_ai.search`): the `Evaluator` contract, which values positions for their side on roll as a cubeless equity, `Expectiminimax` over the 21 distinct rolls with a top-k filter, the reference; `FastExpectiminimax`, which gives its values sooner, with a chance node's positions in one evaluator call, a bounded `TranspositionTable` and iterative deepening within a time budget; and `SearchPolicy`, the search as a bot; the evaluators (`backgammon_ai.evaluators`) adapt the heuristic's evaluation (`HeuristicEvaluator`, calibrated on self-play games) and PubEval's (`PubEvalEvaluator`);
 - `PolicyPool` and `PolicyAgent`, which run any policy in spawned worker processes, within a deadline, with a fallback policy, so a thinking bot never blocks the server;
 - `play_notation` and `find_play`, which write plays in backgammon notation and find the legal play a text names;
 - the Claude opponent (`backgammon_ai.llm`), behind the optional `llm` extra (`pip install "backgammon-ai[llm]"`): `ClaudeAgent` asks Claude, through the Anthropic SDK, for each play with a real choice, in one structured call with a cached system prompt, and the heuristic bot plays whenever Claude cannot; it needs `BG_ANTHROPIC_API_KEY`, and `BG_CLAUDE_KILL_SWITCH` turns it off (ADR-014);
@@ -25,10 +25,13 @@ It also provides:
   uv run backgammon-arena heuristic random --games 1000 --seed 1
   uv run backgammon-arena pubeval heuristic --games 1000 --seed 1 --duplicate
   uv run backgammon-arena heuristic-1ply heuristic-0ply --games 1000 --seed 47 --duplicate
+  uv run backgammon-arena heuristic-2ply heuristic-1ply --games 40 --seed 248 --duplicate
   uv run backgammon-arena human heuristic
   BG_ANTHROPIC_API_KEY=... uv run backgammon-arena claude heuristic --games 2
   ```
 
-More arrives with milestone M3 and later: a faster search, with batched evaluation, a transposition table and a time budget (M3); the TD-Gammon network and its cube strategy (M4); the Claude opponent in the product, with its budget (M5).
+`make bench-search` times the search on seeded game positions (`backend/ai/benchmarks/search_benchmark.py`).
+
+More arrives with milestone M4 and later: the TD-Gammon network and its cube strategy (M4); the search bots and the Claude opponent in the product, with their budgets (M5).
 
 See ADR-012 and ADR-014 in `.knowledge/artifacts/architecture/` and the `.knowledge/03-ai/` chapter for the design.

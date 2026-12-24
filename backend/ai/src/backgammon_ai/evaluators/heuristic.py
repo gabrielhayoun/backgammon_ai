@@ -32,7 +32,10 @@ import math
 from collections.abc import Sequence
 from typing import Final, override
 
-from backgammon_ai.policies.heuristic import Features, features_from_counts
+from backgammon_ai.policies.heuristic import (
+    features_from_counts,
+    own_terms_from_counts,
+)
 from backgammon_ai.search.evaluator import Evaluator, Position
 
 __all__ = ["ROLL_VALUE", "SCALE", "HeuristicEvaluator", "position_score"]
@@ -55,7 +58,9 @@ def position_score(position: Position) -> float:
     It is the total of the side's
     :class:`~backgammon_ai.policies.heuristic.Features`, minus the opponent's own
     terms: its made points, its prime, its back checkers, its borne-off checkers and
-    its bear-in.
+    its bear-in. The opponent's own terms are worked out alone
+    (:func:`~backgammon_ai.policies.heuristic.own_terms_from_counts`), not with its
+    whole evaluation, which halves the cost of a score (spec BG-48, Q003).
 
     :param position: A position, the opponent of the side that has just played on
         roll.
@@ -67,13 +72,7 @@ def position_score(position: Position) -> float:
     0.0
     """
     mover = features_from_counts(position.opponent, position.on_roll)
-    other = features_from_counts(position.on_roll, position.opponent)
-    return mover.total - _own_terms(other)
-
-
-def _own_terms(terms: Features) -> float:
-    """Return the terms of an evaluation that describe only its side's checkers."""
-    return terms.points + terms.prime + terms.back + terms.borne_off + terms.bear_in
+    return mover.total - own_terms_from_counts(position.on_roll, position.opponent)
 
 
 class HeuristicEvaluator(Evaluator):
