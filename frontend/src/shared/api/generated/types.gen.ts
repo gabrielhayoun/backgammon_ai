@@ -1280,9 +1280,18 @@ export type CheckHealthData = {
     url: '/api/v1/health';
 };
 
+export type CheckHealthErrors = {
+    /**
+     * `INTERNAL_ERROR`: the server is up, but its database does not answer.
+     */
+    503: ErrorResponse;
+};
+
+export type CheckHealthError = CheckHealthErrors[keyof CheckHealthErrors];
+
 export type CheckHealthResponses = {
     /**
-     * The server is up.
+     * The server is up, and so is its database.
      */
     200: HealthResponse;
 };

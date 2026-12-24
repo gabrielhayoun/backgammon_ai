@@ -110,7 +110,7 @@ make api     # backend API on http://localhost:8000, with reload and development
 - `BG_ENV`: `production` (the default) or `development`;
 - `BG_COOKIE_SECURE`: whether the session cookie is `Secure`; `true` by default, and `false` is refused unless `BG_ENV` is `development` (`make api` sets both for local development);
 - `BG_ALLOWED_ORIGINS`: the origins whose pages may open a match's WebSocket, separated by commas; by default the frontend's development server in development, and none in production, which must name its own;
-- `BG_DATABASE_URL`: the PostgreSQL database, a secret never logged; `make db-migrate` (`backgammon-db`) migrates it, and the server uses it from BG-36. `make db-up` prints a local one;
+- `BG_DATABASE_URL`: the PostgreSQL database, a secret never logged. The server keeps its data there; without it, the server keeps everything in memory and warns at startup that nothing survives a restart. `make db-migrate` (`backgammon-db`) migrates it, and `make db-up` prints a local one;
 - `BG_ANTHROPIC_API_KEY` (optional; it enables the Claude opponent);
 - `BG_CLAUDE_KILL_SWITCH`: `true` turns the Claude opponent off, even with a key; `false` by default;
 - `BG_CLAUDE_MODEL` and `BG_CLAUDE_DIFFICULTY`: the Claude opponent's model, `claude-opus-5-5` by default, and its difficulty, `easy`, `medium` (the default) or `hard`, which sets the effort of its calls.

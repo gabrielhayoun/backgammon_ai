@@ -1,5 +1,12 @@
-"""The composition root: every use case wired by hand, with production adapters."""
+"""The composition root: every use case wired by hand, with production adapters.
 
+The store each environment gets, the seeding of the built-in bots, and the start that
+resumes the bots' matches: spec BG-36, U001 to U003.
+"""
+
+import dataclasses
+import logging
+import socket
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -7,7 +14,12 @@ import pytest
 from ai_test_policies import ScriptedPolicy
 from server_builders import FIVE_POINTS, NOW, ONE_POINT, awaiting_play, run_async
 from server_fakes import CountingIds, ManualClock
-from server_sessions import ScriptedPerson, assert_no_tasks_left, play_client_seat
+from server_sessions import (
+    ScriptedPerson,
+    assert_no_tasks_left,
+    eventually,
+    play_client_seat,
+)
 
 from backgammon_ai.decisions import pending_decision
 from backgammon_ai.errors import PoolClosedError
@@ -34,6 +46,9 @@ from backgammon_server.application import (
     UserKind,
 )
 from backgammon_server.infrastructure.dice import SeededDiceSource
+from backgammon_server.infrastructure.memory import InMemoryDatabase
+from backgammon_server.infrastructure.postgres import PostgresDatabase
+from backgammon_server.infrastructure.settings import Settings, SettingsError
 from backgammon_server.main import (
     BOT_DEADLINE,
     RANDOM_BOT_ID,
@@ -41,8 +56,15 @@ from backgammon_server.main import (
     build_application,
     built_in_agents,
     built_in_bots,
+    database_for,
+    database_probe,
+    seed_users,
     shutdown_application,
+    start_application,
 )
+
+HIDDEN = "s3cret-pw"
+"""A password that no message may show."""
 
 
 class Listener:
@@ -72,6 +94,7 @@ async def test_a_guest_plays_the_random_bot_through_the_wired_use_cases() -> Non
     app = build_application(
         dice=SeededDiceSource(2026), clock=ManualClock(NOW), ids=CountingIds()
     )
+    await start_application(app)
     listener = Listener()
     app.events.add_listener(listener)
 
@@ -204,6 +227,7 @@ async def test_a_guest_plays_the_random_bot_to_the_end_through_the_match_session
     app = build_application(
         dice=SeededDiceSource(2026), clock=ManualClock(NOW), ids=CountingIds()
     )
+    await start_application(app)
     seat = Seat()
     app.decisions.add_listener(seat)
     guest = await app.create_guest.execute()
@@ -246,4 +270,154 @@ async def test_shutting_down_closes_the_sessions_and_the_pool() -> None:
     assert request is not None
     with pytest.raises(PoolClosedError):
         await app.pool.decide(ScriptedPolicy(), request, deadline=1.0)
+    assert_no_tasks_left()
+
+
+# --------------------------------------------------------------------- the store
+
+
+def test_without_a_database_url_the_server_keeps_its_data_in_memory() -> None:
+    database = database_for(Settings.from_environ({}))
+
+    assert isinstance(database, InMemoryDatabase)
+    assert database_probe(database) is None
+
+
+def test_a_database_url_names_the_postgresql_database_without_connecting() -> None:
+    url = f"postgresql://backgammon:{HIDDEN}@127.0.0.1:1/games"
+
+    database = database_for(Settings.from_environ({"BG_DATABASE_URL": url}))
+
+    assert isinstance(database, PostgresDatabase)
+    assert database_probe(database) is not None
+
+
+@run_async
+async def test_the_probe_of_a_database_that_does_not_answer_says_so_and_logs_why(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with socket.socket() as closed:  # a port of this machine that nobody listens on
+        closed.bind(("127.0.0.1", 0))
+        port = closed.getsockname()[1]
+    database = PostgresDatabase(f"postgresql://backgammon:{HIDDEN}@127.0.0.1:{port}/g")
+    probe = database_probe(database)
+    assert probe is not None
+
+    try:
+        answered = await probe()
+    finally:
+        await database.dispose()
+
+    assert answered is False
+    (warning,) = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert warning.startswith(
+        "the database does not answer the health check: the database failed: "
+        "OperationalError:"
+    )
+    assert HIDDEN not in warning
+
+
+def test_a_database_url_that_names_no_postgresql_database_is_refused() -> None:
+    settings = Settings.from_environ(
+        {"BG_DATABASE_URL": f"mysql://backgammon:{HIDDEN}@db.example/games"}
+    )
+
+    with pytest.raises(SettingsError) as raised:
+        database_for(settings)
+
+    message = str(raised.value)
+    assert message.startswith(
+        "the server cannot run with these settings: BG_DATABASE_URL: "
+        "the database URL names 'mysql'"
+    )
+    assert HIDDEN not in message
+    assert "db.example" not in message
+
+
+def test_by_default_the_server_starts_over_an_empty_in_memory_database() -> None:
+    app = build_application(clock=ManualClock(NOW))
+
+    assert isinstance(app.database, InMemoryDatabase)
+    assert app.bots == built_in_bots(NOW)
+
+
+# --------------------------------------------------------------------- seeding
+
+
+@run_async
+async def test_seeding_adds_the_users_the_store_does_not_hold() -> None:
+    database = InMemoryDatabase()
+    bots = built_in_bots(NOW)
+
+    added = await seed_users(database.unit_of_work, bots)
+
+    assert added == bots
+    async with database.unit_of_work() as uow:
+        assert await uow.users.get(RANDOM_BOT_ID) == bots[0]
+
+
+@run_async
+async def test_seeding_again_adds_nothing_and_keeps_the_stored_users() -> None:
+    first = built_in_bots(NOW)
+    renamed = dataclasses.replace(
+        first[0], display_name="Randy", created_at=NOW + timedelta(days=1)
+    )
+    database = InMemoryDatabase()
+    await seed_users(database.unit_of_work, first)
+
+    added = await seed_users(database.unit_of_work, (renamed,))
+
+    assert added == ()
+    async with database.unit_of_work() as uow:
+        assert await uow.users.get(RANDOM_BOT_ID) == first[0]
+
+
+# --------------------------------------------------------------------- start
+
+
+@run_async
+async def test_starting_in_memory_warns_that_nothing_survives_a_restart(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    app = build_application(clock=ManualClock(NOW))
+
+    with caplog.at_level(logging.INFO, logger="backgammon_server.main"):
+        await start_application(app)
+
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert warnings == [
+        "BG_DATABASE_URL is not set: the server keeps its matches, guests and "
+        "sessions in memory, and nothing survives a restart"
+    ]
+    assert "the server is ready: 1 built-in bots added, 0 matches resumed" in [
+        r.getMessage() for r in caplog.records
+    ]
+    async with app.database.unit_of_work() as uow:
+        assert await uow.users.get(RANDOM_BOT_ID) == built_in_bots(NOW)[0]
+    await shutdown_application(app)
+
+
+@run_async
+async def test_a_restarted_server_resumes_the_matches_that_wait_on_a_bot() -> None:
+    database = InMemoryDatabase()
+    first = build_application(database=database, dice=SeededDiceSource(3))
+    await start_application(first)
+    guest = await first.create_guest.execute()
+    started = await first.start_match.execute(
+        guest.principal,
+        NewMatch(settings=FIVE_POINTS, opponent=AgainstBot(bot_id=RANDOM_BOT_ID)),
+    )
+    await shutdown_application(first)  # nobody connected: the bot never started
+
+    second = build_application(database=database, dice=SeededDiceSource(3))
+    await start_application(second)
+
+    assert second.match_sessions.active == {started.match_id}
+    session = await second.match_sessions.session(started.match_id)
+    await eventually(lambda: bool(session.pending))  # the bot started the game
+    assert session.version >= 3
+    assert {decision.user_id for decision in session.pending} == {
+        guest.principal.user_id
+    }
+    await shutdown_application(second)
     assert_no_tasks_left()

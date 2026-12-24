@@ -30,7 +30,10 @@ The package follows the layers of ADR-002:
   commands go through the match sessions and get an `ack` or an `error`; events,
   decisions and presence fan out to each connection through its own bounded queue.
 - `main.py`: the composition root, wired by hand; `create_app()` is the factory uvicorn
-  serves (`make api` runs it on port 8000).
+  serves (`make api` runs it on port 8000). The server keeps its data in the PostgreSQL
+  database `BG_DATABASE_URL` names, or in memory without it, and says so at startup;
+  the app's lifespan seeds the built-in bots, resumes the matches that wait on a bot
+  (BG-36), and disposes of the database when the server stops.
 - `contracts.py`: the `export-contracts` command (BG-25), on top of the composition root:
   it reads the served app's OpenAPI document, adds every schema of the wire protocol,
   WebSocket unions included, and writes `contracts/openapi.json`, from which
@@ -46,8 +49,9 @@ Every command of an active match goes through its `MatchSession`, the match's si
 writer (BG-22): it takes commands one at a time from a queue, tells the client seat that
 must act what it must decide, and asks a bot's `Agent` for the bot's decisions, which come
 back through the same queue. `MatchSessions` builds the sessions from the store on first
-use and stops them at shutdown; `main.py` wires the Random bot to a `PolicyAgent` that
-thinks in one shared process pool (`backgammon-ai`).
+use, sweeps at startup for the matches that wait on a bot, and stops them at shutdown;
+`main.py` wires the Random bot to a `PolicyAgent` that thinks in one shared process pool
+(`backgammon-ai`).
 
 See `.knowledge/artifacts/architecture/architecture.md` (the server's sections),
 `.knowledge/02-protocol/04-rest-api.md` (the REST API),

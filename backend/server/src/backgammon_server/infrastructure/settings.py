@@ -17,8 +17,10 @@ settings are:
   otherwise; in production it allows none until the deployment names its own.
 - ``BG_DATABASE_URL``: the PostgreSQL database, such as
   ``postgresql://user:password@host:5432/backgammon``, unset by default (BG-35). It is a
-  secret: it never appears in a ``repr`` or an error message. The migrations read it
-  (``backgammon-db``), and so will the server from BG-36.
+  secret: it never appears in a ``repr``, a log line or an error message. The server
+  keeps its data there, and the migrations (``backgammon-db``) apply to it; without it,
+  the server keeps everything in memory, and warns at startup that nothing survives a
+  restart (BG-36).
 
 Unset and empty variables take the defaults, and unknown ``BG_`` variables are ignored,
 so the ones later tickets read (``BG_ANTHROPIC_API_KEY``) may be set already. The server

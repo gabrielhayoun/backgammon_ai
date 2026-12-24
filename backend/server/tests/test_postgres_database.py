@@ -1,4 +1,5 @@
-"""The PostgreSQL store's URL and engine (spec BG-35, U002 and U011)."""
+"""The PostgreSQL store's URL and engine (spec BG-35, U002 and U011), and its ping,
+which the health check asks (spec BG-36, F010)."""
 
 import socket
 
@@ -108,3 +109,31 @@ async def test_an_unreachable_database_fails_without_showing_its_password() -> N
     assert message.startswith("the database failed: OperationalError:")
     assert HIDDEN not in message
     assert HIDDEN not in str(raised.value.__cause__)
+
+
+# --------------------------------------------------------------------- the ping
+
+
+@run_async
+async def test_a_database_that_answers_passes_the_ping(database_url: str) -> None:
+    database = PostgresDatabase(database_url)
+    try:
+        await database.ping()
+        await database.ping()
+    finally:
+        await database.dispose()
+
+
+@run_async
+async def test_an_unreachable_database_fails_the_ping_without_its_password() -> None:
+    database = PostgresDatabase(
+        f"postgresql://backgammon:{HIDDEN}@127.0.0.1:{released_port()}/games"
+    )
+    try:
+        with pytest.raises(StorageError) as raised:
+            await database.ping()
+    finally:
+        await database.dispose()
+
+    assert str(raised.value).startswith("the database failed: OperationalError:")
+    assert HIDDEN not in str(raised.value)

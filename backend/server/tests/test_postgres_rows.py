@@ -11,7 +11,7 @@ import pytest
 from server_builders import ADMIN, ALICE, BOB, NOW, OWNER, RANDOM, SPECTATOR, a_user
 from server_stores import every_event, states_of_every_phase
 
-from backgammon_engine import Event, MatchState
+from backgammon_engine import Event, MatchState, Phase
 from backgammon_server.application.identity import Session, User
 from backgammon_server.application.ids import CmdId, MatchId, SessionId
 from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
@@ -162,10 +162,20 @@ def test_a_matches_row_holds_the_snapshot_its_version_and_the_gnubg_ids() -> Non
         "snapshot_schema_version": SNAPSHOT_SCHEMA_VERSION,
         "gnubg_position_id": ids.position_id,
         "gnubg_match_id": ids.match_id,
+        "finished": False,
         "created_at": NOW,
         "updated_at": NOW + timedelta(minutes=5),
     }
     assert ids.position_id is not None
+
+
+@pytest.mark.parametrize("phase", list(STATES))
+def test_a_matches_row_is_finished_once_the_match_is_over(phase: str) -> None:
+    state = STATES[phase]
+
+    row = match_row(a_record(state))
+
+    assert row["finished"] is (state.phase is Phase.MATCH_OVER)
 
 
 @pytest.mark.parametrize(

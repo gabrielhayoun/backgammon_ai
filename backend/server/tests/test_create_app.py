@@ -1,8 +1,11 @@
 """The app uvicorn serves: the settings, the server, the API and the match socket.
 
-Spec BG-23, I008; the match socket and its allowed origins: spec BG-24, I014.
+Spec BG-23, I008; the match socket and its allowed origins: spec BG-24, I014; the store
+and the start: spec BG-36, U001, U003 and U008 (over PostgreSQL, in
+``test_create_app_postgres``).
 """
 
+import logging
 import uuid
 
 import pytest
@@ -57,11 +60,11 @@ def test_without_an_environment_the_app_reads_the_process_s_own(
 
 
 def test_a_guest_starts_a_match_against_the_built_in_random_bot() -> None:
-    client = TestClient(create_app({}), base_url=SECURE_BASE_URL)
-    me = client.post("/api/v1/guest-sessions").json()
+    with TestClient(create_app({}), base_url=SECURE_BASE_URL) as client:
+        me = client.post("/api/v1/guest-sessions").json()
 
-    started = client.post("/api/v1/matches", json=TO_THREE)
-    loaded = client.get(started.headers["location"])
+        started = client.post("/api/v1/matches", json=TO_THREE)
+        loaded = client.get(started.headers["location"])
 
     assert started.status_code == 201
     assert loaded.status_code == 200
@@ -71,6 +74,30 @@ def test_a_guest_starts_a_match_against_the_built_in_random_bot() -> None:
         "black": {"id": RANDOM_BOT_ID, "display_name": "Random", "kind": "bot"},
     }
     assert uuid.UUID(loaded.json()["match_id"]).version == 4
+
+
+def test_without_a_database_the_app_warns_at_startup_that_nothing_survives(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with (
+        caplog.at_level(logging.WARNING, logger="backgammon_server.main"),
+        TestClient(create_app(DEVELOPMENT), base_url=PLAIN_BASE_URL) as client,
+    ):
+        assert client.get("/api/v1/health").json() == {"status": "ok"}
+
+    assert [r.getMessage() for r in caplog.records] == [
+        "BG_DATABASE_URL is not set: the server keeps its matches, guests and "
+        "sessions in memory, and nothing survives a restart"
+    ]
+
+
+def test_a_database_url_that_names_no_postgresql_database_is_refused() -> None:
+    environ = {"BG_DATABASE_URL": "mysql://backgammon:s3cret-pw@db.example/games"}
+
+    with pytest.raises(SettingsError, match="BG_DATABASE_URL") as raised:
+        create_app(environ)
+
+    assert "s3cret-pw" not in str(raised.value)
 
 
 def test_stopping_the_app_shuts_the_server_down() -> None:

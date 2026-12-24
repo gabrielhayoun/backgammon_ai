@@ -11,7 +11,7 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make help` | Lists the targets |
 | `make setup` | Installs everything: `uv sync`, `npm ci` and the git hooks |
 | `make dev` | Starts the frontend dev server on `http://localhost:3000`; it forwards `/api` and `/ws` to the API, so run `make api` beside it to play (see below) |
-| `make api` | Runs the backend API on `http://localhost:8000`, with reload and the development settings (`BG_ENV=development`, `BG_COOKIE_SECURE=false`); its browsable documentation is at `/api/v1/docs` |
+| `make api` | Runs the backend API on `http://localhost:8000`, with reload and the development settings (`BG_ENV=development`, `BG_COOKIE_SECURE=false`); its browsable documentation is at `/api/v1/docs`. It keeps its data in the database `BG_DATABASE_URL` names, or in memory without it |
 | `make db-up` | Starts a disposable PostgreSQL 17 (`postgres:17.11`) on `127.0.0.1:55432` (`DB_PORT` changes the port) and prints the `BG_DATABASE_URL` to export |
 | `make db-migrate` | Applies the database migrations to `BG_DATABASE_URL` (`backgammon-db upgrade head`); it refuses when the variable is unset |
 | `make db-down` | Stops the database `make db-up` started, which removes it with its data |
@@ -93,6 +93,14 @@ From M3 the server can keep its data in PostgreSQL (`ADR-009-persistence-and-con
 - **The tests.** The repository contract suite runs against the in-memory store and against PostgreSQL, and a few more tests (migrations, races, stored rows) need PostgreSQL too. They start `postgres:17.11` with testcontainers: one container per test run, started by the first test that needs it, and a fresh database per test. Without Docker they are skipped, each saying why; when `CI` is set, as on GitHub's runners, they fail instead, so CI never stops testing PostgreSQL unnoticed.
 - **No socket in a container.** testcontainers' reaper (Ryuk) would mount the Docker socket, so it stays off: the Makefile exports `TESTCONTAINERS_RYUK_DISABLED=true`, the tests turn it off themselves, and the test run stops its container. A run killed before its end leaves a container labelled `backgammon-ai.tests`: `docker ps --filter label=backgammon-ai.tests` shows it, and `docker stop` removes it.
 - **A database to try things on.** `make db-up` starts a disposable PostgreSQL on `127.0.0.1:55432` and prints the URL to export as `BG_DATABASE_URL`; `make db-migrate` migrates it; `docker exec -it backgammon-ai-db psql -U backgammon` opens a shell on it; `make db-down` removes it with its data.
+- **Running the server on it.** With `BG_DATABASE_URL` exported in the shell, `make db-migrate` then `make api` serve over that database: matches, guests and sessions survive a restart, and a match against a bot plays on by itself after one (BG-36). Without the variable, the server keeps everything in memory and says so at startup. A server whose database does not answer, or is not migrated, refuses to start; one whose database stops answering answers 503 on `GET /api/v1/health`.
+
+  ```bash
+  make db-up
+  export BG_DATABASE_URL=postgresql://backgammon:backgammon@127.0.0.1:55432/backgammon
+  make db-migrate
+  make api
+  ```
 - **A new migration.** Change the tables in `infrastructure/postgres/tables.py`, then write a revision: `uv run backgammon-db revision -m "add the history" --rev-id 0002` writes it from the template, and `--autogenerate`, against a migrated `make db-up` database, fills in what changed. A test checks that the migrated schema and the tables agree. Stored events are never rewritten: an event whose shape changes gets a new schema version in the storage codec, and an upcaster.
 
 ## Branches

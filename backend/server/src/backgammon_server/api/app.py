@@ -1,8 +1,9 @@
 """The API's application: :func:`create_api` builds it over the wired use cases.
 
 The API is built by hand from what the composition root gives it (Y103): the use cases
-it calls, how to write the session cookie, the bot that ``random`` names, and the live
-channels of the matches, whose WebSocket route it serves when it is given them. There
+it calls, how to write the session cookie, the bot that ``random`` names, the live
+channels of the matches, whose WebSocket route it serves when it is given them, and the
+probe of the database that the health check asks, when there is a database. There
 is no module-level app and no global state, so every test builds its own over in-memory
 adapters, and :func:`backgammon_server.main.create_app` builds the real one.
 """
@@ -16,7 +17,7 @@ from fastapi import FastAPI
 from backgammon_server import __version__
 from backgammon_server.api.channels import MatchChannels, match_channel_router
 from backgammon_server.api.errors import add_error_handlers
-from backgammon_server.api.health import health_router
+from backgammon_server.api.health import DatabaseProbe, health_router
 from backgammon_server.api.identity import identity_router
 from backgammon_server.api.matches import matches_router
 from backgammon_server.api.paths import DOCS_URL, OPENAPI_URL
@@ -73,13 +74,14 @@ class RestUseCases(Protocol):
         """Reads a match."""
 
 
-def create_api(
+def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only)
     use_cases: RestUseCases,
     *,
     session_cookie: SessionCookie,
     random_bot_id: UserId,
     channels: MatchChannels | None = None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
+    database_probe: DatabaseProbe | None = None,
 ) -> FastAPI:
     """Build the API over the use cases: REST, and the matches' live channels.
 
@@ -90,7 +92,10 @@ def create_api(
     :param channels: The live channels of the matches, if the app serves them: their
         WebSocket route is ``/ws/matches/{match_id}``, outside the OpenAPI document.
     :param lifespan: What runs when the server starts and stops, if anything: the
-        composition root closes the channels and shuts the application down there.
+        composition root starts the application there, and closes the channels and
+        shuts the application down.
+    :param database_probe: Tells whether the database answers, for the health check;
+        none when the server keeps its data in memory.
     :return: The app; its OpenAPI document is at ``/api/v1/openapi.json`` and its
         browsable documentation at ``/api/v1/docs``.
     """
@@ -107,7 +112,7 @@ def create_api(
         lifespan=lifespan,
     )
     add_error_handlers(app)
-    app.include_router(health_router())
+    app.include_router(health_router(database_probe))
     app.include_router(
         identity_router(
             use_cases.create_guest, use_cases.resolve_principal, session_cookie

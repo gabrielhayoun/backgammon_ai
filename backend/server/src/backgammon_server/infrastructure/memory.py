@@ -22,7 +22,7 @@ from datetime import datetime
 from types import TracebackType
 from typing import Self
 
-from backgammon_engine import Event
+from backgammon_engine import Event, Phase
 from backgammon_server.application.errors import (
     ConflictError,
     DuplicateCommandError,
@@ -258,6 +258,26 @@ class InMemoryMatchRepository:
         :param cmd_id: The command.
         """
         return tuple(event for event in self._log(match_id) if event.cmd_id == cmd_id)
+
+    async def unfinished(self, *, user_id: UserId | None = None) -> tuple[MatchId, ...]:
+        """Return the matches not over, all of them or ``user_id``'s, oldest first.
+
+        :param user_id: Only the matches where this user holds a seat.
+        """
+        rows = self._committed.matches | self._staged.matches
+        found = sorted(
+            (
+                record
+                for record in rows.values()
+                if record.state.phase is not Phase.MATCH_OVER
+                and (
+                    user_id is None
+                    or user_id in (record.seats.white, record.seats.black)
+                )
+            ),
+            key=lambda record: (record.created_at, record.match_id),
+        )
+        return tuple(record.match_id for record in found)
 
     def _exists(self, match_id: MatchId) -> bool:
         """Tell whether the unit of work sees the match's row."""

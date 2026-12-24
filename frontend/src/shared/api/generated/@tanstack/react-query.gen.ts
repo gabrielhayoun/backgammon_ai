@@ -5,7 +5,7 @@ import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanst
 
 import { client } from '../client.gen';
 import { checkHealth, createGuestSession, loadMatch, type Options, readMe, startMatch } from '../sdk.gen';
-import type { CheckHealthData, CheckHealthResponse, CreateGuestSessionData, CreateGuestSessionResponse, LoadMatchData, LoadMatchError, LoadMatchResponse, ReadMeData, ReadMeError, ReadMeResponse, StartMatchData, StartMatchError, StartMatchResponse } from '../types.gen';
+import type { CheckHealthData, CheckHealthError, CheckHealthResponse, CreateGuestSessionData, CreateGuestSessionResponse, LoadMatchData, LoadMatchError, LoadMatchResponse, ReadMeData, ReadMeError, ReadMeResponse, StartMatchData, StartMatchError, StartMatchResponse } from '../types.gen';
 
 /**
  * Start a guest session
@@ -62,11 +62,11 @@ const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions
 export const checkHealthQueryKey = (options?: Options<CheckHealthData>) => createQueryKey('checkHealth', options);
 
 /**
- * Check that the server is up
+ * Check that the server and its database are up
  *
- * Answers `{"status": "ok"}` while the server runs. It needs no session.
+ * Answers `{"status": "ok"}` while the server runs and its database answers, and 503 when the database does not answer within a few seconds. It needs no session.
  */
-export const checkHealthOptions = (options?: Options<CheckHealthData>) => queryOptions<CheckHealthResponse, DefaultError, CheckHealthResponse, ReturnType<typeof checkHealthQueryKey>>({
+export const checkHealthOptions = (options?: Options<CheckHealthData>) => queryOptions<CheckHealthResponse, CheckHealthError, CheckHealthResponse, ReturnType<typeof checkHealthQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
         const { data } = await checkHealth({
             ...options,
