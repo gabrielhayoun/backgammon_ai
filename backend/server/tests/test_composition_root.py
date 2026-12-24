@@ -276,11 +276,31 @@ async def test_shutting_down_closes_the_sessions_and_the_pool() -> None:
 # --------------------------------------------------------------------- the store
 
 
-def test_without_a_database_url_the_server_keeps_its_data_in_memory() -> None:
-    database = database_for(Settings.from_environ({}))
+def test_in_development_without_a_database_url_the_data_stays_in_memory() -> None:
+    database = database_for(Settings.from_environ({"BG_ENV": "development"}))
 
     assert isinstance(database, InMemoryDatabase)
     assert database_probe(database) is None
+
+
+@pytest.mark.parametrize(
+    "environ",
+    [{}, {"BG_ENV": "production"}, {"BG_ENV": "production", "BG_DATABASE_URL": ""}],
+    ids=["by default", "named", "empty url"],
+)
+def test_production_refuses_to_run_without_a_database_url(
+    environ: dict[str, str],
+) -> None:
+    settings = Settings.from_environ(environ)
+
+    with pytest.raises(SettingsError) as raised:
+        database_for(settings)
+
+    assert str(raised.value) == (
+        "the server cannot run with these settings: BG_DATABASE_URL: production "
+        "keeps its data in PostgreSQL, so set it, or set BG_ENV=development to keep "
+        "everything in memory"
+    )
 
 
 def test_a_database_url_names_the_postgresql_database_without_connecting() -> None:

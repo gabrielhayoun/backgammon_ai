@@ -110,7 +110,7 @@ make api     # backend API on http://localhost:8000, with reload and development
 - `BG_ENV`: `production` (the default) or `development`;
 - `BG_COOKIE_SECURE`: whether the session cookie is `Secure`; `true` by default, and `false` is refused unless `BG_ENV` is `development` (`make api` sets both for local development);
 - `BG_ALLOWED_ORIGINS`: the origins whose pages may open a match's WebSocket, separated by commas; by default the frontend's development server in development, and none in production, which must name its own;
-- `BG_DATABASE_URL`: the PostgreSQL database, a secret never logged. The server keeps its data there; without it, the server keeps everything in memory and warns at startup that nothing survives a restart. `make db-migrate` (`backgammon-db`) migrates it, and `make db-up` prints a local one;
+- `BG_DATABASE_URL`: the PostgreSQL database, a secret never logged. The server keeps its data there. Without it, development keeps everything in memory and warns at startup that nothing survives a restart, and production (`BG_ENV` unset or `production`) refuses to start (BG-37). `make db-migrate` (`backgammon-db`) migrates it, and `make db-up` starts the Compose database and prints its URL;
 - `BG_STATIC_DIR`: the folder of the built frontend, which the server then serves beside the API, with `index.html` for the app's routes (the Docker image sets it to `/app/static`); unset by default, and the server refuses to start if the folder holds no `index.html`;
 - `BG_ANTHROPIC_API_KEY` (optional; it enables the Claude opponent);
 - `BG_CLAUDE_KILL_SWITCH`: `true` turns the Claude opponent off, even with a key; `false` by default;
@@ -123,6 +123,7 @@ Keep secrets out of committed files: the server reads only its process environme
 - `BG_ENV` and `BG_COOKIE_SECURE`: `development` and `false` by default, because the stack speaks plain HTTP on a developer's machine (the image itself defaults to `production` with secure cookies); behind TLS set `BG_ENV=production BG_COOKIE_SECURE=true`;
 - `BG_ALLOWED_ORIGINS`: the pages that may open a socket; by default the published port's page on `localhost` and `127.0.0.1`, and the development override adds port 3000;
 - `BG_DATABASE_PASSWORD`: the database's password, `backgammon` by default, for development only; the data volume keeps the password it was created with;
+- `BG_DB_PORT`: the port on which the development override publishes the database, on `127.0.0.1` only, `55432` by default (`make db-up`, `make docker-up`);
 - `BG_BUILD_CA_FILE`: the root certificate of a network that intercepts TLS, for the image's downloads only; the Makefile sets it from `NODE_EXTRA_CA_CERTS`.
 
 Compose never reads `BG_DATABASE_URL` from the host (it builds the container's URL from the password), so a URL exported for `make api` cannot leak into the stack.
@@ -205,7 +206,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 ├── Dockerfile            # Multi-stage image: the SPA, the server's dependency closure, a non-root runtime
 ├── Makefile              # Single entry point for every task
 ├── compose.yaml          # The local stack: PostgreSQL, the migration job and the app (BG-29)
-├── compose.override.yaml # Development: reload, and Vite on :3000 proxying /api and /ws
+├── compose.override.yaml # Development: reload, Vite on :3000 proxying /api and /ws, the database on 127.0.0.1:55432
 └── pyproject.toml        # uv workspace root + shared ruff/mypy/pytest/import-linter config
 ```
 
@@ -274,9 +275,9 @@ make typecheck         # mypy --strict and tsc
 make gen-types         # export contracts/openapi.json and regenerate the TypeScript client
 make check-types       # fail if regenerating would change them (CI's contract-drift job)
 make docs              # build the docs site (make docs-serve to preview on :8001)
-make db-up             # disposable PostgreSQL 17 on 127.0.0.1:55432; prints its BG_DATABASE_URL
+make db-up             # the Compose database alone, on 127.0.0.1:55432; prints its BG_DATABASE_URL
 make db-migrate        # apply the migrations to BG_DATABASE_URL (refuses when it is unset)
-make db-down           # stop and remove the db-up database
+make db-down           # stop it; the data volume stays
 uv run backgammon-bots create NAME    # register an outside bot (needs BG_DATABASE_URL, e.g. make db-up); prints its id
 uv run backgammon-bots issue BOT      # issue its Bearer token: printed once, only a SHA-256 hash is stored
 uv run backgammon-bots list           # the bots and their tokens by prefix

@@ -101,7 +101,8 @@ def contract_document(
 def openapi_document() -> dict[str, JsonValue]:
     """Return the whole wire contract as one OpenAPI document.
 
-    The app is built with an empty environment, so ``BG_`` variables play no part, and
+    The app is built over a development environment of its own, so the process's ``BG_``
+    variables play no part (production would refuse to build without a database), and
     it is never served: building it starts no server and no process.
 
     :return: The served app's document with every schema of
@@ -109,7 +110,7 @@ def openapi_document() -> dict[str, JsonValue]:
     :raises ContractError: If the app's document and the protocol disagree on a schema.
     """
     return contract_document(
-        create_app(environ={}).openapi(),
+        create_app(environ={"BG_ENV": "development"}).openapi(),
         json_schemas(ref_template=SCHEMA_REF_TEMPLATE),
     )
 

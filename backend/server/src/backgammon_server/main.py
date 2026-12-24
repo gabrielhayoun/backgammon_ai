@@ -4,8 +4,9 @@
 :mod:`backgammon_server.infrastructure` first, then the use cases of
 :mod:`backgammon_server.application`, each given the ports it needs. The store is the
 PostgreSQL database that ``BG_DATABASE_URL`` names (:func:`database_for`), or, without
-it, an in-memory database that loses everything when the server stops; events go
-through one in-process event bus. Importing this module builds nothing.
+it, in development, an in-memory database that loses everything when the server stops
+(production refuses to start without one, BG-37); events go through one in-process
+event bus. Importing this module builds nothing.
 
 :func:`create_app` is what uvicorn serves (``uvicorn backgammon_server.main:create_app
 --factory``): it reads the ``BG_`` settings, builds the server over the store they
@@ -170,13 +171,23 @@ def database_for(settings: Settings) -> Database:
     """Return the store the settings name: PostgreSQL, or a new in-memory database.
 
     A PostgreSQL database connects on its first unit of work, so building it connects
-    to nothing: the app's lifespan does, inside the event loop that serves it.
+    to nothing: the app's lifespan does, inside the event loop that serves it. Only
+    development may go without a database: production promises that matches survive a
+    restart (BG-37).
 
     :param settings: The server's settings, whose ``database_url`` names the database.
-    :raises SettingsError: If ``BG_DATABASE_URL`` names no PostgreSQL database; the
-        message names its scheme, never the URL.
+    :raises SettingsError: If production names no database, or ``BG_DATABASE_URL``
+        names no PostgreSQL database; the message names the variable, or the scheme,
+        never the URL.
     """
     if settings.database_url is None:
+        if settings.env == "production":
+            msg = (
+                "the server cannot run with these settings: BG_DATABASE_URL: "
+                "production keeps its data in PostgreSQL, so set it, or set "
+                "BG_ENV=development to keep everything in memory"
+            )
+            raise SettingsError(msg)
         return InMemoryDatabase()
     try:
         return PostgresDatabase(settings.database_url.get_secret_value())
@@ -485,11 +496,13 @@ def create_app(
     :param environ: The environment the ``BG_`` settings come from; the process's own
         unless given.
     :param application: The server to serve, over its own store; a new one over the
-        settings' store unless given.
+        settings' store unless given. Its store is the caller's choice: the check that
+        production has a database applies to the store the settings name.
     :return: The app.
     :raises SettingsError: If a setting is not valid, insecure cookies are asked for
-        outside local development, ``BG_DATABASE_URL`` names no PostgreSQL
-        database, or ``BG_STATIC_DIR`` holds no build.
+        outside local development, production has no ``BG_DATABASE_URL`` (only
+        development may keep its data in memory), ``BG_DATABASE_URL`` names no
+        PostgreSQL database, or ``BG_STATIC_DIR`` holds no build.
     """
     settings = Settings.from_environ(os.environ if environ is None else environ)
     served = (

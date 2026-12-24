@@ -177,7 +177,7 @@ def document() -> dict[str, JsonValue]:
 
 @pytest.fixture(scope="module")
 def served() -> dict[str, Any]:
-    return create_app(environ={}).openapi()
+    return create_app(environ={"BG_ENV": "development"}).openapi()
 
 
 def references(value: object) -> Iterator[str]:

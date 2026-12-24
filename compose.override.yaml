@@ -7,11 +7,18 @@
 #   web  runs Vite with hot reload on the working tree's frontend sources, on port 3000,
 #        and proxies /api and /ws to the app. Open http://localhost:3000: the page, its
 #        session cookie and its socket stay on that origin, which the app admits.
+#   db   is published on 127.0.0.1:55432 only (BG_DB_PORT changes the port), for
+#        `make api`, `make db-migrate` and psql on this machine (BG-37). `make db-up`
+#        starts this service alone; compose.yaml itself publishes no database port.
 #
 # A change to a lockfile or to the frontend's configuration needs `make docker-up`
 # again, which rebuilds the images. The development images are tagged :dev, so they
 # never replace the production image.
 services:
+  db:
+    ports:
+      - "127.0.0.1:${BG_DB_PORT:-55432}:5432"
+
   migrate:
     image: backgammon-ai-app:dev
     volumes:

@@ -143,7 +143,7 @@ def test_the_operator_holds_no_verifier_and_the_application_no_operator() -> Non
 
 
 def test_no_route_of_the_app_mentions_bots_or_tokens() -> None:
-    app = create_app({})
+    app = create_app({"BG_ENV": "development"})
 
     paths = {getattr(route, "path", "") for route in app.routes}
     paths |= set(app.openapi()["paths"])

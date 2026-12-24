@@ -19,6 +19,14 @@
 #   BG_ALLOWED_ORIGINS   the pages that may open a socket: the published port's page
 #   BG_DATABASE_PASSWORD the database's password ("backgammon": development only; the
 #                        data volume keeps the password it was created with)
+#   BG_DB_PORT           the port the override publishes the database on, on 127.0.0.1
+#                        only (55432); this file publishes no database port
+#
+# The app's BG_DATABASE_URL is built here from the password, and the host's own is never
+# read. Production refuses to start without one, so a BG_ENV=production run of this
+# file has it. `make db-up` starts the database alone, for `make api` and `make
+# db-migrate` on this machine, and `docker compose restart app` keeps every match: they
+# live in the database (BG-36, BG-37).
 name: backgammon-ai
 
 services:

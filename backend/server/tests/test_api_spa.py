@@ -181,7 +181,7 @@ def test_the_app_serves_the_build_that_bg_static_dir_names(build: Path) -> None:
 
 
 def test_without_bg_static_dir_the_app_serves_the_api_alone() -> None:
-    client = TestClient(create_app({}), base_url=PLAIN_BASE_URL)
+    client = TestClient(create_app({"BG_ENV": "development"}), base_url=PLAIN_BASE_URL)
 
     assert client.get("/").status_code == 404
     assert client.get("/api/v1/health").status_code == 200
