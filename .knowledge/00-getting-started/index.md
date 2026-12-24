@@ -7,4 +7,4 @@ Prerequisites (Python 3.13, uv, Node 24 LTS with npm, GNU make, git, xmllint), t
 What each folder holds after M0, where new code goes, and what milestones M1 to M6 add.
 
 ## 03-daily-workflow.md - Daily Workflow
-The make targets, the browser suite and its visual baselines, the database and its tests, branch and commit conventions, the `/prd` to `/implement` process, the checklist before a pull request, and what CI runs on pull requests and at night.
+The make targets, playing locally with `make api` and `make dev`, the browser suite and its visual baselines, the database and its tests, branch and commit conventions, the `/prd` to `/implement` process, the checklist before a pull request, and what CI runs on pull requests and at night.

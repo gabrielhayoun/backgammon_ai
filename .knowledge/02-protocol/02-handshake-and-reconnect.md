@@ -133,6 +133,13 @@ A seat is `online` while its holder has at least one connection to the match tha
 - **Slow clients.** Each connection has its own queue of what it must send, so a slow client never holds up its match. When a client falls 64 items behind, the server closes its socket with 1013; the client reconnects and catches up with `hello`, which loses nothing.
 - **Stopping.** When the server stops, it closes every socket with 1012 and refuses new ones the same way.
 
+## The browser's client
+
+The frontend speaks this page through two classes of `frontend/src/shared` (BG-26):
+
+- **`WsClient`** opens the socket on the page's own host, sends `hello` with the last applied `seq` on every connection, then the commands still unanswered, with their `cmd_id`. It reads every frame with the generated `zServerMessage` schema and maps it to the frontend's domain types; a frame that fails is reported and never used. After a close it follows the table of close codes above: at once on 1013; a new guest session, then a reconnection, on 4401; never again on 4403, 4404, 4426 and 1009; and after a backoff otherwise (500 ms doubling to 30 seconds, with jitter), which starts again once a connection delivers a valid frame.
+- **`GameSession`** applies events in `seq` order and ignores those it has applied, sends `hello` again after a gap or a refused command, takes a snapshot whole, and keeps a decision only while its `turn_id` is the last `seq` it applied; it forgets the decision when a connection opens, until the server sends it again.
+
 ## Turn ids
 
 The server chooses turn ids: a decision's turn id is the `seq` of the last event when the decision was issued, which the fixtures follow too. Every committed command appends at least one event, so the number changes with every decision and never repeats, and a command that answers an older decision is stale.

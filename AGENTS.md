@@ -102,7 +102,7 @@ People play as guests, against the AIs or hot-seat on one device: there are no a
 ```bash
 make setup   # uv sync + npm ci + pre-commit hooks
 make check   # lint + type checks + tests + context validation
-make dev     # frontend on http://localhost:3000 (the API joins in M2)
+make dev     # frontend on http://localhost:3000; run make api beside it to play
 make api     # backend API on http://localhost:8000, with reload and development settings
 ```
 
