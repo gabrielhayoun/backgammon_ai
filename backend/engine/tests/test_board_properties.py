@@ -2,7 +2,7 @@
 
 Three families, as the ticket asks: checker conservation, pip arithmetic and mirror
 symmetry. The number of examples comes from the active Hypothesis profile (see
-``conftest.py``): 100 locally, 2,000 in CI and 100,000 at night.
+``backend/conftest.py``): 100 locally, 2,000 in CI and 100,000 at night.
 """
 
 import pytest

@@ -617,7 +617,7 @@ class MatchMachine(RuleBasedStateMachine):
 
 
 PROFILE_EXAMPLES: Final = settings().max_examples
-"""The active Hypothesis profile's examples per property (see ``conftest.py``)."""
+"""Examples per property in the active profile (see ``backend/conftest.py``)."""
 
 MACHINE_SETTINGS: Final = settings(
     max_examples=max(25, PROFILE_EXAMPLES // 20),

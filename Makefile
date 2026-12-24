@@ -61,11 +61,12 @@ format: ## Auto-format and auto-fix Python and TypeScript code
 
 typecheck: typecheck-backend typecheck-frontend ## Type-check everything
 
-typecheck-backend: ## mypy --strict on each Python package: its code, tests and benchmarks
+typecheck-backend: ## mypy --strict on each Python package (code, tests, benchmarks) and the shared test set-up
 	@for pkg in $(PY_PACKAGES); do \
 		echo "mypy $$pkg"; benchmarks=$$(test -d $$pkg/benchmarks && echo $$pkg/benchmarks); \
 		uv run mypy $$pkg/src $$pkg/tests $$benchmarks || exit 1; \
 	done
+	uv run mypy backend/conftest.py
 
 typecheck-frontend: ## TypeScript compiler, no emit
 	$(NPM) run typecheck

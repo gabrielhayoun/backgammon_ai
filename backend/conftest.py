@@ -1,4 +1,7 @@
-"""Shared pytest configuration for the engine's tests: the Hypothesis profiles.
+"""Shared pytest configuration for all backend tests: the Hypothesis profiles.
+
+pytest loads this file for any test under ``backend/``, so each package's properties
+run at the same size, including when one package's tests are run on their own.
 
 The ``HYPOTHESIS_PROFILE`` environment variable picks how hard the properties are
 pushed, with no code change:
