@@ -1,0 +1,183 @@
+name: E2E
+
+# The browser suite (BG-17) in its Linux image, on pull requests and in the nightly run,
+# which adds the Python properties at 100,000 examples and the move-generation benchmark
+# (BG-18). Not part of the required ci-ok check (ci.yml); the BG-18 spec, Q010, says when
+# it should become required.
+
+on:
+  pull_request:
+    # What the image and the suite read. Other pull requests do not start this workflow,
+    # so they cost no minutes; Markdown in frontend/ is documentation, never tested.
+    paths:
+      - 'frontend/**'
+      - '!frontend/**/*.md'
+      - 'contracts/fixtures/**'
+      - 'Makefile'
+      - '.github/workflows/e2e.yml'
+  schedule:
+    # Every night at 02:37 UTC, away from the top of the hour, when GitHub delays
+    # scheduled runs most. A scheduled run does nothing until the repository variable
+    # NIGHTLY_ENABLED is "true": one run takes about 2 to 3 hours of runner time, so a
+    # month of nights would need about twice the private repository's free minutes
+    # (public repositories run it for free). The daily-workflow page says how to turn it
+    # on.
+    - cron: '37 2 * * *'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: >-
+          nightly: the browser suite, the properties at 100,000 examples and the
+          benchmark. baselines: only regenerate the visual baselines on a runner, as an
+          artefact.
+        type: choice
+        options: [nightly, baselines]
+        default: nightly
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  # A push to a pull request cancels the run it supersedes. Nightly and manual runs are
+  # never cancelled: a second one on the same branch waits for the first.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  browser-suite:
+    name: Browser suite (Playwright in the Linux image)
+    # Pull requests and manual runs always; scheduled runs once NIGHTLY_ENABLED is "true".
+    if: github.event_name != 'schedule' || vars.NIGHTLY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    # About 10 to 25 minutes expected: the build, then 249 tests with four workers and
+    # one retry (BG-17 Q017, Q019), which took 9 minutes under emulation on a laptop.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Read the image's Playwright version and tag from the Makefile
+        id: image
+        run: make --silent e2e-image-tag >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the image once, with its layers cached between runs
+        uses: docker/build-push-action@v7
+        env:
+          # The job summary shows the build; its record would add an artefact per run.
+          DOCKER_BUILD_RECORD_UPLOAD: 'false'
+        with:
+          # The checked-out tree, filtered by frontend/e2e/Dockerfile.dockerignore, as
+          # `make e2e-image` builds it. No npm-ca secret: it is optional (BG-17 Q016).
+          context: .
+          file: frontend/e2e/Dockerfile
+          platforms: linux/amd64
+          build-args: PLAYWRIGHT_VERSION=${{ steps.image.outputs.version }}
+          tags: ${{ steps.image.outputs.tag }}
+          load: true
+          cache-from: type=gha,scope=e2e-image
+          # The cache only saves time: failing to write it must not fail the run.
+          cache-to: type=gha,scope=e2e-image,mode=max,ignore-error=true
+      - name: Run the whole suite in the image, screenshots included
+        if: inputs.task != 'baselines'
+        run: make e2e-docker-run
+      - name: Regenerate the visual baselines in the image
+        if: inputs.task == 'baselines'
+        run: make e2e-update-run
+      - name: Upload the regenerated baselines
+        if: inputs.task == 'baselines'
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-baselines
+          path: frontend/e2e/__screenshots__
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+      - name: Upload the Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          # Nothing to upload when the build failed before the suite ran.
+          if-no-files-found: ignore
+          # Long enough to look at a failure; storage is billed by the hour.
+          retention-days: 7
+          overwrite: true
+
+  properties:
+    name: Properties at 100,000 examples (${{ matrix.package }})
+    # Manual nightly runs always; scheduled runs once NIGHTLY_ENABLED is "true".
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.task == 'nightly')
+      || (github.event_name == 'schedule' && vars.NIGHTLY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      # Every package reports, even when another one fails.
+      fail-fast: false
+      matrix:
+        # The Makefile's PY_PACKAGES. Each timeout is about twice the estimate of the
+        # BG-18 spec (L003), the ci profile's measured cost times 50: 95 to 135 minutes
+        # for the engine, a few minutes for each other package.
+        include:
+          - { package: engine, timeout: 240 }
+          - { package: ai, timeout: 30 }
+          - { package: protocol, timeout: 30 }
+          - { package: server, timeout: 30 }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install the workspace (fails if uv.lock is stale)
+        run: uv sync --locked
+      - name: Every test of the package, the properties at 100,000 examples each
+        env:
+          HYPOTHESIS_PROFILE: nightly
+        # The slowest tests show what the timeouts above must allow for.
+        run: make test-properties PYTEST_ARGS="backend/${{ matrix.package }} --durations=20"
+
+  benchmark:
+    name: Move-generation benchmark
+    # Manual nightly runs always; scheduled runs once NIGHTLY_ENABLED is "true".
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.task == 'nightly')
+      || (github.event_name == 'schedule' && vars.NIGHTLY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    # make bench takes about 10 seconds on a laptop.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install the workspace (fails if uv.lock is stale)
+        run: uv sync --locked
+      - name: Time the move generators and show the table in the run's summary
+        # bash, unlike the default shell, sets pipefail: a failing benchmark fails the
+        # step even though tee succeeds.
+        shell: bash
+        run: |
+          make --silent bench | tee "$RUNNER_TEMP/movegen-benchmark.txt"
+          {
+            echo '## Move-generation benchmark'
+            echo
+            echo '~~~text'
+            cat "$RUNNER_TEMP/movegen-benchmark.txt"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the benchmark as a run artefact
+        uses: actions/upload-artifact@v7
+        with:
+          name: movegen-benchmark
+          path: ${{ runner.temp }}/movegen-benchmark.txt
+          if-no-files-found: error
+          # Three months of nights to compare; the file is a few kilobytes.
+          retention-days: 90
+          overwrite: true

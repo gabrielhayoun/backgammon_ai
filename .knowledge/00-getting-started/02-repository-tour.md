@@ -13,7 +13,7 @@ backgammon_ai/
 ├── .knowledge/              # knowledge base: this chapter, PRD, blueprint, ADRs, tickets
 ├── .claude/                 # agent commands, skills, coding standards, rules, context tools
 ├── .agents/                 # symlink to .claude/skills for other coding agents
-├── .github/                 # CI and docs workflows, Dependabot, PR and issue templates
+├── .github/                 # CI, e2e and docs workflows, Dependabot, PR and issue templates
 ├── pyproject.toml           # uv workspace root and the shared tool configuration
 ├── uv.lock                  # one lockfile for the whole Python workspace
 ├── .python-version          # 3.13
@@ -37,13 +37,13 @@ backgammon_ai/
 | `.claude/context/` | The coding-standards packs: general (Y/Z), Python (PY/PZ) and TypeScript (TY/TZ) | Cite rules by ID; `make validate-context` checks the packs |
 | `.claude/rules/` | Path-scoped rules for the backend, the frontend, the contracts and the docs | Read the rule for the area you change |
 | `.claude/skills/` | The workflow skills: `/prd`, `/blueprint`, `/spec`, `/plan`, `/implement`, `/adr` and more | `.claude/skills/SKILLS.md` lists them all |
-| `.github/workflows/` | `ci.yml` (path-filtered jobs rolled up into the `ci-ok` check), `docs.yml` and `pr-summary.yml` | Changes to CI need the maintainer's approval |
+| `.github/workflows/` | `ci.yml` (path-filtered jobs rolled up into the `ci-ok` check), `e2e.yml` (the browser suite on pull requests that touch the frontend, and the nightly run with the 100,000-example properties and the benchmark), `docs.yml` and `pr-summary.yml` | Changes to CI need the maintainer's approval |
 
 ## What later milestones add
 
 | Milestone | What it adds |
 |---|---|
-| M1 Engine & board | The complete engine (`board`, `dice`, `cube`, `play`, `movegen/`, `match/`, `variants`, `codecs`) with property tests (among them a stateful test that plays whole matches through the match decider), about 60 golden positions and the legal-move graphs of some of them (shared with the frontend in `contracts/fixtures/`) and a move-generation benchmark in `backend/engine/benchmarks/`; the SVG board, six theme presets and a dev-only playground page in `frontend/`, with Playwright visual baselines and axe scans in `frontend/e2e/` |
+| M1 Engine & board | The complete engine (`board`, `dice`, `cube`, `play`, `movegen/`, `match/`, `variants`, `codecs`) with property tests (among them a stateful test that plays whole matches through the match decider), about 60 golden positions and the legal-move graphs of some of them (shared with the frontend in `contracts/fixtures/`) and a move-generation benchmark in `backend/engine/benchmarks/`; the SVG board, six theme presets and a dev-only playground page in `frontend/`, with Playwright visual baselines and axe scans in `frontend/e2e/`; `.github/workflows/e2e.yml`, which runs that suite on pull requests and adds the 100,000-example properties and the benchmark at night |
 | M2 Playable slice | `backend/protocol`, `backend/server` (in-memory repositories, REST and WebSocket) and `backend/ai` (random, heuristic and PubEval bots, the process-pool agents, the arena CLI, the Claude agent); the generated OpenAPI document in `contracts/`; the generated client in `frontend/src/shared/api/generated/`; the `Dockerfile` and the `compose*.yaml` files; end-to-end games in `frontend/e2e/` (a guest against a bot, reconnects, duplicate commands) |
 | M3 Accounts & persistence | PostgreSQL with Alembic migrations in the server's infrastructure layer; `sdk/python` (`backgammon_bot`) with an example bot |
 | M4 Online play | `backend/training` (TD-Gammon training and gating, with the champion network committed) and `sdk/mcp` (`backgammon_mcp`) |
