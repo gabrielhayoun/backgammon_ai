@@ -95,3 +95,11 @@ name = "The engine stays pure: no frameworks, I/O stacks or third-party librarie
 type = "forbidden"
 source_modules = ["backgammon_engine"]
 forbidden_modules = ["anthropic", "fastapi", "httpx", "numpy", "pydantic", "sqlalchemy", "starlette"]
+
+# Dice reach the match decider in commands, drawn by the application (ADR-004), so the
+# rules never draw a random number nor read a clock.
+[[tool.importlinter.contracts]]
+name = "The engine draws no random numbers and reads no clock"
+type = "forbidden"
+source_modules = ["backgammon_engine"]
+forbidden_modules = ["datetime", "random", "secrets", "time", "uuid"]

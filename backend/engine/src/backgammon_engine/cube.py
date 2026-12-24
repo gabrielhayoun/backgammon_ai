@@ -1,11 +1,20 @@
 """The doubling cube."""
 
 from dataclasses import dataclass
+from typing import Final
 
 from backgammon_engine.errors import InvalidCubeError
 from backgammon_engine.side import Side
 
-__all__ = ["Cube", "is_valid_cube_value"]
+__all__ = ["DEFAULT_MAX_CUBE", "Cube", "is_valid_cube_value"]
+
+DEFAULT_MAX_CUBE: Final = 64
+"""The highest value the cube may reach unless a match says otherwise.
+
+64 is the highest face of a physical doubling cube (PRD OQ-13, spec BG-12 Q007). In
+a match, a cube worth the match's length already decides it with any win, so 64
+limits nothing in matches up to 64 points; in money sessions it caps the stake.
+"""
 
 
 def is_valid_cube_value(value: int) -> bool:

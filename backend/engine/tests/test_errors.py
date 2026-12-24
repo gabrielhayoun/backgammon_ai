@@ -4,8 +4,13 @@ import pytest
 
 from backgammon_engine.errors import (
     CheckerCountError,
+    CrawfordCubeError,
+    CubeLimitError,
+    CubeOwnerError,
+    CubeUnavailableError,
     DicePhaseError,
     EngineError,
+    IllegalCommandError,
     IllegalMoveError,
     InvalidBoardError,
     InvalidCubeError,
@@ -21,6 +26,8 @@ from backgammon_engine.errors import (
     SharedPointError,
     UnknownPlayError,
     UnknownVariantError,
+    WrongPhaseError,
+    WrongSideError,
 )
 
 VALUE_ERRORS = [
@@ -40,9 +47,26 @@ VALUE_ERRORS = [
     InvalidGraphError,
 ]
 
+COMMAND_ERRORS = [
+    IllegalCommandError,
+    WrongPhaseError,
+    WrongSideError,
+    CubeUnavailableError,
+    CrawfordCubeError,
+    CubeOwnerError,
+    CubeLimitError,
+]
+
 
 @pytest.mark.parametrize(
-    "error", [*VALUE_ERRORS, UnknownVariantError, UnknownPlayError, IllegalMoveError]
+    "error",
+    [
+        *VALUE_ERRORS,
+        UnknownVariantError,
+        UnknownPlayError,
+        IllegalMoveError,
+        *COMMAND_ERRORS,
+    ],
 )
 def test_every_engine_error_can_be_caught_as_an_engine_error(
     error: type[EngineError],
@@ -85,3 +109,21 @@ def test_an_illegal_move_is_a_value_error_but_not_an_invalid_value() -> None:
     # value, so the error is not one of the construction errors.
     assert issubclass(IllegalMoveError, ValueError)
     assert not issubclass(IllegalMoveError, InvalidValueError)
+
+
+@pytest.mark.parametrize("error", COMMAND_ERRORS)
+def test_an_illegal_command_is_a_value_error_but_not_an_invalid_value(
+    error: type[IllegalCommandError],
+) -> None:
+    # A command the match cannot accept now: the command itself is a valid value, so
+    # the error is not one of the construction errors, as with an illegal move.
+    assert issubclass(error, IllegalCommandError)
+    assert issubclass(error, ValueError)
+    assert not issubclass(error, InvalidValueError)
+
+
+@pytest.mark.parametrize("error", [CrawfordCubeError, CubeOwnerError, CubeLimitError])
+def test_each_reason_the_cube_is_unavailable_is_a_cube_error(
+    error: type[CubeUnavailableError],
+) -> None:
+    assert issubclass(error, CubeUnavailableError)

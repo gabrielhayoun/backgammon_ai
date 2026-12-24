@@ -16,12 +16,13 @@ Every type below is importable from `backgammon_engine`. All of them are frozen,
 | `Board` | `board` | Both sides' checker counts, and the variant they belong to |
 | `Cube` | `cube` | The doubling cube's value, and its owner (`None` while it is centred) |
 | `Variant` | `variants` | A start layout and the number of checkers per side |
-| `MatchSettings` | `state` | The length (`None` for a money game), the Crawford and Jacoby rules, the maximum cube and the variant |
+| `MatchSettings` | `state` | The length (`None` for a money game), the Crawford and Jacoby rules, the maximum cube (64 by default, `DEFAULT_MAX_CUBE`) and the variant |
 | `Score` | `state` | The points each side has won |
 | `GameState` | `state` | One game: the board, whose turn it is, the cube and the dice |
-| `MatchState` | `state` | The match: its settings, its phase, the score and the current game |
+| `MatchState` | `state` | The match: its settings, its phase, the score, the current game, and what the match decider records (the game's number and Crawford status, a pending resignation's level, the winner) |
+| `WinLevel`, `CrawfordStatus` | `state` | Enums: how much a game is won by (single, gammon or backgammon), and where a game stands under the Crawford rule |
 
-Behaviour stays out of the dataclasses. `flip`, `pip_count` and `starting_board` are plain functions in `board`; move generation is a set of functions in `movegen`, described on the [move rules](02-move-rules.md) page, with the legal-move graph's own values (`PlayGraph`, `GraphNode`, `GraphEdge`) on the [legal-move graph](04-legal-move-graph.md) page; the match decider arrives in a later ticket.
+Behaviour stays out of the dataclasses. `flip`, `pip_count` and `starting_board` are plain functions in `board`; move generation is a set of functions in `movegen`, described on the [move rules](02-move-rules.md) page, with the legal-move graph's own values (`PlayGraph`, `GraphNode`, `GraphEdge`) on the [legal-move graph](04-legal-move-graph.md) page; the match decider, its commands and its events are on the [match flow](05-match-flow.md) page.
 
 ## Pip numbers and the board
 
@@ -74,7 +75,7 @@ Every value checks its invariants when it is built, and raises an error from the
 | No count is negative | `Board` | `NegativeCountError` |
 | Each side has exactly its variant's `checkers_per_side` checkers, counting the bar and the borne-off checkers | `Board` | `CheckerCountError` |
 | No point holds checkers of both sides: White's point p and Black's point 25 − p are never both occupied (the bars and the borne-off trays are not shared) | `Board` | `SharedPointError` |
-| The game has dice exactly while the match awaits a play (`Phase.AWAITING_PLAY`) | `MatchState` | `DicePhaseError` |
+| The game has dice while the match awaits a play (`Phase.AWAITING_PLAY`), keeps them at most while a resignation offered after rolling is pending (`Phase.RESIGN_OFFERED`), and has none in any other phase | `MatchState` | `DicePhaseError` |
 
 The other values check their own rules:
 
@@ -87,20 +88,22 @@ The other values check their own rules:
 | The cube shows a power of two | `Cube` | `InvalidCubeError` |
 | A variant has at least one checker per side, its layout holds them all in 26 non-negative slots, and the two sides never start on one point | `Variant` | `InvalidVariantError` |
 | A match is played to at least 1 point; the Crawford rule only applies to matches and the Jacoby rule only to money games; the maximum cube is a power of two | `MatchSettings` | `InvalidSettingsError` |
-| No score is negative; the board belongs to the match's variant; the cube is not above the match's maximum | `Score`, `MatchState` | `InvalidStateError` |
+| No score is negative; a turn, a double or a resignation has a game in progress; a resignation level is recorded exactly while one is pending, and a winner exactly once the match is over; the game number is not negative; a Crawford or post-Crawford game needs the Crawford rule, and its cube stays centred in the Crawford game; the board belongs to the match's variant; the cube is not above the match's maximum | `Score`, `MatchState` | `InvalidStateError` |
 | `opposite` only takes points 1 to 24, and `counts_from` only slots 0 to 25 | `points` | `InvalidPointError` |
 
 A board reports the first broken rule in a fixed order: for White, then Black, the slot count, negative counts and the total; then shared points. A board and its flip therefore always raise the same kind of error.
 
 ### The error hierarchy
 
-Everything the engine raises on purpose is an `EngineError`. The errors raised while building a value are also `ValueError`s, so generic validation code handles them, and `UnknownVariantError`, which `get_variant` raises for a name that is not registered, is also a `LookupError`. `IllegalMoveError` is raised when a move is applied to a position that does not allow it; the move itself is a valid value, so it is not an `InvalidValueError`, but it is a `ValueError`.
+Everything the engine raises on purpose is an `EngineError`. The errors raised while building a value are also `ValueError`s, so generic validation code handles them. `UnknownVariantError`, which `get_variant` raises for a name that is not registered, and `UnknownPlayError`, raised for a play id that names no legal play, are also `LookupError`s. `IllegalMoveError` is raised when a move is applied to a position that does not allow it, and `IllegalCommandError` and its subclasses when the match cannot accept a command in its current state (see the [match flow](05-match-flow.md)); the move or the command itself is a valid value, so neither is an `InvalidValueError`, but both are `ValueError`s.
 
 ```mermaid
 flowchart BT
     InvalidValueError --> EngineError
     UnknownVariantError --> EngineError
+    UnknownPlayError --> EngineError
     IllegalMoveError --> EngineError
+    IllegalCommandError --> EngineError
     InvalidPointError --> InvalidValueError
     InvalidBoardError --> InvalidValueError
     InvalidDiceError --> InvalidValueError
@@ -109,10 +112,17 @@ flowchart BT
     InvalidVariantError --> InvalidValueError
     InvalidSettingsError --> InvalidValueError
     InvalidStateError --> InvalidValueError
+    InvalidGraphError --> InvalidValueError
     NegativeCountError --> InvalidBoardError
     CheckerCountError --> InvalidBoardError
     SharedPointError --> InvalidBoardError
     DicePhaseError --> InvalidStateError
+    WrongPhaseError --> IllegalCommandError
+    WrongSideError --> IllegalCommandError
+    CubeUnavailableError --> IllegalCommandError
+    CrawfordCubeError --> CubeUnavailableError
+    CubeOwnerError --> CubeUnavailableError
+    CubeLimitError --> CubeUnavailableError
 ```
 
 ## Variants
@@ -129,10 +139,10 @@ A match is always in one of the six phases of ADR-004:
 | `AWAITING_PLAY` | The dice are rolled and the side on turn must play them |
 | `CUBE_OFFERED` | The side on turn has doubled; its opponent takes or drops |
 | `RESIGN_OFFERED` | The side on turn has offered to resign; its opponent accepts or rejects |
-| `GAME_OVER` | A game has ended and the next one has not started |
+| `GAME_OVER` | A game has ended and the next one has not started; a new match starts here |
 | `MATCH_OVER` | The match has ended |
 
-`MatchState` holds the phase, so the decider's transition table can be keyed by it, along with the settings, the score and the current game (`None` before the first one). `GameState` holds what a player needs to choose a move: the board, the side on turn, the cube and the dice. Only `AWAITING_PLAY` has dice; the cube's limit and the variant come from `MatchSettings`. The match decider adds the commands, the events and the fields only it needs.
+`MatchState` holds the phase, so the decider's transition table can be keyed by it, along with the settings, the score and the current game (`None` before the first one). `GameState` holds what a player needs to choose a move: the board, the side on turn, the cube and the dice. The dice are on the board while a play is awaited, and stay there while a resignation offered after rolling is pending; the cube's limit and the variant come from `MatchSettings`. The match decider records four more fields: the game's number, its Crawford status, the level of a pending resignation and the match's winner. The [match flow](05-match-flow.md) page describes the decider, its transition table and the rules it applies.
 
 ## Testing the invariants
 
