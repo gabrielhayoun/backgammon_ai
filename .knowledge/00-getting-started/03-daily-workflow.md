@@ -1,6 +1,6 @@
 # Daily Workflow
 
-How work moves from an idea to a merged pull request: the `make` targets you use every day, the branch and commit conventions, the documentation-first process, and the checklist before opening a pull request.
+How work moves from an idea to a merged pull request: the `make` targets you use every day, the branch and commit conventions, the documentation-first process, the checklist before opening a pull request, and what CI runs on pull requests and at night.
 
 ## Make targets
 
@@ -14,12 +14,14 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make api` | Runs the backend API on `http://localhost:8000`, with reload and the development settings (`BG_ENV=development`, `BG_COOKIE_SECURE=false`); its browsable documentation is at `/api/v1/docs` |
 | `make test` | Runs all the unit tests, backend and frontend |
 | `make test-backend` | Runs pytest with branch coverage, and fails under 90% overall or under 100% for the engine |
-| `make test-properties` | Runs pytest at the `ci` Hypothesis profile (2,000 examples per property) without coverage; CI runs it after `make test-backend` |
+| `make test-properties` | Runs pytest at the `ci` Hypothesis profile (2,000 examples per property) without coverage; CI runs it after `make test-backend`. `PYTEST_ARGS` adds pytest arguments, such as one package's folder |
 | `make test-frontend` | Runs Vitest with the coverage gates (`src/domain` at least 95%, `src/shared` at least 90% of lines and functions) |
 | `make e2e` | Runs the Playwright browser suite on this machine, on Chromium, Firefox, WebKit and an iPhone profile; the visual comparisons are skipped there, with a message |
 | `make e2e-docker` | Builds the Linux image and runs the whole browser suite in it, visual comparisons included, then copies the report into `frontend/` |
 | `make e2e-update` | Regenerates the changed and missing visual baselines in the Linux image and copies them into `frontend/e2e/__screenshots__/` |
 | `make e2e-image` | Builds the Linux image alone: the official Playwright image at the exact `@playwright/test` version, with the frontend in it |
+| `make e2e-docker-run`, `make e2e-update-run` | Like `make e2e-docker` and `make e2e-update`, without the build: they use the image already built. The E2E workflow builds it with its layer cache, then calls them |
+| `make e2e-image-tag` | Prints the image's Playwright version and tag as `name=value` lines; the E2E workflow builds the image from them |
 | `make lint` | Runs the linters and format checks: ruff, import-linter, deptry, ESLint and Prettier |
 | `make format` | Formats and auto-fixes the Python and TypeScript code |
 | `make typecheck` | Runs mypy in strict mode and the TypeScript compiler |
@@ -31,7 +33,7 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make format-context` | Rewrites the `.claude/context` XML files in canonical form |
 | `make clean` | Deletes caches and build outputs, never source files |
 
-The engine's Hypothesis properties run 100 examples each by default, which is enough for the coverage gates. `make test-properties` runs the 2,000 examples CI uses, without coverage tracing, which would roughly double their cost. Set `HYPOTHESIS_PROFILE=nightly` for 100,000, for example `HYPOTHESIS_PROFILE=nightly make test-properties`.
+The engine's Hypothesis properties run 100 examples each by default, which is enough for the coverage gates. `make test-properties` runs the 2,000 examples CI uses, without coverage tracing, which would roughly double their cost. Set `HYPOTHESIS_PROFILE=nightly` for 100,000, for example `HYPOTHESIS_PROFILE=nightly make test-properties PYTEST_ARGS=backend/protocol`: that is what the nightly run does, one package at a time, and the engine alone takes hours.
 
 Targets that arrive later:
 
@@ -49,6 +51,8 @@ Targets that arrive later:
 - **Day to day**, `make e2e` runs the functional and axe checks on the four profiles. Screenshots differ from one operating system to another, so the visual tests are skipped outside the Linux image.
 - **To compare the screenshots**, run `make e2e-docker`. It needs Docker: the image is the official Playwright image at the exact `@playwright/test` version, run as `linux/amd64`, and the report comes back in `frontend/playwright-report/`.
 - **After a deliberate change** to the board, a preset or a fixture, run `make e2e-update`, look at the changed PNGs in `frontend/e2e/__screenshots__/`, and commit them with the change. The target never deletes files; when the baseline inventory test lists unexpected files, delete those.
+- **When Dependabot upgrades Playwright**, in a pull request of its own (the `playwright` group), the image gets new browsers and the screenshots may move: check out the Dependabot branch, run `make e2e-update`, look at the changed PNGs, commit them on that branch and push, then let the E2E job confirm before merging.
+- **On pull requests**, CI runs the same suite in the same image; the "Continuous integration" section below says when, and how to read a failure.
 
 `frontend/README.md` describes the specs, the baseline matrix and the determinism settings.
 
@@ -104,8 +108,41 @@ The PRD and the blueprint cover the whole platform, so daily work usually starts
 1. `make check` is green. It is the same gate CI runs under the required `ci-ok` check.
 2. The tests came first and cover the change; the coverage gates are part of `make test`.
 3. If you changed documentation, an ADR or a page under `.knowledge/` that the site copies, `make docs` passes.
-4. If you changed the board, a theme preset, a fixture or the playground, `make e2e-docker` passes, with any baselines you updated (`make e2e-update`) in the pull request.
+4. If you changed the board, a theme preset, a fixture or the playground, `make e2e-docker` passes, with any baselines you updated (`make e2e-update`) in the pull request. The E2E check runs the same suite on the pull request.
 5. From M2: if you changed `backgammon_protocol`, you ran `make gen-types` and committed the regenerated files.
 6. A new cross-cutting decision has its ADR, and the knowledge pages and their indexes are up to date.
 7. The pull request uses the template, links its ticket, and cites the standard IDs it relies on.
 8. Changes to CI workflows or build pipelines have the maintainer's approval.
+
+## Continuous integration
+
+GitHub Actions runs two workflows on pull requests, and both call the same `make` targets you do.
+
+| Workflow | Runs on | What it runs | Required |
+|---|---|---|---|
+| `ci.yml` | Every pull request and every push to `main`; each job only when its files changed (`contracts/` counts for both the backend and the frontend) | Backend: lint, types, the tests with coverage, then `make test-properties`. Frontend: lint, types, the tests with coverage, the build. Agent context: `make validate-context` | Yes: the `ci-ok` check |
+| `e2e.yml` | Pull requests that change `frontend/` (Markdown aside), `contracts/fixtures/`, the `Makefile` or the workflow; the nightly run | The browser suite in the Linux image; at night, also the properties at 100,000 examples and the benchmark | Not yet |
+
+### The browser suite on pull requests
+
+The E2E job builds the Linux image once, reusing the layers cached by earlier runs, then runs `make e2e-docker-run`: the whole suite in the image, screenshots included, as `make e2e-docker` does on your machine (four workers and one retry, since the image sets `CI`). Expect about 10 to 25 minutes. Pull requests that change none of its paths do not start it, so they spend no minutes on it. The check is not required yet, since it must first prove itself on GitHub's runners (the BG-18 spec, Q010, says when it should be), but a red run blocks the merge by convention.
+
+### Reading a failed browser run
+
+1. Open the failed run from the pull request's checks. The end of the "Browser suite" log lists the failed tests, and the flaky ones: tests that failed once and passed on their retry, which leave the run green.
+2. Download the `playwright-report` artefact from the run's page, or with `gh run download <run-id> -n playwright-report -D <folder>`. It holds the HTML report and the raw `test-results`, and is kept for 7 days.
+3. Open the report: `cd frontend && npx playwright show-report <folder>/playwright-report`. Each failure shows its error and its trace; a screenshot failure also shows the expected, actual and diff images.
+4. If the difference is the change you meant, regenerate the baselines (`make e2e-update`), look at them and commit them in the pull request. Otherwise, fix the code.
+
+### The nightly run
+
+The nightly run of `e2e.yml` runs the browser suite, `make test-properties` at `HYPOTHESIS_PROFILE=nightly` (100,000 examples per property, one job per backend package, each listing its 20 slowest tests) and `make bench`, whose table it adds to the run's summary and keeps as the `movegen-benchmark` artefact for 90 days.
+
+- **By hand:** Actions → E2E → Run workflow, or `gh workflow run e2e.yml`; add `--ref <branch>` to run another branch. A manual run always runs.
+- **On the schedule:** every night at 02:37 UTC, only while the repository variable `NIGHTLY_ENABLED` is `true`. Set it in Settings → Secrets and variables → Actions → Variables, or with `gh variable set NIGHTLY_ENABLED --body true`; delete it (`gh variable delete NIGHTLY_ENABLED`) to stop. Until then, each scheduled run skips every job and costs nothing.
+- **What it costs:** about 2 to 3 hours of runner time per run, most of it the engine's properties. This repository is private, on GitHub's free plan: 2,000 minutes a month, and without a payment method GitHub blocks Actions, `ci.yml` included, once they are used up. A month of nights would need about twice that, so keep the schedule off and run it by hand before a milestone or after a risky engine change. Public repositories run it for free, on larger runners: turn the schedule on when the repository goes public. GitHub disables the schedule of a public repository after 60 days without activity.
+- **Approval:** starting the run by hand and setting the variable spend minutes, so they need the maintainer's approval.
+
+### Baselines from a runner
+
+`make e2e-update` renders the baselines in the Linux image on your machine, under emulation on an Apple Silicon Mac. If GitHub's runners ever render them differently, run the workflow by hand with the `task` input set to `baselines` (`gh workflow run e2e.yml --ref <branch> -f task=baselines`): it renders them on a runner and keeps them as the `visual-baselines` artefact for 7 days. Download it, copy its folders over `frontend/e2e/__screenshots__/`, look at the changed PNGs and commit them.

@@ -26,6 +26,8 @@ jobs:
       - uses: dorny/paths-filter@v4
         id: filter
         with:
+          # pytest and Vitest both read the shared fixtures in contracts/, so a change
+          # there runs both test jobs (BG-19 found that it ran none).
           filters: |
             shared: &shared
               - 'Makefile'
@@ -33,6 +35,7 @@ jobs:
             backend:
               - *shared
               - 'backend/**'
+              - 'contracts/**'
               - 'sdk/**'
               - 'pyproject.toml'
               - 'uv.lock'
@@ -40,6 +43,7 @@ jobs:
             frontend:
               - *shared
               - 'frontend/**'
+              - 'contracts/**'
               - '.node-version'
             context:
               - *shared

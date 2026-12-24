@@ -1,6 +1,7 @@
 # Backgammon AI
 
 [![CI](https://github.com/gabrielhayoun/backgammon_ai/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielhayoun/backgammon_ai/actions/workflows/ci.yml)
+[![E2E](https://github.com/gabrielhayoun/backgammon_ai/actions/workflows/e2e.yml/badge.svg)](https://github.com/gabrielhayoun/backgammon_ai/actions/workflows/e2e.yml)
 [![Docs](https://github.com/gabrielhayoun/backgammon_ai/actions/workflows/docs.yml/badge.svg)](https://github.com/gabrielhayoun/backgammon_ai/actions/workflows/docs.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -84,7 +85,7 @@ make docs    # documentation site in docs/_build/html
 
 ## Engineering practices
 
-- **Test-first.** Hypothesis property tests for the rules; CI coverage gates.
+- **Test-first.** Hypothesis property tests for the rules (2,000 examples each in CI, 100,000 in the nightly run); a Playwright browser suite with visual baselines and axe scans on every pull request that touches the frontend; CI coverage gates.
 - **Strict typing and docstrings.** `mypy --strict`, strict TypeScript, reStructuredText docstrings.
 - **Architecture as code.** import-linter and eslint-plugin-boundaries contracts.
 - **Documentation-first workflow.** PRD → blueprint → ADR → spec → plan → implement.
