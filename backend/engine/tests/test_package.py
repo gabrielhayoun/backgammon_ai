@@ -36,8 +36,8 @@ from backgammon_engine import (
     starting_board,
 )
 
-MODULES = ["board", "cube", "dice", "errors", "keys", "match", "movegen", "play"]
-MODULES += ["points", "side", "state", "variants"]
+MODULES = ["board", "codecs", "cube", "dice", "errors", "keys", "match", "movegen"]
+MODULES += ["play", "points", "side", "state", "variants"]
 
 SETTINGS = MatchSettings(length=5, crawford=True, jacoby=False, max_cube=64)
 GAME = GameState(board=starting_board(), turn=Side.WHITE)
@@ -182,6 +182,23 @@ def test_the_move_generation_names_are_exported_from_the_package(name: str) -> N
     ],
 )
 def test_the_match_names_are_exported_from_the_package(name: str) -> None:
+    assert name in backgammon_engine.__all__
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "PositionId",
+        "MatchId",
+        "encode_position_id",
+        "decode_position_id",
+        "encode_match_id",
+        "decode_match_id",
+        "InvalidPositionIdError",
+        "InvalidMatchIdError",
+    ],
+)
+def test_the_codec_names_are_exported_from_the_package(name: str) -> None:
     assert name in backgammon_engine.__all__
 
 

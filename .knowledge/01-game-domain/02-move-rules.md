@@ -88,7 +88,7 @@ The rule does not depend on how a generator searches, so the fast generator repr
 
 ### Position keys
 
-`position_key(board, side)` in `backgammon_engine.keys` returns GNU Backgammon's position key: for the side not on roll and then the side on roll, each of its points 1 to 24 and then its bar is written as one `1` bit per checker followed by a `0` bit; borne-off checkers are implied by the checker count. The bits are packed from the lowest bit of the first byte upwards, which gives 10 bytes for standard backgammon. The starting position's key is `e073f00130e073f00130`, and its base64 form is GNU Backgammon's Position ID `4HPwATDgc/ABMA`. The codecs that turn keys into Position IDs come with their own ticket, which also confirms the side order against GNU Backgammon's documented examples; deduplication works with either order.
+`position_key(board, side)` in `backgammon_engine.keys` returns GNU Backgammon's position key: for the side not on roll and then the side on roll, each of its points 1 to 24 and then its bar is written as one `1` bit per checker followed by a `0` bit; borne-off checkers are implied by the checker count. The bits are packed from the lowest bit of the first byte upwards, which gives 10 bytes for standard backgammon. The starting position's key is `e073f00130e073f00130`, and its base64 form is GNU Backgammon's Position ID `4HPwATDgc/ABMA`. The side order was confirmed with an asymmetric position, White's 3-1 opening with Black on roll, whose Position ID is `sGfwATDgc/ABMA`: the [Position and Match IDs](06-position-and-match-ids.md) page works through it and explains the codecs.
 
 ## The golden positions
 

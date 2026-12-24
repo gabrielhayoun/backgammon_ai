@@ -13,6 +13,11 @@ from dataclasses import replace
 from builders import notation, position
 
 from backgammon_engine.board import Board
+from backgammon_engine.codecs import (
+    decode_match_id,
+    encode_match_id,
+    encode_position_id,
+)
 from backgammon_engine.cube import Cube
 from backgammon_engine.dice import Dice, DieFace
 from backgammon_engine.match.commands import (
@@ -177,6 +182,34 @@ def with_cube(state: MatchState, cube: Cube) -> MatchState:
     """
     assert state.game is not None
     return replace(state, game=replace(state.game, cube=cube))
+
+
+def position_id_of(state: MatchState) -> str | None:
+    """Return the Position ID that goes with ``state``'s Match ID, if it has a game.
+
+    It is the game's board with the side on turn on roll (spec BG-11, M004).
+
+    :param state: The match.
+    """
+    if state.game is None:
+        return None
+    return encode_position_id(state.game.board, state.game.turn)
+
+
+def through_the_ids(state: MatchState) -> MatchState:
+    """Return ``state`` encoded as GNU Backgammon IDs and decoded back.
+
+    The decoding gets the state's own settings and game number, which the IDs do not
+    hold.
+
+    :param state: The match.
+    """
+    return decode_match_id(
+        encode_match_id(state),
+        position_id_of(state),
+        settings=state.settings,
+        game_number=state.game_number,
+    )
 
 
 class ScriptedDice:

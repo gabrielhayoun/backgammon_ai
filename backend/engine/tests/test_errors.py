@@ -16,8 +16,10 @@ from backgammon_engine.errors import (
     InvalidCubeError,
     InvalidDiceError,
     InvalidGraphError,
+    InvalidMatchIdError,
     InvalidMoveError,
     InvalidPointError,
+    InvalidPositionIdError,
     InvalidSettingsError,
     InvalidStateError,
     InvalidValueError,
@@ -45,6 +47,8 @@ VALUE_ERRORS = [
     InvalidStateError,
     DicePhaseError,
     InvalidGraphError,
+    InvalidPositionIdError,
+    InvalidMatchIdError,
 ]
 
 COMMAND_ERRORS = [
@@ -127,3 +131,13 @@ def test_each_reason_the_cube_is_unavailable_is_a_cube_error(
     error: type[CubeUnavailableError],
 ) -> None:
     assert issubclass(error, CubeUnavailableError)
+
+
+@pytest.mark.parametrize("error", [InvalidPositionIdError, InvalidMatchIdError])
+def test_an_invalid_gnubg_id_is_an_invalid_value_of_its_own_kind(
+    error: type[InvalidValueError],
+) -> None:
+    # A string that is not a valid ID is a value that breaks its format's rules; it is
+    # neither a board error nor a state error, even when the decoded value would be.
+    assert issubclass(error, InvalidValueError)
+    assert not issubclass(error, (InvalidBoardError, InvalidStateError))

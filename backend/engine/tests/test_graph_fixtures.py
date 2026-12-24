@@ -7,6 +7,7 @@ the file is written again, so the change shows up in review.
 
 import json
 
+from goldens import load_golden_file
 from graph_fixtures import GRAPH_FILE, fixture_file, render
 
 
@@ -23,3 +24,14 @@ def test_the_rendered_text_reads_back_as_the_same_data() -> None:
     data = fixture_file()
 
     assert json.loads(render(data)) == data
+
+
+def test_each_graph_fixture_carries_its_goldens_position_id() -> None:
+    position_ids = {
+        golden.id: golden.position_id for golden in load_golden_file().goldens
+    }
+    fixtures = json.loads(GRAPH_FILE.read_text(encoding="utf-8"))["fixtures"]
+
+    assert fixtures
+    for fixture in fixtures:
+        assert fixture.get("position_id") == position_ids[fixture["id"]], fixture["id"]

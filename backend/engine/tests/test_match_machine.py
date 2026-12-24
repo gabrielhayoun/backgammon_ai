@@ -19,7 +19,11 @@ After every command the machine checks:
   offered after rolling is pending, and a match is over exactly when a side reaches
   its length or someone forfeits;
 - the refusals: every command the phase does not accept, the wrong side, unknown
-  play ids and an unavailable cube.
+  play ids and an unavailable cube;
+- the GNU Backgammon IDs (spec BG-11, M005): during a game, the Position ID and the
+  Match ID give the state back exactly; between games and once the match is over,
+  they give back all but the Crawford status, the phase and the winner, which the
+  format cannot always hold.
 
 When a match ends, and at teardown, folding its whole log from the start, or from a
 snapshot halfway through, must give the live state (ADR-004).
@@ -36,7 +40,7 @@ from hypothesis.stateful import (
     rule,
     run_state_machine_as_test,
 )
-from match_builders import ALICE, BOB, DECIDER, plausible, row_of
+from match_builders import ALICE, BOB, DECIDER, plausible, row_of, through_the_ids
 from strategies import sides, spread
 
 from backgammon_engine.board import Board, starting_board
@@ -255,6 +259,11 @@ def expected_points(settings: MatchSettings, cube: Cube, level: WinLevel) -> int
 
 
 ROWS: Final = {row: number for number, row in enumerate(TRANSITIONS, start=1)}
+
+IN_GAME: Final = frozenset(
+    {Phase.TURN_START, Phase.AWAITING_PLAY, Phase.CUBE_OFFERED, Phase.RESIGN_OFFERED}
+)
+"""The phases of a game in play, whose states the GNU Backgammon IDs keep whole."""
 
 
 class MatchMachine(RuleBasedStateMachine):
@@ -522,6 +531,23 @@ class MatchMachine(RuleBasedStateMachine):
         if over and not self.forfeited:
             assert self.state.winner is not None
             assert self.state.score.of(self.state.winner) == top
+
+    @invariant()
+    def the_gnubg_ids_give_the_state_back(self) -> None:
+        if self.state is None:
+            return
+        decoded = through_the_ids(self.state)
+        if self.state.phase in IN_GAME:
+            assert decoded == self.state
+            return
+        event(f"ids between games: {'exact' if decoded == self.state else 'lossy'}")
+        kept = replace(
+            decoded,
+            crawford=self.state.crawford,
+            phase=self.state.phase,
+            winner=self.state.winner,
+        )
+        assert kept == self.state
 
     @invariant()
     def refuses_what_the_rules_forbid(self) -> None:

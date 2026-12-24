@@ -14,6 +14,14 @@ Every public name of its modules is importable from the package itself:
 from importlib.metadata import version
 
 from backgammon_engine.board import Board, flip, pip_count, starting_board
+from backgammon_engine.codecs import (
+    MatchId,
+    PositionId,
+    decode_match_id,
+    decode_position_id,
+    encode_match_id,
+    encode_position_id,
+)
 from backgammon_engine.cube import DEFAULT_MAX_CUBE, Cube, is_valid_cube_value
 from backgammon_engine.dice import DIE_FACES, Dice, DieFace
 from backgammon_engine.errors import (
@@ -30,8 +38,10 @@ from backgammon_engine.errors import (
     InvalidCubeError,
     InvalidDiceError,
     InvalidGraphError,
+    InvalidMatchIdError,
     InvalidMoveError,
     InvalidPointError,
+    InvalidPositionIdError,
     InvalidSettingsError,
     InvalidStateError,
     InvalidValueError,
@@ -171,8 +181,10 @@ __all__ = [
     "InvalidCubeError",
     "InvalidDiceError",
     "InvalidGraphError",
+    "InvalidMatchIdError",
     "InvalidMoveError",
     "InvalidPointError",
+    "InvalidPositionIdError",
     "InvalidSettingsError",
     "InvalidStateError",
     "InvalidValueError",
@@ -180,6 +192,7 @@ __all__ = [
     "MatchCreated",
     "MatchDecider",
     "MatchForfeited",
+    "MatchId",
     "MatchSettings",
     "MatchState",
     "MatchWon",
@@ -194,6 +207,7 @@ __all__ = [
     "PlayId",
     "PlayMade",
     "Point",
+    "PositionId",
     "PositionKey",
     "RejectResignation",
     "ResignAccepted",
@@ -222,6 +236,10 @@ __all__ = [
     "apply_play",
     "command_name",
     "counts_from",
+    "decode_match_id",
+    "decode_position_id",
+    "encode_match_id",
+    "encode_position_id",
     "flip",
     "game_points",
     "get_variant",

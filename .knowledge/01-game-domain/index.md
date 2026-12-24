@@ -14,3 +14,6 @@ The graph of every legal way to play a roll, which the server sends and the inte
 
 ## 05-match-flow.md - Match Flow
 The match decider that turns commands into events and folds events into state: its phases, its transition table and the state diagram generated from it, its commands, events and errors, the rules it applies (opening roll, turns, cube, resignations, scoring, Crawford, money sessions, forfeits), and how a stateful test checks whole matches.
+
+## 06-position-and-match-ids.md - Position and Match IDs
+GNU Backgammon's Position ID and Match ID, which the codecs write and read: both layouts with a worked decoding example, how the Match ID maps to the match state and what it cannot hold, the strict decoders' errors, the fixtures that carry Position IDs, and the tests.
