@@ -16,7 +16,7 @@ These complement `AGENTS.md`; the standard IDs refer to `.claude/context/coding-
   - Use branded ids (TY107) and no enums (TY109).
   - Data is read-only by default (TY300).
 - **Boundaries.** Validate everything that crosses the network with the generated Zod schemas (TY405). Generated code under `src/shared/api/generated/` is never edited by hand.
-- **Classes for services, functions for components.** `WsClient`, `GameSession`, `BoardGeometry` and `MoveGraph` are classes; React components and hooks stay idiomatic.
+- **Classes for services, functions for components.** `WsClient`, `GameSession`, `BoardGeometry` and `MoveGraph` are classes; components and hooks follow the React rules TY7xx and avoid TZ4xx: pure renders (TY702), no rules or services in components (TY703), one owner per piece of state (TY710), effects only for synchronisation (TY714), accessible widgets (TY720 to TY725).
 - **No default exports** in `src/`. Config files are the exception.
-- **Tests.** Query by role and text, not test ids or internals (Z300). Mock only the network edge, with MSW (TY604).
+- **Tests.** Query by role and text, not test ids or internals (TY740, Z300). Mock only the network edge, with MSW (TY741, TY604).
 - **Before handing off:** `make lint-frontend typecheck-frontend test-frontend` must be green.
