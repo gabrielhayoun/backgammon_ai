@@ -11,3 +11,6 @@ The bots to come, from the random bot to the TD-Gammon network and the Claude op
 
 ## 04-arena.md - Arena
 The `backgammon-arena` command that measures every bot: single money games without the cube between two registered bots, seeded and reproducible, in duplicate pairs when asked; wins and points per game with their 95% intervals; the registry where bots are added; playing a bot yourself in the terminal; and where its time goes.
+
+## 05-pubeval.md - PubEval
+Gerald Tesauro's published benchmark evaluation (1993) and the bot that plays by it: where its weights come from, how a position becomes 122 inputs, race or contact, how a play is chosen, how the code is checked against the compiled reference, its cube baseline, and its speed and strength in the arena.

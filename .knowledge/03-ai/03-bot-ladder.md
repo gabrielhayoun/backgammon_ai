@@ -1,6 +1,6 @@
 # Bot Ladder
 
-The platform's built-in opponents form a ladder, from a bot that plays at random to a neural network trained by self-play (FR-302). Each rung is measured against the one below it, and each plugs into the same two contracts: a bot that computes is a `Policy`, run as a seat by `PolicyAgent`; a bot that waits on the network is an `Agent` (see the [agent contracts](01-agent-contracts.md)). This page lists the rungs, what each adds and where it plugs in. Only the first exists today.
+The platform's built-in opponents form a ladder, from a bot that plays at random to a neural network trained by self-play (FR-302). Each rung is measured against the one below it, and each plugs into the same two contracts: a bot that computes is a `Policy`, run as a seat by `PolicyAgent`; a bot that waits on the network is an `Agent` (see the [agent contracts](01-agent-contracts.md)). This page lists the rungs, what each adds and where it plugs in. Random and PubEval exist today.
 
 ## The rungs
 
@@ -8,7 +8,7 @@ The platform's built-in opponents form a ladder, from a bot that plays at random
 |---|---|---|---|---|
 | Random | BG-20, done | uniformly among the legal plays, from a seeded source | never doubles, always takes | `Policy` |
 | Heuristic | BG-32, M2 | a hand-written evaluation of each resulting position (pip count, blots, made points, primes, anchors), with a deterministic tie-break | a documented baseline rule, settled in its spec | `Policy` |
-| PubEval | BG-33, M2 | Tesauro's published race and contact weights, the standard baseline | the same baseline as Heuristic | `Policy` |
+| PubEval | BG-33, done | Tesauro's published linear evaluation of each resulting position, with his race and contact weights: the standard benchmark (see [PubEval](05-pubeval.md)) | the same baseline as Heuristic: never doubles, always takes | `Policy` |
 | n-ply search | M3 | expectiminimax over the 21 distinct rolls, a top-8 filter at the root, batched evaluation and a transposition table | the baseline | `Policy` |
 | TD-Gammon | M4 | a 196-80-5 network trained by self-play, at 0-ply and inside the n-ply search | `CubeStrategy`: Janowski for money games, match-equity take points for matches | `Policy` |
 | Claude | BG-34, M2 (in the product in M5) | one Messages API call per decision, choosing among the numbered legal plays, with a one-line comment | settled in ADR-014 | `Agent` |
@@ -17,7 +17,7 @@ Every policy bot answers resignation offers by the shared rule, until a bot can 
 
 ## Where each bot plugs in
 
-- **Policies** subclass `Policy`, stay picklable and stateless, and need only answer the questions they are asked. `policy_decision` settles forced decisions and resignation answers before asking them, and checks their answers. Large tables (PubEval's weights, the network's parameters) are configuration: each worker's copy loads or carries them.
+- **Policies** subclass `Policy`, stay picklable and stateless, and need only answer the questions they are asked. `policy_decision` settles forced decisions and resignation answers before asking them, and checks their answers. Large tables are data that each worker's copy can reach: PubEval's weights are constants of its module, which a worker imports with the class; the network's parameters (M4) will be loaded or carried by each copy.
 - **The fallback chain.** Every `PolicyAgent` has a fallback policy for deadlines and failures. In production it is the heuristic bot, which must therefore decide well inside the deadline; its spec measures it (BG-32). The Claude agent falls back to the heuristic bot on a refusal, an invalid answer, a timeout or any API error (ADR-014, planned).
 - **Agents** implement `decide` directly. The Claude agent uses the same vocabulary: it skips forced decisions with `forced_decision`, numbers `request.plays` in its prompt, range-checks the answer with `request.allows`, and falls back through `policy_decision`. It waits on the network, not the CPU, so it needs no process pool.
 
@@ -28,6 +28,6 @@ The [arena](04-arena.md) plays any two registered bots against each other, offli
 The ladder's gates:
 
 - Heuristic wins at least 90% against Random (BG-32);
-- PubEval beats Random with 95% confidence (BG-33);
+- PubEval beats Random with 95% confidence (BG-33): passed, with 994 wins in 1,000 games and a win-rate interval from 98.7% to 99.7%;
 - the n-ply search beats its own 0-ply play (M3);
 - a TD network is promoted only if it beats the champion with 95% confidence over 10,000 duplicate-dice games (M4).

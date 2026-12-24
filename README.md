@@ -91,6 +91,11 @@ make docs    # documentation site in docs/_build/html
 - **Documentation-first workflow.** PRD → blueprint → ADR → spec → plan → implement.
 - **Conventional Commits,** checked by the git hooks; one `make check` locally and in CI.
 
+## Credits
+
+- **PubEval**, by Gerald Tesauro: the benchmark evaluation function he published on the rec.games.backgammon newsgroup in 1993, "as a public service to the backgammon programming community". Its race and contact weights ship verbatim, in the public domain, in `backend/ai/src/backgammon_ai/policies/pubeval_weights.py`, and the PubEval bot plays by them.
+- **GNU Backgammon**: the engine's board layout and its Position ID and Match ID formats follow GNU Backgammon's.
+
 ## Contributing and security
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).

@@ -77,8 +77,9 @@ def test_the_help_lists_the_bots_and_the_person() -> None:
 
     assert status == 0
     assert "usage: backgammon-arena" in output
-    assert "random  Plays a legal play picked at random" in output
-    assert "human   You, at this terminal" in output
+    # The names are padded to the longest one, which grows as bots join.
+    assert re.search(r"^  random +Plays a legal play picked at random", output, re.M)
+    assert re.search(r"^  human +You, at this terminal", output, re.M)
 
 
 @pytest.mark.parametrize(
