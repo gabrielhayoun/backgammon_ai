@@ -1,50 +1,87 @@
 # Backgammon Platform - Product Requirements Document
 
+## Scope Change (2026-12-24)
+
+On 2026-12-24 the owner narrowed the platform. Every id in this document is kept, so the
+traces from the blueprint, the tickets and the specs stay valid: each goal, story, metric,
+requirement, flow and scenario that the change touches is marked **Removed** or
+**Re-scoped**, with the reason.
+
+- **Removed: online play between people.** The lobby, invites, quick match, matchmaking and
+  chat; spectating people's games; player ratings, player leaderboards and profiles.
+- **Removed: user accounts.** Email and password, GitHub and Google sign-in, account
+  emails, preferences synced to the server, and roles held by accounts.
+- **Kept:**
+  - play against the built-in bots, and hot-seat on one device;
+  - the theme picker and the theme editor, stored in the browser;
+  - outside AIs through the Bot API with hashed bot tokens, the Python bot SDK and the MCP
+    server; with no accounts, the operator issues the bot tokens, for example with a
+    command-line command;
+  - PostgreSQL persistence: durable matches, and the history and replays of a guest's own
+    matches;
+  - every AI lane: n-ply search, the TD-Gammon network and its gating, the Claude opponent,
+    the live AI arena where people watch bots play bots, and the bot leaderboard (only bots
+    are rated);
+  - shipping: the documentation, the README, performance and accessibility budgets,
+    observability, and a deployment only if a fully free host exists.
+- **User types** are now guests (people, known by a browser cookie), bots (built-in, and
+  outside AIs with an operator-issued token) and the operator (whoever runs the server).
+  ADR-010 records this guest-only identity.
+- **The Claude opponent's cost guards are global:** an API key is configured, the
+  kill-switch is off, and the operator's daily budget is not spent. A per-user quota cannot
+  exist without accounts.
+- **The milestones are re-planned:** M3 Persistence and AI connections, M4 TD-Gammon and the
+  MCP server, M5 AI in the product, M6 Ship (section 6.1).
+
 ## 1. Document Metadata
 
 | Field | Value |
 |---|---|
-| Status | Approved (2026-12-23, together with the build plan) |
+| Status | Approved (2026-12-23, together with the build plan); scope change approved by the owner on 2026-12-24 |
 | Owner | Hayoun-Gabriel |
 | Designers | Hayoun-Gabriel (solo project) |
 | Developers | Hayoun-Gabriel, working with AI coding agents |
-| Stakeholders | Hayoun-Gabriel (owner); portfolio reviewers (hiring managers, engineers); players; bot developers; LLM-tool users |
-| Version | V1 - Initial Draft (2026-12-23) |
-| Last Updated | 2026-12-23 |
+| Stakeholders | Hayoun-Gabriel (owner and operator); portfolio reviewers (hiring managers, engineers); guest players; bot developers; LLM-tool users |
+| Version | V2 - Scope change: no online play between people, no accounts (2026-12-24); V1 - Initial Draft (2026-12-23) |
+| Last Updated | 2026-12-24 |
 | Timeline | No fixed launch date. Delivered in shippable milestones M0 to M6; each milestone is tested and documented on its own |
 | Related Documents | Blueprint `.knowledge/artifacts/blueprints/bg-platform--backgammon-platform/blueprint.md`; tickets `.knowledge/artifacts/blueprints/bg-platform--backgammon-platform/tickets/bg-platform-tickets.md`; architecture overview and ADRs in `.knowledge/artifacts/architecture/`; build plan approved by the owner on 2026-12-23 (kept outside the repository; its decisions are recorded here, in the blueprint and in the ADRs) |
 
 ## 2. Executive Summary
 
 The Backgammon Platform is a web-based backgammon game built to portfolio standard. Anyone can
-open it and play at once as a guest, or register to get a rating, a match history and saved
-themes. People play each other online, play built-in bots that range from a random mover to a
-TD-Gammon-style neural network that learns by self-play, play an in-app Claude opponent, or
-watch AI play AI. Outside AI can take a seat too: third-party bots connect through a Bot API
-and a Python SDK, and LLM clients such as Claude Code or Claude Desktop connect through an MCP
-server. The rules are complete match-play backgammon (doubling cube, gammons and backgammons,
-matches to N points with the Crawford rule, money games with an optional Jacoby rule), and the
-board, checkers and background can be themed.
+open it and play at once: there are no accounts, and everyone is a guest, known by a browser
+cookie that is the key to the history and the replays of their own matches. People play
+built-in bots that range from a random mover to a TD-Gammon-style neural network that learns
+by self-play, play an in-app Claude opponent, play a friend on the same device, or watch AI
+play AI. People do not play each other online (scope change of 2026-12-24). Outside AI can
+take a seat too: third-party bots connect through a Bot API and a Python SDK, and LLM clients
+such as Claude Code or Claude Desktop connect through an MCP server, with bot tokens that the
+operator issues. The rules are complete match-play backgammon (doubling cube, gammons and
+backgammons, matches to N points with the Crawford rule, money games with an optional Jacoby
+rule), and the board, checkers and background can be themed.
 
 Today the repository holds no game code. It carries an unrelated ML-forecasting template whose
 tooling contradicts itself (Poetry against uv, three line lengths, two Python versions, stale
 rules, a docs workflow with no docs), so nothing in it shows how the owner builds software. The
 platform fixes that. Its value is a playable, polished product plus visible engineering
 practice: clear layers, typed class-oriented design, test-first development, decisions recorded
-as ADRs, and generated documentation. The primary users are casual and registered players, bot
-developers and LLM-tool users; the main stakeholder audience is portfolio reviewers. The
-expected impact is a credible portfolio piece that starts with one command, and a reusable
-platform for AI experiments.
+as ADRs, and generated documentation. The primary users are guest players, bot developers and
+LLM-tool users, with the operator who runs the server; the main stakeholder audience is
+portfolio reviewers. The expected impact is a credible portfolio piece that starts with one
+command, and a reusable platform for AI experiments.
 
 ## 3. Goals & Success Metrics
 
 ### 3.1 Primary Goals
 
 - **G1 - Correct, complete match play:** play full match-play backgammon in the browser,
-  against a bot, against a person on the same device and later online, with the rules enforced
-  by the server so that no illegal move is ever possible.
-- **G2 - Online play and accounts:** let people play each other online as guests or with
-  accounts, with roles, FIBS ratings, history, replays, spectating and chat.
+  against a bot or against a person on the same device, with the rules enforced by the server
+  so that no illegal move is ever possible. (Re-scoped 2026-12-24: no longer online.)
+- **G2 - Durable guest play** (re-scoped 2026-12-24; was "Online play and accounts"): let
+  anyone play at once as a guest, with matches that survive disconnects and restarts, and the
+  history and replays of their own matches. Online play between people, accounts, roles,
+  player ratings, spectating people's games and chat were removed by the scope change.
 - **G3 - AI opponents and open AI access:** offer two AI tracks behind one seat contract: a
   built-in ladder from Random to a self-trained TD-Gammon network, and external AI (Bot API
   and SDK, MCP server, in-app Claude opponent).
@@ -68,10 +105,10 @@ platform for AI experiments.
 | SM-07 | First real bot | Heuristic wins at least 90% against Random | `uv run backgammon-arena heuristic random --games 1000 --seed 1` | M2, G3 |
 | SM-08 | Durable matches | A restart mid-match resumes without re-rolling; a replay matches the final snapshot | `docker compose restart app` mid-match; replay check | M3, G2 |
 | SM-09 | Search and SDK | 1-ply search beats 0-ply; the SDK example bot finishes a match | Arena run; SDK example run | M3, G3 |
-| SM-10 | Online play | A rated match between two browsers updates both FIBS ratings | Manual two-window run; e2e two-browser spec | M4, G2 |
+| SM-10 | Bot ratings (re-scoped 2026-12-24; was "Online play": people no longer play each other or get rated) | A round-robin between bots updates each bot's FIBS rating and records the change; the same seed gives the same ratings | Round-robin run report | M4, G3 |
 | SM-11 | Learned bot | TD network beats PubEval with 95% confidence | Gating report over 10,000 duplicate-dice games | M4, G3 |
 | SM-12 | LLM access | Claude Code finishes a full match over MCP | Manual run with `backgammon-mcp` registered in Claude Code | M4, G3 |
-| SM-13 | AI in the product | e2e test against the heuristic bot passes; bot tokens can be created and revoked; arena games can be watched | e2e suite and manual checks | M5, G3 |
+| SM-13 | AI in the product (re-scoped 2026-12-24: tokens are the operator's) | e2e test against the heuristic bot passes; the operator issues and revokes bot tokens from the bot-management page or the command line; arena games can be watched | e2e suite and manual checks | M5, G3 |
 | SM-14 | Quality budgets | Lighthouse at least 90, accessibility at least 95; a whole turn playable by keyboard only | Lighthouse CI run; keyboard e2e spec | M6, G4 |
 | SM-15 | Delivery | A demo URL is live, or an ADR records the local-only decision | ADR-016 and README | M6, G5 |
 | SM-16 | Coverage gates | Backend at least 90% (engine 100% branch); frontend domain at least 95%, shared at least 90%, features at least 80% | Coverage gates in `make check` and CI | All milestones, G5 |
@@ -105,12 +142,13 @@ platform for AI experiments.
 | Beaver | Immediate redouble by the taker who keeps the cube; out of scope for v1. |
 | Variant | A rule set with a different start layout or checker count (Nackgammon, Hypergammon). Added later, as data. |
 | Hot-seat | Two people playing on one device, taking turns. |
-| Guest | A real but unrated user identified by a browser cookie. A guest can upgrade to a registered account that keeps its history and themes. |
-| Registered account | A user who signs in with email and password, or with GitHub or Google, and gets a rating, history and saved themes. |
-| Role | A user's permission set: player, bot owner or admin. |
-| Bot owner | A registered user who creates bots and their tokens. |
+| Guest | A real but unrated user identified by an opaque browser session cookie. Since the scope change of 2026-12-24 every person is a guest: a guest owns the history and replays of its matches while its browser keeps the cookie, and its themes and preferences live in the browser (ADR-010). |
+| Registered account | **Removed (2026-12-24):** there are no accounts. Was: a user who signs in with email and password, or with GitHub or Google, and gets a rating, history and saved themes. |
+| Role | A principal's permission set. Guests and bots hold the player role; the bot-owner and admin roles, which only accounts could hold, were removed on 2026-12-24 (ADR-010). |
+| Bot owner | **Removed (2026-12-24):** bots have no owners; the operator registers them and issues their tokens. |
+| Operator | Whoever runs the server. The operator registers outside bots, issues and revokes their tokens, and sets the Claude opponent's kill-switch and daily budget, through server-side commands or settings; the operator is not an account (ADR-010). |
 | Seat | One side of a match. A human, an in-process bot, an external bot or an MCP-connected LLM can occupy it; all of them use the same commands and events. |
-| Principal | The authenticated identity (guest, registered user or bot) on whose behalf a command runs; every permission check uses it. |
+| Principal | The authenticated identity (a guest or a bot) on whose behalf a command runs; every permission check uses it. |
 | Legal-move graph (PlayGraph) | What the server sends after a roll. Nodes are partial positions with the dice left, edges are single checker moves, leaves are the legal plays. The UI walks it and submits the chosen leaf id. |
 | MatchDecider | Engine component that turns a command into events (`decide`) and applies events to state (`evolve`). |
 | Event log | The append-only list of a match's events (dice, plays, cube actions and so on); state, replays and training data are rebuilt from it. |
@@ -119,7 +157,7 @@ platform for AI experiments.
 | Turn id (`turn_id`) | Identifies the decision a command answers. A command for an outdated decision is refused with `STALE_TURN`. |
 | Sequence number (`seq`) | Position of an event in a match's log. Clients reconnect with the last number they saw. |
 | Bot API | Public interface for external bots: a WebSocket, plus a REST long-poll pair, authenticated with bot tokens. |
-| Bot token | Secret Bearer credential for a bot; stored only as a hash. |
+| Bot token | Secret Bearer credential for a bot, issued by the operator; shown once and stored only as a hash. |
 | MCP (Model Context Protocol) | Open protocol that lets LLM clients such as Claude Code call tools. `backgammon_mcp` exposes the game as MCP tools. |
 | Claude opponent | In-app bot that asks Claude for each decision and falls back to the heuristic bot on any failure. |
 | Policy, Agent | Built-in AI contracts. A `Policy` decides synchronously and uses only the CPU; an `Agent` is the asynchronous seat contract the server talks to. |
@@ -132,7 +170,7 @@ platform for AI experiments.
 | Points per game (ppg) | Average points won per game; the main strength measure between bots. |
 | Match equity table (MET) | Probability of winning a match from each score; it gives the take points in match play. |
 | Janowski formula | Money-game cube model that interpolates between cubeless equity and fully live cube equity. |
-| FIBS rating | The rating formula of the First Internet Backgammon Server; it accounts for match length. |
+| FIBS rating | The rating formula of the First Internet Backgammon Server; it accounts for match length. Since 2026-12-24 only bots are rated. |
 | Arena | Tools that pit bots against each other: an offline CLI and live, paced matches. |
 | GNUBG Position ID, Match ID | GNU Backgammon's compact text encodings of a position and of the match state; used for import, export and fixtures. |
 | Golden position | A hand-verified position with its expected legal plays, kept as a regression fixture. |
@@ -144,7 +182,8 @@ platform for AI experiments.
 
 ### 5.1 Prerequisites
 
-Status legend: ✅ Complete · 🟡 In Progress · ⬜ To Be Built.
+Status legend: ✅ Complete · 🟡 In Progress · ⬜ To Be Built · Removed (scope change of
+2026-12-24).
 
 | ID | Prerequisite | Status | Notes |
 |---|---|---|---|
@@ -157,7 +196,7 @@ Status legend: ✅ Complete · 🟡 In Progress · ⬜ To Be Built.
 | PRE-07 | GitHub Pages and Dependabot enabled in the repository settings | ⬜ To Be Built | Needs the owner's OK |
 | PRE-08 | Docker Compose stack | ⬜ To Be Built | M2 |
 | PRE-09 | PostgreSQL 17+ with Alembic migrations | ⬜ To Be Built | M3 |
-| PRE-10 | GitHub and Google OAuth apps registered | ⬜ To Be Built | M3; needs the owner's OK |
+| PRE-10 | GitHub and Google OAuth apps registered | Removed | No accounts, so no OAuth sign-in (scope change of 2026-12-24) |
 | PRE-11 | Anthropic API key and approved spend | ⬜ To Be Built | Needed to play Claude live (M5); the M2 agent is tested with a fake client |
 | PRE-12 | License confirmed | ⬜ To Be Built | MIT is suggested (OQ-02) |
 | PRE-13 | A fully free host confirmed | ⬜ To Be Built | Checked at M6 (OQ-01) |
@@ -188,16 +227,20 @@ Status legend: ✅ Complete · 🟡 In Progress · ⬜ To Be Built.
   reconnect, animation, sound and a Docker Compose stack. Heuristic and PubEval bots,
   process-pool agents and the arena CLI. The Claude agent, tested through the arena and a
   fake client.
-- **M3 Accounts & persistence:** PostgreSQL, guest-to-account upgrade, OAuth sign-in, roles,
-  preference sync, the theme editor, history and replay. n-ply search. The Bot API, the
-  Python SDK and bot tokens.
-- **M4 Online play:** lobby, invites, quick match, chat, spectators, FIBS ratings,
-  leaderboards and profiles. TD-Gammon training and gating, with the champion committed. The
-  MCP server.
-- **M5 AI in the product:** a bot picker with the difficulty ladder (including Claude), a
-  commentary panel, the live AI arena, the bot leaderboard and the bot-owner pages.
-- **M6 Ship:** admin pages, clocks, observability, performance and accessibility budgets,
-  the live docs site, the README hero, and deployment if a fully free host exists.
+- **M3 Persistence & AI connections** (re-planned 2026-12-24; was "Accounts & persistence"):
+  PostgreSQL, durable matches, hardened guest sessions, the history and replay of a guest's
+  own matches, the preset picker and the theme editor stored in the browser. n-ply search.
+  Operator-issued bot tokens, the Bot API and the Python SDK.
+- **M4 TD-Gammon & the MCP server** (re-planned 2026-12-24; was "Online play"): TD-Gammon
+  training and gating, with the champion committed. The MCP server. FIBS ratings for bots,
+  from round-robins between bots.
+- **M5 AI in the product:** a bot picker with the difficulty ladder (including Claude, behind
+  its global cost guards), a commentary panel, the live AI arena with watch-only
+  connections, the bot leaderboard, and bot management for the operator (an operator-only
+  page, or the command line).
+- **M6 Ship:** observability, performance and accessibility budgets, the live docs site, the
+  README hero, and deployment if a fully free host exists. (Admin pages and clocks were
+  removed on 2026-12-24.)
 
 ### 6.2 Out of Scope
 
@@ -211,6 +254,16 @@ Status legend: ✅ Complete · 🟡 In Progress · ⬜ To Be Built.
 - Training code in the server image; training runs offline.
 - A native-code move generator (Rust with PyO3), unless benchmarks prove it necessary.
 - Bracketed tournaments for human players (inferred; bot round-robins are in scope).
+- Online play between people (scope change of 2026-12-24): the lobby, invites, quick match,
+  matchmaking and chat; spectating people's games; player ratings, player leaderboards and
+  profiles; clocks for timed matches.
+- User accounts (scope change of 2026-12-24): email and password, GitHub and Google sign-in,
+  account emails, preferences synced to the server, account-based roles, and the admin pages
+  that managed them.
+- Seating a person against an outside bot (inferred from the scope change): with no lobby,
+  people play the built-in ladder, and outside bots play the built-in bots and each other.
+- Moving a guest's history to another browser, for example with a recovery code (inferred;
+  ADR-010 leaves it for later).
 
 ### 6.3 Open Questions
 
@@ -218,16 +271,16 @@ Status legend: ✅ Complete · 🟡 In Progress · ⬜ To Be Built.
 |---|---|---|---|
 | OQ-01 | Will a fully free host exist (Hugging Face Spaces or Render, with Neon Postgres)? If not, the local-only decision goes into ADR-016 | Hayoun-Gabriel | M6 |
 | OQ-02 | Confirm the license; MIT is suggested | Hayoun-Gabriel | M0 (BG-3) |
-| OQ-03 | Budget for the Claude opponent: daily quota per user and overall spend cap | Hayoun-Gabriel | M5 |
+| OQ-03 | Budget for the Claude opponent: the operator's daily budget and the overall spend cap (re-scoped 2026-12-24: no per-user quota without accounts) | Hayoun-Gabriel | M5 |
 | OQ-04 | Numeric performance targets (command round trip, move-generation throughput) beyond the Lighthouse budget | Hayoun-Gabriel | M1 benchmark baseline; M6 budgets |
-| OQ-05 | Clock format for timed matches (delay, reserve, per-move limit) | Hayoun-Gabriel | M6 |
-| OQ-06 | Data retention: guest clean-up, account deletion and data export | Hayoun-Gabriel | M3 |
-| OQ-07 | Which account emails exist (verification, password reset) and which provider sends them in production; Mailpit covers local development only | Hayoun-Gabriel | M3 |
+| OQ-05 | **Closed (2026-12-24):** clocks were removed with online play between people (FR-213). Was: clock format for timed matches (delay, reserve, per-move limit) | Hayoun-Gabriel | None |
+| OQ-06 | Data retention: guest clean-up (re-scoped 2026-12-24: there are no accounts to delete or export); settled in BG-52 | Hayoun-Gabriel | M3 |
+| OQ-07 | **Closed (2026-12-24):** without accounts no email is sent. Was: which account emails exist (verification, password reset) and which provider sends them in production | Hayoun-Gabriel | None |
 | OQ-08 | The replay win-probability chart needs an evaluator, but the TD network arrives in M4: ship the chart in M3 with an interim evaluator, or move it to M4? | Hayoun-Gabriel | M3 |
 | OQ-09 | What the commentary panel shows for bots other than Claude | Hayoun-Gabriel | M5 |
 | OQ-10 | Is localisation needed? English-only is assumed | Hayoun-Gabriel | M6 |
-| OQ-11 | Rate limits and quotas for Bot API and MCP clients, and the number of bots per owner | Hayoun-Gabriel | M3 |
-| OQ-12 | Chat moderation, and whether spectators can chat | Hayoun-Gabriel | M4 |
+| OQ-11 | Rate limits and quotas for Bot API and MCP clients (re-scoped 2026-12-24: bots have no owners, and the operator decides which bots exist) | Hayoun-Gabriel | M3 |
+| OQ-12 | **Closed (2026-12-24):** there is no chat. Was: chat moderation, and whether spectators can chat | Hayoun-Gabriel | None |
 | OQ-13 | Default maximum cube value | Hayoun-Gabriel | M1 (BG-12) |
 | OQ-14 | Hot-seat orientation: does the board turn to the side on roll, or stay fixed? | Hayoun-Gabriel | M2 (BG-27) |
 | OQ-15 | Milestone for the landing page hero, which replays an AI game (proposed M5 or M6) | Hayoun-Gabriel | M5 |
@@ -338,25 +391,20 @@ and sounds to play, **so that** the game feels polished.
   instant updates.
 - Animation speed is adjustable.
 
-### 7.2 Registered Player
+### 7.2 Returning Guest (formerly Registered Player)
+
+Since the scope change of 2026-12-24 nobody registers: a returning player is a guest whose
+browser still holds its session cookie.
 
 #### US-08: Sign up and keep my guest history
 
-**As a** guest, **I want** to register with email and password, or sign in with GitHub or
-Google, and keep my guest history and themes, **so that** signing up costs me nothing.
-
-**Goal:** G2. **Priority:** Must. **Milestone:** M3
-
-**Acceptance criteria:**
-
-- Registration with email and password works; sign-in with GitHub or Google works.
-- After the upgrade, my earlier matches and themes belong to the new account.
-- Passwords are never stored in a recoverable form.
+**Status:** Removed (2026-12-24). There are no accounts to sign up for; a guest keeps its
+history and themes for as long as its browser keeps them (ADR-010).
 
 #### US-09: Survive a server restart
 
-**As a** registered player, **I want** a match to survive a server restart without re-rolled
-dice, **so that** results can be trusted.
+**As a** guest, **I want** a match to survive a server restart without re-rolled dice, **so
+that** results can be trusted.
 
 **Goal:** G2. **Priority:** Must. **Milestone:** M3
 
@@ -367,8 +415,11 @@ dice, **so that** results can be trusted.
 
 #### US-10: Review and replay my matches
 
-**As a** registered player, **I want** to browse my match history and replay any match with
-a scrubber and a win-probability chart, **so that** I can learn from my games.
+**Status:** Re-scoped (2026-12-24): the history is a guest's own matches, reachable while its
+browser keeps the session cookie.
+
+**As a** guest, **I want** to browse my match history and replay any match with a scrubber
+and a win-probability chart, **so that** I can learn from my games.
 
 **Goal:** G2. **Priority:** Must. **Milestone:** M3 (chart timing: OQ-08)
 
@@ -380,18 +431,12 @@ a scrubber and a win-probability chart, **so that** I can learn from my games.
 
 #### US-11: Find an opponent online
 
-**As a** registered player, **I want** a lobby, invite links and quick match, **so that** I
-can play people online.
-
-**Goal:** G2. **Priority:** Must. **Milestone:** M4
-
-**Acceptance criteria:**
-
-- An invite link seats the invitee in my match.
-- Quick match pairs two waiting players.
-- The lobby updates live.
+**Status:** Removed (2026-12-24). People no longer play each other online, so there is no
+lobby, invite link or quick match.
 
 #### US-12: Theme the board my way
+
+**Status:** Re-scoped (2026-12-24): themes and the choice of theme stay in the browser.
 
 **As a** player, **I want** to pick one of six presets, or design my own theme with a live
 preview, contrast warnings and a colour-blind simulation, and share it as JSON or a link,
@@ -404,56 +449,37 @@ preview, contrast warnings and a colour-blind simulation, and share it as JSON o
 - The six presets can be selected.
 - The editor accepts hex colours only and warns about insufficient contrast.
 - Themes can be exported and imported as JSON or as a link.
-- My choice persists in local storage as a guest and in my account once registered.
+- My choice and my own themes persist in this browser's local storage; nothing is synced to
+  the server (re-scoped 2026-12-24: there are no accounts).
 
 #### US-13: Play rated matches
 
-**As a** registered player, **I want** rated matches to update my FIBS rating, **so that** I
-can track my strength.
-
-**Goal:** G2. **Priority:** Must. **Milestone:** M4
-
-**Acceptance criteria:**
-
-- A rated match updates both players' ratings with the FIBS formula, taking match length into
-  account, and records the change.
-- Money games and guests are unrated.
+**Status:** Removed (2026-12-24). People are never rated now; only bots are (US-23).
 
 #### US-14: Chat and rematch
 
-**As a** registered player, **I want** to chat during a match and offer a rematch, **so
-that** online play feels social.
-
-**Goal:** G2. **Priority:** Should. **Milestone:** M4
-
-**Acceptance criteria:**
-
-- Chat messages reach the other player during the match.
-- At match end, either player can offer a rematch with the same settings.
+**Status:** Removed (2026-12-24). Chat needs another person online; starting the same match
+again against a bot or in hot-seat is part of UF-01.
 
 #### US-15: Profiles and leaderboards
 
-**As a** registered player, **I want** a profile and leaderboards, **so that** I can compare
-myself with others.
-
-**Goal:** G2. **Priority:** Should. **Milestone:** M4
-
-**Acceptance criteria:**
-
-- My profile shows my rating, its history and my recent matches.
-- Leaderboards rank rated players.
+**Status:** Removed (2026-12-24). There are no player profiles or player leaderboards; the bot
+leaderboard stays (US-19, US-23).
 
 #### US-16: Play Claude
 
-**As a** registered player, **I want** to pick Claude as an opponent at a chosen difficulty
-and read its one-line comments, **so that** I can play a different kind of AI.
+**Status:** Re-scoped (2026-12-24): the cost guards are global, since no account can carry a
+quota.
+
+**As a** player, **I want** to pick Claude as an opponent at a chosen difficulty and read its
+one-line comments, **so that** I can play a different kind of AI.
 
 **Goal:** G3. **Priority:** Must. **Milestone:** M5
 
 **Acceptance criteria:**
 
-- Claude appears in the bot picker only when an API key is configured and the kill-switch is
-  off, and only for registered users within their daily quota.
+- Claude appears in the bot picker only when an API key is configured, the kill-switch is
+  off and the operator's daily budget is not spent.
 - Each Claude move shows a one-line comment.
 - On any failure the heuristic bot plays the move and the game goes on.
 
@@ -469,23 +495,27 @@ PubEval, TD-Gammon levels and Claude), **so that** I can find a fair opponent.
 - The picker lists the ladder in order of strength.
 - An end-to-end test plays a match against the heuristic bot.
 
-### 7.3 Spectator
+### 7.3 Watcher of AI Matches (formerly Spectator)
 
 #### US-18: Watch live matches
 
-**As a** spectator, **I want** to watch a live match without being able to act, **so that**
-I can follow friends or bots.
+**Status:** Re-scoped (2026-12-24): only matches between bots can be watched; people's games
+are never shown to others.
 
-**Goal:** G2. **Priority:** Should. **Milestone:** M4
+**As a** watcher, **I want** to watch a live match between bots without being able to act,
+**so that** I can follow the AIs.
+
+**Goal:** G3. **Priority:** Should. **Milestone:** M5 (with the live arena)
 
 **Acceptance criteria:**
 
-- A spectator sees moves live, from a fixed perspective.
-- A spectator never receives a decision request and cannot send match commands.
+- A watcher sees moves live, from a fixed perspective.
+- A watcher never receives a decision request and cannot send match commands.
+- A match with a person in it cannot be watched.
 
 #### US-19: Watch the AI arena
 
-**As a** spectator, **I want** to watch paced bot-against-bot matches and the bot
+**As a** watcher, **I want** to watch paced bot-against-bot matches and the bot
 leaderboard, **so that** I can see how the AIs compare.
 
 **Goal:** G3. **Priority:** Should. **Milestone:** M5
@@ -496,20 +526,25 @@ leaderboard, **so that** I can see how the AIs compare.
 - The bot leaderboard shows FIBS ratings and points per game against PubEval with confidence
   intervals.
 
-### 7.4 Bot Owner and Bot Developer
+### 7.4 Bot Developer and Operator (formerly Bot Owner and Bot Developer)
 
 #### US-20: Manage bot tokens
 
-**As a** bot owner, **I want** to create and revoke bot tokens, and copy SDK and MCP snippets,
-**so that** I can connect bots safely.
+**Status:** Re-scoped (2026-12-24): bots have no owners, so the operator issues the tokens.
 
-**Goal:** G3. **Priority:** Must. **Milestone:** M3 (API), M5 (pages)
+**As the** operator, **I want** to register outside bots, issue and revoke their tokens, and
+hand bot developers ready-to-copy SDK and MCP snippets, **so that** bots connect safely.
+
+**Goal:** G3. **Priority:** Must. **Milestone:** M3 (command line), M5 (bot management:
+an operator-only page, or the command line)
 
 **Acceptance criteria:**
 
 - A new token is shown once and stored only as a hash.
 - A revoked token is refused at once.
-- The bot-owner page shows ready-to-copy SDK and MCP snippets.
+- Issuing and revoking need no account: they run from the server's command line, or from an
+  operator-only page guarded by a secret from the server's environment.
+- The SDK and MCP snippets are ready to copy.
 
 #### US-21: Write a bot with the Python SDK
 
@@ -538,14 +573,17 @@ plays as a human seat, **so that** it can never make an illegal move.
 
 #### US-23: Rank my bot
 
-**As a** bot owner, **I want** my bot rated and listed on the bot leaderboard, **so that** I
-can measure progress.
+**Status:** Re-scoped (2026-12-24): bots are the only rated players.
 
-**Goal:** G3. **Priority:** Should. **Milestone:** M5
+**As a** bot developer, **I want** my bot rated and listed on the bot leaderboard, **so
+that** I can measure progress.
+
+**Goal:** G3. **Priority:** Should. **Milestone:** M4 (ratings), M5 (leaderboard)
 
 **Acceptance criteria:**
 
-- Bots are users, so their ratings and histories work like people's.
+- Bots are users, and only bots are rated: round-robins between bots update their FIBS
+  ratings.
 - The leaderboard combines round-robin FIBS ratings with points per game against PubEval.
 
 #### US-24: Run reproducible arena experiments
@@ -567,7 +605,8 @@ can measure progress.
 #### US-25: Let Claude Code play over MCP
 
 **As an** LLM-tool user, **I want** to add the backgammon MCP server to Claude Code with a
-bot token and ask it to play, **so that** my assistant can play a full match.
+bot token from the operator and ask it to play, **so that** my assistant can play a full
+match.
 
 **Goal:** G3. **Priority:** Must. **Milestone:** M4
 
@@ -575,7 +614,9 @@ bot token and ask it to play, **so that** my assistant can play a full match.
 
 - `claude mcp add --env BG_BOT_TOKEN=… backgammon -- uv run backgammon-mcp` registers the
   server.
-- Claude Code can find a game, read the state, list legal plays and act until the match ends.
+- Claude Code can find a game (re-scoped 2026-12-24: a match against a built-in bot, or a
+  challenge between bots, since people are not matched online), read the state, list legal
+  plays and act until the match ends.
 - The MCP server has no access beyond an ordinary bot token.
 
 #### US-26: Learn the rules from the server
@@ -591,31 +632,30 @@ bot token and ask it to play, **so that** my assistant can play a full match.
 - `list_legal_plays` returns the legal plays; an invalid `make_play` is refused with an
   explanation.
 
-### 7.6 Admin
+### 7.6 Operator (formerly Admin)
 
 #### US-27: Bound LLM spend
 
-**As an** admin, **I want** a global kill-switch and per-user daily quotas for the Claude
+**Status:** Re-scoped (2026-12-24): the guards are global, since no account can carry a
+quota.
+
+**As the** operator, **I want** a global kill-switch and a daily budget for the Claude
 opponent, **so that** spend stays bounded.
 
-**Goal:** G3. **Priority:** Must. **Milestone:** M5 (admin page in M6)
+**Goal:** G3. **Priority:** Must. **Milestone:** M5 (operator settings; no admin page)
 
 **Acceptance criteria:**
 
 - With the kill-switch on, Claude disappears from the picker and running games fall back to
   the heuristic bot.
-- A user over the daily quota cannot start a Claude game.
+- Once the day's budget is spent, no new Claude game starts until the next day, and running
+  games fall back to the heuristic bot.
+- Without an API key, Claude is never offered.
 
 #### US-28: Administer users and bots
 
-**As an** admin, **I want** admin pages to manage users, roles and bots, **so that** I can
-moderate the platform.
-
-**Goal:** G2. **Priority:** Should. **Milestone:** M6
-
-**Acceptance criteria:**
-
-- Only admins reach the admin pages; the role check runs in the use case, not only in the UI.
+**Status:** Removed (2026-12-24). There are no accounts or roles to administer; the operator
+manages bots and their tokens (US-20), and the Claude guards are operator settings (US-27).
 
 ### 7.7 Maintainer and Portfolio Reviewer
 
@@ -695,7 +735,7 @@ the shipped bot only gets stronger.
 | FR-103 | Doubling cube: offer before rolling, take or drop, cube ownership, a maximum cube value (OQ-13) | Must | US-04 | M1 (rules), M2 (UI) |
 | FR-104 | Scoring: cube value times 1, 2 or 3; a dropped double pays the value before the double | Must | US-04 | M1 |
 | FR-105 | Matches to N points with the Crawford game and post-Crawford games | Must | US-04 | M1 |
-| FR-106 | Money games with an optional Jacoby rule; money games are unrated | Must | US-04, US-13 | M1 |
+| FR-106 | Money games with an optional Jacoby rule; money games are unrated | Must | US-04, US-13 (removed) | M1 |
 | FR-107 | Resignations (single, gammon, backgammon) offered on one's own turn, accepted or rejected by the opponent | Must | US-04 | M1 (rules), M2 (UI) |
 | FR-108 | The server alone decides what is legal. After each roll the acting seat receives the legal-move graph and submits a final play; every legal move order is accepted; clients contain no rules code | Must | US-02, US-22 | M2 |
 | FR-109 | Dice are rolled by the server and recorded before anyone sees them; a restart never re-rolls | Must | US-09 | M2 (record), M3 (restart) |
@@ -703,24 +743,24 @@ the shipped bot only gets stronger.
 | FR-111 | Positions and match states can be imported and exported as GNUBG Position IDs and Match IDs | Should | US-30 | M1 (engine), UI later |
 | FR-112 | Variants plug in as data (start layout, checkers per side) without changing the rules code | Could | None | Later |
 
-### 8.2 G2 - Online Play and Accounts
+### 8.2 G2 - Durable Guest Play (re-scoped 2026-12-24; was Online Play and Accounts)
 
 | ID | Requirement | Priority | Stories | Milestone |
 |---|---|---|---|---|
-| FR-201 | Guests play without signing up; a guest is a real, unrated user behind a cookie | Must | US-01 | M2 |
+| FR-201 | **Re-scoped (2026-12-24):** every person is a guest: a real, unrated user behind an opaque session cookie, with no sign-up (ADR-010) | Must | US-01 | M2 |
 | FR-202 | Reconnection resumes the match and re-sends the pending decision; repeated commands are applied once; outdated commands are refused with `STALE_TURN` | Must | US-05 | M2 |
-| FR-203 | Registration with email and password; optional sign-in with GitHub or Google | Must | US-08 | M3 |
-| FR-204 | A guest upgrades to an account and keeps its history and themes | Must | US-08 | M3 |
-| FR-205 | Roles (player, bot owner, admin) are checked inside every use case, identically for browser, bot and MCP access | Must | US-22, US-28 | M3 |
+| FR-203 | **Removed (2026-12-24):** no accounts. Was: registration with email and password; optional sign-in with GitHub or Google | None | US-08 (removed) | None |
+| FR-204 | **Removed (2026-12-24):** no accounts to upgrade to. Was: a guest upgrades to an account and keeps its history and themes | None | US-08 (removed) | None |
+| FR-205 | **Re-scoped (2026-12-24):** permissions are checked inside every use case against the principal, a guest or a bot, identically for browser, bot and MCP access; there are no account-based roles, and operator actions run outside the API (ADR-010) | Must | US-22 | M3 |
 | FR-206 | Matches persist and resume after a restart | Must | US-09 | M3 |
-| FR-207 | Match history and replay with a scrubber; win-probability chart (OQ-08) | Must | US-10 | M3 |
-| FR-208 | Lobby, invite links and quick match | Must | US-11 | M4 |
-| FR-209 | FIBS ratings that account for match length; money games and guests are unrated | Must | US-13 | M4 |
-| FR-210 | In-match chat and rematch | Should | US-14 | M4 |
-| FR-211 | Spectators watch live matches read-only | Should | US-18 | M4 |
-| FR-212 | Profiles and leaderboards | Should | US-15 | M4 |
-| FR-213 | Clocks for timed matches (OQ-05) | Should | None | M6 |
-| FR-214 | Admin pages for users, roles and bots | Should | US-28 | M6 |
+| FR-207 | **Re-scoped (2026-12-24):** history and replay of a guest's own matches, with a scrubber; win-probability chart (OQ-08) | Must | US-10 | M3 |
+| FR-208 | **Removed (2026-12-24):** no online play between people. Was: lobby, invite links and quick match | None | US-11 (removed) | None |
+| FR-209 | **Re-scoped (2026-12-24):** FIBS ratings that account for match length, for bots only, updated by round-robins between bots; people and money games are unrated | Must | US-23 | M4 |
+| FR-210 | **Removed (2026-12-24):** chat needs another person online. Was: in-match chat and rematch | None | US-14 (removed) | None |
+| FR-211 | **Re-scoped (2026-12-24):** watch-only connections to live matches between bots; matches with a person in them cannot be watched | Should | US-18, US-19 | M5 |
+| FR-212 | **Removed (2026-12-24):** no player profiles or player leaderboards; the bot leaderboard is FR-313. Was: profiles and leaderboards | None | US-15 (removed) | None |
+| FR-213 | **Removed (2026-12-24):** clocks served timed matches between people online; bots keep their per-decision deadlines (FR-303). Was: clocks for timed matches (OQ-05) | None | None | None |
+| FR-214 | **Removed (2026-12-24):** no users or roles to administer; bot management is the operator's (FR-316). Was: admin pages for users, roles and bots | None | US-28 (removed) | None |
 
 ### 8.3 G3 - AI Opponents and Open AI Access
 
@@ -732,16 +772,16 @@ the shipped bot only gets stronger.
 | FR-304 | Bot cube decisions: Janowski model for money games, match-equity take points for matches | Should | US-17 | M4 |
 | FR-305 | TD-Gammon training by self-play, with promotion only after beating the champion with 95% confidence over 10,000 duplicate-dice games; the champion is committed | Must | US-33 | M4 |
 | FR-306 | Claude opponent: one model call per decision, choosing among numbered legal plays (range-checked), with a one-line comment; forced moves skip the call; difficulty maps to effort; any failure falls back to the heuristic bot | Must | US-16 | M2 (agent), M5 (product) |
-| FR-307 | Claude cost guards: registered users only, a daily quota, a global kill-switch, hidden when no API key is configured | Must | US-16, US-27 | M5 |
-| FR-308 | Bot API with bot tokens (created, shown once, hashed, revocable): a bot WebSocket and a REST long-poll pair | Must | US-20, US-22 | M3 |
+| FR-307 | **Re-scoped (2026-12-24):** Claude cost guards are global: hidden when no API key is configured, a global kill-switch, and the operator's daily budget; no per-user quota, since there are no accounts | Must | US-16, US-27 | M5 |
+| FR-308 | **Re-scoped (2026-12-24):** Bot API with bot tokens issued by the operator (shown once, hashed, revocable): a bot WebSocket and a REST long-poll pair | Must | US-20, US-22 | M3 |
 | FR-309 | Python SDK with a client, a bot protocol, a runner (reconnects, command ids) and an example bot | Must | US-21 | M3 |
-| FR-310 | MCP server (stdio) with tools to find a game (`list_challenges`, `create_challenge`, `accept_challenge`, `wait_for_turn`), read it (`get_match_state`, `list_legal_plays`) and act (`roll_dice`, `make_play`, `offer_double`, `respond_to_double`, `offer_resignation`, `respond_to_resignation`), plus the `backgammon://rules` resource; ordinary bot token, no special access | Must | US-25, US-26 | M4 |
+| FR-310 | **Re-scoped (2026-12-24):** MCP server (stdio) with tools to find a game (a match against a built-in bot, or a challenge between bots, since people are not matched online; the planned `list_challenges`, `create_challenge`, `accept_challenge` and `wait_for_turn` are revised in the M4 spec), read it (`get_match_state`, `list_legal_plays`) and act (`roll_dice`, `make_play`, `offer_double`, `respond_to_double`, `offer_resignation`, `respond_to_resignation`), plus the `backgammon://rules` resource; ordinary bot token, no special access | Must | US-25, US-26 | M4 |
 | FR-311 | Offline arena CLI with seeds and a terminal play mode | Must | US-24 | M2 |
 | FR-312 | Live, paced bot-against-bot matches that people can watch | Should | US-19 | M5 |
-| FR-313 | Bot leaderboard: round-robin FIBS ratings plus points per game against PubEval, with confidence intervals | Should | US-19, US-23 | M5 |
+| FR-313 | Bot leaderboard: round-robin FIBS ratings (FR-209) plus points per game against PubEval, with confidence intervals | Should | US-19, US-23 | M5 |
 | FR-314 | Bot picker with the difficulty ladder, including Claude | Must | US-16, US-17 | M5 |
 | FR-315 | Commentary panel in the game room (content for non-LLM bots: OQ-09) | Should | US-16 | M5 |
-| FR-316 | Bot-owner pages: tokens, SDK and MCP snippets | Must | US-20 | M5 |
+| FR-316 | **Re-scoped (2026-12-24):** bot management for the operator: register bots, issue and revoke tokens, and copy SDK and MCP snippets, from an operator-only page guarded by a secret from the server's environment, or from the command line; no bot-owner pages | Must | US-20 | M5 |
 
 ### 8.4 G4 - Polished, Accessible, Themeable Experience
 
@@ -752,11 +792,11 @@ the shipped bot only gets stronger.
 | FR-403 | Versioned `ThemeV1` schema: tokens for UI, board, points, checkers, dice, cube and background; hex colours only; solid, gradient, pattern or preset-image backgrounds | Must | US-12 | M1 |
 | FR-404 | Move input: click-to-move and drag, forced moves played automatically, undo and confirm kept local until confirmed | Must | US-02, US-03 | M2 |
 | FR-405 | Keyboard play: roving focus, shortcuts, typed notation and live-region announcements | Must | US-03 | M2 |
-| FR-406 | Game room: player cards, score with a Crawford badge, an action bar, and tabs for moves, chat and commentary; spectator and hot-seat modes | Must | US-04, US-06 | M2 (core), M4 and M5 (chat, commentary, spectators) |
+| FR-406 | **Re-scoped (2026-12-24):** game room: player cards, score with a Crawford badge, an action bar, and tabs for moves and commentary; watch-only (bot matches) and hot-seat modes; no chat | Must | US-04, US-06 | M2 (core), M5 (commentary, watch-only) |
 | FR-407 | Animation: checkers keep stable identities, hops take about 220 ms times the speed setting, hit checkers fly to the bar, dice tumble, events play in order, reduced motion is respected | Should | US-07 | M2 |
 | FR-408 | Sound effects | Could | US-07 | M2 |
 | FR-409 | Theme editor: live board preview, contrast warnings, colour-blind simulation, import and export as JSON or a link | Should | US-12 | M3 |
-| FR-410 | Preferences persist in local storage for guests and on the server for accounts | Must | US-12 | M3 |
+| FR-410 | **Re-scoped (2026-12-24):** preferences and the player's own themes persist in the browser's local storage; nothing is synced to the server | Must | US-12 | M3 |
 | FR-411 | Landing page with a hero board that replays an AI game (milestone: OQ-15) | Should | US-31 | M5 or M6 (proposed) |
 | FR-412 | Accessibility: axe clean on every preset; Lighthouse at least 90 with accessibility at least 95 | Must | US-03, US-12 | M1 (axe), M6 (budgets) |
 
@@ -779,13 +819,13 @@ the shipped bot only gets stronger.
 
 | ID | Requirement | Priority | Milestone |
 |---|---|---|---|
-| FR-601 | Security: opaque server-side session cookie (HttpOnly, Secure, SameSite=Lax); argon2id password hashes; OAuth with PKCE; hashed bot tokens; WebSocket Origin allowlist against cross-site WebSocket hijacking | Must | M2 (cookie, Origin), M3 (accounts, tokens) |
+| FR-601 | **Re-scoped (2026-12-24):** security: opaque server-side session cookie (HttpOnly, Secure, SameSite=Lax) whose ids are stored hashed; WebSocket Origin allowlist against cross-site WebSocket hijacking, also applied to unsafe cookie requests; rate-limited guest creation; operator-issued, hashed bot tokens; no passwords or OAuth (ADR-010) | Must | M2 (cookie, Origin), M3 (hardened sessions, tokens) |
 | FR-602 | Secrets never enter the repository: git-ignored `.env`, `.env.example` as the template, a secret-detection pre-commit hook, Dependabot updates, a `SECURITY.md` policy | Must | M0 |
 | FR-603 | Error handling: clients receive typed error codes (for example `STALE_TURN`); failures never corrupt a match; bots fall back instead of stalling | Must | M2 |
 | FR-604 | Input validation at every boundary: server messages validated against the contract, network data validated on the client | Must | M2 |
 | FR-605 | Health checks for the application and its database in Docker Compose | Must | M2 (app), M3 (database) |
 | FR-606 | Logging and observability: structured server logs and the observability scope defined in M6 | Should | M2 (logs), M6 |
-| FR-607 | Privacy: only the personal data accounts need (email and sign-in identities); prompts sent to Claude contain game state only | Must | M3, M5 |
+| FR-607 | **Re-scoped (2026-12-24):** privacy: no personal data is collected (no email or sign-in identity; guests get generated names); prompts sent to Claude contain game state only | Must | M3, M5 |
 | FR-608 | Abuse controls for the Bot API and MCP access (OQ-11) | Should | M3 |
 
 ### 8.7 Integration Requirements
@@ -793,28 +833,28 @@ the shipped bot only gets stronger.
 | ID | Integration | Direction | Protocol / Mechanism | Authentication | Error Handling | Milestone |
 |---|---|---|---|---|---|---|
 | INT-01 | Anthropic Messages API (Claude opponent) | Outbound | HTTPS through the Anthropic SDK, optional `[llm]` extra | Server-side API key (`BG_ANTHROPIC_API_KEY`) | 60 s timeout, one retry, heuristic fallback on refusal, `max_tokens` stop, invalid output or API error | M2 (agent), M5 (product) |
-| INT-02 | GitHub OAuth | Inbound sign-in | OAuth 2 with PKCE | OAuth app credentials | Failed sign-in returns to the sign-in page with a message | M3 |
-| INT-03 | Google OAuth | Inbound sign-in | OAuth 2 with PKCE | OAuth app credentials | As INT-02 | M3 |
-| INT-04 | Browser SPA | Bidirectional | REST under `/api/v1`; WebSockets `/ws/matches/{id}` and `/ws/lobby` | Session cookie plus Origin allowlist | Typed error codes; automatic reconnect with resync | M2 (`/ws/lobby` in M4) |
+| INT-02 | **Removed (2026-12-24):** no accounts. Was: GitHub OAuth | None | None | None | None | None |
+| INT-03 | **Removed (2026-12-24):** no accounts. Was: Google OAuth | None | None | None | None | None |
+| INT-04 | Browser SPA (re-scoped 2026-12-24: no lobby socket) | Bidirectional | REST under `/api/v1`; WebSocket `/ws/matches/{id}`, watch-only for bot matches from M5 | Guest session cookie plus Origin allowlist | Typed error codes; automatic reconnect with resync | M2 (watch-only in M5) |
 | INT-05 | External bots (Python SDK or any client) | Bidirectional | WebSocket `/ws/bot`, or REST long-poll `GET /api/v1/bot/decisions?wait=30` with `POST /api/v1/bot/matches/{id}/commands` | Bearer bot token | Deadline plus fallback; duplicate commands acknowledged again | M3 |
-| INT-06 | MCP clients (Claude Code, Claude Desktop) | Bidirectional | `backgammon_mcp` over stdio, calling the Bot API | Ordinary bot token (`BG_BOT_TOKEN`) | Tool errors explain why an action was refused | M4 |
+| INT-06 | MCP clients (Claude Code, Claude Desktop) | Bidirectional | `backgammon_mcp` over stdio, calling the Bot API | Ordinary bot token (`BG_BOT_TOKEN`), issued by the operator | Tool errors explain why an action was refused | M4 |
 | INT-07 | GitHub platform | Outbound | Actions (CI), Pages (docs), Issues (tracker), Dependabot | Repository settings | Required `ci-ok` check blocks merges | M0 |
-| INT-08 | Email delivery | Outbound | SMTP; Mailpit for local development | Provider credentials (OQ-07) | Retry and a visible "resend" action (proposed) | M3 |
+| INT-08 | **Removed (2026-12-24):** without accounts no email is sent (OQ-07 closed). Was: email delivery over SMTP, with Mailpit for local development | None | None | None | None | None |
 | INT-09 | Hosting (only if fully free) | Outbound | Docker image on Hugging Face Spaces or Render; Neon Postgres; GitHub Pages for docs | Provider accounts | Sleeping hosts rebuild matches on reconnect | M6 |
 
 ### 8.8 Data Requirements
 
 | ID | Data / Entity | Description | Source | Retention | Sensitivity |
 |---|---|---|---|---|---|
-| DATA-01 | Users | Guests, registered users and bots, with their roles | Sign-up, guest creation, bot creation | Accounts kept until deletion; guest clean-up [TBD] (OQ-06) | Personal |
-| DATA-02 | Identities | Email-password and OAuth identities linked to a user | Registration and sign-in | With the user | Personal |
-| DATA-03 | Sessions | Opaque browser sessions | Sign-in, guest creation | Until expiry or sign-out | Secret |
-| DATA-04 | Bots and bot tokens | Bot profiles; token hashes | Bot owners | Tokens until revoked | Secret (hashes only) |
-| DATA-05 | Matches and games | Settings, players, score, version, snapshot | Match play | Kept for history and replays | Internal (visible to players) |
+| DATA-01 | Users (re-scoped 2026-12-24) | Guests and bots, with their roles; no registered users | Guest creation; bots seeded by the server or registered by the operator | Guests with matches kept; guests without matches cleaned up after their session expires (OQ-06, BG-52) | Internal (generated names, no personal data) |
+| DATA-02 | Identities: **Removed (2026-12-24)**, no accounts | Was: email-password and OAuth identities linked to a user | None | None | None |
+| DATA-03 | Sessions (re-scoped 2026-12-24) | Opaque guest sessions, whose ids are stored hashed | Guest creation | Until expiry, which slides while the session is used (ADR-010) | Secret (hashes only) |
+| DATA-04 | Bots and bot tokens (re-scoped 2026-12-24) | Bot profiles; token hashes | The operator | Tokens until revoked | Secret (hashes only) |
+| DATA-05 | Matches and games | Settings, players, score, version, snapshot | Match play | Kept for history and replays | Internal (visible to the match's participants; bot matches can be watched) |
 | DATA-06 | Match events | Append-only event log, dice included | Match play | Kept; it feeds replays, reconnection and training | Internal |
-| DATA-07 | Ratings and rating changes | FIBS ratings and their history | Rated matches | Kept | Public |
-| DATA-08 | Preferences | Theme (`ThemeV1` JSON) and settings | Players | With the user; local storage for guests | Low |
-| DATA-09 | LLM usage | Claude calls per user, for quotas and spend tracking | Claude opponent | [TBD] (OQ-06) | Internal |
+| DATA-07 | Ratings and rating changes (re-scoped 2026-12-24) | Bots' FIBS ratings and their history; people are never rated | Round-robins between bots | Kept | Public |
+| DATA-08 | Preferences (re-scoped 2026-12-24) | Theme (`ThemeV1` JSON) and settings | Players | In the browser's local storage only; nothing on the server | Low |
+| DATA-09 | LLM usage (re-scoped 2026-12-24) | Claude calls per day, for the operator's daily budget and spend tracking; no per-user quota | Claude opponent | [TBD] (OQ-06) | Internal |
 | DATA-10 | AI models | `weights.npz` and `manifest.json`; the champion is committed | Offline training | Versioned in the repository | Public |
 | DATA-11 | Golden fixtures and contracts | Positions, move graphs, notation, `contracts/openapi.json` | Engine and server | Versioned in the repository | Public |
 
@@ -868,34 +908,32 @@ the shipped bot only gets stronger.
 
 #### UF-06: Guest becomes a registered player
 
-- **Entry point:** a sign-up prompt after a match, or the account menu.
-- **Steps:** register with email and password, or continue with GitHub or Google.
-- **Success state:** history and themes are kept; rated play is unlocked.
-- **Error states:** an email already in use, a weak password or a cancelled OAuth consent
-  explain what to do next.
+- **Status:** Removed (2026-12-24). There are no accounts to register.
 
 #### UF-07: Theme editing
 
 - **Entry point:** settings, theme section.
 - **Steps:** pick a preset or start from one, edit colours with a live board preview, review
   contrast warnings and the colour-blind simulation, save, export or share.
-- **Success state:** the theme applies everywhere and persists.
+- **Success state:** the theme applies everywhere and persists in this browser (re-scoped
+  2026-12-24: nothing is stored on the server).
 - **Error states:** invalid colours or a malformed imported theme are rejected with the
   failing field named.
 
 #### UF-08: Inviting a friend online
 
-- **Entry point:** the lobby.
-- **Steps:** create a match, copy the invite link, the friend opens it and takes the seat;
-  or use quick match.
-- **Success state:** both players are seated and the match starts.
-- **Error states:** an expired or used invite explains that the seat is no longer available.
+- **Status:** Removed (2026-12-24). People no longer play each other online; a friend on the
+  same device plays hot-seat (UF-05).
 
 #### UF-09: Connecting an external bot or Claude Code
 
-- **Entry point:** the bot-owner page.
-- **Steps:** create a bot and a token, copy the SDK or MCP snippet, run the bot or register
-  the MCP server, then create or accept a challenge.
+- **Status:** Re-scoped (2026-12-24): the operator issues the token, and a bot plays the
+  built-in bots or other bots, never a person.
+- **Entry point:** a bot token from the operator, who issues it with the server's command
+  line or the operator-only bot-management page (M5).
+- **Steps:** set the token, copy the SDK or MCP snippet, run the bot or register the MCP
+  server, then start a match against a built-in bot, or take part in a challenge between
+  bots.
 - **Success state:** the bot plays a full match like any other seat.
 - **Error states:** an invalid or revoked token is refused with a clear message.
 
@@ -913,16 +951,16 @@ the shipped bot only gets stronger.
 | Board | Draws points, bar, trays, checkers, dice and cube | SVG with an HTML overlay of buttons for input, focus and roles; viewer at the bottom |
 | Move input | Click, drag and keyboard entry over the legal-move graph | Idle, selected, dragging and choosing states; undo and confirm |
 | Action bar | Roll, double, take or drop, resign, undo, confirm | Only valid actions are enabled |
-| Player cards and score | Names, ratings, pip counts, score, Crawford badge | Clear turn indicator |
-| Game room tabs | Moves list, chat, commentary | Chat in M4, commentary in M5 |
+| Player cards and score | Names (with a bot's rating), pip counts, score, Crawford badge | Clear turn indicator; people are never rated |
+| Game room tabs | Moves list, commentary | Commentary in M5; chat removed (2026-12-24) |
 | Connection banner | Shows reconnecting and offline states | Announced to screen readers |
-| Theme picker and editor | Presets, colour editing, preview, warnings, import and export | Hex only; colour-blind simulation |
-| Lobby | Open challenges, invites, quick match | Live updates (M4) |
-| Replay viewer | Scrubber and win-probability chart | M3 |
-| Arena and leaderboards | Live bot matches, bot and player rankings | M4 and M5 |
-| Bot-owner pages | Bots, tokens, SDK and MCP snippets | Token shown once |
-| Settings | Theme, animation speed, sound | Synced for accounts |
-| Admin pages | Users, roles, bots, Claude kill-switch | M6 |
+| Theme picker and editor | Presets, colour editing, preview, warnings, import and export | Hex only; colour-blind simulation; stored in the browser |
+| Lobby | **Removed (2026-12-24):** no online play between people | None |
+| History and replay viewer | A guest's own matches; scrubber and win-probability chart | M3 |
+| Arena and bot leaderboard | Live bot matches, watched read-only; bot rankings | M5; player rankings removed (2026-12-24) |
+| Bot management (operator) | Bots, tokens, SDK and MCP snippets | Token shown once; an operator-only page or the command line (M5); replaces the bot-owner pages |
+| Settings | Theme, animation speed, sound | Stored in the browser (re-scoped 2026-12-24) |
+| Admin pages | **Removed (2026-12-24):** no users or roles to administer; the Claude kill-switch and budget are operator settings | None |
 
 ### 9.3 Monitoring, Alerting and Non-UI Surfaces
 
@@ -931,7 +969,7 @@ the shipped bot only gets stronger.
 - Health checks used by Docker Compose (FR-605).
 - Structured server logs; the M6 observability work defines dashboards and alerts.
 - Arena reports and the TD gating report for bot strength.
-- Claude usage records for quotas and spend (DATA-09).
+- Claude usage records for the operator's daily budget and spend (DATA-09).
 - GitHub Actions: `ci-ok` on every pull request, the nightly run, the docs deployment.
 
 ## 10. Testing & Validation
@@ -954,17 +992,17 @@ the shipped bot only gets stronger.
 | UAT-12 | Hot-seat | Two people, one device | Play a hot-seat game to the end | Both sides act in turn; the result is right | P1 |
 | UAT-13 | Heuristic strength | Maintainer | `uv run backgammon-arena heuristic random --games 1000 --seed 1` | At least 90% wins | P0 |
 | UAT-14 | Claude fallbacks | Maintainer | Run the fake-client tests | Every failure branch plays the heuristic move; forced moves make no call | P0 |
-| UAT-15 | Restart mid-match | Registered player | `docker compose restart app` during a match | The match resumes without re-rolling | P0 |
-| UAT-16 | Guest upgrade | Guest | Play a match, change the theme, then register | History and theme are kept | P1 |
-| UAT-17 | Theme persistence | Guest, then registered player | Change the theme, reload, sign in on another browser | Kept in local storage for the guest and on the server for the account | P1 |
-| UAT-18 | Replay equals snapshot | Registered player | Replay a finished match to the end | The final position equals the stored snapshot | P1 |
-| UAT-19 | SDK bot | Bot owner | Create a token; run the example bot | The bot finishes a full match | P0 |
-| UAT-20 | Two-browser rated match | Two registered players | Normal and private window: register, invite, double and take, chat, disconnect and reconnect, resign, rematch | Everything works and both ratings update | P0 |
-| UAT-21 | Spectating | Spectator | Open the match from a third window | Moves appear live; no action is possible | P1 |
-| UAT-22 | Claude Code over MCP | LLM-tool user | Register `backgammon-mcp` in Claude Code with a bot token and ask it to play | Claude Code finishes a full match | P0 |
+| UAT-15 | Restart mid-match | Guest | `docker compose restart app` during a match | The match resumes without re-rolling | P0 |
+| UAT-16 | Guest upgrade: **Removed (2026-12-24)**, there are no accounts to upgrade to | None | None | None | None |
+| UAT-17 | Theme persistence (re-scoped 2026-12-24: no server-side sync) | Guest | Change the theme, reload, then open the app in a new tab of the same browser | The theme is kept in the browser's storage; another browser starts from the default theme | P1 |
+| UAT-18 | Replay equals snapshot | Guest | Replay one of your finished matches to the end | The final position equals the stored snapshot | P1 |
+| UAT-19 | SDK bot (re-scoped 2026-12-24: operator-issued token) | Bot developer and operator | The operator issues a token from the command line; run the example bot with it | The bot finishes a full match against a built-in bot | P0 |
+| UAT-20 | Two-browser rated match: **Removed (2026-12-24)**, people neither play each other online nor get rated | None | None | None | None |
+| UAT-21 | Watching a bot match (re-scoped 2026-12-24; was "Spectating") | Watcher | Open a live arena match between two bots from another window | Moves appear live; no action is possible; a match with a person in it cannot be opened | P1 |
+| UAT-22 | Claude Code over MCP | LLM-tool user | Register `backgammon-mcp` in Claude Code with an operator-issued bot token and ask it to play a built-in bot | Claude Code finishes a full match | P0 |
 | UAT-23 | TD gating | Maintainer | Run the gating CLI against PubEval | TD beats PubEval with 95% confidence | P1 |
-| UAT-24 | Token revocation | Bot owner | Create a token, then revoke it and retry | The revoked token is refused | P0 |
-| UAT-25 | Claude in the product | Registered player | With an API key set, pick Claude, play; then turn the kill-switch on | Comments appear; usage is recorded; with the kill-switch on, Claude is hidden and the game falls back | P1 |
+| UAT-24 | Token revocation (re-scoped 2026-12-24) | Operator | Issue a token, revoke it, then retry with it | The revoked token is refused | P0 |
+| UAT-25 | Claude in the product (re-scoped 2026-12-24: global guards) | Guest, then the operator | With an API key set, pick Claude and play; then turn the kill-switch on, or let the day's budget run out | Comments appear; usage is recorded; with the kill-switch on or the budget spent, Claude is hidden and running games fall back | P1 |
 | UAT-26 | Quality budgets | Maintainer | Run Lighthouse on the main pages | Score at least 90, accessibility at least 95 | P1 |
 
 ### 10.2 Acceptance Criteria Checklist
@@ -976,11 +1014,13 @@ the shipped bot only gets stronger.
 - [ ] **M2:** a 5-point match against Random in the browser; reconnect and duplicate-command
   e2e tests pass; Heuristic wins at least 90% against Random.
 - [ ] **M3:** a restart mid-match resumes; a replay matches the snapshot; 1-ply beats 0-ply;
-  an SDK bot finishes a match.
-- [ ] **M4:** a rated match between two browsers; TD beats PubEval with 95% confidence;
-  Claude Code finishes a match over MCP.
-- [ ] **M5:** e2e test against the heuristic bot; token creation and revocation work; arena
-  games can be watched.
+  an SDK bot finishes a match with an operator-issued token.
+- [ ] **M4** (re-planned 2026-12-24): TD beats PubEval with 95% confidence; Claude Code
+  finishes a match over MCP; a round-robin between bots updates their FIBS ratings.
+- [ ] **M5:** e2e test against the heuristic bot; with an API key, Claude plays and comments,
+  and the kill-switch or a spent budget hides it; arena games can be watched read-only; the
+  bot leaderboard shows ratings and points per game against PubEval; the operator issues and
+  revokes tokens from the bot-management page or the command line.
 - [ ] **M6:** Lighthouse at least 90 (accessibility at least 95); a demo URL is live, or an
   ADR records the local-only decision.
 
@@ -996,7 +1036,7 @@ the shipped bot only gets stronger.
 | DEP-04 | PostgreSQL 17+ | External service | Hayoun-Gabriel | Planned (M3) | Runs in Docker locally |
 | DEP-05 | GitHub Actions, Pages, Issues and Dependabot | External platform | Hayoun-Gabriel | Pages, Issues and Dependabot need the owner's OK | CI, docs hosting, tracker, updates |
 | DEP-06 | Anthropic API key and approved spend | External service | Hayoun-Gabriel | Needs the owner's OK | Claude opponent (live play in M5) |
-| DEP-07 | GitHub and Google OAuth apps | External service | Hayoun-Gabriel | Needs the owner's OK (M3) | Social sign-in |
+| DEP-07 | GitHub and Google OAuth apps | External service | Hayoun-Gabriel | Removed (2026-12-24) | No accounts, so no social sign-in |
 | DEP-08 | MCP Python SDK (FastMCP) | External library | Hayoun-Gabriel | Planned (M4) | MCP server |
 | DEP-09 | `@hey-api/openapi-ts`, pinned | External library | Hayoun-Gabriel | Planned (M2) | Contract code generation |
 | DEP-10 | GNU Backgammon (optional) | External tool | Hayoun-Gabriel | Optional; needs the owner's OK to install | Cross-check of golden positions |
@@ -1011,9 +1051,9 @@ the shipped bot only gets stronger.
 | RISK-02 | Pure Python is too slow for search and training | Technical | Medium | Medium | Benchmarks from M1, run nightly; a Rust/PyO3 generator can sit behind the same interface, checked against the oracle |
 | RISK-03 | TD training does not converge | Technical | Medium | Medium | Known recipe; unit tests for the perspective flip and the training targets; learning curve against PubEval; the n-ply heuristic bot ships either way |
 | RISK-04 | Real-time race conditions corrupt matches | Technical | Medium | High | Single-writer actor per match; `seq`, `cmd_id` and `turn_id` guards; stateful tests that inject disconnects |
-| RISK-05 | LLM cost, abuse or latency | Integration | Medium | Medium | Registered users only, daily quotas, kill-switch, tight timeouts, fallback chain |
-| RISK-06 | Too much scope for a solo build | Timeline | High | High | Every milestone ships on its own; M2 is already a playable game; the AI lanes can pause without blocking the platform |
-| RISK-07 | Account takeover, cross-site WebSocket hijacking or leaked tokens | Security | Low | High | argon2id, cookie flags, Origin allowlist, hashed tokens, roles checked in use cases, secret-detection hook, Dependabot, `SECURITY.md` |
+| RISK-05 | LLM cost, abuse or latency | Integration | Medium | Medium | Global guards (re-scoped 2026-12-24): an API key required, the kill-switch and the operator's daily budget; tight timeouts and the fallback chain. Without accounts nothing is limited per person, so one visitor can spend a day's budget, which stays bounded |
+| RISK-06 | Too much scope for a solo build | Timeline | High | High | Every milestone ships on its own; M2 is already a playable game; the AI lanes can pause without blocking the platform; the scope change of 2026-12-24 removed online play and accounts |
+| RISK-07 | Stolen or overwritten guest sessions, cross-site WebSocket hijacking or leaked bot tokens (re-scoped 2026-12-24; was account takeover) | Security | Low | High | Cookie flags, session ids stored hashed, the Origin allowlist on sockets and unsafe cookie requests, rate-limited guest creation, hashed bot tokens, permission checks in use cases, secret-detection hook, Dependabot, `SECURITY.md` |
 | RISK-08 | No fully free host, or hosts that sleep | Operational | Medium | Medium | Local-only fallback recorded in an ADR; README demo video; matches rebuilt on reconnect; a startup sweeper resumes bot games |
 | RISK-09 | Contract drift between server and clients | Data quality | Medium | Medium | Generated client, drift check in CI, golden fixtures shared by pytest and Vitest |
 | RISK-10 | Reviewers never run the project | Adoption | Medium | Medium | README demo video, one-command start, demo link if free, docs site |
@@ -1024,3 +1064,4 @@ the shipped bot only gets stronger.
 | Date | Change | Author | Reason |
 |---|---|---|---|
 | 2026-12-23 | Initial Draft; approved the same day together with the build plan | Hayoun-Gabriel | Initial PRD creation from the approved build plan |
+| 2026-12-24 | V2, scope change: online play between people and user accounts removed; everyone is a guest; the operator issues bot tokens; the Claude cost guards become global; only bots are rated; M3 to M6 re-planned. Every affected id is kept and marked Removed or Re-scoped | Hayoun-Gabriel | The owner's decision of 2026-12-24 (see "Scope Change" at the top and ADR-010) |

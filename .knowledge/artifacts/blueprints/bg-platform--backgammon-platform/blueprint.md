@@ -14,6 +14,33 @@ The options and rationale below come from that plan and from the ADRs in
 `.knowledge/artifacts/architecture/`; no external research was performed for this
 blueprint.
 
+## Scope Change (2026-12-24)
+
+On 2026-12-24 the owner dropped online play between people and user accounts (PRD, "Scope
+Change"). This blueprint is updated to match; decision and component numbers are kept.
+
+- **Removed:** the lobby, invites, quick match, matchmaking and chat; spectating people's
+  games; player ratings, player leaderboards and profiles; email and password, GitHub and
+  Google sign-in, account emails, preferences synced to the server and account-based roles;
+  the admin pages and clocks that went with them.
+- **Kept:** play against the built-in bots and hot-seat; the theme picker and editor, stored
+  in the browser; the Bot API with hashed bot tokens, the Python SDK and the MCP server;
+  PostgreSQL persistence with the history and replays of a guest's own matches; every AI
+  lane, including the Claude opponent, the live AI arena and the bot leaderboard; shipping.
+- **What changes here:**
+  - Decision 10 becomes guest-only identity (ADR-010, accepted): people are guests behind
+    BG-23's session cookie, outside bots use tokens the operator issues, and nobody has an
+    account;
+  - Decision 11 rates bots only;
+  - Decision 14's cost guards become global: an API key present, a kill-switch and the
+    operator's daily budget;
+  - the frontend (Component 10) loses its sign-in, lobby, profile and admin screens;
+  - the Bot SDK (Component 8) and the MCP server (Component 9) use operator-issued tokens;
+  - the data architecture loses its account tables (identities, server-side preferences,
+    people's ratings);
+  - the implementation phases are re-planned: M3 Persistence and AI connections, M4
+    TD-Gammon and the MCP server, M5 AI in the product, M6 Ship, each with its done-when.
+
 ## Business Context Reference
 
 **PRD Reference**: `.knowledge/artifacts/requirements/backgammon-platform-prd.md`
@@ -28,9 +55,10 @@ blueprint.
   delivery from M0 to M6.
 
 In short, the PRD asks for a web backgammon platform with complete match-play rules (G1),
-online play with guests and accounts (G2), built-in and external AI players behind one seat
-contract (G3), a polished, accessible and themeable board (G4), and a codebase that works as
-an engineering showcase (G5).
+durable play for guests, with the history and replays of their own matches (G2, re-scoped
+on 2026-12-24 from online play and accounts), built-in and external AI players behind one
+seat contract (G3), a polished, accessible and themeable board (G4), and a codebase that
+works as an engineering showcase (G5).
 
 ## Scope
 
@@ -46,12 +74,12 @@ by milestone.
   decider, a server-authoritative legal-move graph, single-writer match actors, and the
   Policy/Agent split for AI.
 - **Integration points and interfaces:** REST, WebSockets, the bot long-poll API, MCP, the
-  Anthropic Messages API, OAuth providers and GitHub.
+  Anthropic Messages API and GitHub.
 - **Data models and storage strategy:** an append-only match event log with snapshots and
   read models in PostgreSQL; in-memory fakes before M3 and in unit tests.
 - **Non-functional requirements:** performance, scalability, reliability, security,
   observability and maintainability.
-- **Delivery:** seven phases, one per milestone. M0 to M2 are decomposed into tickets under
+- **Delivery:** seven phases, one per milestone. M0 to M3 are decomposed into tickets under
   `tickets/` next to this file; later milestones are decomposed when they start.
 
 ### Technical Assumptions
@@ -95,7 +123,6 @@ flowchart LR
     pool["process pool<br/>CPU-bound policies"]
     db[("PostgreSQL 17+<br/>from M3")]
     anthropic["Anthropic<br/>Messages API"]
-    oauth["GitHub and Google<br/>OAuth"]
     training["backgammon_training<br/>offline self-play"]
 
     spa -->|"REST, /ws/matches/{id}"| api
@@ -109,7 +136,6 @@ flowchart LR
     pool --> ai
     ai --> engine
     infra --> db
-    infra --> oauth
     ai -->|"llm extra"| anthropic
     training -.->|"model files"| ai
 ```
@@ -174,16 +200,16 @@ backgammon_ai/
   Aria Components; Motion; React Hook Form with Zod 4; Pointer Events (no drag-and-drop
   library); lucide-react; Web Audio.
 - **Backend technologies:** Python 3.13; FastAPI; Pydantic v2; SQLAlchemy 2 (async) with
-  Alembic; Authlib (OAuth with PKCE); argon2id; numpy for AI; the Anthropic SDK in the `[llm]`
-  extra; the MCP Python SDK (FastMCP).
+  Alembic; numpy for AI; the Anthropic SDK in the `[llm]` extra; the MCP Python SDK
+  (FastMCP). (Authlib and argon2id left the plan with accounts on 2026-12-24.)
 - **Database and data storage:** PostgreSQL 17+ from M3; in-memory adapters in M2 and in unit
   tests; one repository contract suite runs against both (testcontainers).
 - **Infrastructure and deployment:** one multi-stage `Dockerfile` (non-root runtime serving the
   API and the built SPA from a single uvicorn worker); `compose.yaml`,
   `compose.override.yaml`, `compose.e2e.yaml`; GitHub Actions; Dependabot. Hosting only if
   fully free (Hugging Face Spaces or Render, with Neon Postgres; GitHub Pages for docs).
-- **Third-party services and APIs:** Anthropic Messages API; GitHub and Google OAuth; MCP
-  clients; GitHub Actions, Pages, Issues and Dependabot.
+- **Third-party services and APIs:** Anthropic Messages API; MCP clients; GitHub Actions,
+  Pages, Issues and Dependabot.
 - **Quality tooling:** ruff, mypy strict (with the Pydantic plugin), import-linter, deptry,
   pytest with Hypothesis and testcontainers; ESLint (typescript-eslint strict type-checked,
   react-hooks, jsx-a11y, boundaries) and Prettier; Vitest with Testing Library, MSW 2 and
@@ -297,9 +323,10 @@ graph, which still fits one WebSocket frame (ADR-003).
 **Purpose**: The use cases and the per-match concurrency model, free of any framework.
 
 **Responsibilities**:
-- One class per use case (Y100): accounts, matchmaking, turn commands, bots, queries, admin.
-- Role and seat checks inside each use case against a `Principal`, so the browser, bot and
-  MCP paths get identical checks.
+- One class per use case (Y100): guest sessions, starting matches, turn commands, bots and
+  their tokens, queries such as history and replay, and the operator's commands.
+- Role and seat checks inside each use case against a `Principal`, a guest or a bot, so the
+  browser, bot and MCP paths get identical checks (ADR-010).
 - Ports as `Protocol`s: repositories, the event publisher, the dice source, and the clock and
   id sources the use cases need.
 - One command is one unit of work: load the snapshot; decide; append the events with the
@@ -310,7 +337,7 @@ graph, which still fits one WebSocket frame (ADR-003).
   games at startup.
 
 **Interfaces**: Called by `api/`; depends on the engine and on the `Agent` protocol of
-`backgammon_ai` (ADR-012, planned); implemented against by `infrastructure/`.
+`backgammon_ai` (ADR-012); implemented against by `infrastructure/`.
 
 **Technology**: asyncio, `typing.Protocol`, frozen dataclasses for commands and results.
 
@@ -326,22 +353,24 @@ layer.
 - `infrastructure/`:
   - In-memory repositories (M2 and unit tests); PostgreSQL repositories with SQLAlchemy 2
     async and Alembic (M3), checked by the same repository contract suite (Z303).
-  - Auth: guest sessions behind an opaque server-side cookie (M2); argon2id passwords, OAuth
-    with PKCE and hashed bot tokens (M3).
+  - Auth (ADR-010): guest sessions behind an opaque server-side cookie (M2); session ids
+    stored hashed, sliding expiry, Origin checks on unsafe cookie requests, rate-limited
+    guest creation, and hashed bot tokens that the operator issues from the command line
+    (M3). No passwords and no OAuth.
   - The agents pool that runs `PolicyAgent` and `ClaudeAgent` instances.
   - Settings with the `BG_` prefix.
 - `api/`:
-  - REST routers under `/api/v1`; WebSockets `/ws/matches/{id}` (M2), `/ws/bot` (M3) and
-    `/ws/lobby` (M4); the bot long-poll pair (M3).
+  - REST routers under `/api/v1`; WebSockets `/ws/matches/{id}` (M2; watch-only connections
+    to bot matches in M5) and `/ws/bot` (M3); the bot long-poll pair (M3). The `/ws/lobby`
+    socket was dropped with online play on 2026-12-24.
   - Mapping between protocol messages and use-case calls, typed error codes, the session
     cookie check and the WebSocket Origin allowlist, and a health endpoint.
 - `main.py`: the composition root, wired by hand (Y103); it also serves the built SPA in the
   container.
 
-**Interfaces**: REST and WebSockets (ADR-005); PostgreSQL; OAuth providers.
+**Interfaces**: REST and WebSockets (ADR-005); PostgreSQL; the operator's command line.
 
-**Technology**: FastAPI, uvicorn, Pydantic v2, SQLAlchemy 2 async, Alembic, Authlib,
-argon2id, testcontainers.
+**Technology**: FastAPI, uvicorn, Pydantic v2, SQLAlchemy 2 async, Alembic, testcontainers.
 
 **Scalability Considerations**: One instance with in-process fan-out; the long-poll waits up
 to 30 s; `LISTEN`/`NOTIFY` is the scale-out path, and the expected-version append already
@@ -363,8 +392,9 @@ arena, search and training.
   network at 0-ply and n-ply (M4).
 - `CubeStrategy`: Janowski for money games, match-equity-table take points for matches (with
   the TD network, M4).
-- Arena: an offline CLI (`backgammon-arena`) with seeds and terminal play (M2); live, paced
-  bot-against-bot matches and the bot leaderboard (M5).
+- Arena: an offline CLI (`backgammon-arena`) with seeds and terminal play (M2); FIBS ratings
+  for bots from round-robins between bots (M4); live, paced bot-against-bot matches and the
+  bot leaderboard (M5). Only bots are rated.
 
 **Interfaces**: Python APIs; the `backgammon-arena` console script; agents consumed by the
 server's infrastructure.
@@ -389,8 +419,9 @@ latency; arena throughput follows the movegen benchmark.
   comment, never for its reasoning.
 - The heuristic bot plays the move on a refusal, a `max_tokens` stop, invalid output or an
   API error.
-- Cost guards: registered users only, a daily quota, a global kill-switch, and the bot is
-  hidden when no API key is configured (product-side in M5).
+- Cost guards, all global since there are no accounts (2026-12-24): the bot is hidden when
+  no API key is configured, a kill-switch, and the operator's daily budget (product-side in
+  M5).
 
 **Interfaces**: Implements `Agent`; reads `BG_ANTHROPIC_API_KEY` and its settings; takes an
 injected client, so tests use a fake.
@@ -398,8 +429,8 @@ injected client, so tests use a fake.
 **Technology**: The Anthropic SDK in the optional `[llm]` extra. The `claude-api` skill is
 re-loaded when this is implemented, to confirm the exact SDK bindings.
 
-**Scalability Considerations**: I/O-bound and asynchronous; quotas and the kill-switch bound
-cost; timeouts bound latency.
+**Scalability Considerations**: I/O-bound and asynchronous; the daily budget and the
+kill-switch bound cost; timeouts bound latency.
 
 ### Component 7: Training (`backgammon_training`)
 
@@ -428,7 +459,8 @@ can be spread over processes.
 **Responsibilities**: `BotClient` (bot WebSocket or long-poll), a `Bot` protocol, a
 `BotRunner` that reconnects and manages command ids, and an example bot.
 
-**Interfaces**: The Bot API (ADR-005) with a Bearer bot token.
+**Interfaces**: The Bot API (ADR-005) with a Bearer bot token, which the operator issues;
+there is no bot owner or self-service token (ADR-010).
 
 **Technology**: Python; depends on `backgammon_protocol` and reaches the server only over the
 network (ADR-002).
@@ -441,11 +473,13 @@ sleep.
 **Purpose**: Let LLM clients such as Claude Code play through MCP.
 
 **Responsibilities**:
-- Tools to find a game (`list_challenges`, `create_challenge`, `accept_challenge`,
-  `wait_for_turn`), read it (`get_match_state`, `list_legal_plays`) and act (`roll_dice`,
-  `make_play`, `offer_double`, `respond_to_double`, `offer_resignation`,
-  `respond_to_resignation`); the `backgammon://rules` resource.
-- An ordinary bot token (`BG_BOT_TOKEN`) and no special access.
+- Tools to find a game, read it (`get_match_state`, `list_legal_plays`) and act
+  (`roll_dice`, `make_play`, `offer_double`, `respond_to_double`, `offer_resignation`,
+  `respond_to_resignation`); the `backgammon://rules` resource. Since people are not matched
+  online (2026-12-24), finding a game means starting a match against a built-in bot or
+  taking part in a challenge between bots; the planned `list_challenges`,
+  `create_challenge`, `accept_challenge` and `wait_for_turn` are revised in the M4 spec.
+- An ordinary bot token (`BG_BOT_TOKEN`), issued by the operator, and no special access.
 
 **Interfaces**: MCP over stdio; the Bot API through `backgammon_bot`.
 
@@ -460,8 +494,11 @@ sleep.
 **Responsibilities**:
 - `src/app`: router, providers, shell. `src/domain`: pure TypeScript for board geometry and
   pips, the move graph and its input reducer, notation, theme tokens and presets.
-  `src/features/*`: auth, lobby, game, replay, arena, bots, profile, settings, admin,
-  landing. `src/shared`: generated API client, `WsClient`, UI kit, audio, storage, a11y.
+  `src/features/*`: game, history and replay, arena (watch-only), bots (the picker and the
+  bot leaderboard), settings (themes and the theme editor), landing, and, if M5 builds it,
+  the operator's bot management. The sign-in, lobby, profile and admin screens were dropped
+  on 2026-12-24. `src/shared`: generated API client, `WsClient`, UI kit, audio, storage,
+  a11y.
 - Board: SVG drawing plus an HTML overlay of 27 buttons for focus, roles and testability;
   `BoardGeometry` in checker diameters; the viewer always at the bottom, with the home side
   mirrored in the geometry; points at least 24 px wide on a 390 px phone.
@@ -473,8 +510,8 @@ sleep.
   the bar, dice tumble; an `AnimationQueue` plays events in order and respects reduced
   motion; Web Audio for sound.
 - Themes: CSS-variable tokens for UI, board, points, checkers, dice, cube and background; a
-  versioned `ThemeV1` schema with hex colours only; six presets; preferences in local
-  storage for guests and at `/api/v1/me/preferences` for accounts (M3).
+  versioned `ThemeV1` schema with hex colours only; six presets; preferences and the
+  player's own themes in the browser's local storage (M3), with no server-side sync.
 - A dev-only `/dev/playground` that renders every fixture in every preset.
 
 **Interfaces**: REST through the generated SDK and TanStack Query; WebSockets through
@@ -506,8 +543,8 @@ reproducible builds and generated documentation.
   benchmark), from M1; `docs.yml` (Sphinx to GitHub Pages); `pr-summary.yml`; Dependabot.
 - Containers (M2): the multi-stage `Dockerfile`; `compose.yaml` (the app with health checks;
   PostgreSQL and a one-shot migration job join in M3); `compose.override.yaml` (reload, and
-  Vite on port 3000 proxying `/api` and `/ws`; Mailpit under a profile from M3);
-  `compose.e2e.yaml`.
+  Vite on port 3000 proxying `/api` and `/ws`); `compose.e2e.yaml`. No mail service: no
+  email is sent since accounts were dropped.
 - Docs: Sphinx with warnings as errors; the architecture overview, the ADRs and the
   getting-started chapter are mirrored from `.knowledge/` at build time.
 - README: badges, demo video, theme strip, demo link or one-command start, feature tour,
@@ -524,15 +561,18 @@ are nightly.
 ## Data Architecture
 
 **Data Models**:
-- **Identity:** `users` (kind: guest, registered or bot; roles) with `identities`
-  (email-password or OAuth) and `sessions`; `bots`, each also a `users` row, owned by a user,
-  with hashed `bot_tokens`. Guests and bots are users, so seats, ratings and history work the
-  same way for everyone.
+- **Identity** (ADR-010): `users` (kind: guest or bot; roles) with `sessions` for guests,
+  whose ids are stored hashed; outside bots are `users` rows owned by nobody, with hashed
+  `bot_tokens` that the operator issues (a `bots` table only if bot-specific fields need
+  one). Guests and bots are users, so seats and history work the same way for both. The
+  `identities` table and the registered kind were dropped with accounts on 2026-12-24.
 - **Play:** `matches` (settings, players, score, version, snapshot) with `games` and the
   append-only `match_events`, unique on `(match_id, seq)` and on `(match_id, cmd_id)`.
-- **Ratings:** `ratings` and `rating_changes` (FIBS; money games and guests unrated).
-- **Preferences:** `preferences` holding the `ThemeV1` JSON and settings.
-- **LLM usage:** `llm_usage`, per user and day, for quotas and spend.
+- **Ratings:** `ratings` and `rating_changes` (FIBS, for bots only, from round-robins
+  between bots; people and money games are never rated).
+- **Preferences:** none on the server. The `ThemeV1` JSON and the settings live in the
+  browser's local storage (re-scoped on 2026-12-24).
+- **LLM usage:** `llm_usage`, per day, for the operator's daily budget and the spend.
 - **Ownership:** the engine owns the shape of commands, events and states; the server owns
   persistence; read models are updated in the same transaction as the events (ADR-004).
 - **Schema principles:** events are immutable facts, so a shape change needs versioning and
@@ -574,15 +614,17 @@ sequenceDiagram
   same repository contract suite.
 - No Redis and no cache server; snapshots are the only cache.
 - Model files and golden fixtures are versioned in the repository.
-- Retention of guest data and account deletion are open (PRD OQ-06).
+- Retention of guest data is open (PRD OQ-06), and settled in BG-52: guests with matches are
+  kept, guests without matches are cleaned up after their session expires. There are no
+  accounts to delete.
 
 **Data Security**:
-- Passwords are hashed with argon2id; bot tokens are stored as hashes and shown once;
-  browser sessions are opaque and server-side.
+- No passwords exist. Bot tokens are stored as hashes and shown once; browser sessions are
+  opaque and server-side, and from M3 their ids are stored hashed (ADR-010).
 - Secrets live in the environment (`BG_` prefix) and a git-ignored `.env`; a pre-commit hook
   detects private keys.
-- Personal data is limited to what accounts need (email, OAuth identities). Prompts sent to
-  Claude contain game state only.
+- No personal data is collected: guests have generated names, and nobody gives an email.
+  Prompts sent to Claude contain game state only.
 - Transport security comes from the host's TLS when deployed; encryption at rest depends on
   the database provider (decided with ADR-016).
 
@@ -593,8 +635,8 @@ sequenceDiagram
 **Frontend ↔ Server (REST)**:
 - Generated SDK and TanStack Query options over `/api/v1`, authenticated by the session
   cookie.
-- Data exchanged: sessions, matches, snapshots, preferences (M3) and the rest of the REST
-  surface.
+- Data exchanged: guest sessions, matches, snapshots, a guest's history and replays (M3) and
+  the rest of the REST surface; preferences stay in the browser.
 - Error handling: typed error responses validated with the generated Zod schemas.
 
 **Frontend ↔ Server (match WebSocket)**:
@@ -641,19 +683,15 @@ sequenceDiagram
 - API or protocol: HTTPS through the Anthropic SDK (`[llm]` extra).
 - Authentication: `BG_ANTHROPIC_API_KEY`, server-side only.
 - Error handling and fallbacks: 60 s timeout, one retry, then the heuristic bot plays.
-- Rate limits and quotas: registered users only, daily quota per user, global kill-switch;
-  the budget is an open question (PRD OQ-03).
+- Rate limits and quotas: global guards only, since there are no accounts: a kill-switch and
+  the operator's daily budget; the amount is an open question (PRD OQ-03).
 
-**GitHub and Google OAuth** (M3):
-- Purpose: social sign-in.
-- API or protocol: OAuth 2 with PKCE through Authlib.
-- Authentication: OAuth app credentials, registered with the owner's OK.
-- Error handling: a failed or cancelled sign-in returns to the sign-in page with a message.
+**GitHub and Google OAuth**: removed on 2026-12-24, with accounts.
 
 **MCP clients** (M4):
 - Purpose: let Claude Code, Claude Desktop and other MCP clients take a seat.
 - API or protocol: MCP over stdio to `backgammon_mcp`, which uses the Bot API.
-- Authentication: an ordinary bot token.
+- Authentication: an ordinary bot token, issued by the operator.
 - Error handling: tool errors explain why an action was refused.
 
 **GitHub platform**:
@@ -668,9 +706,8 @@ sequenceDiagram
   after about 15 minutes), with Neon Free Postgres; GitHub Pages for the docs.
 - Error handling: matches are rebuilt on reconnect after the host wakes.
 
-**Email** (M3):
-- Purpose: account emails (scope and production provider: PRD OQ-07).
-- Local development uses Mailpit under a Compose profile.
+**Email**: removed on 2026-12-24. Without accounts no email is sent, so neither a provider
+nor Mailpit is needed (PRD OQ-07 is closed).
 
 ## Technical Decisions
 
@@ -810,7 +847,7 @@ with the CI drift job.
 **Consequences**: Focus, roles and test queries come from HTML; one `BoardGeometry` drives
 both layers.
 
-**ADR Reference**: ADR-007, SVG board with an HTML overlay (planned, M1, BG-15).
+**ADR Reference**: `.knowledge/artifacts/architecture/ADR-007-svg-board-html-overlay.md`
 
 ### Decision 8: Theme System
 
@@ -825,14 +862,15 @@ both layers.
 **Decision**: Option C, with Tailwind v4 reading the variables.
 
 **Consequences**: Themes are data that can be validated, exported and shared; adding a token
-needs a schema version.
+needs a schema version. Since 2026-12-24 the chosen theme and the player's own themes are
+stored in the browser only.
 
-**ADR Reference**: ADR-008, theme system (planned, M1, BG-16).
+**ADR Reference**: `.knowledge/artifacts/architecture/ADR-008-theme-system.md`
 
 ### Decision 9: Persistence and Repository Contract Tests
 
-**Context**: The event log, read models and accounts need a database, and the in-memory fakes
-must stay honest.
+**Context**: The event log, read models, guests, bots and their tokens need a database, and
+the in-memory fakes must stay honest.
 
 **Options Considered**:
 1. Option A: SQLite. Easy locally, but weak for concurrent async writers and unlike the
@@ -848,38 +886,51 @@ the PostgreSQL run of the suite.
 
 **ADR Reference**: ADR-009, persistence and contract tests (planned, M3).
 
-### Decision 10: Authentication and Sessions
+### Decision 10: Guest-Only Identity (re-decided 2026-12-24; was Authentication and Sessions)
 
-**Context**: Guests, registered users and bots need identities; WebSockets must resist
-cross-site hijacking.
+**Context**: People and bots need identities; WebSockets must resist cross-site hijacking.
+On 2026-12-24 the owner dropped online play between people and user accounts, so people no
+longer need anything beyond the guest session BG-23 built, while outside bots still need a
+credential and nobody can own them.
 
 **Options Considered**:
 1. Option A: JWTs kept in browser storage. Exposed to XSS and hard to revoke.
-2. Option B: an opaque server-side session cookie (HttpOnly, Secure, SameSite=Lax), argon2id
-   passwords, OAuth with PKCE through Authlib, hashed bot Bearer tokens, and an Origin
-   allowlist on WebSockets.
+2. Option B: accounts, the choice approved on 2026-12-23: an opaque server-side session
+   cookie (HttpOnly, Secure, SameSite=Lax), argon2id passwords, OAuth with PKCE through
+   Authlib, hashed bot Bearer tokens owned by accounts, and an Origin allowlist on
+   WebSockets.
 3. Option C: a hosted identity service. A paid or external dependency.
+4. Option D: guest-only identity: the same opaque cookie for every person, hardened (session
+   ids stored hashed, sliding expiry, Origin checks on unsafe cookie requests, rate-limited
+   guest creation); hashed Bearer tokens for bots, issued by the operator from the command
+   line; no accounts, passwords, OAuth or email.
 
-**Decision**: Option B; guest cookie sessions already exist in M2, in memory.
+**Decision**: Option D, from 2026-12-24.
 
-**Consequences**: Revocation is immediate; the server stores sessions.
+**Consequences**: No personal data or password to protect, and no OAuth app or email
+provider to register; revocation is immediate and the server stores sessions. A guest's
+history lives in one browser, with no recovery; nothing can be limited per person, so the
+Claude guards become global (Decision 14); every bot token goes through the operator.
 
-**ADR Reference**: ADR-010, auth and sessions (planned, M3).
+**ADR Reference**: `.knowledge/artifacts/architecture/ADR-010-guest-only-identity.md`
 
-### Decision 11: FIBS Rating
+### Decision 11: FIBS Rating for Bots
 
-**Context**: Ratings must reflect backgammon match lengths.
+**Context**: Ratings must reflect backgammon match lengths. Since 2026-12-24 only bots are
+rated: people no longer play each other, so player ratings were dropped.
 
 **Options Considered**:
 1. Option A: Elo. Ignores match length.
 2. Option B: Glicko-2. More machinery, still not match-length aware.
 3. Option C: the FIBS formula, which accounts for match length.
 
-**Decision**: Option C; money games are unrated.
+**Decision**: Option C, for bots only: round-robins between bots update their ratings (M4),
+and the bot leaderboard shows them (M5). People and money games are never rated.
 
-**Consequences**: Ratings are comparable with the wider backgammon world's convention.
+**Consequences**: Bot ratings are comparable with the wider backgammon world's convention;
+the leaderboard pairs them with points per game against PubEval.
 
-**ADR Reference**: ADR-011, FIBS rating (planned, M4).
+**ADR Reference**: ADR-011, FIBS rating for bots (planned, M4).
 
 ### Decision 12: Policy/Agent Split and the Process Pool
 
@@ -927,9 +978,13 @@ run up an unbounded bill.
 3. Option C: free-text moves parsed from notation. Fragile and easy to get wrong.
 
 **Decision**: Option B, with the settings, fallbacks and cost guards listed in Component 6.
+Since 2026-12-24 the cost guards are global, as there are no accounts to carry a quota: an
+API key must be configured, the kill-switch must be off, and the operator's daily budget
+must not be spent.
 
-**Consequences**: Every failure path ends in a legal heuristic move; cost is bounded by
-quotas and a kill-switch; the SDK bindings are re-checked at implementation time.
+**Consequences**: Every failure path ends in a legal heuristic move; cost is bounded by the
+daily budget and the kill-switch, though one visitor can spend a day's budget; the SDK
+bindings are re-checked at implementation time.
 
 **ADR Reference**: ADR-014, Claude opponent and cost controls (planned, M2, BG-34).
 
@@ -991,17 +1046,20 @@ otherwise Option C.
 - Bots fall back instead of stalling; the Claude opponent falls back to the heuristic bot.
 - Backups depend on the hosting decision (ADR-016).
 
-**Security**:
-- Opaque session cookies (HttpOnly, Secure, SameSite=Lax); argon2id; OAuth with PKCE;
-  hashed bot tokens.
-- WebSocket Origin allowlist against cross-site WebSocket hijacking.
-- Roles and seats checked inside use cases against a `Principal`.
+**Security** (ADR-010):
+- Opaque guest session cookies (HttpOnly, Secure, SameSite=Lax), whose ids are stored hashed
+  from M3; rate-limited guest creation; hashed bot tokens that the operator issues. No
+  passwords and no OAuth.
+- WebSocket Origin allowlist against cross-site WebSocket hijacking, applied from M3 to
+  unsafe cookie-authenticated REST requests too.
+- Roles and seats checked inside use cases against a `Principal`, a guest or a bot; operator
+  actions are not reachable through the API.
 - Validation at every boundary: Pydantic on the server, generated Zod schemas on the client
   (TY405).
 - Secrets only in the environment; a private-key detection hook in pre-commit; Dependabot;
   `SECURITY.md`.
-- LLM safety: registered users only, quotas, kill-switch, range-checked `play_id`, prompts
-  without personal data.
+- LLM safety: global guards (an API key, the kill-switch and the operator's daily budget),
+  range-checked `play_id`, prompts without personal data.
 
 **Observability**:
 - Health checks used by Docker Compose from M2.
@@ -1091,61 +1149,112 @@ agent, tested through the arena and a fake client); Compose in Component 11.
   duplicate-command e2e tests pass; Heuristic wins at least 90% against Random.
 - Tickets: BG-19 to BG-34.
 
-### Phase 4: M3 Accounts and Persistence
+### Phase 4: M3 Persistence and AI Connections
 
-**Goals**: Durable matches and real accounts.
+Re-planned on 2026-12-24; it was "M3 Accounts and Persistence".
 
-**Components**: PostgreSQL adapters and auth in Component 4; history, replay, theme editor
-and preference sync in Component 10; n-ply search in Component 5; Component 8 and the Bot
-API.
+**Goals**: Durable matches, the history and replays of a guest's own matches, and outside
+AIs that can connect.
+
+**Components**: PostgreSQL adapters, hardened guest sessions and the operator's bot tokens
+in Component 4; history, replay, the preset picker and the theme editor (stored in the
+browser) in Component 10; n-ply search in Component 5; Component 8 and the Bot API.
 
 **Duration Estimate**: Not time-boxed; relative effort High.
 
 **Dependencies**: Phase 3.
 
 **Deliverables**:
-- PostgreSQL and Alembic (`make db-migrate` arrives), guest-to-account upgrade, OAuth,
-  roles, preference sync, theme editor, history and replay; expectiminimax n-ply; Bot API,
-  Python SDK and bot tokens; ADR-009 and ADR-010.
-- Validated by: a restart mid-match resumes; a replay matches the snapshot; 1-ply beats
-  0-ply; an SDK bot finishes a match.
-- Tickets: generated when M3 starts.
+- PostgreSQL and Alembic (`make db-migrate` and `make db-up` arrive); durable matches with
+  the startup sweeper; hardened guest sessions; the history and replay of a guest's own
+  matches; the preset picker and the theme editor, stored in the browser.
+- Expectiminimax n-ply search, then fast search.
+- Bot users with hashed tokens that the operator issues from the command line; the Bot API;
+  the Python SDK.
+- ADR-009 (persistence and contract tests) and ADR-010 (guest-only identity, accepted on
+  2026-12-24).
+- Tickets: EPIC-03, BG-35 to BG-52; BG-38 to BG-41 (accounts) were dropped on 2026-12-24.
 
-### Phase 5: M4 Online Play
+**Done When**:
+- a restart mid-match resumes without re-rolling, over PostgreSQL;
+- the replay of a guest's finished match ends on the stored final snapshot;
+- the search at 1-ply beats its own 0-ply play with 95% confidence in a duplicate-dice
+  arena run;
+- the example SDK bot finishes a whole match against a built-in bot with a token the
+  operator issued, over the bot socket and over long-poll.
 
-**Goals**: People play people, with ratings, and the AI learns.
+### Phase 5: M4 TD-Gammon and the MCP Server
 
-**Components**: Lobby, chat, spectators and ratings across Components 3, 4 and 10;
-Component 7; Component 9.
+Re-planned on 2026-12-24; it was "M4 Online Play".
+
+**Goals**: The built-in AI learns, LLM clients play through MCP, and bots get ratings.
+
+**Components**: Component 7; the TD network and `CubeStrategy` in Component 5; Component 9;
+bot ratings across Components 3 to 5.
 
 **Duration Estimate**: Not time-boxed; relative effort High.
 
-**Dependencies**: Phase 4.
+**Dependencies**: Phase 4 (the evaluator contract and the fast search; the Bot API and the
+SDK).
 
 **Deliverables**:
-- Lobby, invites, quick match, chat, spectators, FIBS ratings, leaderboards, profiles;
-  TD-Gammon training and gating with the champion committed; the MCP server; ADR-011 and
-  ADR-013.
-- Validated by: a rated match between two browsers; TD beats PubEval with 95% confidence;
-  Claude Code finishes a match over MCP.
+- TD(λ) self-play training and gating, with the champion committed; the network as an
+  evaluator at 0-ply and through the n-ply search; `CubeStrategy` (Janowski for money games,
+  match-equity take points for matches).
+- The MCP server (stdio), with its tools and the `backgammon://rules` resource, on an
+  ordinary bot token issued by the operator.
+- FIBS ratings for bots, from round-robins between bots, kept with their history; whether a
+  round-robin runs offline through the arena or live on the server is fixed in the M4
+  spec.
+- The replay's win-probability chart from the network, if BG-44's proposal for PRD OQ-08
+  holds.
+- ADR-011 (FIBS rating for bots) and ADR-013 (numpy TD training).
 - Tickets: generated when M4 starts.
+
+**Done When**:
+- the TD network beats PubEval with 95% confidence over 10,000 duplicate-dice games, and the
+  gating report is recorded;
+- Claude Code, with `backgammon-mcp` registered and an operator-issued token, finishes a
+  full match against a built-in bot;
+- a round-robin between the built-in bots updates each bot's FIBS rating and records the
+  changes, and the same seed gives the same ratings.
 
 ### Phase 6: M5 AI in the Product
 
-**Goals**: Every AI is one click away for players and bot owners.
+**Goals**: Every AI is one click away for players, people watch the AIs play each other,
+and the operator manages bots without accounts.
 
-**Components**: Components 5 and 6 surfaced in Component 10; arena and leaderboard services.
+**Components**: Components 5 and 6 surfaced in Component 10; watch-only connections in
+Component 4; arena and leaderboard services.
 
 **Duration Estimate**: Not time-boxed; relative effort Medium.
 
 **Dependencies**: Phases 3 to 5.
 
 **Deliverables**:
-- Bot picker with the difficulty ladder (including Claude, with its cost guards), commentary
-  panel, live AI arena, bot leaderboard, bot-owner pages.
-- Validated by: an e2e test against the heuristic bot; token creation and revocation work;
-  arena games can be watched.
+- A bot picker with the difficulty ladder, Claude included behind its global guards (an API
+  key, the kill-switch and the operator's daily budget).
+- The commentary panel in the game room.
+- The live AI arena: paced bot-against-bot matches that anyone can watch through watch-only
+  connections, which never receive a decision and cannot send a command.
+- The bot leaderboard: FIBS ratings, and points per game against PubEval with confidence
+  intervals.
+- Bot management for the operator, with ready-to-copy SDK and MCP snippets: an
+  operator-only page guarded by a secret from the server's environment, or BG-49's command
+  line extended (chosen when M5 is decomposed).
 - Tickets: generated when M5 starts.
+
+**Done When**:
+- an end-to-end test picks the heuristic bot in the picker and plays a match to its end;
+- with an API key set, a match against Claude shows its comments and records its usage;
+  turning the kill-switch on, or spending the day's budget, hides Claude, and running games
+  fall back to the heuristic bot;
+- an arena match can be watched live from another browser, and the watcher can neither act
+  nor open a match with a person in it;
+- the bot leaderboard shows each bot's rating and its points per game against PubEval with
+  confidence intervals;
+- the operator issues and revokes a bot token from the bot-management page or the command
+  line, and a revoked token is refused at once.
 
 ### Phase 7: M6 Ship
 
@@ -1158,11 +1267,19 @@ Component 7; Component 9.
 **Dependencies**: Phases 1 to 6.
 
 **Deliverables**:
-- Admin pages, clocks, observability, performance and accessibility budgets, the live docs
-  site, the README hero, deployment if a fully free host exists; ADR-015 and ADR-016.
-- Validated by: Lighthouse at least 90 (accessibility at least 95); a demo URL is live, or
-  an ADR records the local-only decision.
+- Observability (its scope is defined in M6), performance and accessibility budgets, the
+  live docs site, the README hero, deployment if a fully free host exists; ADR-015 and
+  ADR-016.
+- The admin pages and clocks were removed on 2026-12-24: there are no users or roles to
+  administer, and clocks served timed matches between people online.
 - Tickets: generated when M6 starts.
+
+**Done When**:
+- Lighthouse scores at least 90, with accessibility at least 95, on the main pages, and a
+  whole turn can be played by keyboard alone;
+- the observability agreed for M6 is in place;
+- the docs site is live on GitHub Pages, and the README carries its demo video;
+- a demo URL is live, or ADR-016 records the local-only decision.
 
 ## Risks and Mitigations
 
@@ -1204,8 +1321,9 @@ stateful tests that inject disconnects; reconnect and duplicate-command e2e test
 
 **Impact**: Medium
 **Probability**: Medium
-**Mitigation Strategy**: Quotas, the kill-switch, tight timeouts and the fallback chain;
-registered users only.
+**Mitigation Strategy**: The operator's daily budget, the kill-switch, tight timeouts and the
+fallback chain. Since 2026-12-24 there is no per-user quota, as there are no accounts: one
+visitor can spend a day's budget, which stays bounded.
 **Owner**: Hayoun-Gabriel
 
 ### Risk 6: Scope for a Solo Build
@@ -1224,12 +1342,14 @@ AI lanes can pause without blocking the platform.
 pytest and Vitest, `protocol_version` bumps for breaking changes.
 **Owner**: Hayoun-Gabriel
 
-### Risk 8: Security of Accounts, Sockets and Tokens
+### Risk 8: Security of Guest Sessions, Sockets and Tokens
 
 **Impact**: High
 **Probability**: Low
-**Mitigation Strategy**: argon2id, cookie flags, the Origin allowlist, hashed tokens, role
-checks in use cases, secret detection in pre-commit, Dependabot.
+**Mitigation Strategy**: Cookie flags and session ids stored hashed; the Origin allowlist on
+the sockets and on unsafe cookie requests; rate-limited guest creation; hashed bot tokens
+issued by the operator; role checks in use cases; secret detection in pre-commit;
+Dependabot (ADR-010). There are no accounts or passwords to take over.
 **Owner**: Hayoun-Gabriel
 
 ### Risk 9: No Fully Free Host, or Hosts That Sleep
@@ -1265,13 +1385,15 @@ reduced motion in end-to-end runs; Playwright traces kept on failure.
 - **Default maximum cube value** (PRD OQ-13), settled in BG-12.
 - **Numeric performance targets** (PRD OQ-04), set once the BG-9 benchmark baseline exists.
 - **Replay win-probability evaluator before the TD network** (PRD OQ-08).
-- **Hosting, email provider and data retention** (PRD OQ-01, OQ-07, OQ-06).
+- **Hosting and guest data retention** (PRD OQ-01, and OQ-06, settled in BG-52). The email
+  provider question (OQ-07) closed with accounts on 2026-12-24.
+- **Finding a game over MCP without a lobby** (2026-12-24): a match against a built-in bot,
+  or a challenge between bots; the MCP tool set is fixed in the M4 spec.
 
 ## Dependencies
 
 **External Dependencies**:
 - Anthropic Messages API (API key and approved spend).
-- GitHub and Google OAuth apps (registration needs the owner's OK).
 - MCP clients (Claude Code, Claude Desktop) for the M4 acceptance run.
 - GitHub Actions, Pages, Issues and Dependabot (enabling them needs the owner's OK).
 - PyPI and npm registries; `@hey-api/openapi-ts` pinned.
@@ -1280,7 +1402,8 @@ reduced motion in end-to-end runs; Playwright traces kept on failure.
   formula; optionally GNU Backgammon itself for cross-checks.
 
 **Internal Dependencies**:
-- ADR-001 to ADR-006 (M0) and the planned ADR-007 to ADR-016.
+- The accepted ADR-001 to ADR-008, ADR-010 and ADR-012, and the planned ADR-009, ADR-011
+  and ADR-013 to ADR-016.
 - The coding standards packs, extended with React rules in M1 (BG-13).
 - The context tools (`.claude/tools/context/`), used by `make validate-context`.
 - The workflow skills (`/spec`, `/plan`, `/implement`, `/adr`) and the `.knowledge` chapters.
@@ -1298,8 +1421,10 @@ reduced motion in end-to-end runs; Playwright traces kept on failure.
 - Quality gates: `ci-ok` green on every pull request; coverage gates met per area.
 
 **Business Metrics**:
-- A full match can be played in the browser (M2), then online and rated (M4).
-- An external SDK bot (M3) and Claude Code over MCP (M4) each finish a match.
+- A full match can be played in the browser, against a bot or hot-seat (M2), survives a
+  restart and can be replayed (M3); people do not play each other online (2026-12-24).
+- An external SDK bot (M3) and Claude Code over MCP (M4) each finish a match; bots are rated
+  by round-robin (M4) and ranked on the bot leaderboard (M5).
 - `make docker-up` starts the stack in one command (M2); a demo URL or an ADR explaining the
   local-only decision (M6).
 - The docs site is live and the README carries a demo video (M6).
@@ -1317,11 +1442,13 @@ reduced motion in end-to-end runs; Playwright traces kept on failure.
   - `ADR-004-event-sourced-match-decider.md`
   - `ADR-005-real-time-protocol.md`
   - `ADR-006-contract-codegen.md`
+  - `ADR-007-svg-board-html-overlay.md`
+  - `ADR-008-theme-system.md`
+  - `ADR-010-guest-only-identity.md` (it takes the number reserved for "auth and sessions")
   - `ADR-012-policy-agent-split-and-process-pool.md`
-  - Planned: ADR-007 SVG board with an HTML overlay (M1); ADR-008 theme system (M1);
-    ADR-009 persistence and contract tests (M3); ADR-010 auth and sessions (M3); ADR-011
-    FIBS rating (M4); ADR-013 numpy TD training (M4); ADR-014 Claude opponent and cost
-    controls (M2); ADR-015 docs stack (M6); ADR-016 deployment (M6).
+  - Planned: ADR-009 persistence and contract tests (M3); ADR-011 FIBS rating for bots (M4);
+    ADR-013 numpy TD training (M4); ADR-014 Claude opponent and cost controls (M2, with
+    global cost guards); ADR-015 docs stack (M6); ADR-016 deployment (M6).
 - **Architecture overview**: `.knowledge/artifacts/architecture/architecture.md`
 - **Tickets**: `.knowledge/artifacts/blueprints/bg-platform--backgammon-platform/tickets/bg-platform-tickets.md`
 - **Coding standards**: `.claude/context/coding-standards.md`

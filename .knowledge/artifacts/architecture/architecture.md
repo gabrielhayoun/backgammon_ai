@@ -6,9 +6,9 @@ This page is the map of the backgammon platform: what it is for, the parts it is
 
 The platform lets people and AIs play backgammon against each other.
 
-- **People** play in the browser, straight away as guests or with an account that keeps a rating, a match history and saved themes. Users have roles: player, bot owner and admin.
+- **People** play in the browser, straight away, as guests: there are no accounts. A guest's session cookie is the key to the history and the replays of its own matches, and its themes stay in the browser ([ADR-010](ADR-010-guest-only-identity.md)). People play the built-in bots, or each other on one device (hot-seat), never online.
 - **Built-in AIs** run inside the server, on a ladder from a random bot through a heuristic bot, PubEval and n-ply search up to a TD-Gammon network trained by self-play.
-- **External AIs** take a seat from outside: bots written with the Python SDK, LLM clients such as Claude Code or Claude Desktop through the MCP server, and an in-app Claude opponent that calls the Anthropic API.
+- **External AIs** take a seat from outside: bots written with the Python SDK and LLM clients such as Claude Code or Claude Desktop through the MCP server, with bot tokens that the operator issues, and an in-app Claude opponent that calls the Anthropic API.
 
 Version 1 plays full matches: the doubling cube, gammons and backgammons, matches to N points with the Crawford rule, and money games with an optional Jacoby rule.
 
@@ -24,7 +24,6 @@ Version 1 plays full matches: the doubling cube, gammons and backgammons, matche
 ### External integrations
 
 - The Anthropic API, for the Claude opponent. It is optional: without an API key the bot is hidden.
-- GitHub and Google, for optional sign-in with OAuth (from M3).
 - MCP clients such as Claude Code and Claude Desktop, through `backgammon_mcp`.
 - GitHub Actions for CI, and GitHub Pages for the documentation site.
 
@@ -33,6 +32,7 @@ Version 1 plays full matches: the doubling cube, gammons and backgammons, matche
 - Variants such as Nackgammon or Hypergammon. The engine treats variants as data, so they can be added later.
 - Beavers and raccoons: the cube supports offer, take and drop.
 - More than one server instance.
+- Online play between people, and user accounts, which the owner dropped on 2026-12-24 ([ADR-010](ADR-010-guest-only-identity.md)).
 
 ## Component overview
 
@@ -79,7 +79,7 @@ flowchart TB
 
 | Component | Where | Responsibility |
 |---|---|---|
-| Frontend | `frontend/` | The React single-page app: board, lobby, game room, replays, themes. It walks the legal-move graph and holds no rules. |
+| Frontend | `frontend/` | The React single-page app: board, game room, history and replays, themes, the AI arena. It walks the legal-move graph and holds no rules. |
 | Server | `backend/server` (`backgammon_server`) | Use cases, one `MatchSession` actor per active match, REST and WebSocket delivery, persistence and auth adapters, the bot process pool. |
 | Engine | `backend/engine` (`backgammon_engine`) | Pure rules: board, dice, cube, legal plays and the move graph, the match decider, GNU Backgammon codecs. No dependencies, no I/O. |
 | Protocol | `backend/protocol` (`backgammon_protocol`) | Pydantic models for every REST body and WebSocket message, exported to `contracts/openapi.json`. |
@@ -87,7 +87,7 @@ flowchart TB
 | Training | `backend/training` (`backgammon_training`) | Offline TD(λ) self-play and gating, which promotes a new champion network. Never deployed. |
 | Bot SDK | `sdk/python` (`backgammon_bot`) | `BotClient`, a `Bot` protocol and `BotRunner`, which handles reconnects and command ids for external bots. |
 | MCP server | `sdk/mcp` (`backgammon_mcp`) | MCP tools that let an LLM client find a game, read it and act, with an ordinary bot token. |
-| Database | PostgreSQL 17 or later (from M3) | Users and sessions, the append-only `match_events` log, match snapshots, ratings, preferences. |
+| Database | PostgreSQL 17 or later (from M3) | Guests and their sessions, bots and their tokens, the append-only `match_events` log, match snapshots, bots' ratings. |
 | Contracts | `contracts/` (fixtures from M1, OpenAPI from M2) | The generated OpenAPI document, and the golden fixtures shared by pytest and Vitest. |
 
 After M0 only the skeletons of the engine and the frontend exist. The table describes the target, and `.knowledge/00-getting-started/02-repository-tour.md` shows when each part arrives.
@@ -298,7 +298,7 @@ flowchart LR
 
 - `make dev` starts the Vite dev server on `http://localhost:3000`. Until M2 there is no backend to talk to.
 - `make api` runs the API alone on `http://localhost:8000`, with reload and the development settings (BG-23); its browsable documentation is at `/api/v1/docs`.
-- From M2, the Compose development override runs the server with reload, and Vite on port 3000 proxies `/api` and `/ws` to it. Mailpit catches outgoing mail under a Compose profile.
+- From M2, the Compose development override runs the server with reload, and Vite on port 3000 proxies `/api` and `/ws` to it.
 
 ### Docker Compose (from M2)
 
@@ -327,8 +327,8 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 | Fairness | A crash, a restart or a reconnect can never re-roll the dice. | Dice are events, committed before they are broadcast (ADR-004). |
 | Responsiveness | Moving checkers feels instant, and bots never stall the server. | The client walks the move graph locally (ADR-003); bot policies run in a process pool with a deadline and a heuristic fallback; move generation is benchmarked from M1. |
 | Reliability | Matches survive disconnects, duplicate sends, restarts and sleeping hosts. | Sequence numbers, idempotent command ids, turn ids, replay or snapshot on reconnect, lazy session rebuild and a startup sweeper (ADR-005). |
-| Security | Accounts, sessions and bot access are protected. | Server-side session cookies (HttpOnly, Secure, SameSite=Lax), argon2id password hashes, OAuth with PKCE, hashed bot tokens, an Origin allowlist on WebSockets, role checks inside the use cases, and secrets only in environment variables. |
-| Cost control | The Claude opponent cannot run up a bill. | Registered users only, a daily quota, a global kill switch, and the bot is hidden when no API key is set. |
+| Security | Guest sessions and bot access are protected. | Server-side session cookies (HttpOnly, Secure, SameSite=Lax) whose ids are stored hashed, an Origin allowlist on WebSockets and on unsafe cookie requests, rate-limited guest creation, bot tokens issued by the operator and stored as hashes, role checks inside the use cases, and secrets only in environment variables; there are no passwords ([ADR-010](ADR-010-guest-only-identity.md)). |
+| Cost control | The Claude opponent cannot run up a bill. | Global guards, since there are no accounts: the bot is hidden when no API key is set, a kill switch, and the operator's daily budget. |
 | Accessibility | Everyone can play, with a mouse, by touch or with the keyboard. | Keyboard play with live-region announcements, colour-blind-safe and high-contrast themes, reduced motion, axe scans, Lighthouse at least 90 (accessibility at least 95), and points at least 24 px wide on a 390 px phone. |
 | Maintainability | The code stays as the documents describe it. | Enforced boundaries (ADR-002), strict mypy and TypeScript, coverage gates (backend at least 90% with the engine at 100% branch coverage; frontend domain 95%, shared 90%, features 80%), docs built with warnings as errors. |
 | Cost to run | It runs on a laptop, for free. | Docker Compose, a single instance, and no paid service required. |
@@ -345,13 +345,13 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 - [ADR-006: Contract code generation](ADR-006-contract-codegen.md)
 - [ADR-007: SVG board with an HTML overlay](ADR-007-svg-board-html-overlay.md)
 - [ADR-008: Theme system](ADR-008-theme-system.md)
+- [ADR-010: Guest-only identity](ADR-010-guest-only-identity.md)
 - [ADR-012: Policy/Agent split and the process pool](ADR-012-policy-agent-split-and-process-pool.md)
 
 ### Planned
 
 - ADR-009: Persistence and contract tests (M3)
-- ADR-010: Auth and sessions (M3)
-- ADR-011: FIBS rating (M4)
+- ADR-011: FIBS rating for bots (M4)
 - ADR-013: numpy TD training (built-in AI lane, M4)
 - ADR-014: Claude opponent and cost controls (external AI lane, M2)
 - ADR-015: Docs stack (M6)

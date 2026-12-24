@@ -14,7 +14,7 @@ The page opens `wss://<its host>/ws/matches/{match_id}`, or `ws://` without TLS.
 | The path names a match: an identifier of 1 to 64 letters, digits, `-` or `_`, that exists | Accepted, then closed with 4404 |
 | The user holds a seat in it | Accepted, then closed with 4403 |
 
-An administrator who holds no seat is refused like anyone else: spectators arrive in M4. The application decides who may take part, through its `GetParticipation` use case, as it decides everything else.
+Anyone who holds no seat is refused: watch-only connections arrive with M5's live AI arena, for bot-against-bot matches only. The application decides who may take part, through its `GetParticipation` use case, as it decides everything else.
 
 ### The Origin allowlist
 
