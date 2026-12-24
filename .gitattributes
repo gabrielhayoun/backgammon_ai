@@ -13,4 +13,5 @@ uv.lock linguist-generated=true
 frontend/package-lock.json linguist-generated=true
 contracts/openapi.json linguist-generated=true
 contracts/fixtures/play-graphs.json linguist-generated=true
+contracts/fixtures/protocol-messages.json linguist-generated=true
 frontend/src/shared/api/generated/** linguist-generated=true
