@@ -11,9 +11,16 @@ from types import TracebackType
 from typing import Self
 
 from backgammon_engine import Dice, DieFace
-from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
+from backgammon_server.application.ids import (
+    BotTokenId,
+    CmdId,
+    MatchId,
+    SessionId,
+    UserId,
+)
 from backgammon_server.application.matches import RecordedEvent
 from backgammon_server.application.ports import (
+    BotTokenRepository,
     MatchRepository,
     SessionRepository,
     UnitOfWork,
@@ -91,6 +98,10 @@ class CountingIds:
     def new_session_id(self) -> SessionId:
         """Return the next session id."""
         return SessionId(self._next("session"))
+
+    def new_bot_token_id(self) -> BotTokenId:
+        """Return the next bot token id."""
+        return BotTokenId(self._next("token"))
 
     def new_cmd_id(self) -> CmdId:
         """Return the next command id."""
@@ -176,6 +187,11 @@ class WrappedUnitOfWork:
     def sessions(self) -> SessionRepository:
         """The inner unit of work's sessions."""
         return self._inner.sessions
+
+    @property
+    def bot_tokens(self) -> BotTokenRepository:
+        """The inner unit of work's bot tokens."""
+        return self._inner.bot_tokens
 
     async def commit(self) -> None:
         """Run the hook, then commit the inner unit of work."""

@@ -5,6 +5,7 @@ Rows are built here as PostgreSQL would hand them back: JSON columns through
 """
 
 import json
+from dataclasses import replace
 from datetime import timedelta, timezone
 
 import pytest
@@ -12,9 +13,16 @@ from server_builders import ADMIN, ALICE, BOB, NOW, OWNER, RANDOM, SPECTATOR, a_
 from server_stores import every_event, states_of_every_phase
 
 from backgammon_engine import Event, MatchState, Phase
+from backgammon_server.application.bot_tokens import BotToken
 from backgammon_server.application.history import HistoryEntry
 from backgammon_server.application.identity import Session, User
-from backgammon_server.application.ids import CmdId, MatchId, SessionId
+from backgammon_server.application.ids import (
+    BotTokenId,
+    CmdId,
+    MatchId,
+    SessionId,
+    TokenHash,
+)
 from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
 from backgammon_server.infrastructure.postgres.codec import (
     SNAPSHOT_SCHEMA_VERSION,
@@ -35,6 +43,8 @@ from backgammon_server.infrastructure.postgres.rows import (
     session_of,
     session_row,
     snapshot_of,
+    token_of,
+    token_row,
     user_of,
     user_row,
 )
@@ -135,6 +145,66 @@ def test_a_session_reads_back_from_its_row() -> None:
         "expires_at": NOW + timedelta(days=30),
     }
     assert session_of(session_row(session)) == session
+
+
+# --------------------------------------------------------------------- bot tokens
+
+
+def test_a_bot_token_reads_back_from_its_row() -> None:
+    live = BotToken(
+        id=BotTokenId("t-1"),
+        bot_id=ALICE.id,
+        label=None,
+        prefix="bgb_abcdefgh",
+        token_hash=TokenHash("digest"),
+        created_at=NOW,
+    )
+    used = live.with_use(NOW + timedelta(minutes=2)).with_revocation(
+        NOW + timedelta(hours=1)
+    )
+
+    assert token_row(used) == {
+        "id": "t-1",
+        "bot_id": "alice",
+        "label": None,
+        "prefix": "bgb_abcdefgh",
+        "token_hash": "digest",
+        "created_at": NOW,
+        "last_used_at": NOW + timedelta(minutes=2),
+        "revoked_at": NOW + timedelta(hours=1),
+    }
+    assert token_of(token_row(live)) == live
+    assert token_of(token_row(used)) == used
+    assert token_of(token_row(replace(live, label="ci"))).label == "ci"
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "expected"),
+    [
+        ("prefix", None, "bot_tokens row.prefix"),
+        ("token_hash", 7, "bot_tokens row.token_hash"),
+        ("created_at", "yesterday", "bot_tokens row.created_at"),
+        ("last_used_at", "yesterday", "bot_tokens row.last_used_at"),
+        ("revoked_at", 3, "bot_tokens row.revoked_at"),
+    ],
+)
+def test_a_token_row_the_application_cannot_read_is_refused(
+    column: str, value: object, expected: str
+) -> None:
+    row = {
+        "id": "t-1",
+        "bot_id": "alice",
+        "label": None,
+        "prefix": "bgb_abcdefgh",
+        "token_hash": "digest",
+        "created_at": NOW,
+        "last_used_at": None,
+        "revoked_at": None,
+        column: value,
+    }
+
+    with pytest.raises(CodecError, match=expected):
+        token_of(row)
 
 
 # --------------------------------------------------------------------- matches

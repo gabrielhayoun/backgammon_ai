@@ -48,8 +48,10 @@ DEP002 = ["uvicorn", "websockets"]
 # `make gen-types` runs it from the repository root to write contracts/openapi.json, the
 # document the TypeScript client is generated from (ADR-006, BG-25). `backgammon-db`
 # runs Alembic's commands on the server's migrations; `make db-migrate` runs
-# `backgammon-db upgrade head` (ADR-009, BG-35).
+# `backgammon-db upgrade head` (ADR-009, BG-35). `backgammon-bots` is the operator's
+# tool for outside bots and their tokens (ADR-010, BG-49).
 [project.scripts]
+backgammon-bots = "backgammon_server.bots_cli:main"
 backgammon-db = "backgammon_server.infrastructure.postgres.migrate:main"
 export-contracts = "backgammon_server.contracts:main"
 

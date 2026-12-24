@@ -134,6 +134,7 @@ From M3 the server can keep its data in PostgreSQL (`ADR-009-persistence-and-con
   make db-migrate
   make api
   ```
+- **Bots for it.** On the same database, `uv run backgammon-bots create "Sparring Partner"` registers an outside bot, `issue <id>` prints its Bearer token once, `list` shows the bots with their token prefixes and `revoke <prefix>` cuts a token off at once (BG-49). The command refuses without `BG_DATABASE_URL`: a server in memory has no tokens, and nothing but this command issues them. The protocol chapter's bot tokens page is the guide.
 - **A new migration.** Change the tables in `infrastructure/postgres/tables.py`, then write a revision: `uv run backgammon-db revision -m "add the history" --rev-id 0002` writes it from the template, and `--autogenerate`, against a migrated `make db-up` database, fills in what changed. A test checks that the migrated schema and the tables agree. Stored events are never rewritten: an event whose shape changes gets a new schema version in the storage codec, and an upcaster.
 
 ## Branches

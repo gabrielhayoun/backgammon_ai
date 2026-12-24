@@ -277,6 +277,10 @@ make docs              # build the docs site (make docs-serve to preview on :800
 make db-up             # disposable PostgreSQL 17 on 127.0.0.1:55432; prints its BG_DATABASE_URL
 make db-migrate        # apply the migrations to BG_DATABASE_URL (refuses when it is unset)
 make db-down           # stop and remove the db-up database
+uv run backgammon-bots create NAME    # register an outside bot (needs BG_DATABASE_URL, e.g. make db-up); prints its id
+uv run backgammon-bots issue BOT      # issue its Bearer token: printed once, only a SHA-256 hash is stored
+uv run backgammon-bots list           # the bots and their tokens by prefix
+uv run backgammon-bots revoke PREFIX  # revoke a token: the server refuses it at once
 make docker-up         # build and start the Compose stack (dev override: Vite on :3000, API on :8000)
 make docker-down       # stop it; the database volume stays (docker compose down --volumes deletes it)
 make docker-logs       # follow its logs

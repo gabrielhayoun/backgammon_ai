@@ -1,15 +1,20 @@
 """In-memory storage with real transactions: a database, and units of work over it.
 
-:class:`InMemoryDatabase` holds the committed data: users, sessions, match rows and each
-match's log of events. Each unit of work stages its writes, reads them back before the
-committed data, and hides them from every other unit of work until it commits. The
+:class:`InMemoryDatabase` holds the committed data: users, sessions, bot tokens, match
+rows and each match's log of events. Each unit of work stages its writes, reads them
+back before the committed data, and hides them from every other unit of work until it
+commits. The
 commit checks the staged writes against what has been committed meanwhile, as a
 database's unique constraints would, and applies them all or none:
 
-- a user, a session or a match may only be added under an id nobody has taken;
+- a user, a session or a match may only be added under an id nobody has taken, and a bot
+  token under an id, a display prefix and a hash nobody has taken;
 - a match's events must start right after its committed version, so that two units of
   work appending after the same version cannot both commit;
 - a match records each command id once.
+
+A token's revocation and last use are staged apart from the token, and applied to the
+committed token one field at a time, so that neither undoes the other.
 
 The repositories hand out frozen values and tuples only, so nothing outside can change
 the committed data. Every method runs to completion without awaiting, so within one
@@ -17,13 +22,15 @@ event loop each call is atomic. The repository contract suite in the server's te
 holds this store, and the PostgreSQL one of M3, to the promises of the ports.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from datetime import datetime
 from types import TracebackType
 from typing import Self
 
 from backgammon_engine import Event, Phase
+from backgammon_server.application.bot_tokens import BotToken
 from backgammon_server.application.errors import (
+    BotTokenNotFoundError,
     ConflictError,
     DuplicateCommandError,
     DuplicateIdError,
@@ -35,11 +42,19 @@ from backgammon_server.application.history import (
     HistoryEntry,
     newest_first,
 )
-from backgammon_server.application.identity import Session, User
-from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
+from backgammon_server.application.identity import Session, User, UserKind
+from backgammon_server.application.ids import (
+    BotTokenId,
+    CmdId,
+    MatchId,
+    SessionId,
+    TokenHash,
+    UserId,
+)
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
 
 __all__ = [
+    "InMemoryBotTokenRepository",
     "InMemoryDatabase",
     "InMemoryMatchRepository",
     "InMemorySessionRepository",
@@ -51,12 +66,24 @@ __all__ = [
 class _Tables:
     """The data a unit of work works on: committed, or staged by one unit of work."""
 
-    __slots__ = ("events", "matches", "new_matches", "sessions", "users")
+    __slots__ = (
+        "bot_tokens",
+        "events",
+        "matches",
+        "new_matches",
+        "sessions",
+        "token_revocations",
+        "token_uses",
+        "users",
+    )
 
     def __init__(self) -> None:
         """Start empty."""
         self.users: dict[UserId, User] = {}
         self.sessions: dict[SessionId, Session] = {}
+        self.bot_tokens: dict[BotTokenId, BotToken] = {}
+        self.token_revocations: dict[BotTokenId, datetime] = {}
+        self.token_uses: dict[BotTokenId, datetime] = {}
         self.matches: dict[MatchId, MatchRecord] = {}
         self.new_matches: set[MatchId] = set()
         self.events: dict[MatchId, list[RecordedEvent]] = {}
@@ -118,6 +145,12 @@ class InMemoryUserRepository:
         """
         return self._staged.users.get(user_id) or self._committed.users.get(user_id)
 
+    async def bots(self) -> tuple[User, ...]:
+        """Return the users of kind bot, oldest first by creation time, then id."""
+        users = (self._committed.users | self._staged.users).values()
+        bots = (user for user in users if user.kind is UserKind.BOT)
+        return tuple(sorted(bots, key=lambda user: (user.created_at, user.id)))
+
 
 class InMemorySessionRepository:
     """The sessions, as one unit of work sees them."""
@@ -148,6 +181,92 @@ class InMemorySessionRepository:
         """
         staged = self._staged.sessions.get(session_id)
         return staged or self._committed.sessions.get(session_id)
+
+
+class InMemoryBotTokenRepository:
+    """The bot tokens, as one unit of work sees them."""
+
+    __slots__ = ("_committed", "_staged")
+
+    def __init__(self, committed: _Tables, staged: _Tables) -> None:
+        """Read ``staged`` before ``committed``, and write to ``staged``."""
+        self._committed = committed
+        self._staged = staged
+
+    async def add(self, token: BotToken) -> None:
+        """Stage a new token.
+
+        :param token: The token.
+        :raises DuplicateIdError: If a token with this id, prefix or hash exists; the
+            message never shows the prefix or the hash.
+        """
+        for other in (
+            *self._committed.bot_tokens.values(),
+            *self._staged.bot_tokens.values(),
+        ):
+            if (taken := token.conflict_with(other)) is not None:
+                raise DuplicateIdError(taken)
+        self._staged.bot_tokens[token.id] = token
+
+    async def by_hash(self, token_hash: TokenHash) -> BotToken | None:
+        """Return the token with this digest, or ``None``.
+
+        :param token_hash: The digest.
+        """
+        return next(
+            (token for token in self._tokens() if token.token_hash == token_hash), None
+        )
+
+    async def by_prefix(self, prefix: str) -> BotToken | None:
+        """Return the token with this display prefix, or ``None``.
+
+        :param prefix: The display prefix.
+        """
+        return next((token for token in self._tokens() if token.prefix == prefix), None)
+
+    async def all(self) -> tuple[BotToken, ...]:
+        """Return every token, oldest first by creation time, then id."""
+        return tuple(sorted(self._tokens(), key=lambda t: (t.created_at, t.id)))
+
+    async def revoke(self, token_id: BotTokenId, *, at: datetime) -> None:
+        """Stage the revocation of a token; the first revocation time stays.
+
+        :param token_id: The token.
+        :param at: When it was revoked.
+        :raises BotTokenNotFoundError: If the token does not exist.
+        """
+        self._require(token_id)
+        self._staged.token_revocations.setdefault(token_id, at)
+
+    async def touch(self, token_id: BotTokenId, *, at: datetime) -> None:
+        """Stage a use of a token; the latest time stays.
+
+        :param token_id: The token.
+        :param at: When it was used.
+        :raises BotTokenNotFoundError: If the token does not exist.
+        """
+        self._require(token_id)
+        staged = self._staged.token_uses.get(token_id)
+        self._staged.token_uses[token_id] = at if staged is None else max(staged, at)
+
+    def _tokens(self) -> Iterator[BotToken]:
+        """Yield each token as the unit of work sees it: its own changes applied."""
+        for token_id, token in (
+            self._committed.bot_tokens | self._staged.bot_tokens
+        ).items():
+            yield token.with_changes(
+                revoked_at=self._staged.token_revocations.get(token_id),
+                used_at=self._staged.token_uses.get(token_id),
+            )
+
+    def _require(self, token_id: BotTokenId) -> None:
+        """Raise if the unit of work sees no token with this id."""
+        if (
+            token_id not in self._committed.bot_tokens
+            and token_id not in self._staged.bot_tokens
+        ):
+            msg = f"no bot token has id {token_id}"
+            raise BotTokenNotFoundError(msg)
 
 
 class InMemoryMatchRepository:
@@ -323,7 +442,14 @@ class InMemoryUnitOfWork:
     :param committed: The database's committed data.
     """
 
-    __slots__ = ("_committed", "_matches", "_sessions", "_staged", "_users")
+    __slots__ = (
+        "_bot_tokens",
+        "_committed",
+        "_matches",
+        "_sessions",
+        "_staged",
+        "_users",
+    )
 
     def __init__(self, committed: _Tables) -> None:
         """Open a unit of work with nothing staged."""
@@ -346,6 +472,11 @@ class InMemoryUnitOfWork:
         """The sessions."""
         return self._sessions
 
+    @property
+    def bot_tokens(self) -> InMemoryBotTokenRepository:
+        """The bot tokens."""
+        return self._bot_tokens
+
     async def commit(self) -> None:
         """Apply every staged write, or none of them.
 
@@ -361,6 +492,14 @@ class InMemoryUnitOfWork:
         committed, staged = self._committed, self._staged
         committed.users.update(staged.users)
         committed.sessions.update(staged.sessions)
+        committed.bot_tokens.update(staged.bot_tokens)
+        for token_id in staged.token_revocations.keys() | staged.token_uses.keys():
+            committed.bot_tokens[token_id] = committed.bot_tokens[
+                token_id
+            ].with_changes(
+                revoked_at=staged.token_revocations.get(token_id),
+                used_at=staged.token_uses.get(token_id),
+            )
         committed.matches.update(staged.matches)
         for match_id, events in staged.events.items():
             committed.events.setdefault(match_id, []).extend(events)
@@ -388,6 +527,7 @@ class InMemoryUnitOfWork:
         """Point the repositories at the committed data and the current stage."""
         self._users = InMemoryUserRepository(self._committed, self._staged)
         self._sessions = InMemorySessionRepository(self._committed, self._staged)
+        self._bot_tokens = InMemoryBotTokenRepository(self._committed, self._staged)
         self._matches = InMemoryMatchRepository(self._committed, self._staged)
 
     def _check(self) -> None:
@@ -401,6 +541,11 @@ class InMemoryUnitOfWork:
             staged.users.keys() & committed.users.keys()
             or staged.sessions.keys() & committed.sessions.keys()
             or staged.new_matches & committed.matches.keys()
+            or any(
+                token.conflict_with(other) is not None
+                for token in staged.bot_tokens.values()
+                for other in committed.bot_tokens.values()
+            )
         )
         if taken:
             msg = "an id was taken by another unit of work, which committed first"

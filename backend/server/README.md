@@ -35,6 +35,12 @@ The package follows the layers of ADR-002:
   database `BG_DATABASE_URL` names, or in memory without it, and says so at startup;
   the app's lifespan seeds the built-in bots, resumes the matches that wait on a bot
   (BG-36), and disposes of the database when the server stops.
+- `bots_cli.py`: the `backgammon-bots` command (BG-49), the operator's tool for outside
+  bots: `create`, `issue`, `list` and `revoke`, on the database `BG_DATABASE_URL` names.
+  Tokens are `bgb_` and 256 random bits, shown once and stored as SHA-256 hashes;
+  `VerifyBotToken`, in the application `main.py` builds, turns a presented token into the
+  bot's principal for the Bot API. No route reaches the operator's use cases
+  (`.knowledge/02-protocol/05-bot-tokens.md`).
 - `contracts.py`: the `export-contracts` command (BG-25), on top of the composition root:
   it reads the served app's OpenAPI document, adds every schema of the wire protocol,
   WebSocket unions included, and writes `contracts/openapi.json`, from which

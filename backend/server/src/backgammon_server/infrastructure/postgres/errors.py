@@ -4,10 +4,11 @@ Every statement of the store runs inside :func:`storage_errors`, so no SQLAlchem
 reaches the application:
 
 - a unique violation becomes the port's conflict by the key that refused the write:
-  ``pk_users``, ``pk_sessions`` and ``pk_matches`` mean an id is taken
-  (``DuplicateIdError``), ``pk_match_events`` that the match's log moved on
-  (``VersionConflictError``), and ``pk_match_commands`` that the command was recorded
-  (``DuplicateCommandError``);
+  ``pk_users``, ``pk_sessions``, ``pk_matches`` and ``pk_bot_tokens`` mean an id is
+  taken, and ``uq_bot_tokens_prefix`` and ``uq_bot_tokens_token_hash`` that a token's
+  prefix or hash is (``DuplicateIdError``), ``pk_match_events`` that the match's log
+  moved on (``VersionConflictError``), and ``pk_match_commands`` that the command was
+  recorded (``DuplicateCommandError``);
 - any other error becomes a :class:`StorageError`: the database cannot be reached, or it
   refused a statement for a reason the ports do not name.
 
@@ -49,6 +50,18 @@ _CONFLICTS: Final[Mapping[str, Callable[[], ConflictError]]] = MappingProxyType(
         ),
         "pk_sessions": lambda: DuplicateIdError(
             "a session with this id is already stored: another unit of work "
+            "committed it"
+        ),
+        "pk_bot_tokens": lambda: DuplicateIdError(
+            "a bot token with this id is already stored: another unit of work "
+            "committed it"
+        ),
+        "uq_bot_tokens_prefix": lambda: DuplicateIdError(
+            "a bot token with this prefix is already stored: another unit of work "
+            "committed it"
+        ),
+        "uq_bot_tokens_token_hash": lambda: DuplicateIdError(
+            "a bot token with this hash is already stored: another unit of work "
             "committed it"
         ),
         "pk_matches": lambda: DuplicateIdError(

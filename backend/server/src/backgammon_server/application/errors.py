@@ -3,7 +3,7 @@
 The use cases raise them for what the application decides; the delivery layer maps them
 to statuses and error codes (BG-23, BG-24), coarsely by group or one by one:
 
-- :class:`AuthenticationError`: no valid session stands behind the request;
+- :class:`AuthenticationError`: no valid session or bot token stands behind the request;
 - :class:`PermissionDeniedError`: the principal may not do this, for lack of a role or
   of a seat;
 - :class:`NotFoundError`: a match, a bot or a user does not exist;
@@ -27,14 +27,18 @@ __all__ = [
     "ApplicationError",
     "AuthenticationError",
     "BotNotFoundError",
+    "BotTokenNotFoundError",
     "ConflictError",
     "DuplicateCommandError",
     "DuplicateIdError",
+    "InvalidBotNameError",
+    "InvalidBotTokenError",
     "MatchNotFoundError",
     "MatchSessionClosedError",
     "NotAParticipantError",
     "NotFoundError",
     "PermissionDeniedError",
+    "RevokedBotTokenError",
     "RoleRequiredError",
     "SessionExpiredError",
     "SessionNotFoundError",
@@ -58,6 +62,20 @@ class SessionNotFoundError(AuthenticationError):
 
 class SessionExpiredError(AuthenticationError):
     """The session has expired."""
+
+
+class InvalidBotTokenError(AuthenticationError):
+    """The bot token is malformed, unknown, or stands for no bot any more.
+
+    The message never holds the token, nor any part of it.
+    """
+
+
+class RevokedBotTokenError(AuthenticationError):
+    """The bot token was revoked by the operator.
+
+    The message never holds the token, nor any part of it.
+    """
 
 
 class PermissionDeniedError(ApplicationError):
@@ -86,6 +104,14 @@ class BotNotFoundError(NotFoundError):
 
 class UserNotFoundError(NotFoundError):
     """No user has this id."""
+
+
+class BotTokenNotFoundError(NotFoundError):
+    """No bot token has this id or display prefix."""
+
+
+class InvalidBotNameError(ApplicationError):
+    """A bot's name or a token's label is empty, too long or not printable."""
 
 
 class StaleTurnError(ApplicationError):
@@ -118,7 +144,7 @@ class DuplicateCommandError(ConflictError):
 
 
 class DuplicateIdError(ConflictError):
-    """A user, a session or a match with this id is already stored."""
+    """A user, a session, a bot token or a match with this id (or key) is stored."""
 
 
 class MatchSessionClosedError(ApplicationError):

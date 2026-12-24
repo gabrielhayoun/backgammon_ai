@@ -50,6 +50,8 @@ Every protected endpoint turns the cookie into the user behind it, the request's
 - loading a match needs a seat in it, or the admin role: anyone else gets 403 `FORBIDDEN`. Watch-only access arrives with M5's live AI arena, for bot-against-bot matches only;
 - the history lists the principal's own matches and nobody else's, and a replay needs a seat in the match: no role reads another guest's matches, the admin role included (ADR-010).
 
+Outside bots do not use the cookie: they present a Bearer token that the operator issued from the server's command line, and no route of this API registers a bot or issues a token. See [bot tokens](05-bot-tokens.md).
+
 ## Starting and loading a match
 
 `POST /api/v1/matches` starts a match against the Random bot, where the user plays White, or in hot-seat, where the user plays both sides on one device. A match to points plays the Crawford rule; a money session plays the Jacoby rule if it asks for it.

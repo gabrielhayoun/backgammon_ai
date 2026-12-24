@@ -8,9 +8,17 @@ wins, as the ports promise and the in-memory store does.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 
+from backgammon_server.application.bot_tokens import BotToken
 from backgammon_server.application.identity import Session, User
-from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
+from backgammon_server.application.ids import (
+    BotTokenId,
+    CmdId,
+    MatchId,
+    SessionId,
+    UserId,
+)
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
 
 __all__ = ["Stage", "StagedAppend"]
@@ -33,12 +41,24 @@ class StagedAppend:
 class Stage:
     """The uncommitted writes of one unit of work."""
 
-    __slots__ = ("appends", "new_matches", "sessions", "updated_matches", "users")
+    __slots__ = (
+        "appends",
+        "bot_tokens",
+        "new_matches",
+        "sessions",
+        "token_revocations",
+        "token_uses",
+        "updated_matches",
+        "users",
+    )
 
     def __init__(self) -> None:
         """Start with nothing staged."""
         self.users: dict[UserId, User] = {}
         self.sessions: dict[SessionId, Session] = {}
+        self.bot_tokens: dict[BotTokenId, BotToken] = {}
+        self.token_revocations: dict[BotTokenId, datetime] = {}
+        self.token_uses: dict[BotTokenId, datetime] = {}
         self.new_matches: dict[MatchId, MatchRecord] = {}
         self.updated_matches: dict[MatchId, MatchRecord] = {}
         self.appends: list[StagedAppend] = []
@@ -47,6 +67,9 @@ class Stage:
         """Drop every staged write."""
         self.users.clear()
         self.sessions.clear()
+        self.bot_tokens.clear()
+        self.token_revocations.clear()
+        self.token_uses.clear()
         self.new_matches.clear()
         self.updated_matches.clear()
         self.appends.clear()

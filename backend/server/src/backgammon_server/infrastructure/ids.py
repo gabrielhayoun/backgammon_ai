@@ -1,7 +1,7 @@
 """New ids: random UUIDs, unguessable session tokens and time-ordered command ids.
 
-Users and matches get random UUIDs, sessions 256-bit tokens, and the commands the
-server sends itself UUIDs version 7, like the clients' command ids.
+Users, matches and bot tokens get random UUIDs, sessions 256-bit tokens, and the
+commands the server sends itself UUIDs version 7, like the clients' command ids.
 """
 
 import secrets
@@ -9,7 +9,13 @@ import time
 import uuid
 from typing import Final
 
-from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
+from backgammon_server.application.ids import (
+    BotTokenId,
+    CmdId,
+    MatchId,
+    SessionId,
+    UserId,
+)
 
 __all__ = ["SESSION_ID_BYTES", "RandomIdSource"]
 
@@ -35,6 +41,10 @@ class RandomIdSource:
     def new_match_id(self) -> MatchId:
         """Return a new match id: a random UUID (version 4), as a string."""
         return MatchId(str(uuid.uuid4()))
+
+    def new_bot_token_id(self) -> BotTokenId:
+        """Return a new bot token id: a random UUID (version 4); not the secret."""
+        return BotTokenId(str(uuid.uuid4()))
 
     def new_session_id(self) -> SessionId:
         """Return a new session id: 256 random bits from :mod:`secrets`, URL-safe."""

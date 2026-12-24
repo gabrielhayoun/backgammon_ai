@@ -44,6 +44,11 @@ INSERT_COMMAND: Final = (
     "INSERT INTO match_commands (match_id, cmd_id, first_seq, last_seq) "
     "VALUES (%s, %s, %s, %s)"
 )
+INSERT_BOT_ROW: Final = (
+    "INSERT INTO bot_tokens (id, bot_id, prefix, token_hash, created_at) "
+    "VALUES (%s, 'bot-1', %s, %s, now())"
+)
+
 INSERT_SESSION: Final = (
     "INSERT INTO sessions (id, user_id, created_at, expires_at) "
     "VALUES ('s-1', 'alice', %s, %s)"
@@ -91,6 +96,26 @@ def test_a_seq_is_stored_once_per_match(database_url: str) -> None:
             connection.execute(INSERT_EVENT, ("m-1", 1, 1, "c-1"))
 
     assert raised.value.diag.constraint_name == "pk_match_events"
+
+
+@pytest.mark.parametrize(
+    ("second", "constraint"),
+    [
+        (("t-1", "bgb_other000", "digest-2"), "pk_bot_tokens"),
+        (("t-2", "bgb_first000", "digest-2"), "uq_bot_tokens_prefix"),
+        (("t-2", "bgb_other000", "digest-1"), "uq_bot_tokens_token_hash"),
+    ],
+)
+def test_a_tokens_id_prefix_and_hash_are_each_stored_once(
+    database_url: str, second: tuple[str, str, str], constraint: str
+) -> None:
+    with connected(database_url) as connection:
+        connection.execute(INSERT_BOT_ROW, ("t-1", "bgb_first000", "digest-1"))
+
+        with pytest.raises(pg.UniqueViolation) as raised:
+            connection.execute(INSERT_BOT_ROW, second)
+
+    assert raised.value.diag.constraint_name == constraint
 
 
 def test_a_command_of_several_events_is_stored_once_per_match(

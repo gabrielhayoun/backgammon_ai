@@ -4,13 +4,14 @@ The application owns these interfaces and the infrastructure implements them; on
 composition root knows both (ADR-002, Y104). A use case gets every port through its
 constructor (Y103):
 
-- storage: a :class:`UnitOfWork` over the match, user and session repositories, opened
-  from a :data:`UnitOfWorkFactory` once per command (ADR-004);
+- storage: a :class:`UnitOfWork` over the match, user, session and bot token
+  repositories, opened from a :data:`UnitOfWorkFactory` once per command (ADR-004);
 - delivery: an :class:`EventPublisher`, called with a command's events after the
   commit, and a :class:`DecisionNotifier`, which tells a client seat what it must
   decide;
-- chance, time and naming: a :class:`DiceSource`, a :class:`Clock` and an
-  :class:`IdSource`.
+- chance, time and naming: a :class:`DiceSource`, a :class:`Clock`, an
+  :class:`IdSource` and a :class:`TokenSource`, which makes and hashes bot tokens
+  (ADR-010).
 
 Storage and delivery do I/O (async SQLAlchemy in M3, WebSockets in M2), so their
 methods are all async. Rolling dice, reading the clock and making ids never do, so
@@ -29,18 +30,22 @@ from types import TracebackType
 from typing import Protocol, Self
 
 from backgammon_engine import Dice, Event
+from backgammon_server.application.bot_tokens import BotToken, NewToken
 from backgammon_server.application.history import HistoryCursor, HistoryEntry
 from backgammon_server.application.identity import Session, User
 from backgammon_server.application.ids import (
+    BotTokenId,
     CmdId,
     MatchId,
     SessionId,
+    TokenHash,
     UserId,
 )
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
 from backgammon_server.application.seats import PendingDecision
 
 __all__ = [
+    "BotTokenRepository",
     "Clock",
     "DecisionNotifier",
     "DiceSource",
@@ -48,6 +53,7 @@ __all__ = [
     "IdSource",
     "MatchRepository",
     "SessionRepository",
+    "TokenSource",
     "UnitOfWork",
     "UnitOfWorkFactory",
     "UserRepository",
@@ -169,6 +175,14 @@ class UserRepository(Protocol):
         :param user_id: The user.
         """
 
+    async def bots(self) -> tuple[User, ...]:
+        """Return the users of kind bot, built-in and outside ones: the operator's list.
+
+        The unit of work's own staged users count.
+
+        :return: The bots, oldest first: by creation time, then by id.
+        """
+
 
 class SessionRepository(Protocol):
     """The browser sessions."""
@@ -184,6 +198,60 @@ class SessionRepository(Protocol):
         """Return a session, or ``None`` if there is no such session.
 
         :param session_id: The session.
+        """
+
+
+class BotTokenRepository(Protocol):
+    """The bot tokens: what the operator issued, as hashes (ADR-010, BG-49).
+
+    A store keeps the hash of a token, never the token. A token's display prefix and
+    hash are each unique, like its id. Revoking and using a token change one column
+    each, so that a use recorded from a stale read never undoes a revocation.
+    """
+
+    async def add(self, token: BotToken) -> None:
+        """Insert a new token.
+
+        :param token: The token.
+        :raises DuplicateIdError: If a token with this id, display prefix or hash
+            exists, now or when the unit of work commits; the message never shows the
+            prefix or the hash.
+        """
+
+    async def by_hash(self, token_hash: TokenHash) -> BotToken | None:
+        """Return the token with this digest, revoked or not, or ``None``.
+
+        :param token_hash: The SHA-256 digest of the presented token.
+        """
+
+    async def by_prefix(self, prefix: str) -> BotToken | None:
+        """Return the token with this display prefix, revoked or not, or ``None``.
+
+        :param prefix: The display prefix, exactly.
+        """
+
+    async def all(self) -> tuple[BotToken, ...]:
+        """Return every token, revoked ones included, oldest first.
+
+        :return: By creation time, then by id.
+        """
+
+    async def revoke(self, token_id: BotTokenId, *, at: datetime) -> None:
+        """Record that the token was revoked, unless it was already.
+
+        A revoked token keeps its first revocation time; revoking it again is a no-op.
+
+        :param token_id: The token.
+        :param at: When it was revoked.
+        :raises BotTokenNotFoundError: If the token does not exist.
+        """
+
+    async def touch(self, token_id: BotTokenId, *, at: datetime) -> None:
+        """Record that the token was used, unless it was used later already.
+
+        :param token_id: The token.
+        :param at: When it was used.
+        :raises BotTokenNotFoundError: If the token does not exist.
         """
 
 
@@ -213,6 +281,10 @@ class UnitOfWork(Protocol):
     @property
     def sessions(self) -> SessionRepository:
         """The sessions."""
+
+    @property
+    def bot_tokens(self) -> BotTokenRepository:
+        """The bot tokens."""
 
     async def commit(self) -> None:
         """Make every write of the unit of work visible to all, or none of them.
@@ -301,9 +373,34 @@ class IdSource(Protocol):
     def new_session_id(self) -> SessionId:
         """Return a new session id, which nobody can guess."""
 
+    def new_bot_token_id(self) -> BotTokenId:
+        """Return an id no bot token has; it is not the token's secret."""
+
     def new_cmd_id(self) -> CmdId:
         """Return a new command id, for a command the server sends itself.
 
         A match session sends a bot's decisions, and the start of each game of a match
         against a bot, as commands of its own; their ids are new, like a client's.
+        """
+
+
+class TokenSource(Protocol):
+    """Makes bot tokens and hashes presented ones (ADR-010).
+
+    The token's format is the adapter's: a recognisable prefix, then 256 random bits.
+    Hashing is here too, so a keyed hash could replace the plain one without touching a
+    use case.
+    """
+
+    def new_token(self) -> NewToken:
+        """Make a new token: its secret, its display prefix and its digest."""
+
+    def fingerprint(self, presented: str) -> TokenHash | None:
+        """Return the digest of a presented token, or ``None`` if it cannot be one.
+
+        A text that is not shaped like a token this source makes (the wrong prefix, the
+        wrong length or alphabet) gives ``None`` without being hashed, so that nothing
+        an attacker sends reaches the store.
+
+        :param presented: What the client sent as its Bearer token.
         """
