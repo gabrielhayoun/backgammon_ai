@@ -257,9 +257,18 @@ REGISTRY: Final = Registry(
             ),
             build=lambda _source: SearchPolicy(HeuristicEvaluator(), plies=1),
         ),
+        PolicyBot(
+            name="heuristic-2ply",
+            summary=(
+                "Looks two rolls ahead with a top-4 filter, by the heuristic "
+                "evaluator; seconds a decision; doubles only in races."
+            ),
+            build=lambda _source: SearchPolicy(HeuristicEvaluator(), plies=2, top_k=4),
+        ),
         *_claude_bots(),
     )
 )
 """The built-in bots: the random bot, the heuristic bot (BG-32), PubEval (BG-33), the
-search bots on the heuristic evaluator at 0 and 1 ply (BG-47), and the Claude bot
-(BG-34) when the ``llm`` extra is installed."""
+search bots on the heuristic evaluator at 0 and 1 ply (BG-47) and at 2 plies with a
+top-4 filter (BG-48), and the Claude bot (BG-34) when the ``llm`` extra is installed.
+The search bots search a fixed depth, so a seed always gives the same games."""

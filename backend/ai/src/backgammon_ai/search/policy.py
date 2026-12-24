@@ -1,10 +1,17 @@
 """``SearchPolicy``: the bot that plays the play the search values best.
 
-It looks ``plies`` plies past each play with expectiminimax
-(:class:`~backgammon_ai.search.expectiminimax.Expectiminimax`), over an
+It looks ``plies`` plies past each play with expectiminimax, over an
 :class:`~backgammon_ai.search.evaluator.Evaluator` it is given, and plays the best
 value, the lowest play id among equals. At 0 plies it is the evaluator's own greedy
 bot; at 1 ply it also weighs everything the opponent can roll and reply.
+
+It searches with the fast search
+(:class:`~backgammon_ai.search.fast.FastExpectiminimax`), whose values are the
+reference search's (spec BG-48). Without a budget it searches its fixed depth, so the
+same request always gets the same play: the arena plays it so. With a ``budget`` it
+deepens one ply at a time and plays the deepest search completed when the budget
+runs out, so a server seat answers within its agent's deadline (ADR-012); its play
+then depends on the machine's speed.
 
 Its cube decisions follow the baseline rule of the M2 policy bots
 (:mod:`~backgammon_ai.policies.cube_baseline`) until the M4 cube strategy; the
@@ -13,6 +20,7 @@ cannot judge a double yet. Resignation offers are answered by the rule every pol
 bot shares (ADR-012), and it never offers to resign.
 """
 
+import time
 from typing import Final, override
 
 from backgammon_ai.decisions import DecisionRequest
@@ -22,10 +30,12 @@ from backgammon_ai.policies.cube_baseline import (
 )
 from backgammon_ai.policy import CubeAction, DoubleResponse, Policy
 from backgammon_ai.search.evaluator import Evaluator, Position
-from backgammon_ai.search.expectiminimax import (
-    DEFAULT_TOP_K,
-    Expectiminimax,
-    check_settings,
+from backgammon_ai.search.expectiminimax import DEFAULT_TOP_K, check_settings
+from backgammon_ai.search.fast import (
+    Clock,
+    FastExpectiminimax,
+    check_budget,
+    check_depth,
 )
 from backgammon_engine import PlayId
 
@@ -48,8 +58,13 @@ class SearchPolicy(Policy):
         greedy choice; 1 averages over the opponent's rolls and best replies.
     :param top_k: How many plays to search at each node searched 1 ply or more,
         chosen by their 0-ply values.
-    :raises InvalidConfigurationError: If ``plies`` is not a whole number at least 0,
-        or ``top_k`` one at least 1.
+    :param budget: The seconds a decision may take, or ``None`` to search ``plies``
+        deep however long it takes. Leave a margin below the agent's deadline: the
+        budget runs from the start of the search, and the search stops at most one
+        chance node late.
+    :param clock: The clock the budget is read on.
+    :raises InvalidConfigurationError: If ``plies`` is not a whole number from 0 to
+        255, ``top_k`` one at least 1, or ``budget`` a positive, finite number.
 
     >>> from backgammon_ai.decisions import pending_decision
     >>> from backgammon_ai.evaluators import HeuristicEvaluator
@@ -69,19 +84,27 @@ class SearchPolicy(Policy):
     '8/5 6/5'
     """
 
-    __slots__ = ("evaluator", "plies", "top_k")
+    __slots__ = ("budget", "clock", "evaluator", "plies", "top_k")
 
     def __init__(
         self,
         evaluator: Evaluator,
         plies: int = DEFAULT_PLIES,
         top_k: int = DEFAULT_TOP_K,
+        *,
+        budget: float | None = None,
+        clock: Clock = time.perf_counter,
     ) -> None:
         """Check the settings and keep them."""
         check_settings(plies, top_k)
+        check_depth(plies)
+        if budget is not None:
+            check_budget(budget)
         self.evaluator = evaluator
         self.plies = plies
         self.top_k = top_k
+        self.budget = budget
+        self.clock = clock
 
     @override
     def choose_play(self, request: DecisionRequest) -> PlayId:
@@ -91,8 +114,15 @@ class SearchPolicy(Policy):
         position = Position(
             on_roll=board.counts(side), opponent=board.counts(side.opponent)
         )
-        search = Expectiminimax(self.evaluator, top_k=self.top_k, variant=board.variant)
-        values = search.play_values(position, request.plays, plies=self.plies)
+        search = FastExpectiminimax(
+            self.evaluator, top_k=self.top_k, variant=board.variant, clock=self.clock
+        )
+        if self.budget is None:
+            values = search.play_values(position, request.plays, plies=self.plies)
+        else:
+            values = search.deepen(
+                position, request.plays, plies=self.plies, budget=self.budget
+            ).values
         best_id = 0
         best: float | None = None
         for play_id, value in enumerate(values):
