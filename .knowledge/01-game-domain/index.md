@@ -11,3 +11,6 @@ How the fast generator finds exactly the reference generator's plays about twelv
 
 ## 04-legal-move-graph.md - Legal-Move Graph
 The graph of every legal way to play a roll, which the server sends and the interface walks: its nodes, edges, leaves and deterministic ids, how it is built and pruned, how it is checked against a graph built with the reference rules, and the fixtures the frontend tests against.
+
+## 05-match-flow.md - Match Flow
+The match decider that turns commands into events and folds events into state: its phases, its transition table and the state diagram generated from it, its commands, events and errors, the rules it applies (opening roll, turns, cube, resignations, scoring, Crawford, money sessions, forfeits), and how a stateful test checks whole matches.

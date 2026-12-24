@@ -10,27 +10,34 @@ import pytest
 import backgammon_engine
 from backgammon_engine import (
     STANDARD,
+    TRANSITIONS,
     CheckerMove,
+    CreateMatch,
     Cube,
     Dice,
     GameState,
+    GameWon,
     GraphEdge,
     GraphNode,
     MatchSettings,
     MatchState,
     NodeId,
+    OpeningRolled,
     Phase,
     Play,
     PlayGraph,
     PlayId,
     Point,
+    Roll,
     Score,
+    SeatId,
     Side,
+    WinLevel,
     starting_board,
 )
 
-MODULES = ["board", "cube", "dice", "errors", "keys", "movegen", "play", "points"]
-MODULES += ["side", "state", "variants"]
+MODULES = ["board", "cube", "dice", "errors", "keys", "match", "movegen", "play"]
+MODULES += ["points", "side", "state", "variants"]
 
 SETTINGS = MatchSettings(length=5, crawford=True, jacoby=False, max_cube=64)
 GAME = GameState(board=starting_board(), turn=Side.WHITE)
@@ -60,6 +67,16 @@ VALUE_OBJECTS = [
     ),
     pytest.param(LEAF, id="GraphNode"),
     pytest.param(PlayGraph(nodes=(LEAF,), plays=(Play(),)), id="PlayGraph"),
+    pytest.param(
+        CreateMatch(settings=SETTINGS, white=SeatId("alice"), black=SeatId("bob")),
+        id="CreateMatch",
+    ),
+    pytest.param(Roll(side=Side.WHITE, dice=Dice(3, 1)), id="Roll"),
+    pytest.param(OpeningRolled(dice=Dice(3, 1), opener=Side.WHITE), id="OpeningRolled"),
+    pytest.param(
+        GameWon(winner=Side.BLACK, level=WinLevel.GAMMON, points=2), id="GameWon"
+    ),
+    pytest.param(TRANSITIONS[0], id="Transition"),
 ]
 
 
@@ -115,6 +132,56 @@ def test_the_ticket_value_objects_are_exported_from_the_package(name: str) -> No
     ],
 )
 def test_the_move_generation_names_are_exported_from_the_package(name: str) -> None:
+    assert name in backgammon_engine.__all__
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "MatchDecider",
+        "Command",
+        "Event",
+        "CreateMatch",
+        "StartGame",
+        "SubmitPlay",
+        "OfferDouble",
+        "TakeDouble",
+        "DropDouble",
+        "OfferResignation",
+        "AcceptResignation",
+        "RejectResignation",
+        "Forfeit",
+        "MatchCreated",
+        "GameStarted",
+        "OpeningRolled",
+        "DiceRolled",
+        "PlayMade",
+        "TurnPassed",
+        "CubeOffered",
+        "CubeTaken",
+        "CubeDropped",
+        "ResignOffered",
+        "ResignAccepted",
+        "ResignRejected",
+        "GameWon",
+        "MatchWon",
+        "MatchForfeited",
+        "TRANSITIONS",
+        "Transition",
+        "accepted_commands",
+        "state_diagram",
+        "win_level",
+        "game_points",
+        "WinLevel",
+        "CrawfordStatus",
+        "DEFAULT_MAX_CUBE",
+        "IllegalCommandError",
+        "WrongPhaseError",
+        "WrongSideError",
+        "CubeUnavailableError",
+    ],
+)
+def test_the_match_names_are_exported_from_the_package(name: str) -> None:
     assert name in backgammon_engine.__all__
 
 

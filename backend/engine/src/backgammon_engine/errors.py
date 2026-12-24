@@ -11,12 +11,22 @@ catch all of them with one ``except`` clause, or a single kind precisely:
   :class:`LookupError` instances.
 - :class:`IllegalMoveError` reports a checker move that the rules forbid in the
   position where it is played. It is also a :class:`ValueError`.
+- :class:`IllegalCommandError` and its subclasses report a command that the match
+  cannot accept in its current state: the phase does not accept it
+  (:class:`WrongPhaseError`), the side may not act now (:class:`WrongSideError`), or
+  the doubling cube is not available (:class:`CubeUnavailableError` and its three
+  reasons). They are also :class:`ValueError` instances.
 """
 
 __all__ = [
     "CheckerCountError",
+    "CrawfordCubeError",
+    "CubeLimitError",
+    "CubeOwnerError",
+    "CubeUnavailableError",
     "DicePhaseError",
     "EngineError",
+    "IllegalCommandError",
     "IllegalMoveError",
     "InvalidBoardError",
     "InvalidCubeError",
@@ -32,6 +42,8 @@ __all__ = [
     "SharedPointError",
     "UnknownPlayError",
     "UnknownVariantError",
+    "WrongPhaseError",
+    "WrongSideError",
 ]
 
 
@@ -118,3 +130,45 @@ class IllegalMoveError(EngineError, ValueError):
     position that forbids it, because the checker is not there, the landing point is
     closed, a checker waits on the bar, or bearing off is not allowed yet.
     """
+
+
+class IllegalCommandError(EngineError, ValueError):
+    """A command breaks the rules of the match in the state where it is sent.
+
+    The command itself is a valid value (compare :class:`InvalidValueError`): it is
+    the state of the match that refuses it. The subclasses say why, so a server can
+    turn each into its own error code.
+    """
+
+
+class WrongPhaseError(IllegalCommandError):
+    """The match's phase does not accept the command.
+
+    The transition table of :mod:`backgammon_engine.match.transitions` lists the
+    commands each phase accepts: doubling after rolling, playing before rolling, or
+    any command once the match is over, are refused this way.
+    """
+
+
+class WrongSideError(IllegalCommandError):
+    """The command comes from a side that may not act now.
+
+    Only the side on turn rolls, plays, doubles and offers to resign; only its
+    opponent answers a double or a resignation.
+    """
+
+
+class CubeUnavailableError(IllegalCommandError):
+    """The doubling cube cannot be turned now; the subclasses say why."""
+
+
+class CrawfordCubeError(CubeUnavailableError):
+    """Nobody may double in the Crawford game."""
+
+
+class CubeOwnerError(CubeUnavailableError):
+    """The opponent owns the cube: only the cube's owner may double it again."""
+
+
+class CubeLimitError(CubeUnavailableError):
+    """Doubling would take the cube above the match's maximum."""
