@@ -31,7 +31,9 @@ docs = [
 [tool.ruff]
 line-length = 88 # PY406
 target-version = "py313"
-src = ["backend/engine/src", "backend/protocol/src", "backend/server/src"]
+src = [
+    "backend/engine/src", "backend/ai/src", "backend/protocol/src", "backend/server/src",
+]
 extend-exclude = [".agents", ".claude", "docs/_build", "docs/knowledge", "frontend"]
 
 [tool.ruff.lint]
@@ -79,13 +81,19 @@ addopts = [
 ]
 # importlib mode keeps test folders off sys.path; this lets the engine's tests import
 # their shared Hypothesis strategies (`import strategies`).
-pythonpath = ["backend/engine/tests", "backend/protocol/tests", "backend/server/tests"]
+# The AI's helpers are named ai_test_*: spawned workers import its test policies by name.
+pythonpath = [
+    "backend/engine/tests", "backend/ai/tests", "backend/protocol/tests",
+    "backend/server/tests",
+]
 xfail_strict = true
 filterwarnings = ["error"]
 
 [tool.coverage.run]
 branch = true
-source_pkgs = ["backgammon_engine", "backgammon_protocol", "backgammon_server"]
+source_pkgs = [
+    "backgammon_engine", "backgammon_ai", "backgammon_protocol", "backgammon_server",
+]
 
 [tool.coverage.report]
 fail_under = 90
@@ -96,7 +104,9 @@ exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError"]
 # --------------------------------------------------------------------------- import-linter
 # Layer and purity contracts (ADR-002). Add a contract whenever a package or layer appears.
 [tool.importlinter]
-root_packages = ["backgammon_engine", "backgammon_protocol", "backgammon_server"]
+root_packages = [
+    "backgammon_engine", "backgammon_ai", "backgammon_protocol", "backgammon_server",
+]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -166,3 +176,29 @@ type = "forbidden"
 source_modules = ["backgammon_server.application"]
 forbidden_modules = ["random", "secrets", "time", "uuid"]
 allow_indirect_imports = true
+
+# The AI package depends on the engine (and numpy, with BG-33), never on the server's
+# stack (ADR-002, ADR-012). The Anthropic SDK arrives through the llm extra (BG-34),
+# which narrows the anthropic rule to everything but backgammon_ai.llm.
+[[tool.importlinter.contracts]]
+name = "The AI package stays off the server: no protocol, server, web or database stack"
+type = "forbidden"
+source_modules = ["backgammon_ai"]
+forbidden_modules = [
+    "anthropic", "backgammon_protocol", "backgammon_server", "fastapi", "httpx",
+    "pydantic", "sqlalchemy", "starlette",
+]
+
+# The server's application imports the agent contract, and workers run policies: both
+# stay free of the process machinery, and policies never reach back into the pool.
+[[tool.importlinter.contracts]]
+name = "The AI contracts stay light: no process pool, asyncio or multiprocessing"
+type = "forbidden"
+source_modules = [
+    "backgammon_ai.agent", "backgammon_ai.decisions", "backgammon_ai.errors",
+    "backgammon_ai.policies", "backgammon_ai.policy", "backgammon_ai.resignation",
+]
+forbidden_modules = [
+    "asyncio", "backgammon_ai.policy_agent", "backgammon_ai.pool", "concurrent",
+    "multiprocessing",
+]

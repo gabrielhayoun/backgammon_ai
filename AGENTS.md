@@ -169,7 +169,8 @@ Keep them in a git-ignored `.env`, never in committed files.
 ├── .github/              # CI workflows, Dependabot, PR and issue templates
 ├── .knowledge/           # Knowledge base: chapters, PRD, blueprint, ADRs, ticket specs/plans
 ├── backend/              # Python packages (uv workspace members)
-│   ├── engine/           # backgammon_engine: pure rules (M1); ai, training follow
+│   ├── ai/               # backgammon_ai: Policy and Agent contracts, bots, process-pool agents (M2)
+│   ├── engine/           # backgammon_engine: pure rules (M1); training follows
 │   ├── protocol/         # backgammon_protocol: the wire contract (Pydantic models, mappers)
 │   └── server/           # backgammon_server: use cases, ports, in-memory adapters, main.py (M2)
 ├── contracts/            # Shared golden fixtures (fixtures/); generated OpenAPI joins in M2

@@ -9,5 +9,8 @@ The rules engine's vocabulary (its value objects, how the board counts checkers 
 ## 02-protocol - Wire Protocol
 The wire contract between the server and its clients: the WebSocket messages and REST bodies that `backgammon_protocol` defines, how a connection says hello, catches up and sends commands, the mappers from engine values, the JSON Schema export and the golden protocol fixtures, and a reference of every message.
 
+## 03-ai - AI Players
+The bots' two contracts, a synchronous policy and an asynchronous agent, with the decisions they share and how policy bots answer resignation offers; the process pool that runs policies within a deadline and heals itself; and the ladder of bots to come.
+
 ## artifacts - Workflow Artifacts
 Design documents, specs, plans, blueprints, and architecture decisions produced by agent workflows

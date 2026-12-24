@@ -5,7 +5,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 # Python workspace members that get type-checked and dependency-checked one by one.
-PY_PACKAGES := backend/engine backend/protocol backend/server
+PY_PACKAGES := backend/engine backend/ai backend/protocol backend/server
 FRONTEND := frontend
 NPM := npm --prefix $(FRONTEND)
 DOCS_OUT := docs/_build/html

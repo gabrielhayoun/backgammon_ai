@@ -1,0 +1,19 @@
+# backgammon-ai
+
+The backgammon bots, built on `backgammon-engine`. They play as seats in the server's matches, and offline in the arena, in searches and in training.
+
+The package defines two contracts and the vocabulary they share (ADR-012):
+
+- a `Policy` is synchronous and CPU-only: it chooses a play, decides whether to double, and takes or drops a double;
+- an `Agent` is the asynchronous seat contract: `decide(DecisionRequest)` returns a `Decision`.
+
+It also provides:
+
+- `pending_decision()`, which builds the request a match awaits from a seat, and `to_command()`, which turns a decision into the engine's command;
+- the rule by which policy bots answer resignation offers;
+- `RandomPolicy`, the first bot;
+- `PolicyPool` and `PolicyAgent`, which run any policy in spawned worker processes, within a deadline, with a fallback policy, so a thinking bot never blocks the server.
+
+More arrives with milestone M2 and later: the heuristic and PubEval bots, the `backgammon-arena` command line, and the Claude opponent behind an optional `llm` extra (M2); n-ply search (M3); the TD-Gammon network and its cube strategy (M4).
+
+See ADR-012 in `.knowledge/artifacts/architecture/` and the `.knowledge/03-ai/` chapter for the design.

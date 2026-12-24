@@ -8,6 +8,7 @@ resolution-markers = [
 
 [manifest]
 members = [
+    "backgammon-ai",
     "backgammon-engine",
     "backgammon-protocol",
     "backgammon-server",
@@ -146,6 +147,17 @@ sdist = { url = "https://files.pythonhosted.org/packages/32/44/744169ce3677a5414
 wheels = [
     { url = "https://files.pythonhosted.org/packages/71/3b/ddf4b07be846bfa361683729b5948c9c61a87fbdf09e69540d8e586bb7c5/babel-2.19.0-py3-none-any.whl", hash = "sha256:6d49734aed1d595b2c065d012174df8c83964692f26fc461702281634dd7555b", size = 10983582, upload-time = "2026-11-24T20:14:30.163Z" },
 ]
+
+[[package]]
+name = "backgammon-ai"
+version = "0.1.0"
+source = { editable = "backend/ai" }
+dependencies = [
+    { name = "backgammon-engine" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "backgammon-engine", editable = "backend/engine" }]
 
 [[package]]
 name = "backgammon-engine"

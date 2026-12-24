@@ -265,13 +265,13 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 - [ADR-006: Contract code generation](ADR-006-contract-codegen.md)
 - [ADR-007: SVG board with an HTML overlay](ADR-007-svg-board-html-overlay.md)
 - [ADR-008: Theme system](ADR-008-theme-system.md)
+- [ADR-012: Policy/Agent split and the process pool](ADR-012-policy-agent-split-and-process-pool.md)
 
 ### Planned
 
 - ADR-009: Persistence and contract tests (M3)
 - ADR-010: Auth and sessions (M3)
 - ADR-011: FIBS rating (M4)
-- ADR-012: Policy/Agent split and the process pool (built-in AI lane, M2)
 - ADR-013: numpy TD training (built-in AI lane, M4)
 - ADR-014: Claude opponent and cost controls (external AI lane, M2)
 - ADR-015: Docs stack (M6)
