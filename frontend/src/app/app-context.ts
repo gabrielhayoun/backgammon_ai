@@ -15,7 +15,15 @@ import {
   createApiClient,
   renewGuest,
 } from "../shared/api";
+import { AnimationQueue } from "../shared/animation";
+import { SoundBoard } from "../shared/audio";
 import { GameSession, GameSessions } from "../shared/game-session";
+import type { User } from "../shared/match";
+import {
+  FeelPreferences,
+  type KeyValueStorage,
+  prefersReducedMotion,
+} from "../shared/preferences";
 import {
   browserScheduler,
   createBrowserSocketFactory,
@@ -32,12 +40,18 @@ export interface AppPlatform {
   readonly location: PageLocation & { readonly origin: string };
   /** Opens the match sockets. */
   readonly socketFactory: SocketFactory;
-  /** Waits between reconnections. */
+  /** Waits between reconnections, and between the steps of an animation. */
   readonly scheduler: Scheduler;
   /** The reconnection jitter's source; `Math.random` when left out. */
   readonly random?: () => number;
   /** Makes command ids; UUIDv7 from the clock and Web Crypto when left out. */
   readonly createCommandId?: () => CommandId;
+  /** Keeps the preferences (BG-28); they last for the page only when left out. */
+  readonly storage?: KeyValueStorage | null;
+  /** Whether the system asks for reduced motion now; never when left out. */
+  readonly prefersReducedMotion?: () => boolean;
+  /** Creates the audio context of the sounds; silence when left out. */
+  readonly createAudioContext?: () => AudioContext | null;
 }
 
 /** The page's services, which the router carries to every route. */
@@ -46,18 +60,41 @@ export interface AppContext {
   readonly api: ApiClient;
   /** One game session per match, for the page's lifetime. */
   readonly games: GameSessions;
+  /** The animation speed and the sound, kept on this device (BG-28). */
+  readonly preferences: FeelPreferences;
+  /** The page's sound effects. */
+  readonly sounds: SoundBoard;
+  /** Builds a room's animation queue over its session, for the user who plays. */
+  readonly animate: (session: GameSession, me: User) => AnimationQueue;
+}
+
+function localStorageOrNull(): KeyValueStorage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    // Storage blocked by the browser's settings.
+    return null;
+  }
+}
+
+function browserAudioContext(): AudioContext | null {
+  return typeof AudioContext === "function" ? new AudioContext() : null;
 }
 
 /**
  * The browser as a platform.
  *
- * @returns The page's location, the browser's WebSocket and timers.
+ * @returns The page's location, the browser's WebSocket, timers, `localStorage`,
+ *   reduced-motion setting and Web Audio.
  */
 export function browserPlatform(): AppPlatform {
   return {
     location: window.location,
     socketFactory: createBrowserSocketFactory(),
     scheduler: browserScheduler,
+    storage: localStorageOrNull(),
+    prefersReducedMotion,
+    createAudioContext: browserAudioContext,
   };
 }
 
@@ -65,8 +102,9 @@ export function browserPlatform(): AppPlatform {
  * Builds the page's services.
  *
  * @param platform - What the page provides.
- * @returns The query client, the API client bound to the page's origin, and the
- *   registry of game sessions, whose sockets renew the guest session on 4401.
+ * @returns The query client, the API client bound to the page's origin, the registry
+ *   of game sessions, whose sockets renew the guest session on 4401, the preferences,
+ *   the sounds, and the factory of the rooms' animation queues.
  */
 export function createAppContext(platform: AppPlatform): AppContext {
   const queryClient = new QueryClient();
@@ -88,5 +126,23 @@ export function createAppContext(platform: AppPlatform): AppContext {
           }),
       }),
   );
-  return { queryClient, api, games };
+  const preferences = new FeelPreferences(platform.storage ?? null);
+  const sounds = new SoundBoard({
+    createContext: platform.createAudioContext ?? (() => null),
+    enabled: () => preferences.store.getState().sound,
+  });
+  const reducedMotion = platform.prefersReducedMotion ?? (() => false);
+  const animate = (session: GameSession, me: User) =>
+    new AnimationQueue({
+      session: session.store,
+      scheduler: platform.scheduler,
+      timing: () => ({
+        speed: preferences.store.getState().speed,
+        reducedMotion: reducedMotion(),
+      }),
+      sounds,
+      // The plays of the user's own sides are drawn by their moves already.
+      isOwnSide: (side) => session.store.getState().seats?.[side].id === me.id,
+    });
+  return { queryClient, api, games, preferences, sounds, animate };
 }

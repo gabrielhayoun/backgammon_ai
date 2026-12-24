@@ -490,6 +490,44 @@ or Alt; each button names its key in `aria-keyshortcuts`, and the room lists the
 | Q              | Show the resign levels                              |
 | N              | Type moves                                          |
 
+### Animation and sound
+
+`src/shared/animation` holds `AnimationQueue`: one per room, built by the room's loader
+and run by the room while it is shown. It follows the session's store and plays each
+applied event in `seq` order:
+
+- a roll (`dice_rolled`, `opening_rolled`): the dice tumble, 400 ms;
+- an opponent's `play_made`: one step per move, each showing the position after that
+  move (the server's moves drawn on its previous state, with `positionAfter`); the
+  checker hops in 220 ms, and a move that hits takes 330 ms while the hit checker flies
+  to the bar;
+- anything else, and the plays of this page's own sides (already drawn by the player's
+  moves): the event's state at once.
+
+Every duration is multiplied by the speed: Slow × 1.5, Normal × 1, Fast × 0.5. A
+snapshot, or more than three events waiting, jumps to the session's state, and once the
+queue is empty the board shows exactly the session's state. While the queue plays, the
+action bar waits and the board takes no input.
+
+The board animates a step through its `motion` prop: it draws the new state, then flies
+the checkers with the Web Animations API from where they were (stable checker ids,
+ADR-007), in a layout effect so the new state never flashes. No animation library is
+used.
+
+`src/shared/audio`'s `SoundBoard` synthesises the dice, checker and hit sounds with the
+Web Audio API (no audio files); features never touch Web Audio. Its context is created
+on first use and resumed on the room's first press or key, as browsers require. The
+queue's steps and the player's own moves play them.
+
+**Settings and accessibility.** **Settings**, at the bottom of the room, holds the
+animation speed (Slow, Normal, Fast) and **Sound effects**, kept in `localStorage` under
+`bg.feel.v1` (read with Zod; anything unreadable falls back to Normal with sound) until
+preferences sync with the server in M3. When the system asks for reduced motion
+(`prefers-reduced-motion: reduce`), every update is instant whatever the speed, and the
+settings say so; each event still sounds once. Sound never carries information alone:
+the **Last move** line and the **Moves** tab say what happened. The browser suite runs
+with reduced motion.
+
 ## Testing the network edge
 
 Tests fake only the network and the clock (TY741), with helpers in `src/test`:

@@ -10,11 +10,14 @@ import {
 import type { BoardInput } from "./board-input";
 import { BOARD_INPUT_HINT, BOARD_KEYBOARD_HINT } from "./board-keyboard";
 import { DEFAULT_BOARD_LABEL } from "./board-labels";
+import type { BoardMotion } from "./board-motion";
 import { BoardDrawing } from "./BoardDrawing";
 import { BoardOverlay } from "./BoardOverlay";
 import { useBoardDrag } from "./use-board-drag";
+import { useBoardMotion } from "./use-board-motion";
 
 export type { BoardInput } from "./board-input";
+export type { BoardMotion } from "./board-motion";
 
 /** Props of {@link Board}. */
 export interface BoardProps {
@@ -33,6 +36,8 @@ export interface BoardProps {
   readonly label?: string;
   /** Presses and drags (BG-27); the board is read-only when left out. */
   readonly input?: BoardInput;
+  /** A movement to play once over the state drawn (BG-28); none when left out. */
+  readonly motion?: BoardMotion | null;
 }
 
 const NO_HIGHLIGHTS: readonly BoardTarget[] = Object.freeze([]);
@@ -54,6 +59,7 @@ export function Board({
   highlights = NO_HIGHLIGHTS,
   label = DEFAULT_BOARD_LABEL,
   input,
+  motion = null,
 }: BoardProps) {
   const hintId = useId();
   const element = useRef<HTMLDivElement>(null);
@@ -61,6 +67,7 @@ export function Board({
   // and the overlay places its elements in percentages of it.
   const geometry = new BoardGeometry(1, { viewer, homeSide });
   const { floating, handlersOf } = useBoardDrag(geometry, element, input);
+  useBoardMotion(element, geometry, view, motion);
   return (
     <div
       ref={element}

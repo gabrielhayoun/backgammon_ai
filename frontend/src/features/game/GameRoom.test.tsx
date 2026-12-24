@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { BoardGeometry, centerOf, targetRect, toPointNumber } from "../../domain/board";
 import { toUser } from "../../shared/match";
+import type { KeyValueStorage } from "../../shared/preferences";
+import { createTestFeel } from "../../test/game-feel";
 import { createTestSession } from "../../test/game-sessions";
+import { setPrefersReducedMotion } from "../../test/match-media";
 import {
   decisionFrame,
   errorFrame,
@@ -23,13 +26,25 @@ import { GameRoom } from "./GameRoom";
 const ALICE = toUser(GUEST_ALICE);
 const FIRST_ID = "01a2a7ec-2200-7000-8000-000000000000";
 
-function renderRoom(seq = 1, snapshot: WireSnapshot = newMatchSnapshot(seq)) {
+interface RoomOptions {
+  /** Whether the board animates (BG-28); updates are instant by default. */
+  readonly motion?: boolean;
+  readonly storage?: KeyValueStorage | null;
+}
+
+function renderRoom(
+  seq = 1,
+  snapshot: WireSnapshot = newMatchSnapshot(seq),
+  { motion = false, storage = null }: RoomOptions = {},
+) {
+  setPrefersReducedMotion(!motion);
   const test = createTestSession(snapshot);
+  const feel = createTestFeel(test.session, test.scheduler, ALICE.id, storage);
   const onReload = vi.fn<() => void>();
   renderWithProviders(
-    <GameRoom session={test.session} me={ALICE} onReload={onReload} />,
+    <GameRoom session={test.session} feel={feel} me={ALICE} onReload={onReload} />,
   );
-  return { ...test, onReload };
+  return { ...test, feel, onReload };
 }
 
 type Server = ReturnType<typeof renderRoom>["server"];
@@ -488,5 +503,99 @@ describe("GameRoom", () => {
     expect(
       screen.queryByRole("region", { name: "Your decision" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+/** Random's play 13/8 13/11 after its 5-2 (Black's 13 point is White's 12). */
+function randomPlay(seq: number) {
+  const frame = eventFrame("event-play-made", seq);
+  return {
+    ...frame,
+    event: {
+      type: "play_made",
+      side: "black",
+      moves: [
+        { from: 13, to: 8, die: 5, hit: false },
+        { from: 13, to: 11, die: 2, hit: false },
+      ],
+    },
+  };
+}
+
+/** An in-memory `localStorage` (Z303). */
+function memoryStorage() {
+  const items = new Map<string, string>();
+  return {
+    items,
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      items.set(key, value);
+    },
+  };
+}
+
+describe("GameRoom's animations and sounds (BG-28)", () => {
+  it("plays the opponent's roll and play step by step, and waits for them", () => {
+    const { server, scheduler, feel } = renderRoom(7, undefined, { motion: true });
+    openConnection(server);
+    const advance = (ms: number) => {
+      act(() => {
+        scheduler.advance(ms);
+      });
+    };
+
+    serve(server, eventFrame("event-dice-rolled", 8), randomPlay(9));
+    serve(server, decisionFrame("decision-turn", 9, "white"));
+
+    expect(
+      board().getByRole("img", { name: "Black's dice: 5 and 2" }),
+    ).toBeInTheDocument();
+    expect(decision().getByRole("button", { name: "Roll the dice" })).toBeDisabled();
+    advance(400);
+    expect(point("Point 12: 4 Black checkers")).toBeVisible();
+    advance(220);
+    expect(point("Point 12: 3 Black checkers")).toBeVisible();
+    expect(point("Point 14: 1 Black checker")).toBeVisible();
+    advance(220);
+
+    // The session's state: the server's, whatever the steps drew.
+    expect(point("Point 12: 5 Black checkers")).toBeVisible();
+    expect(decision().getByRole("button", { name: "Roll the dice" })).toBeEnabled();
+    expect(feel.audio.started).toEqual([
+      ...["noise", "noise", "noise", "noise"],
+      ...["oscillator", "noise"],
+      ...["oscillator", "noise"],
+    ]);
+  });
+
+  it("shows each state at once with reduced motion", () => {
+    const { server, scheduler } = renderRoom(7);
+    openConnection(server);
+
+    serve(server, eventFrame("event-dice-rolled", 8), randomPlay(9));
+
+    expect(point("Point 12: 5 Black checkers")).toBeVisible();
+    expect(scheduler.pending).toEqual([]);
+  });
+
+  it("keeps the speed and the sound in its settings", async () => {
+    const storage = memoryStorage();
+    const { server, scheduler, feel } = renderRoom(7, undefined, {
+      motion: true,
+      storage,
+    });
+    openConnection(server);
+
+    await userEvent.click(screen.getByText("Settings"));
+    await userEvent.click(screen.getByRole("radio", { name: "Fast" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Sound effects" }));
+
+    expect(JSON.parse(storage.items.get("bg.feel.v1") ?? "")).toEqual({
+      speed: "fast",
+      sound: false,
+    });
+    serve(server, eventFrame("event-dice-rolled", 8));
+    expect(scheduler.pending).toEqual([200]);
+    expect(feel.audio.started).toEqual([]);
   });
 });

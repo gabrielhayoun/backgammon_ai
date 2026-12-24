@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import type { BoardPosition, BoardTarget, Side } from "../../domain/board";
 import {
   inputView,
+  moveInput,
   type MoveInputAction,
   type MoveInputState,
   pipOfTarget,
@@ -10,7 +11,8 @@ import {
   targetOfPip,
 } from "../../domain/move";
 import type { PlayId, TurnId } from "../../shared/api";
-import { Board, type BoardInput } from "../../shared/board";
+import type { SoundPlayer } from "../../shared/audio";
+import { Board, type BoardInput, type BoardMotion } from "../../shared/board";
 import {
   boardViewOf,
   type Decision,
@@ -42,6 +44,10 @@ export interface GameTableProps {
   /** The move input of a pending play decision. */
   readonly input: MoveInputState<PlayId> | null;
   readonly dispatch: (action: MoveInputAction) => void;
+  /** What the board animates now (BG-28). */
+  readonly motion?: BoardMotion | null;
+  /** Plays the sounds of the player's own moves (BG-28). */
+  readonly sounds?: SoundPlayer;
   readonly onAct: (command: GameCommand) => void;
 }
 
@@ -60,6 +66,8 @@ export function GameTable({
   busy,
   input,
   dispatch,
+  motion = null,
+  sounds,
   onAct,
 }: GameTableProps) {
   const notationRef = useRef<HTMLInputElement>(null);
@@ -75,6 +83,18 @@ export function GameTable({
   const playId = input?.walk.playId ?? null;
   const canUndo = !busy && (input?.stops.length ?? 0) > 0;
   const canConfirm = !busy && playId !== null;
+
+  /** Dispatches an input action, with the sound of the moves it makes (BG-28). */
+  function step(action: MoveInputAction): void {
+    if (input !== null && sounds !== undefined) {
+      const next = moveInput(input, action);
+      if (next.outcome?.kind === "moved" && next.outcome !== input.outcome) {
+        const moves = [...next.outcome.moves, ...next.outcome.forced];
+        sounds.play(moves.some((move) => move.hit) ? "hit" : "checker");
+      }
+    }
+    dispatch(action);
+  }
 
   function send(command: GameCommand): boolean {
     if (decision === null || busy || !decision.actions.includes(command.type)) {
@@ -100,7 +120,7 @@ export function GameTable({
         return send({ type: "offer_double" });
       case "undo":
         if (canUndo) {
-          dispatch({ type: "undo" });
+          step({ type: "undo" });
         }
         return canUndo;
       case "confirm":
@@ -122,7 +142,7 @@ export function GameTable({
           return true;
         }
         if (input !== null && input.kind !== "idle") {
-          dispatch({ type: "cancel" });
+          step({ type: "cancel" });
           return true;
         }
         return false;
@@ -139,13 +159,13 @@ export function GameTable({
           movable: view.sources.map(toTarget),
           selected: view.selected === null ? null : toTarget(view.selected),
           onPress: (target) => {
-            dispatch({ type: "press", pip: toPip(target) });
+            step({ type: "press", pip: toPip(target) });
           },
           onDragStart: (target) => {
-            dispatch({ type: "drag-start", pip: toPip(target) });
+            step({ type: "drag-start", pip: toPip(target) });
           },
           onDragEnd: (target) => {
-            dispatch({ type: "drag-end", pip: toPip(target) });
+            step({ type: "drag-end", pip: toPip(target) });
           },
         };
 
@@ -157,7 +177,7 @@ export function GameTable({
           canUndo,
           canConfirm,
           onUndo: () => {
-            dispatch({ type: "undo" });
+            step({ type: "undo" });
           },
           onConfirm: () => {
             confirm();
@@ -167,7 +187,7 @@ export function GameTable({
             if (!result.ok) {
               return notationErrorText(result.error);
             }
-            dispatch({ type: "walk", edges: result.edges });
+            step({ type: "walk", edges: result.edges });
             return null;
           },
           notationRef,
@@ -182,6 +202,7 @@ export function GameTable({
           view={{ ...boardViewOf(game), position }}
           viewer={viewer}
           highlights={view?.destinations.map(toTarget) ?? []}
+          motion={motion}
           {...(boardInput === undefined ? {} : { input: boardInput })}
         />
       )}
@@ -190,10 +211,10 @@ export function GameTable({
           source={input.source}
           destination={input.destination}
           onChoose={(index) => {
-            dispatch({ type: "choose", index });
+            step({ type: "choose", index });
           }}
           onCancel={() => {
-            dispatch({ type: "cancel" });
+            step({ type: "cancel" });
           }}
         />
       ) : null}

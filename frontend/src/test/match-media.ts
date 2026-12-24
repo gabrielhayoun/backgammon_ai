@@ -1,14 +1,16 @@
 /**
  * A `matchMedia` for jsdom, which has none: a platform shim, installed for every test by
  * `src/test/setup.ts` (TY741). It answers `(prefers-color-scheme: light)` and
- * `(prefers-color-scheme: dark)` from a colour scheme that tests can switch; every other
- * query does not match. The scheme is light until a test changes it, and is reset after
- * each test.
+ * `(prefers-color-scheme: dark)` from a colour scheme that tests can switch, and
+ * `(prefers-reduced-motion: reduce)` from a switch of its own (BG-28); every other
+ * query does not match. The scheme is light and motion is not reduced until a test
+ * changes them, and both are reset after each test.
  */
 
 type PreferredColorScheme = "light" | "dark";
 
 const COLOR_SCHEME_QUERY = /^\(\s*prefers-color-scheme:\s*(light|dark)\s*\)$/;
+const REDUCED_MOTION_QUERY = /^\(\s*prefers-reduced-motion:\s*reduce\s*\)$/;
 
 class ShimMediaQueryList extends EventTarget {
   readonly media: string;
@@ -37,6 +39,7 @@ class ShimMediaQueryList extends EventTarget {
 
 class MatchMediaShim {
   #scheme: PreferredColorScheme = "light";
+  #reduceMotion = false;
   readonly #lists = new Set<ShimMediaQueryList>();
 
   readonly matchMedia = (media: string): ShimMediaQueryList => {
@@ -46,8 +49,26 @@ class MatchMediaShim {
   };
 
   setColorScheme(scheme: PreferredColorScheme): void {
+    this.#change(() => {
+      this.#scheme = scheme;
+    });
+  }
+
+  setReducedMotion(reduce: boolean): void {
+    this.#change(() => {
+      this.#reduceMotion = reduce;
+    });
+  }
+
+  reset(): void {
+    this.#scheme = "light";
+    this.#reduceMotion = false;
+    this.#lists.clear();
+  }
+
+  #change(update: () => void): void {
     const before = [...this.#lists].map((list) => [list, list.matches] as const);
-    this.#scheme = scheme;
+    update();
     for (const [list, matched] of before) {
       if (list.matches !== matched) {
         list.dispatchEvent(new Event("change"));
@@ -55,13 +76,12 @@ class MatchMediaShim {
     }
   }
 
-  reset(): void {
-    this.#scheme = "light";
-    this.#lists.clear();
-  }
-
   #matches(media: string): boolean {
-    return COLOR_SCHEME_QUERY.exec(media.trim())?.[1] === this.#scheme;
+    const query = media.trim();
+    if (REDUCED_MOTION_QUERY.test(query)) {
+      return this.#reduceMotion;
+    }
+    return COLOR_SCHEME_QUERY.exec(query)?.[1] === this.#scheme;
   }
 }
 
@@ -84,6 +104,16 @@ export function installMatchMediaShim(): void {
  */
 export function setPreferredColorScheme(scheme: PreferredColorScheme): void {
   shim.setColorScheme(scheme);
+}
+
+/**
+ * Switches the system's reduced-motion setting the shim reports (BG-28), and notifies
+ * every media query whose answer changes.
+ *
+ * @param reduce - Whether the system asks for reduced motion.
+ */
+export function setPrefersReducedMotion(reduce: boolean): void {
+  shim.setReducedMotion(reduce);
 }
 
 /** Puts the shim back to a light scheme with no listeners; runs after each test. */

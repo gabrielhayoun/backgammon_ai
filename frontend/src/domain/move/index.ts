@@ -17,6 +17,8 @@ export type {
   Route,
 } from "./move-graph";
 export { checkMoveGraph, MoveGraph } from "./move-graph";
+export type { CheckerFlight } from "./move-flights";
+export { checkerFlights } from "./move-flights";
 export type {
   InputOutcome,
   InputView,

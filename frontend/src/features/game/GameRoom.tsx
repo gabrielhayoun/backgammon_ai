@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
 import { formatWireIssue } from "../../shared/api";
+import { type AnimationQueue, useAnimationQueue } from "../../shared/animation";
+import { type SoundBoard, useAudioUnlock } from "../../shared/audio";
 import {
   type GameSession,
   type SessionNotice,
@@ -9,7 +11,9 @@ import {
   useSessionState,
 } from "../../shared/game-session";
 import type { User } from "../../shared/match";
+import type { FeelPreferences } from "../../shared/preferences";
 import { ConnectionBanner } from "./ConnectionBanner";
+import { FeelSettings } from "./FeelSettings";
 import { describeEvent, matchTitle, outcomeText } from "./game-room-text";
 import { GameTable } from "./GameTable";
 import { MovesTab } from "./MovesTab";
@@ -19,10 +23,20 @@ import { ScoreBoard } from "./ScoreBoard";
 import { OUTLINED_BUTTON, PANEL } from "./styles";
 import { useMoveInput } from "./use-move-input";
 
+/** How the room feels (BG-28): its animation queue, the preferences, the sounds. */
+export interface GameFeel {
+  /** Plays the session's events on the board; built for this room's session. */
+  readonly animations: AnimationQueue;
+  readonly preferences: FeelPreferences;
+  readonly sounds: SoundBoard;
+}
+
 /** Props of {@link GameRoom}. */
 export interface GameRoomProps {
   /** The match's session, opened by the room's route. */
   readonly session: GameSession;
+  /** The room's animations, preferences and sounds (BG-28). */
+  readonly feel: GameFeel;
   /** The guest this page plays as. */
   readonly me: User;
   /** Reloads the page, for a client the server no longer speaks to. */
@@ -36,12 +50,16 @@ export interface GameRoomProps {
  * renders what the session holds: the match's title and score with its Crawford badge,
  * the player cards, the connection's status, the notice, the table (the board with the
  * move input, the action bar and the shortcuts), the last event in words, the match's
- * end and the moves tab. The move input of a pending play lives here, so the board and
- * the pip counts show the moves made before they are confirmed. In hot-seat, the board
- * turns to the side that acts (spec Q004).
+ * end, the moves tab and the settings. The move input of a pending play lives here, so
+ * the board and the pip counts show the moves made before they are confirmed. In
+ * hot-seat, the board turns to the side that acts (BG-27 spec Q004). The board, the
+ * score and the cards show the animation queue's state, which follows the session event
+ * by event (BG-28); while it plays, the actions wait.
  */
-export function GameRoom({ session, me, onReload, children }: GameRoomProps) {
+export function GameRoom({ session, feel, me, onReload, children }: GameRoomProps) {
   useConnectedSession(session);
+  useAudioUnlock(feel.sounds);
+  const shown = useAnimationQueue(feel.animations);
   const seats = useSessionState(session, (state) => state.seats);
   const match = useSessionState(session, (state) => state.match);
   const decision = useSessionState(session, (state) => state.decision);
@@ -52,13 +70,20 @@ export function GameRoom({ session, me, onReload, children }: GameRoomProps) {
   const notice = useSessionState(session, (state) => state.notice);
   const status = useConnectionStatus(session);
 
-  const game = match?.game ?? null;
-  const outcome = match === null ? null : outcomeText(match);
+  // The queue shows the session's match once every event has played.
+  const animating = shown.step !== null || shown.match !== match;
+  const shownMatch = shown.match;
+  const game = shownMatch?.game ?? null;
+  const outcome = shownMatch === null ? null : outcomeText(shownMatch);
   const pending = outcome === null ? decision : null;
   const play = pending?.kind === "play" ? pending : null;
   const [input, dispatch] = useMoveInput(play);
   const position =
-    game === null ? null : shownPosition(game, play?.side ?? null, input);
+    game === null
+      ? null
+      : animating
+        ? game.position
+        : shownPosition(game, play?.side ?? null, input);
   const viewer = viewerFor(seats, me.id, pending?.side ?? null, game?.turn ?? null);
 
   return (
@@ -66,11 +91,11 @@ export function GameRoom({ session, me, onReload, children }: GameRoomProps) {
       <header className={PANEL}>
         {children}
         <h1 className="text-[length:clamp(1.5rem,4vw,2.25rem)] leading-tight font-bold">
-          {match === null || seats === null
+          {shownMatch === null || seats === null
             ? "Game room"
-            : matchTitle(match.settings, seats)}
+            : matchTitle(shownMatch.settings, seats)}
         </h1>
-        {match === null ? null : <ScoreBoard match={match} />}
+        {shownMatch === null ? null : <ScoreBoard match={shownMatch} />}
         {seats === null ? null : (
           <PlayerCards
             seats={seats}
@@ -93,12 +118,14 @@ export function GameRoom({ session, me, onReload, children }: GameRoomProps) {
       <GameTable
         game={game}
         position={position}
-        match={match}
+        match={shownMatch}
         decision={pending}
         viewer={viewer}
-        busy={answering !== null && answering === pending?.turnId}
+        busy={animating || (answering !== null && answering === pending?.turnId)}
         input={input}
         dispatch={dispatch}
+        motion={shown.step}
+        sounds={feel.sounds}
         onAct={(command) => {
           session.act(command);
         }}
@@ -110,6 +137,7 @@ export function GameRoom({ session, me, onReload, children }: GameRoomProps) {
       </p>
       {outcome === null ? null : <p className={`${PANEL} font-semibold`}>{outcome}</p>}
       <MovesTab log={log} />
+      <FeelSettings preferences={feel.preferences} />
     </div>
   );
 }

@@ -5,5 +5,5 @@
  * @packageDocumentation
  */
 
-export type { GameRoomProps } from "./GameRoom";
+export type { GameFeel, GameRoomProps } from "./GameRoom";
 export { GameRoom } from "./GameRoom";
