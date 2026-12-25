@@ -13,6 +13,7 @@ from backgammon_ai.agent import Agent
 from backgammon_ai.arena.errors import UnknownBotError
 from backgammon_ai.arena.registry import (
     HUMAN,
+    RATINGS,
     REGISTRY,
     ROUND_ROBIN,
     AgentBot,
@@ -127,6 +128,13 @@ def test_the_name_of_the_round_robin_command_is_reserved() -> None:
     bot = PolicyBot(name=ROUND_ROBIN, summary="A bot in disguise.", build=RandomPolicy)
 
     with pytest.raises(InvalidConfigurationError, match="round-robin command"):
+        Registry([bot])
+
+
+def test_the_name_of_the_ratings_command_is_reserved() -> None:
+    bot = PolicyBot(name=RATINGS, summary="A bot in disguise.", build=RandomPolicy)
+
+    with pytest.raises(InvalidConfigurationError, match="ratings command"):
         Registry([bot])
 
 

@@ -1,6 +1,6 @@
 # Arena
 
-Every bot's strength is measured in the arena: `backgammon-arena`, an offline command line that pits two bots against each other with seeded dice, in money games or in matches to n points with the doubling cube, and reports who won, by how much, and how sure that is. `backgammon-arena roundrobin` plays every pair of several bots over worker processes and ranks them. The arena also lets a person play a bot from the terminal. It runs on the engine, the match decider and the [agent contracts](01-agent-contracts.md) only: no server and no network, and only the round-robin starts processes. This page explains how to run it, what it plays, what its numbers mean, how to add a bot, and how fast it is.
+Every bot's strength is measured in the arena: `backgammon-arena`, an offline command line that pits two bots against each other with seeded dice, in money games or in matches to n points with the doubling cube, and reports who won, by how much, and how sure that is. `backgammon-arena roundrobin` plays every pair of several bots over worker processes and ranks them. `backgammon-arena ratings` rates the matches of its JSON log by the FIBS formula (BG-59; see [the ratings](15-ratings.md)). The arena also lets a person play a bot from the terminal. It runs on the engine, the match decider and the [agent contracts](01-agent-contracts.md) only: no server and no network, and only the round-robin and the ratings' PubEval measure start processes. This page explains how to run it, what it plays, what its numbers mean, how to add a bot, and how fast it is.
 
 ## Running it
 
@@ -162,7 +162,7 @@ Ranking by share of matches won, all pairs pooled
 `roundrobin BOT BOT...` plays every pair of the listed bots, each for `--matches N` matches (20 by default) to `--length` points (5 by default), with the same rules options as the series command (`--cube`, `--max-cube`, `--duplicate`, `--seed`, `--json`) and `--workers K`. The report has a table by pair, from the first-named bot's side, and a ranking by each bot's share of the matches it played, with every interval, so that bots whose intervals overlap are visibly not separated. The ranking pools a bot's matches against every opponent; the Wilson and normal intervals are the ones of the matches' numbers above.
 
 - **Pairs and their seeds.** A pair has its own seed, from the run's seed and the two names, so adding a bot to the list changes no other pair's matches. The JSON names each pair's seed: `backgammon-arena A B --length 5 --seed <pair's seed> --games N` replays the pair's matches (with the same rules options).
-- **The schedule** goes round by round: round `r` holds unit `r` of every pair, the pairs in an order that the seed shuffles. The order is part of the result, since sequential rating updates (BG-59) depend on it, and a run cut short has about as many matches in each pair.
+- **The schedule** goes round by round: round `r` holds unit `r` of every pair, the pairs in an order that the seed shuffles. The order is part of the result, since the sequential rating updates of [the ratings](15-ratings.md) (BG-59) depend on it, and a run cut short has about as many matches in each pair.
 - **Workers.** Each unit is a task. One worker plays in this process; more spawn worker processes (ADR-012's start method) that know the built-in bots, build each unit's bots from the unit's sources and ignore Ctrl-C. The parent reads the results in schedule order, so the number of workers never shows in the report or the JSON: the same seed gives the same bytes with one worker and with fourteen. A registry of your own (tests, embedders) plays with one worker.
 - **Which bots.** Policy bots only: `claude` asks a remote model, whose matches cannot repeat from a seed, so a round-robin refuses it. Each bot is listed once.
 - **Ctrl-C** stops the run and reports the matches finished, a prefix of the schedule, with status 130; the JSON holds the same prefix.
@@ -192,6 +192,8 @@ Ranking by share of matches won, all pairs pooled
 ```
 
 `order` is the match's place in the schedule, `index` its number within its pair, `white` the bot that played White, `winner` a bot's name, the scores the final scores and `games` the number of games. A bot played against itself in the series command is labelled `(1)` and `(2)`, as in the report.
+
+`backgammon-arena ratings LOG` reads this document back (`arena/match_log.py`: it refuses a version it does not know, a field that is missing or unknown, a bot that is not listed, a winner who did not play, a log of money games, and matches whose `order` does not run from 0 without a gap) and rates its matches in `order`, whatever the order of its lines: see [the ratings](15-ratings.md).
 
 ## Playing a bot yourself
 

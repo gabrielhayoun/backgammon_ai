@@ -305,6 +305,7 @@ make e2e-stack         # real games in four browser profiles against the product
 make validate-context  # validate .claude/context XML packs
 make clean             # delete caches and build outputs
 uv run backgammon-arena random random --seed 1  # two bots, 100 games; human plays one
+uv run backgammon-arena ratings LOG.json --out ratings.json  # FIBS ratings of a round-robin's --json log, with each bot's points per game against PubEval (BG-59)
 uv run backgammon-train runs/first --games 10000 --seed 1  # train the TD network (resumes if the folder holds a run)
 uv run backgammon-gate runs/first --seed 0      # 10,000 duplicate-dice games against the champion (PubEval if none); writes a gating report, exits 1 if not passed
 uv run backgammon-promote runs/first            # copy the candidate into models/champion/ only on a passing, matching, newest report

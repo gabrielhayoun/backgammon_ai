@@ -26,9 +26,10 @@ import os
 import random
 import signal
 import statistics
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from functools import partial
 from itertools import combinations
 from typing import Final
 
@@ -60,6 +61,7 @@ __all__ = [
     "Standing",
     "choose_workers",
     "format_round_robin",
+    "ordered_results",
     "pair_seed",
     "play_fixture",
     "play_round_robin",
@@ -334,15 +336,37 @@ def _play_all(
 ) -> Iterator[tuple[MatchRecord, ...]]:
     """Yield each fixture's records in schedule order, from one process or several."""
     if workers == 1:
-        for fixture in fixtures:
-            yield play_fixture(fixture, registry)
+        return ordered_results(partial(play_fixture, registry=registry), fixtures, 1)
+    return ordered_results(_play_in_worker, fixtures, workers)
+
+
+def ordered_results[Task, Result](
+    work: Callable[[Task], Result], tasks: Sequence[Task], workers: int
+) -> Iterator[Result]:
+    """Yield ``work(task)`` for each task, in the order of the tasks.
+
+    One worker runs the tasks in this process. More spawn worker processes (ADR-012),
+    which run ``work`` on the tasks as they are free; the results are still read in
+    the order of the tasks, whoever finishes first, so the number of workers never
+    shows in what is yielded. The results are yielded as they come, so a caller that
+    is interrupted keeps those it has read.
+
+    :param work: What a task needs done: a function defined at the top level of a
+        module when more than one worker runs it, so that it can be sent to them.
+    :param tasks: The tasks, in order.
+    :param workers: How many processes work, at least 1.
+    :return: The results, in the order of the tasks.
+    """
+    if workers == 1:
+        for task in tasks:
+            yield work(task)
         return
     context = multiprocessing.get_context(_START_METHOD)
     pool = ProcessPoolExecutor(
         max_workers=workers, mp_context=context, initializer=_ignore_interrupts
     )
     try:
-        futures = [pool.submit(_play_in_worker, fixture) for fixture in fixtures]
+        futures = [pool.submit(work, task) for task in tasks]
         for future in futures:
             yield future.result()
     finally:

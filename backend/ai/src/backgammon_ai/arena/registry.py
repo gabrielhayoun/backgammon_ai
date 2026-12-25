@@ -14,9 +14,9 @@ the arena's loop changes. A bot that ignores randomness ignores its source::
 
     PolicyBot(name="heuristic", summary="...", build=lambda _: HeuristicPolicy())
 
-The names ``human`` and ``roundrobin`` are reserved: on the command line ``human``
-seats a person at the terminal instead of a bot, and ``roundrobin`` starts the
-round-robin command.
+The names ``human``, ``roundrobin`` and ``ratings`` are reserved: on the command line
+``human`` seats a person at the terminal instead of a bot, ``roundrobin`` starts the
+round-robin command and ``ratings`` the command that rates a round-robin's matches.
 
 The Claude bot, ``claude``, is registered only when the ``llm`` extra is installed
 (BG-34): its package, :mod:`backgammon_ai.llm`, is imported when the bot is built, so
@@ -52,6 +52,7 @@ from backgammon_ai.search import DEFAULT_TOP_K, SearchPolicy
 
 __all__ = [
     "HUMAN",
+    "RATINGS",
     "REGISTRY",
     "ROUND_ROBIN",
     "AgentBot",
@@ -66,6 +67,9 @@ HUMAN: Final = "human"
 
 ROUND_ROBIN: Final = "roundrobin"
 """The command that plays every pair of several bots; no bot may take its name."""
+
+RATINGS: Final = "ratings"
+"""The command that rates the matches of a round-robin; no bot may take its name."""
 
 _NAME: Final = re.compile(r"[a-z][a-z0-9-]*")
 """A bot's name: a lower-case word of letters, digits and hyphens."""
@@ -110,8 +114,8 @@ class Registry:
 
     :param bots: The bots to register.
     :raises InvalidConfigurationError: If two bots share a name, if a bot takes a
-        reserved name (``human`` or ``roundrobin``), or if a name is not a lower-case
-        word of letters, digits and hyphens that starts with a letter.
+        reserved name (``human``, ``roundrobin`` or ``ratings``), or if a name is not a
+        lower-case word of letters, digits and hyphens that starts with a letter.
 
     >>> REGISTRY.names[:5]
     ('random', 'heuristic', 'pubeval', 'heuristic-0ply', 'heuristic-1ply')
@@ -173,6 +177,9 @@ def _check_name(name: str) -> None:
         raise InvalidConfigurationError(msg)
     if name == ROUND_ROBIN:
         msg = f"{ROUND_ROBIN} is the round-robin command: no bot may take its name"
+        raise InvalidConfigurationError(msg)
+    if name == RATINGS:
+        msg = f"{RATINGS} is the ratings command: no bot may take its name"
         raise InvalidConfigurationError(msg)
     if _NAME.fullmatch(name) is None:
         msg = (

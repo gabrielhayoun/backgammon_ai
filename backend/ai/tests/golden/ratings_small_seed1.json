@@ -1,0 +1,102 @@
+{
+  "format": "backgammon-bot-ratings",
+  "version": 1,
+  "start_rating": 1500.0,
+  "ramp_start": 5.0,
+  "ramp_points": 400,
+  "runs": [
+    {
+      "date": "2026-12-25",
+      "seed": 1,
+      "length": 3,
+      "crawford": true,
+      "max_cube": 64,
+      "duplicate": true,
+      "matches_per_pair": 6,
+      "matches": 18,
+      "games": 31,
+      "log_sha256": "14bbc125bd6f9ef1b7bef597bcf5cdfbbd2912a52050f2ff0068d558f7e2b416",
+      "bots": [
+        "random",
+        "heuristic",
+        "pubeval"
+      ]
+    }
+  ],
+  "bots": [
+    {
+      "name": "pubeval",
+      "rating": 1619.7,
+      "matches": 12,
+      "wins": 10,
+      "games": 25,
+      "experience": 36,
+      "pubeval": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "seed": 1,
+          "matches": 12,
+          "wins": 10,
+          "before": 1500.0,
+          "after": 1619.7,
+          "change": 119.7
+        }
+      ]
+    },
+    {
+      "name": "heuristic",
+      "rating": 1557.77,
+      "matches": 12,
+      "wins": 8,
+      "games": 25,
+      "experience": 36,
+      "pubeval": {
+        "games": 4,
+        "wins": 2,
+        "seed": 5,
+        "points_per_game": 0.25,
+        "low": -0.24,
+        "high": 0.74
+      },
+      "history": [
+        {
+          "date": "2026-12-25",
+          "seed": 1,
+          "matches": 12,
+          "wins": 8,
+          "before": 1500.0,
+          "after": 1557.77,
+          "change": 57.77
+        }
+      ]
+    },
+    {
+      "name": "random",
+      "rating": 1323.61,
+      "matches": 12,
+      "wins": 0,
+      "games": 12,
+      "experience": 36,
+      "pubeval": {
+        "games": 4,
+        "wins": 0,
+        "seed": 5,
+        "points_per_game": -1.75,
+        "low": -3.22,
+        "high": -0.28
+      },
+      "history": [
+        {
+          "date": "2026-12-25",
+          "seed": 1,
+          "matches": 12,
+          "wins": 0,
+          "before": 1500.0,
+          "after": 1323.61,
+          "change": -176.39
+        }
+      ]
+    }
+  ]
+}

@@ -456,13 +456,13 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 - [ADR-008: Theme system](ADR-008-theme-system.md)
 - [ADR-009: Persistence and repository contract tests](ADR-009-persistence-and-contract-tests.md)
 - [ADR-010: Guest-only identity](ADR-010-guest-only-identity.md)
+- [ADR-011: FIBS rating for bots](ADR-011-fibs-rating-for-bots.md)
 - [ADR-012: Policy/Agent split and the process pool](ADR-012-policy-agent-split-and-process-pool.md)
 - [ADR-013: numpy TD training](ADR-013-numpy-td-training.md)
 - [ADR-014: Claude opponent and cost controls](ADR-014-claude-opponent-and-cost-controls.md)
 
 ### Planned
 
-- ADR-011: FIBS rating for bots (M4)
 - ADR-015: Docs stack (M6)
 - ADR-016: Deployment (M6)
 - ADR-017: Live arena and watch-only connections (M5)

@@ -19,10 +19,14 @@ only the round-robin spawns worker processes.
   match log.
 - :mod:`~backgammon_ai.arena.roundrobin` plays every pair of several bots over worker
   processes, in a schedule that depends on the seed alone.
+- :mod:`~backgammon_ai.arena.match_log` reads a round-robin's JSON log back, and
+  :mod:`~backgammon_ai.arena.pubeval` measures bots against PubEval over worker
+  processes: the two inputs of the FIBS ratings (:mod:`backgammon_ai.ratings`).
 - :mod:`~backgammon_ai.arena.terminal` lets a person play, and
   :mod:`~backgammon_ai.arena.cli` is the ``backgammon-arena`` command, with its
-  options in ``options`` and the ``roundrobin`` command in ``roundrobin_cli``, which
-  are the commands' own plumbing and not re-exported here.
+  options in ``options``, the ``roundrobin`` command in ``roundrobin_cli`` and the
+  ``ratings`` command in ``ratings_cli``, which are the commands' own plumbing and not
+  re-exported here.
 
 Every public name of these modules is importable from here. The package root does not
 re-export them: the arena is built on the package, never the other way round.
@@ -56,6 +60,14 @@ from backgammon_ai.arena.games import (
     play_series,
     play_session,
 )
+from backgammon_ai.arena.match_log import (
+    InvalidMatchLogError,
+    LoggedMatch,
+    LoggedPair,
+    MatchLogDocument,
+    rated_results,
+    read_match_log,
+)
 from backgammon_ai.arena.match_report import (
     JSON_VERSION,
     MatchLog,
@@ -77,8 +89,19 @@ from backgammon_ai.arena.matches import (
     play_unit,
     unit_bot_source,
 )
+from backgammon_ai.arena.pubeval import (
+    CHUNK_GAMES,
+    DEFAULT_GAMES,
+    PUBEVAL,
+    PubEvalTask,
+    chunk_seed,
+    measure_pubeval,
+    play_task,
+    tasks_for,
+)
 from backgammon_ai.arena.registry import (
     HUMAN,
+    RATINGS,
     REGISTRY,
     ROUND_ROBIN,
     AgentBot,
@@ -103,6 +126,7 @@ from backgammon_ai.arena.roundrobin import (
     Standing,
     choose_workers,
     format_round_robin,
+    ordered_results,
     pair_seed,
     play_fixture,
     play_round_robin,
@@ -126,10 +150,14 @@ from backgammon_ai.arena.terminal import (
 
 __all__ = [
     "ARENA_SETTINGS",
+    "CHUNK_GAMES",
     "CONFIDENCE",
+    "DEFAULT_GAMES",
     "HUMAN",
     "JSON_VERSION",
     "MOST_STEPS",
+    "PUBEVAL",
+    "RATINGS",
     "REGISTRY",
     "ROUND_ROBIN",
     "SYMBOLS",
@@ -142,9 +170,13 @@ __all__ = [
     "Fixture",
     "GameRecord",
     "Interval",
+    "InvalidMatchLogError",
     "InvalidSampleError",
+    "LoggedMatch",
+    "LoggedPair",
     "MakeSeats",
     "MatchLog",
+    "MatchLogDocument",
     "MatchRecord",
     "MatchSeries",
     "MatchSummary",
@@ -155,6 +187,7 @@ __all__ = [
     "PlayerQuitError",
     "PolicyBot",
     "PolicySeat",
+    "PubEvalTask",
     "Registry",
     "RoundRobin",
     "RoundRobinResult",
@@ -169,6 +202,7 @@ __all__ = [
     "bot_seat",
     "bot_source",
     "choose_workers",
+    "chunk_seed",
     "dice_roller",
     "dice_source",
     "dice_text",
@@ -181,6 +215,8 @@ __all__ = [
     "match_dice_source",
     "matches_json",
     "mean_interval",
+    "measure_pubeval",
+    "ordered_results",
     "pair_seed",
     "play_fixture",
     "play_game",
@@ -188,12 +224,16 @@ __all__ = [
     "play_round_robin",
     "play_series",
     "play_session",
+    "play_task",
     "play_unit",
+    "rated_results",
+    "read_match_log",
     "rules_text",
     "schedule",
     "standings",
     "summarize",
     "summarize_matches",
+    "tasks_for",
     "unit_bot_source",
     "unit_means",
     "wilson_interval",

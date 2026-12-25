@@ -33,9 +33,12 @@ It also provides:
   uv run backgammon-arena td-0ply td-0ply-baseline --length 5 --cube --matches 4000 --duplicate --seed 581
   uv run backgammon-arena heuristic pubeval --length 5 --cube --games 40 --seed 1 --duplicate
   uv run backgammon-arena roundrobin random heuristic pubeval --length 5 --cube --matches 40 --duplicate --seed 1 --json matches.json
+  uv run backgammon-arena ratings matches.json --out ratings.json --date 2026-12-25
   uv run backgammon-arena human heuristic
   BG_ANTHROPIC_API_KEY=... uv run backgammon-arena claude heuristic --games 2
   ```
+
+The bots' FIBS ratings (`backgammon_ai.ratings`, BG-59, ADR-011) are pure functions of a round-robin's matches: `win_probability` and `stake` are the formula, which accounts for the match length, `ramp` is the factor on a newcomer's changes, and `rate_matches` applies the results in the order given, so the order is part of the result. `RatingsReport` is the versioned JSON report (`read_report` validates it, `add_run` appends a run to the history); `backgammon-arena ratings LOG` rates a log that `roundrobin --json` wrote and measures each bot's points per game against PubEval. The first report is committed in `src/backgammon_ai/models/ratings.json`, for the server's catalogue and leaderboard. Only bots are rated, never people, money games or outside bots.
 
 `make bench-search` times the search on seeded game positions, with the heuristic evaluator and with the committed champion (the batching gain among its results), then the evaluators on batches of 300 (`backend/ai/benchmarks/search_benchmark.py`).
 
