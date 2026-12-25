@@ -5,6 +5,7 @@
     backgammon-arena FIRST SECOND [--games N] [--seed S] [--duplicate]
         [--length L] [--cube] [--max-cube M] [--jacoby] [--json PATH]
     backgammon-arena roundrobin BOT BOT... (see roundrobin_cli)
+    backgammon-arena ratings LOG (see ratings_cli)
 
 Each contender is a registered bot, or ``human`` for a person at the terminal. The
 command plays the games, then writes the report to standard output, where the same
@@ -35,7 +36,7 @@ from collections.abc import Sequence
 from contextlib import redirect_stderr, redirect_stdout
 from typing import Final, TextIO
 
-from backgammon_ai.arena import roundrobin_cli
+from backgammon_ai.arena import ratings_cli, roundrobin_cli
 from backgammon_ai.arena.errors import PlayerQuitError
 from backgammon_ai.arena.games import GameRecord, Series, bot_source, play_series
 from backgammon_ai.arena.match_report import (
@@ -62,6 +63,7 @@ from backgammon_ai.arena.options import (
 )
 from backgammon_ai.arena.registry import (
     HUMAN,
+    RATINGS,
     REGISTRY,
     ROUND_ROBIN,
     Registry,
@@ -111,7 +113,8 @@ def main(
     """Run the command, and return its exit status.
 
     :param argv: The arguments, without the program's name; ``sys.argv[1:]`` by
-        default. ``roundrobin`` as the first one runs the round-robin command.
+        default. ``roundrobin`` as the first one runs the round-robin command, and
+        ``ratings`` the command that rates a round-robin's log.
     :param registry: The bots the contenders are chosen from.
     :param stdin: Where a person's plays are read; ``sys.stdin`` by default.
     :param stdout: Where the report, and a person's game, are written;
@@ -127,6 +130,10 @@ def main(
     given = sys.argv[1:] if argv is None else list(argv)
     if given[:1] == [ROUND_ROBIN]:
         return roundrobin_cli.main(
+            given[1:], registry=registry, stdout=writer, stderr=errors
+        )
+    if given[:1] == [RATINGS]:
+        return ratings_cli.main(
             given[1:], registry=registry, stdout=writer, stderr=errors
         )
     parser = _parser(registry)
@@ -197,7 +204,8 @@ def _parser(registry: Registry) -> argparse.ArgumentParser:
             "money games without the cube, and report wins and points per game\n"
             "with their 95% intervals. With --length, play matches to N points;\n"
             "with --cube, let the bots double. To play every pair of several bots,\n"
-            f"start with {ROUND_ROBIN}: {_PROGRAM} {ROUND_ROBIN} --help."
+            f"start with {ROUND_ROBIN}: {_PROGRAM} {ROUND_ROBIN} --help. To rate the\n"
+            f"matches of its log, start with {RATINGS}: {_PROGRAM} {RATINGS} --help."
         ),
         epilog=_epilog(registry),
         formatter_class=argparse.RawDescriptionHelpFormatter,

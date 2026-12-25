@@ -1,0 +1,186 @@
+{
+  "format": "backgammon-bot-ratings",
+  "version": 1,
+  "start_rating": 1500.0,
+  "ramp_start": 5.0,
+  "ramp_points": 400,
+  "runs": [
+    {
+      "date": "2026-12-25",
+      "seed": 1,
+      "length": 5,
+      "crawford": true,
+      "max_cube": 64,
+      "duplicate": true,
+      "matches_per_pair": 100,
+      "matches": 1500,
+      "games": 5183,
+      "log_sha256": "a4339eb779839874b53c4702b23caf4732a4f76eb2a0f7ffe8faf522fe4299ca",
+      "bots": [
+        "random",
+        "heuristic",
+        "pubeval",
+        "heuristic-1ply",
+        "td-0ply",
+        "td-1ply"
+      ]
+    }
+  ],
+  "bots": [
+    {
+      "name": "td-1ply",
+      "rating": 2067.81,
+      "matches": 500,
+      "wins": 412,
+      "games": 1502,
+      "experience": 2500,
+      "pubeval": {
+        "games": 1000,
+        "wins": 662,
+        "seed": 1,
+        "points_per_game": 0.512,
+        "low": 0.431,
+        "high": 0.593
+      },
+      "history": [
+        {
+          "date": "2026-12-25",
+          "seed": 1,
+          "matches": 500,
+          "wins": 412,
+          "before": 1500.0,
+          "after": 2067.81,
+          "change": 567.81
+        }
+      ]
+    },
+    {
+      "name": "td-0ply",
+      "rating": 1917.29,
+      "matches": 500,
+      "wins": 376,
+      "games": 1546,
+      "experience": 2500,
+      "pubeval": {
+        "games": 1000,
+        "wins": 636,
+        "seed": 1,
+        "points_per_game": 0.41,
+        "low": 0.329,
+        "high": 0.491
+      },
+      "history": [
+        {
+          "date": "2026-12-25",
+          "seed": 1,
+          "matches": 500,
+          "wins": 376,
+          "before": 1500.0,
+          "after": 1917.29,
+          "change": 417.29
+        }
+      ]
+    },
+    {
+      "name": "heuristic-1ply",
+      "rating": 1612.14,
+      "matches": 500,
+      "wins": 272,
+      "games": 2210,
+      "experience": 2500,
+      "pubeval": {
+        "games": 1000,
+        "wins": 554,
+        "seed": 1,
+        "points_per_game": 0.144,
+        "low": 0.066,
+        "high": 0.222
+      },
+      "history": [
+        {
+          "date": "2026-12-25",
+          "seed": 1,
+          "matches": 500,
+          "wins": 272,
+          "before": 1500.0,
+          "after": 1612.14,
+          "change": 112.14
+        }
+      ]
+    },
+    {
+      "name": "heuristic",
+      "rating": 1459.25,
+      "matches": 500,
+      "wins": 225,
+      "games": 2173,
+      "experience": 2500,
+      "pubeval": {
+        "games": 1000,
+        "wins": 501,
+        "seed": 1,
+        "points_per_game": 0.013,
+        "low": -0.07,
+        "high": 0.096
+      },
+      "history": [
+        {
+          "date": "2026-12-25",
+          "seed": 1,
+          "matches": 500,
+          "wins": 225,
+          "before": 1500.0,
+          "after": 1459.25,
+          "change": -40.75
+        }
+      ]
+    },
+    {
+      "name": "pubeval",
+      "rating": 1381.9,
+      "matches": 500,
+      "wins": 215,
+      "games": 2171,
+      "experience": 2500,
+      "pubeval": null,
+      "history": [
+        {
+          "date": "2026-12-25",
+          "seed": 1,
+          "matches": 500,
+          "wins": 215,
+          "before": 1500.0,
+          "after": 1381.9,
+          "change": -118.1
+        }
+      ]
+    },
+    {
+      "name": "random",
+      "rating": 559.14,
+      "matches": 500,
+      "wins": 0,
+      "games": 764,
+      "experience": 2500,
+      "pubeval": {
+        "games": 1000,
+        "wins": 9,
+        "seed": 1,
+        "points_per_game": -2.503,
+        "low": -2.547,
+        "high": -2.459
+      },
+      "history": [
+        {
+          "date": "2026-12-25",
+          "seed": 1,
+          "matches": 500,
+          "wins": 0,
+          "before": 1500.0,
+          "after": 559.14,
+          "change": -940.86
+        }
+      ]
+    }
+  ]
+}

@@ -25,8 +25,9 @@ from backgammon_ai.arena import (
 from backgammon_ai.policies import RandomPolicy
 from backgammon_engine import MatchSettings, Side, WinLevel
 
-MODULES = ["cli", "errors", "games", "match_report", "matches", "registry"]
-MODULES += ["report", "roundrobin", "seats", "stats", "terminal"]
+MODULES = ["cli", "errors", "games", "match_log", "match_report", "matches"]
+MODULES += ["pubeval", "registry", "report", "roundrobin", "seats", "stats"]
+MODULES += ["terminal"]
 
 THREE_POINTS = MatchSettings(length=3, crawford=True, jacoby=False)
 

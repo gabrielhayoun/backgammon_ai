@@ -24,7 +24,7 @@ Every policy bot answers resignation offers by the shared rule; the cube strateg
 
 ## Measuring bots
 
-The [arena](04-arena.md) plays any two registered bots against each other, offline, in single money games without the cube by default, with seeded dice, and reports wins and points per game with their 95% intervals; BG-32's gate, for one, is read from `uv run backgammon-arena heuristic random --games 1000 --seed 1`. It runs on the engine and the decider only, through the same loop as the server's matches: `pending_decision`, a seat's decision, `to_command`. A duplicate-dice mode plays pairs of games with the same dice and swapped sides, which the M4 gating needs. Since BG-57 it also plays what ratings are about: matches to n points with the doubling cube and the Crawford rule (`--length 5 --cube`), money games with the cube, and a round-robin (`backgammon-arena roundrobin random heuristic pubeval --length 5 --cube`) that plays every pair of the listed bots over worker processes, ranks them with their intervals and writes every match to a versioned JSON log, which the FIBS ratings of BG-59 and the cube strategy's measurement (BG-58) build on. Bots that have only the baseline cube rule give its answers at every cube decision. Each bot joins the arena with one entry in its registry, under the name the command line uses.
+The [arena](04-arena.md) plays any two registered bots against each other, offline, in single money games without the cube by default, with seeded dice, and reports wins and points per game with their 95% intervals; BG-32's gate, for one, is read from `uv run backgammon-arena heuristic random --games 1000 --seed 1`. It runs on the engine and the decider only, through the same loop as the server's matches: `pending_decision`, a seat's decision, `to_command`. A duplicate-dice mode plays pairs of games with the same dice and swapped sides, which the M4 gating needs. Since BG-57 it also plays what ratings are about: matches to n points with the doubling cube and the Crawford rule (`--length 5 --cube`), money games with the cube, and a round-robin (`backgammon-arena roundrobin random heuristic pubeval --length 5 --cube`) that plays every pair of the listed bots over worker processes, ranks them with their intervals and writes every match to a versioned JSON log, which the FIBS ratings of BG-59 (`backgammon-arena ratings LOG`, see [the ratings](15-ratings.md)) and the cube strategy's measurement (BG-58) build on. Bots that have only the baseline cube rule give its answers at every cube decision. Each bot joins the arena with one entry in its registry, under the name the command line uses.
 
 The ladder's gates:
 
@@ -74,6 +74,21 @@ Every rung against PubEval, in single money games without the cube, with duplica
 7. `td-2ply`, +0.60, with an interval that holds `td-1ply`'s +0.52: against `td-1ply` itself it shows no advantage that 480 games can see (below), so the ladder places it level with `td-1ply`, perhaps above.
 
 `heuristic-2ply` sits above `heuristic-1ply` by BG-48's inconclusive measurement, and its place against the network is not measured. The points against PubEval are not additive, and the intervals of neighbouring rungs overlap in places: the pairs of neighbours below are the measurements that order them.
+
+### The ratings
+
+BG-59 rates the ladder with the FIBS formula, from a seeded round-robin of 100 matches to 5 points with the cube for each of 15 pairs (seed 1, 1,500 matches), and measures each bot against PubEval; the report is committed as `backend/ai/src/backgammon_ai/models/ratings.json`, and [the ratings](15-ratings.md) page has the commands, the sizes, the durations and how stable the numbers are:
+
+| Rank | Bot | Rating | Points per game against PubEval (1,000 games) |
+|---|---|---|---|
+| 1 | `td-1ply` | 2067.8 | +0.512 (+0.431 to +0.593) |
+| 2 | `td-0ply` | 1917.3 | +0.410 (+0.329 to +0.491) |
+| 3 | `heuristic-1ply` | 1612.1 | +0.144 (+0.066 to +0.222) |
+| 4 | `heuristic` | 1459.3 | +0.013 (−0.070 to +0.096) |
+| 5 | `pubeval` | 1381.9 | 0, by definition |
+| 6 | `random` | 559.1 | −2.503 (−2.547 to −2.459) |
+
+The ratings order the groups of the ladder as the points against PubEval do: Random, then the heuristic and PubEval, which are level (a second seed puts PubEval above the heuristic: they are not separated), then `heuristic-1ply`, `td-0ply` and `td-1ply`. `td-2ply`, `heuristic-0ply` and `heuristic-2ply` are not rated yet: a match of `td-2ply` takes minutes, and they join by a later run, which continues from the report.
 
 ### The neighbouring rungs
 
