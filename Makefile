@@ -7,7 +7,7 @@ SHELL := /bin/bash
 # Python workspace members that get type-checked and dependency-checked one by one.
 # The nightly run of .github/workflows/e2e.yml lists the backend's, one job per package;
 # the SDK's tests run in every other run of the suite.
-PY_PACKAGES := backend/engine backend/ai backend/protocol backend/server sdk/python
+PY_PACKAGES := backend/engine backend/ai backend/protocol backend/server backend/training sdk/python
 FRONTEND := frontend
 NPM := npm --prefix $(FRONTEND)
 DOCS_OUT := docs/_build/html

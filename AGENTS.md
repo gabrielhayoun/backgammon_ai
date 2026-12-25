@@ -198,10 +198,11 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 ├── .github/              # CI workflows, Dependabot, PR and issue templates
 ├── .knowledge/           # Knowledge base: chapters, PRD, blueprint, ADRs, ticket specs/plans
 ├── backend/              # Python packages (uv workspace members)
-│   ├── ai/               # backgammon_ai: Policy and Agent contracts, bots, process-pool agents (M2)
-│   ├── engine/           # backgammon_engine: pure rules (M1); training follows
+│   ├── ai/               # backgammon_ai: Policy and Agent contracts, bots, process-pool agents (M2), the TD network (M4)
+│   ├── engine/           # backgammon_engine: pure rules (M1)
 │   ├── protocol/         # backgammon_protocol: the wire contract (Pydantic models, mappers)
-│   └── server/           # backgammon_server: use cases, ports, in-memory adapters, main.py (M2)
+│   ├── server/           # backgammon_server: use cases, ports, in-memory adapters, main.py (M2)
+│   └── training/         # backgammon_training: offline TD(λ) self-play and the backgammon-train command (M4; never in the server image)
 ├── contracts/            # Golden fixtures (fixtures/) and the generated wire contract (openapi.json)
 ├── docs/                 # Sphinx site (conf.py mirrors .knowledge pages at build time)
 ├── frontend/             # React + TypeScript app (Vite)
@@ -300,6 +301,7 @@ make e2e-stack         # real games in four browser profiles against the product
 make validate-context  # validate .claude/context XML packs
 make clean             # delete caches and build outputs
 uv run backgammon-arena random random --seed 1  # two bots, 100 games; human plays one
+uv run backgammon-train runs/first --games 10000 --seed 1  # train the TD network (resumes if the folder holds a run)
 uv run backgammon-guests clean-up   # the operator's removal of guests that never played (BG_DATABASE_URL)
 BG_BOT_TOKEN=bgb_... uv run python sdk/python/examples/random_bot.py --length 3  # the SDK's example bot plays a match on the server at :8000
 ```

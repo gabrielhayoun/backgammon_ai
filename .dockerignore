@@ -10,7 +10,10 @@
 !contracts/fixtures
 
 # What the packages and the frontend build without: tests, benchmarks, caches, installs
-# and outputs, and the browser suite's baselines.
+# and outputs, and the browser suite's baselines. The offline training package (BG-54)
+# is no part of the server's dependency closure: `uv sync --package backgammon-server`
+# never installs it, and its sources stay out of the context too.
+backend/training
 backend/conftest.py
 backend/*/tests
 backend/*/benchmarks

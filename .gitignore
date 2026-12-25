@@ -18,6 +18,9 @@ htmlcov/
 # Node
 node_modules/
 
+# Training runs (BG-54): checkpoints and curves written by backgammon-train, never committed
+/runs/
+
 # Docs: build output, and pages generated from .claude/context and .knowledge
 docs/_build/
 docs/knowledge/
