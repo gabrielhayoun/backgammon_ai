@@ -219,10 +219,12 @@ async def test_a_connection_cut_in_the_middle_of_a_turn_resumes_and_applies_once
                 assert len(answers) == 1
                 duplicates += [cmd for ack in answers if ack.duplicate]
                 assert applied[cmd] >= 1
-            # The cut lost one answer, so exactly one resend comes back as a duplicate.
-            (lost,) = duplicates
+            # The lost answer comes back as a duplicate. When the cut also took the
+            # answer of a command sent just before it, that one is a duplicate too.
+            assert duplicates
             if on == "roll":
-                assert applied[lost] == 1  # a roll is one event: applied once
+                # The roll was sent first; a roll is one event, so it was applied once.
+                assert applied[duplicates[0]] == 1
             assert set(link.attempts) <= set(applied)
             assert result.winner in {"white", "black"}
     assert bot.token not in caplog.text
