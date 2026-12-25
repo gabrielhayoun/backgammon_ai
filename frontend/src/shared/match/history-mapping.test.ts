@@ -140,6 +140,30 @@ describe("toReplayFrame", () => {
       crawford: "none",
     });
   });
+
+  it("maps a frame without an analysis to null", () => {
+    expect(FINISHED_REPLAY.frames.map(toReplayFrame).map((f) => f.analysis)).toEqual(
+      FINISHED_REPLAY.frames.map(() => null),
+    );
+  });
+
+  it("maps the analysis of a frame: both sides' chances", () => {
+    const frame = FINISHED_REPLAY.frames[0];
+    if (frame === undefined) {
+      throw new Error("the recorded match has no frames");
+    }
+    const analysed = toReplayFrame({
+      ...frame,
+      analysis: {
+        white: { win: 0.6, gammon: 0.2, backgammon: 0.01, equity: 0.3 },
+        black: { win: 0.4, gammon: 0.1, backgammon: 0, equity: -0.3 },
+      },
+    });
+    expect(analysed.analysis).toEqual({
+      white: { win: 0.6, gammon: 0.2, backgammon: 0.01, equity: 0.3 },
+      black: { win: 0.4, gammon: 0.1, backgammon: 0, equity: -0.3 },
+    });
+  });
 });
 
 describe("toReplayPage", () => {

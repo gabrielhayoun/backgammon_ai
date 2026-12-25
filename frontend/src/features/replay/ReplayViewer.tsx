@@ -4,12 +4,15 @@ import {
   frameOfIndex,
   indexOfFrame,
   moveThrough,
+  pointAt,
   type ReplayCommand,
+  winSeries,
 } from "../../domain/replay";
 import type { MatchId } from "../../shared/api";
 import { Board } from "../../shared/board";
 import { type Replay, type User, viewerOf } from "../../shared/match";
 import { matchTitle, PANEL, PlayerCards, ScoreBoard } from "../../shared/match-ui";
+import { chanceNow, chartFramesOf, chartOwner } from "./chart-view";
 import { ReplayControls } from "./ReplayControls";
 import { ReplayMoveList } from "./ReplayMoveList";
 import {
@@ -19,6 +22,7 @@ import {
   positionOfFrame,
 } from "./replay-view";
 import { useReplayKeys } from "./use-replay-keys";
+import { WinChart } from "./WinChart";
 
 /**
  * The links the replay asks the app for (spec Q007): the viewer knows no routes. Each
@@ -46,9 +50,11 @@ export interface ReplayViewerProps {
 /**
  * The replay viewer (BG-45): the match's title, score (with the Crawford badge) and
  * players; the board, read-only, at the frame shown, with its dice and cube; the current
- * event in words, in a live region; the controls and the list of events. The frame shown
- * is the URL's (`frame`), so the viewer keeps no position of its own (TY710): every
- * control asks the app to move it. Everything drawn is the frame's own state, as the
+ * event in words, in a live region, followed by the viewer's chance to win there when the
+ * server analysed it; the controls and the list of events; and the win-probability chart
+ * (BG-70), a view of the same frame that moves the viewer through the same callback. The
+ * frame shown is the URL's (`frame`), so the viewer keeps no position of its own (TY710):
+ * every control asks the app to move it. Everything drawn is the frame's own state, as the
  * server sent it (ADR-003); nothing animates (spec Q005).
  */
 export function ReplayViewer({
@@ -63,6 +69,10 @@ export function ReplayViewer({
   const marks = frames.map((entry) => marksOf(entry.event));
   const index = indexOfFrame(frame, frames.length);
   const current = frames[index];
+  const side = viewerOf(replay.seats, me.id);
+  const owner = chartOwner(replay.seats, side);
+  const series = winSeries(chartFramesOf(frames, side));
+  const chance = pointAt(series, index);
 
   function go(command: ReplayCommand): void {
     const next = moveThrough(marks, index, command);
@@ -98,14 +108,11 @@ export function ReplayViewer({
           toAct={null}
         />
       </header>
-      <Board
-        view={boardViewOfFrame(current)}
-        viewer={viewerOf(replay.seats, me.id)}
-        label="Replay board"
-      />
+      <Board view={boardViewOfFrame(current)} viewer={side} label="Replay board" />
       <section aria-label="Replay controls" className={PANEL}>
         <p role="status" aria-label="Current event" className="font-semibold">
           {announcement(current, frames.length)}
+          {chance === null ? "" : ` ${chanceNow(chance, owner)}`}
         </p>
         <div ref={keys} className="grid gap-3">
           <ReplayControls
@@ -117,6 +124,13 @@ export function ReplayViewer({
           <ReplayMoveList frames={frames} index={index} onSelect={onFrameChange} />
         </div>
       </section>
+      <WinChart
+        series={series}
+        index={index}
+        owner={owner}
+        onSeek={onFrameChange}
+        onCommand={go}
+      />
     </div>
   );
 }

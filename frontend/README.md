@@ -316,16 +316,16 @@ a running server that serves the app, its API and its match sockets from one ori
 `playwright.stack.config.ts` starts no dev server, runs with reduced motion and keeps a
 trace of every failed test; the playground's config ignores the folder.
 
-| Spec                        | What it checks                                                                                                                                                                                                 |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `random-bot.spec.ts`        | A guest plays three turns against the Random bot, resigns a backgammon, the bot accepts, the score changes and the next game starts                                                                            |
-| `reconnect.spec.ts`         | A connection dropped after the roll, and a page reloaded, resume with the pending decision: the same dice and moves, the turn finishes                                                                         |
-| `duplicate-command.spec.ts` | A `roll` that arrives twice (its answer lost, then resent after the reconnect; or a frame doubled) is acknowledged once as a duplicate and applied once                                                        |
-| `keyboard.spec.ts`          | A turn from the play page to the bot's reply with the keyboard alone; Escape and U take a move back                                                                                                            |
-| `hot-seat.spec.ts`          | Two players take turns on one device, and a resignation the other side accepts ends a 1-point match                                                                                                            |
-| `accessibility.spec.ts`     | axe on the game room in six states, the play page, and (BG-46) the settings, the theme editor, the history and the replay: no violations                                                                       |
-| `persistence.spec.ts`       | A guest keeps its match in the history and its theme on the board after a reload; a second browser starts as a new guest with an empty history and the default theme, and cannot open the first guest's replay |
-| `replay.spec.ts`            | A finished match is replayed event by event to its final position, which is the room's board and the API's snapshot; End, Home and the arrow keys reach any event, and the address holds the moment            |
+| Spec                        | What it checks                                                                                                                                                                                                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `random-bot.spec.ts`        | A guest plays three turns against the Random bot, resigns a backgammon, the bot accepts, the score changes and the next game starts                                                                                                                                                |
+| `reconnect.spec.ts`         | A connection dropped after the roll, and a page reloaded, resume with the pending decision: the same dice and moves, the turn finishes                                                                                                                                             |
+| `duplicate-command.spec.ts` | A `roll` that arrives twice (its answer lost, then resent after the reconnect; or a frame doubled) is acknowledged once as a duplicate and applied once                                                                                                                            |
+| `keyboard.spec.ts`          | A turn from the play page to the bot's reply with the keyboard alone; Escape and U take a move back                                                                                                                                                                                |
+| `hot-seat.spec.ts`          | Two players take turns on one device, and a resignation the other side accepts ends a 1-point match                                                                                                                                                                                |
+| `accessibility.spec.ts`     | axe on the game room in six states, the play page, and (BG-46) the settings, the theme editor, the history and the replay: no violations                                                                                                                                           |
+| `persistence.spec.ts`       | A guest keeps its match in the history and its theme on the board after a reload; a second browser starts as a new guest with an empty history and the default theme, and cannot open the first guest's replay                                                                     |
+| `replay.spec.ts`            | A finished match is replayed event by event to its final position, which is the room's board and the API's snapshot; End, Home and the arrow keys reach any event, and the address holds the moment; its win-probability chart (BG-70) is drawn and a click on it moves the replay |
 
 - **Any dice.** The server's dice are random, so no spec assumes a roll. `GameRoom`
   (`e2e/support/game-room.ts`) plays what the page offers: the first checker the board
@@ -625,13 +625,15 @@ without a gap). It shows, for the event chosen:
 - the board, read-only (no input, no animation), with the dice and the cube of that moment,
   the guest's seat at the bottom (White in hot-seat); a moment without a game (before the
   first game, while one waits for its opening roll) shows the opening set-up;
-- the event in words in a live region, `Event 12 of 23: White played 13/7 8/7.`;
+- the event in words in a live region, `Event 12 of 23: White played 13/7 8/7.`, followed
+  where the chart has a point by `Your chance to win: 54%, gammon or better: 18%.`;
 - the controls: a scrubber (a native range input named **Event**, valued `12 of 23`) and
   the buttons **Start**, **Previous game**, **Previous turn**, **Previous event**, **Next
   event**, **Next turn**, **Next game** and **End**. A button with nowhere to go is
   `aria-disabled`, not `disabled`, so the focus stays on it;
 - the list of every event, each a button that jumps to it, the current one marked
-  `aria-current="step"`; the list scrolls itself, never the page.
+  `aria-current="step"`; the list scrolls itself, never the page;
+- the **win-probability chart** (BG-70), when the server analysed the match (below).
 
 A turn ends at its `play_made` or `turn_passed` event and a game starts at its
 `game_started` event; stepping back from the middle of a turn or a game first reaches its
@@ -659,6 +661,44 @@ lists them under **Keyboard shortcuts**.
 
 Nothing moves on its own, so reduced motion needs no special case.
 
+#### Win-probability chart
+
+Every replay frame carries `analysis` (BG-64): the TD network's cubeless chances for both
+sides in the position the frame shows, or `null` (no game on the board, or no network on
+the server). `WinChart` draws the viewer's side's chance of a win (the guest's seat, White
+in hot-seat) under the controls, in SVG, with no chart library, from the pure functions in
+`src/domain/replay/win-chart.ts` (the series, its reduction, the scales and paths, the
+facts of the summary):
+
+- a solid line for the chance of a win and, under it, a dashed line over a lighter band for
+  the chance of a gammon or better, one run per game (the line breaks between games: a
+  game's last frame is exact, and the next starts near 50%); a frame without analysis is a
+  gap, never a point;
+- a dotted line and a label (`G1`, `G2`) at each game's start, a diamond on each double,
+  and a cursor on the event shown, which moves with the scrubber because both read the one
+  `?frame=` of the URL;
+- a click on the chart asks the viewer for the nearest event, through the same callback as
+  the scrubber, so the URL, the board and the list move together. The SVG is no control:
+  it has no tab stop and no keys of its own. The viewer's keys also work while the focus
+  is in the chart's section, whose only tab stop is the toggle **Show data table**;
+- a long replay is reduced to at most 400 points (`MAX_CHART_POINTS`), the lowest and
+  highest chance of each bucket and each game's ends kept, so no peak is lost; the summary
+  and the chance at the event shown read the whole series;
+- the text alternative names the image: `Over 2 games, your chance to win starts at 52%
+(event 4), the biggest swing is from 60% to 35% (events 10 to 11), and it ends at 0%
+(event 23).` (the end of a game, whose chance is its result, is no swing). The chance at
+  the event shown is in the caption and in the live region, and the table lists the points
+  drawn (event, game, chance to win, chance of a gammon or better, a note for a double and
+  for the event shown);
+- the caption says what the numbers are: the network's estimate for a single game, without
+  the cube, not a solved position and not the match equity. A replay whose frames all carry
+  `null` shows no chart and says why; the viewer works as before.
+
+Colours are theme tokens (`ui.accent` for the win line, `ui.textMuted` for the gammon line,
+the labels and the game starts, `ui.text` for the cursor and the diamonds), so it reads in
+all six presets and a custom theme; the two series also differ in line style and band, and
+a legend names each in words. Nothing animates.
+
 ## Testing the network edge
 
 Tests fake only the network and the clock (TY741), with helpers in `src/test`:
@@ -678,7 +718,9 @@ Tests fake only the network and the clock (TY741), with helpers in `src/test`:
 - `protocol-frames.ts`: frames built from the golden protocol fixtures, parsed with
   their schemas, with a new `seq`, `turn_id` or id. `replay-fixtures.ts` parses the
   recorded match (Alice's 23-event match against Random, its final snapshot and a page of
-  her history), which the history and replay tests serve through MSW.
+  her history), which the history and replay tests serve through MSW; `withAnalysis` adds
+  illustrative network chances to its frames (the golden frames carry `analysis: null`), for
+  the win-probability chart's tests.
 - `axe.ts`: runs axe-core on a rendered tree, with the rules jsdom can judge (contrast and
   target size need a browser and are left to the manual run and the Playwright suite).
 - `render-app.tsx` renders a component with a fresh `QueryClient` (no retries), the API

@@ -40,7 +40,7 @@ test("replays a finished match event by event to its final position, which is th
     await viewer.step("Next event", frame);
   }
   await expect(viewer.announcement).toHaveText(
-    `Event ${String(count)} of ${String(count)}: Black wins the match.`,
+    new RegExp(`^Event ${String(count)} of ${String(count)}: Black wins the match\\.`),
   );
   await expect(viewer.button("Next event")).toHaveAttribute("aria-disabled", "true");
 
@@ -95,4 +95,47 @@ test("jumps to either end with the keyboard, and a link opens the same moment", 
   await again.untilShown();
   await expect(again.announcement).toHaveText(moment ?? "");
   await expect(again.scrubber).toHaveValue("3");
+});
+
+test("draws the win-probability chart of a finished match, and a click on it moves the replay", async ({
+  page,
+}) => {
+  await playAMatchToItsEnd(page, { turns: 3 });
+  const viewer = await openTheNewestReplay(page);
+  const { count } = await viewer.place();
+
+  // The server's network analysed the match (BG-64): the chart says what it plots and what
+  // the numbers are, and the first event, which shows no position, has no estimate.
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Win probability" }),
+  ).toBeVisible();
+  const chart = page.getByRole("img", { name: /chance to win starts at \d+%/ });
+  await expect(chart).toBeVisible();
+  await expect(
+    page.getByText(/not a solved position, and not the match equity/),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Event 1: The network gives no estimate for this event."),
+  ).toBeVisible();
+
+  // A click at the chart's right edge is the last event, as dragging the scrubber there is.
+  const box = await chart.boundingBox();
+  if (box === null) {
+    throw new Error("The chart has no box.");
+  }
+  await chart.click({ position: { x: (box.width * 392) / 400, y: box.height / 2 } });
+  await expect(viewer.announcement).toHaveText(
+    new RegExp(`^Event ${String(count)} of ${String(count)}: Black wins the match\\. `),
+  );
+  await expect(viewer.scrubber).toHaveValue(String(count));
+  await expect(page).toHaveURL(new RegExp(`/replay\\?frame=${String(count)}$`));
+  await expect(
+    page.getByText(new RegExp(`^Event ${String(count)}: Your chance to win: \\d+%`)),
+  ).toBeVisible();
+
+  // Its data table opens from the toggle, and lists the points behind the line.
+  await page.getByRole("button", { name: "Show data table" }).click();
+  await expect(
+    page.getByRole("table", { name: /Your chance to win by event/ }),
+  ).toBeVisible();
 });
