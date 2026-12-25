@@ -7,7 +7,9 @@ checks that both agree.
 - ``users``: guests and bots, with their kind, name, roles and creation time. Kinds and
   roles are the application's enum values, which the reads check; the schema does not
   list them.
-- ``sessions``: the guests' browser sessions.
+- ``sessions``: the guests' browser sessions, keyed by the SHA-256 hash of the session
+  id that the cookie carries, never the id (BG-52, ADR-010); the index
+  ``ix_sessions_user_expires`` tells the clean-up whether a guest has a recent one.
 - ``bot_tokens``: the Bearer tokens the operator issued to outside bots (BG-49): the
   SHA-256 hash of each secret, never the secret, with a unique display prefix and when
   the token was issued, last used and revoked.
@@ -88,13 +90,14 @@ users: Final = Table(
 sessions: Final = Table(
     "sessions",
     metadata,
-    Column("id", Text, primary_key=True),
+    Column("token_hash", Text, primary_key=True),
     Column("user_id", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("expires_at", DateTime(timezone=True), nullable=False),
     CheckConstraint("expires_at > created_at", name="window"),
+    Index("ix_sessions_user_expires", "user_id", "expires_at"),
 )
-"""The guests' browser sessions."""
+"""The guests' browser sessions, keyed by the hash of their ids."""
 
 bot_tokens: Final = Table(
     "bot_tokens",

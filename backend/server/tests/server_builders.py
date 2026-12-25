@@ -98,18 +98,8 @@ def a_user(
 ALICE: Final = a_user("alice")
 """A guest player."""
 
-BOB: Final = a_user("bob", kind=UserKind.REGISTERED)
-"""A registered player."""
-
-ADMIN: Final = a_user(
-    "root", kind=UserKind.REGISTERED, roles=frozenset({Role.PLAYER, Role.ADMIN})
-)
-"""An administrator, who holds no seat."""
-
-OWNER: Final = a_user(
-    "olga", kind=UserKind.REGISTERED, roles=frozenset({Role.PLAYER, Role.BOT_OWNER})
-)
-"""A bot owner."""
+BOB: Final = a_user("bob")
+"""Another guest player, who holds no seat in Alice's matches."""
 
 RANDOM: Final = a_user("bot-random", kind=UserKind.BOT)
 """A bot user."""
@@ -117,7 +107,7 @@ RANDOM: Final = a_user("bot-random", kind=UserKind.BOT)
 SPECTATOR: Final = a_user("eve", roles=frozenset())
 """A guest without the player role."""
 
-USERS: Final = (ALICE, BOB, ADMIN, OWNER, RANDOM, SPECTATOR)
+USERS: Final = (ALICE, BOB, RANDOM, SPECTATOR)
 """Every user the tests' databases start with."""
 
 

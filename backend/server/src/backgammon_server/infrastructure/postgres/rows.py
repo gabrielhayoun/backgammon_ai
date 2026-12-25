@@ -17,7 +17,6 @@ from backgammon_server.application.ids import (
     BotTokenId,
     CmdId,
     MatchId,
-    SessionId,
     TokenHash,
     UserId,
 )
@@ -108,7 +107,7 @@ def session_row(session: Session) -> dict[str, object]:
     :param session: The session.
     """
     return {
-        "id": session.id,
+        "token_hash": session.token_hash,
         "user_id": session.user_id,
         "created_at": session.created_at,
         "expires_at": session.expires_at,
@@ -123,7 +122,9 @@ def session_of(row: Row) -> Session:
     """
     where = "a sessions row"
     return Session(
-        id=SessionId(as_text(field(row, "id", where), f"{where}.id")),
+        token_hash=TokenHash(
+            as_text(field(row, "token_hash", where), f"{where}.token_hash")
+        ),
         user_id=UserId(as_text(field(row, "user_id", where), f"{where}.user_id")),
         created_at=as_moment(field(row, "created_at", where), f"{where}.created_at"),
         expires_at=as_moment(field(row, "expires_at", where), f"{where}.expires_at"),

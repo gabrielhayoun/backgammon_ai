@@ -302,7 +302,7 @@ The routes, their statuses and the session cookie are on the [REST API](04-rest-
 | `CommandMessage` | A game command (see [game commands](#game-commands)) | `POST /api/v1/bot/matches/{match_id}/commands` |
 | `BotAckMessage` | `type` (`ack`), `match_id`, `cmd_id`, `duplicate` | The answer to a bot's command |
 | `MatchSnapshot` | See [the match view](#the-match-view) | The answer to starting and to loading a match, a person's or a bot's |
-| `UserView` | `id`, `display_name` (1 to 64 characters), `kind` (`guest`, `registered` or `bot`) | `POST /api/v1/guest-sessions`, `GET /api/v1/me`, `GET /api/v1/bot/me`, and the seats |
+| `UserView` | `id`, `display_name` (1 to 64 characters), `kind` (`guest` or `bot`) | `POST /api/v1/guest-sessions`, `GET /api/v1/me`, `GET /api/v1/bot/me`, and the seats |
 | `MatchHistory` | `matches`: up to 100 `MatchSummary`; `next_cursor`: an opaque text, or `null` on the last page | `GET /api/v1/me/matches` |
 | `MatchSummary` | `match_id`, `seats`, `opponent` (`null` in hot-seat), `format` (as in `CreateMatchRequest`), `score`, `status`, `winner`, `result`, `started_at`, `finished_at` | The lines of a `MatchHistory` |
 | `MatchReplay` | `match_id`, `seats`, `settings`, `status`, `version`, `frames`: up to 500 `ReplayFrame`; `next_after`: a `seq`, or `null` on the last page | `GET /api/v1/matches/{match_id}/replay` |
@@ -331,7 +331,7 @@ Each is a named type of the JSON Schema, and of the generated TypeScript.
 | `CommandType` | `roll`, `submit_play`, `offer_double`, `respond_double`, `offer_resign`, `respond_resign`, `ready` |
 | `DoubleResponse` | `take`, `drop` |
 | `PresenceStatus` | `online`, `offline` |
-| `UserKind` | `guest`, `registered`, `bot` |
+| `UserKind` | `guest`, `bot` |
 | `Opponent` | `random`, `hot_seat` |
 | `MatchStatus` | `in_progress`, `finished` |
 | `MatchResult` | `won`, `lost` |

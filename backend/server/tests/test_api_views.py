@@ -6,7 +6,6 @@ from typing import get_args
 import pytest
 from server_builders import (
     ALICE,
-    BOB,
     MONEY_JACOBY,
     NOW,
     RANDOM,
@@ -70,9 +69,7 @@ def test_every_user_kind_has_its_own_wire_name() -> None:
     assert sorted(USER_KINDS.values()) == sorted(get_args(wire.UserKind.__value__))
 
 
-@pytest.mark.parametrize(
-    ("user", "kind"), [(ALICE, "guest"), (BOB, "registered"), (RANDOM, "bot")]
-)
+@pytest.mark.parametrize(("user", "kind"), [(ALICE, "guest"), (RANDOM, "bot")])
 def test_a_principal_and_a_player_show_as_the_same_user(
     user: User, kind: wire.UserKind
 ) -> None:

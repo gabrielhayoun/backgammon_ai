@@ -10,13 +10,14 @@ Error                                                  Status  Code
 no valid bot token, with ``WWW-Authenticate: Bearer``
 ``AuthenticationError``: no cookie, or an unknown or   401     ``NOT_AUTHENTICATED``
 expired session
-``PermissionDeniedError``: no role, or no seat         403     ``FORBIDDEN``
+``PermissionDeniedError``: no role, no seat, or a      403     ``FORBIDDEN``
+page that is not on ``BG_ALLOWED_ORIGINS``
 ``BotNotFoundError``: the body names no bot            422     ``NOT_FOUND``
 ``UserNotFoundError``: only corrupt data causes it     500     ``INTERNAL_ERROR``
 ``NotFoundError``: no such match                       404     ``NOT_FOUND``
 ``StaleTurnError``                                     409     ``STALE_TURN``
-``RateLimitedError``: too many calls, with             429     ``LIMIT_REACHED``
-``Retry-After``
+``RateLimitedError``: too many calls, guests or        429     ``LIMIT_REACHED``
+matches, with ``Retry-After``
 ``TooManyMatchesError``: too many matches in progress  409     ``LIMIT_REACHED``
 ``MatchSessionClosedError``: the server is stopping    503     ``INTERNAL_ERROR``
 an engine refusal: the wrong phase or side, or no      409     its own code
@@ -70,8 +71,10 @@ from backgammon_server.application import (
 
 __all__ = [
     "BEARER_CHALLENGE",
+    "CROSS_SITE",
     "INTERNAL_ERROR_MESSAGE",
     "NO_SESSION",
+    "TOO_MANY_REQUESTS",
     "Refusal",
     "add_error_handlers",
     "code_for_status",
@@ -96,6 +99,19 @@ NO_SESSION: Final = (
     "or has expired."
 )
 """How the OpenAPI document describes a 401."""
+
+TOO_MANY_REQUESTS: Final = (
+    "`LIMIT_REACHED`: too many calls lately from this guest, or too many guests "
+    "created, or matches started, from this address or by this guest; `Retry-After` "
+    "says how many seconds to wait."
+)
+"""How the OpenAPI document describes a 429 of the cookie routes."""
+
+CROSS_SITE: Final = (
+    "`FORBIDDEN`: the request changes something and comes from a page whose `Origin` "
+    "is not on the server's allowed origins (`BG_ALLOWED_ORIGINS`)."
+)
+"""How the OpenAPI document describes the 403 of an unsafe request from another page."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

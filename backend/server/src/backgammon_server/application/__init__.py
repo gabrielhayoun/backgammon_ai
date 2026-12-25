@@ -7,7 +7,9 @@ infrastructure implements and the composition root wires in.
 
 The use cases, one class each:
 
-- :class:`CreateGuest` and :class:`ResolvePrincipal`: who acts;
+- :class:`CreateGuest` and :class:`ResolvePrincipal`: who acts, a guest behind a session
+  that slides while it is used (:class:`SessionPolicy`), and :class:`CleanUpGuests`, the
+  operator's removal of the guests that never played (BG-52);
 - :class:`VerifyBotToken`: the bot behind a presented token, for the Bot API; and the
   operator's own use cases, wired into the server's command line and no route:
   :class:`RegisterBot`, :class:`IssueBotToken`, :class:`ListBots` and
@@ -66,11 +68,8 @@ from backgammon_server.application.catch_up import (
     MissedEvents,
     fold_events,
 )
-from backgammon_server.application.create_guest import (
-    DEFAULT_SESSION_LIFETIME,
-    CreateGuest,
-    GuestSession,
-)
+from backgammon_server.application.clean_up_guests import CleanUpGuests, CleanUpReport
+from backgammon_server.application.create_guest import CreateGuest, GuestSession
 from backgammon_server.application.errors import (
     ApplicationError,
     AuthenticationError,
@@ -86,6 +85,7 @@ from backgammon_server.application.errors import (
     MatchSessionClosedError,
     NotAParticipantError,
     NotFoundError,
+    OriginNotAllowedError,
     PermissionDeniedError,
     RateLimitedError,
     RevokedBotTokenError,
@@ -119,9 +119,15 @@ from backgammon_server.application.history import (
     newest_first,
 )
 from backgammon_server.application.identity import (
+    DEFAULT_SESSION_LIFETIME,
+    DEFAULT_SESSION_RENEWAL,
     Principal,
+    RemovedGuests,
+    ResolvedSession,
     Role,
     Session,
+    SessionGrant,
+    SessionPolicy,
     User,
     UserKind,
 )
@@ -173,6 +179,7 @@ from backgammon_server.application.ports import (
     IdSource,
     MatchRepository,
     RateLimiter,
+    SessionHasher,
     SessionRepository,
     TokenSource,
     UnitOfWork,
@@ -210,6 +217,7 @@ __all__ = [
     "DEFAULT_PAGE_SIZE",
     "DEFAULT_REPLAY_LIMIT",
     "DEFAULT_SESSION_LIFETIME",
+    "DEFAULT_SESSION_RENEWAL",
     "LAST_USED_GRANULARITY",
     "MAX_MATCHES_IN_PROGRESS",
     "MAX_NAME_LENGTH",
@@ -232,6 +240,8 @@ __all__ = [
     "BotTokenRepository",
     "CatchUp",
     "ChoosePlay",
+    "CleanUpGuests",
+    "CleanUpReport",
     "ClientSeat",
     "Clock",
     "CmdId",
@@ -281,6 +291,7 @@ __all__ = [
     "NotAParticipantError",
     "NotFoundError",
     "Opponent",
+    "OriginNotAllowedError",
     "Participation",
     "PendingDecision",
     "PermissionDeniedError",
@@ -290,8 +301,10 @@ __all__ = [
     "RateLimiter",
     "RecordedEvent",
     "RegisterBot",
+    "RemovedGuests",
     "Resign",
     "ResolvePrincipal",
+    "ResolvedSession",
     "RevokeBotToken",
     "RevokedBotTokenError",
     "Role",
@@ -301,8 +314,11 @@ __all__ = [
     "Seats",
     "Session",
     "SessionExpiredError",
+    "SessionGrant",
+    "SessionHasher",
     "SessionId",
     "SessionNotFoundError",
+    "SessionPolicy",
     "SessionPorts",
     "SessionRepository",
     "StaleTurnError",

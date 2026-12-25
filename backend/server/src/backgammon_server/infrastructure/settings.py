@@ -26,6 +26,15 @@ settings are:
 - ``BG_STATIC_DIR``: the folder of the built frontend, such as ``/app/static`` in the
   Docker image (BG-29), unset by default. When it is set, the server also serves the
   single-page app from it, and refuses to start if it holds no ``index.html``.
+- ``BG_SESSION_LIFETIME_DAYS``: how long a guest's session lasts from its creation or
+  last extension, 30 by default (BG-52, ADR-010).
+- ``BG_SESSION_RENEWAL_HOURS``: how soon after its last extension a session in use is
+  extended again, 24 by default: one write a day for a guest who keeps coming back. It
+  must be shorter than the lifetime.
+- ``BG_GUEST_RETENTION_DAYS``: how long after its last session expired a guest that
+  never started a match is removed by ``backgammon-guests clean-up``, 30 by default.
+- ``BG_GUEST_SESSIONS_PER_HOUR``: how many guests one client address may create in an
+  hour, 120 by default; more get 429.
 
 Unset and empty variables take the defaults, and unknown ``BG_`` variables are ignored,
 so the ones later tickets read (``BG_ANTHROPIC_API_KEY``) may be set already. The server
@@ -50,6 +59,7 @@ from urllib.parse import urlsplit
 from pydantic import (
     BaseModel,
     ConfigDict,
+    PositiveInt,
     SecretStr,
     ValidationError,
     field_validator,
@@ -70,6 +80,8 @@ ENV_PREFIX: Final = "BG_"
 DEVELOPMENT_ORIGINS: Final = ("http://localhost:3000", "http://127.0.0.1:3000")
 """The origins a development server allows by default: the frontend's development
 server, whose proxy forwards the browser's ``Origin`` to the API."""
+
+_HOURS_A_DAY: Final = 24
 
 _DEFAULT_PORTS: Final = {"http": 80, "https": 443}
 """The schemes an allowed origin may have, and the port each implies."""
@@ -111,6 +123,22 @@ class Settings(BaseModel):
     """``BG_STATIC_DIR``: the folder of the built frontend, which the server serves
     beside the API; none by default."""
 
+    session_lifetime_days: PositiveInt = 30
+    """``BG_SESSION_LIFETIME_DAYS``: how long a session lasts from its creation or last
+    extension, in whole days; 30 by default."""
+
+    session_renewal_hours: PositiveInt = 24
+    """``BG_SESSION_RENEWAL_HOURS``: how soon after its last extension a session in use
+    is extended again, in whole hours, under the lifetime; 24 by default."""
+
+    guest_retention_days: PositiveInt = 30
+    """``BG_GUEST_RETENTION_DAYS``: how long after its last session expired a guest
+    without a match is removed by the clean-up, in whole days; 30 by default."""
+
+    guest_sessions_per_hour: PositiveInt = 120
+    """``BG_GUEST_SESSIONS_PER_HOUR``: how many guests a client address may create in an
+    hour; 120 by default."""
+
     @model_validator(mode="before")
     @classmethod
     def _default_origins_by_environment(cls, data: object) -> object:
@@ -142,6 +170,18 @@ class Settings(BaseModel):
             msg = (
                 "BG_COOKIE_SECURE=false is only for local development: set "
                 "BG_ENV=development as well, or keep secure cookies"
+            )
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def _renewal_within_lifetime(self) -> Self:
+        """Refuse a renewal interval that would never come before the session ends."""
+        if self.session_renewal_hours >= self.session_lifetime_days * _HOURS_A_DAY:
+            msg = (
+                "BG_SESSION_RENEWAL_HOURS must be shorter than "
+                f"BG_SESSION_LIFETIME_DAYS: {self.session_renewal_hours} hours is not "
+                f"under {self.session_lifetime_days} days"
             )
             raise ValueError(msg)
         return self

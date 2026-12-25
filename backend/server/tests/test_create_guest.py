@@ -1,4 +1,4 @@
-"""Creating a guest: a real user behind a session, in one unit of work (FR-201)."""
+"""Creating a guest: a real user behind a hashed session, in one unit of work."""
 
 from datetime import timedelta
 
@@ -6,18 +6,21 @@ import pytest
 from server_builders import NOW, run_async
 from server_harness import Harness
 
-from backgammon_server.application.create_guest import (
-    DEFAULT_SESSION_LIFETIME,
-    CreateGuest,
-)
+from backgammon_server.application.create_guest import CreateGuest
 from backgammon_server.application.identity import (
+    DEFAULT_SESSION_LIFETIME,
     Principal,
     Role,
     Session,
+    SessionGrant,
+    SessionPolicy,
     User,
     UserKind,
 )
-from backgammon_server.application.ids import SessionId, UserId
+from backgammon_server.application.ids import SessionId, TokenHash, UserId
+from backgammon_server.infrastructure.tokens import Sha256SessionHasher
+
+HASHER = Sha256SessionHasher()
 
 
 @run_async
@@ -34,7 +37,7 @@ async def test_a_guest_is_a_player_user_with_a_session_committed_together() -> N
         created_at=NOW,
     )
     session = Session(
-        id=SessionId("session-1"),
+        token_hash=HASHER.fingerprint("session-1"),
         user_id=UserId("user-1"),
         created_at=NOW,
         expires_at=NOW + DEFAULT_SESSION_LIFETIME,
@@ -43,7 +46,23 @@ async def test_a_guest_is_a_player_user_with_a_session_committed_together() -> N
     assert guest.session == session
     async with harness.database.unit_of_work() as uow:
         assert await uow.users.get(UserId("user-1")) == user
-        assert await uow.sessions.get(SessionId("session-1")) == session
+        assert await uow.sessions.get(session.token_hash) == session
+
+
+@run_async
+async def test_the_store_keeps_the_hash_of_the_session_id_and_never_the_id() -> None:
+    harness = Harness()
+
+    guest = await harness.create_guest.execute()
+
+    assert guest.grant == SessionGrant(
+        secret=SessionId("session-1"), max_age=DEFAULT_SESSION_LIFETIME
+    )
+    assert guest.session.token_hash == HASHER.fingerprint("session-1")
+    assert str(guest.session.token_hash) != str(guest.grant.secret)
+    async with harness.database.unit_of_work() as uow:
+        assert await uow.sessions.get(TokenHash("session-1")) is None
+        assert await uow.sessions.get(guest.session.token_hash) == guest.session
 
 
 def test_a_guest_session_lasts_thirty_days_by_default() -> None:
@@ -51,31 +70,21 @@ def test_a_guest_session_lasts_thirty_days_by_default() -> None:
 
 
 @run_async
-async def test_the_session_lifetime_is_injected() -> None:
+async def test_the_session_policy_is_injected() -> None:
     harness = Harness()
+    policy = SessionPolicy(lifetime=timedelta(hours=2), renewal=timedelta(hours=1))
     create_guest = CreateGuest(
         unit_of_work=harness.database.unit_of_work,
         clock=harness.clock,
         ids=harness.ids,
-        session_lifetime=timedelta(hours=2),
+        hasher=HASHER,
+        policy=policy,
     )
 
     guest = await create_guest.execute()
 
     assert guest.session.expires_at == NOW + timedelta(hours=2)
-
-
-@pytest.mark.parametrize("lifetime", [timedelta(0), timedelta(seconds=-1)])
-def test_a_session_lifetime_must_be_positive(lifetime: timedelta) -> None:
-    harness = Harness()
-
-    with pytest.raises(ValueError, match="positive"):
-        CreateGuest(
-            unit_of_work=harness.database.unit_of_work,
-            clock=harness.clock,
-            ids=harness.ids,
-            session_lifetime=lifetime,
-        )
+    assert guest.grant.max_age == timedelta(hours=2)
 
 
 @run_async
@@ -86,5 +95,22 @@ async def test_every_guest_is_a_new_user_with_its_own_session() -> None:
     second = await harness.create_guest.execute()
 
     assert first.principal.user_id != second.principal.user_id
-    assert first.session.id != second.session.id
+    assert first.session.token_hash != second.session.token_hash
+    assert first.grant.secret != second.grant.secret
     assert second.principal.display_name == "Guest ER-2"
+
+
+@pytest.mark.parametrize(
+    ("lifetime", "renewal"),
+    [
+        (timedelta(days=1), timedelta(0)),
+        (timedelta(days=1), timedelta(seconds=-1)),
+        (timedelta(days=1), timedelta(days=1)),
+        (timedelta(days=1), timedelta(days=2)),
+    ],
+)
+def test_a_session_renews_after_a_positive_time_that_is_under_its_lifetime(
+    lifetime: timedelta, renewal: timedelta
+) -> None:
+    with pytest.raises(ValueError, match="positive and under its lifetime"):
+        SessionPolicy(lifetime=lifetime, renewal=renewal)

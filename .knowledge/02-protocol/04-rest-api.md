@@ -7,12 +7,12 @@ Everything that is not live play goes through a REST API under `/api/v1` (ADR-00
 | Method and path | Session | Body | Answers |
 |---|---|---|---|
 | `GET /api/v1/health` | None | None | 200 `HealthResponse`; 503 when the database does not answer |
-| `POST /api/v1/guest-sessions` | Optional | None | 201 `UserView` and the session cookie; 200 `UserView` when the cookie already names a valid session |
-| `GET /api/v1/me` | Required | None | 200 `UserView`; 401 |
-| `POST /api/v1/matches` | Required | `CreateMatchRequest` | 201 `MatchSnapshot` and `Location`; 401, 403, 422 |
-| `GET /api/v1/matches/{match_id}` | Required | None | 200 `MatchSnapshot`; 401, 403, 404, 422 |
-| `GET /api/v1/me/matches` | Required | None; query `limit`, `cursor` | 200 `MatchHistory`; 401, 422 |
-| `GET /api/v1/matches/{match_id}/replay` | Required | None; query `after`, `limit` | 200 `MatchReplay`; 401, 403, 404, 422 |
+| `POST /api/v1/guest-sessions` | Optional | None | 201 `UserView` and the session cookie; 200 `UserView` when the cookie already names a valid session; 403, 429 |
+| `GET /api/v1/me` | Required | None | 200 `UserView`; 401, 429 |
+| `POST /api/v1/matches` | Required | `CreateMatchRequest` | 201 `MatchSnapshot` and `Location`; 401, 403, 422, 429 |
+| `GET /api/v1/matches/{match_id}` | Required | None | 200 `MatchSnapshot`; 401, 403, 404, 422, 429 |
+| `GET /api/v1/me/matches` | Required | None; query `limit`, `cursor` | 200 `MatchHistory`; 401, 422, 429 |
+| `GET /api/v1/matches/{match_id}/replay` | Required | None; query `after`, `limit` | 200 `MatchReplay`; 401, 403, 404, 422, 429 |
 | `GET /api/v1/bot/me` | Bot token | None | 200 `UserView`; 401, 429 |
 | `GET /api/v1/bot/decisions` | Bot token | None; query `wait`, 0 to 30 | 200 `BotDecisions`; 401, 422, 429 |
 | `POST /api/v1/bot/matches` | Bot token | `BotMatchRequest` | 201 `MatchSnapshot` and `Location`; 401, 403, 409, 422, 429 |
@@ -37,14 +37,54 @@ content-type: application/json
 
 | Attribute | Why |
 |---|---|
-| `bg_session=<session id>` | An opaque, unguessable token (256 random bits); the session itself lives on the server |
+| `bg_session=<session id>` | An opaque, unguessable token (256 random bits); the session itself lives on the server, which keeps only the hash of the id |
 | `HttpOnly` | Scripts never read it, so a cross-site script cannot steal the session |
 | `SameSite=Lax` | Cross-site requests that change something (a `POST` from another site) arrive without it |
 | `Path=/` | Both `/api` and `/ws` receive it; no `Domain`, so only this host does |
-| `Max-Age=2592000` | The cookie ends with its session, 30 days after it starts |
+| `Max-Age=2592000` | The cookie ends with its session: the session's lifetime, 30 days by default; the server sets it again whenever the session slides |
 | `Secure` | Browsers send it over HTTPS only; local development turns it off (see [settings](#settings)) |
 
-A browser whose cookie already names a valid session gets 200 and that session's user, with no new user and no new cookie, so a client may call the endpoint every time it starts. A cookie that names an unknown or expired session gets a new guest and a new cookie.
+A browser whose cookie already names a valid session gets 200 and that session's user, with no new user, so a client may call the endpoint every time it starts; the cookie is set again only when the session slides (below). A cookie that names an unknown or expired session gets a new guest and a new cookie.
+
+### What the server keeps
+
+A guest's session id is a secret: whoever holds it acts as the guest, and the guest's matches and replays are reachable by nothing else. The server therefore stores the SHA-256 hash of the id, never the id (ADR-010): `sessions` holds `token_hash`, so a leaked table or backup opens no session, and the id is in no log, error message or `repr`. A request's cookie is hashed first, and the hashes are compared in constant time. The migration that introduced this (`0005`) hashed the sessions that existed, so no guest lost its session; downgrading it deletes the sessions, since hashes cannot be turned back into ids, and a guest then starts again with a new guest.
+
+### A session that slides
+
+A session lasts `BG_SESSION_LIFETIME_DAYS` (30) from its creation or last extension. A guest who keeps coming back keeps its session: a request that uses a session at least `BG_SESSION_RENEWAL_HOURS` (24) after its last extension extends it to its full lifetime again, and the same response sets the cookie again, with the same value and a fresh `Max-Age`:
+
+```text
+HTTP/1.1 200 OK
+set-cookie: bg_session=Q2Fk...opaque...; HttpOnly; Max-Age=2592000; Path=/; SameSite=lax; Secure
+```
+
+Within the interval nothing is written and no cookie is sent, so a session costs one write a day however busy it is. A guest who stays away for the whole lifetime loses its session, and an expired session is never revived: the guest starts again. Only REST requests slide a session; a match socket's handshake reads it as it stands, because a handshake cannot set a cookie, and the page calls `POST /api/v1/guest-sessions` when it starts.
+
+### Requests from other pages
+
+A browser sends the cookie whichever page makes a request, so a hostile page could make the visitor's browser post to this API. `SameSite=Lax` keeps the cookie off a cross-site `POST`, and the server adds a second guard, the one the match socket has: a `POST`, `PUT`, `PATCH` or `DELETE` on a cookie route is refused with 403 `FORBIDDEN` unless its `Origin` is on `BG_ALLOWED_ORIGINS` (see the [handshake page](02-handshake-and-reconnect.md)). It is checked before the session is read, so a cross-site `POST /api/v1/guest-sessions` can neither replace a visitor's cookie nor learn anything about it.
+
+- A browser sends `Origin` on every cross-origin request and on every unsafe same-origin one, and no page can drop or change it. A request with no `Origin`, such as `curl`, a script or a test, is not a browser's and cannot ride on a visitor's cookie: it goes on, and its cookie decides.
+- `Origin: null`, which a sandboxed frame, a `data:` page or a page under `Referrer-Policy: no-referrer` sends, is on no list: it is refused. The app sets no such policy, and a deployment must not add one to the pages that call this API.
+- `GET` requests are never checked: they change nothing. The Bot API's routes are not checked either: a page cannot attach the Bearer token they need.
+- A deployment serving the page from its own origin names that origin in `BG_ALLOWED_ORIGINS`, as the socket already needs; the Compose stack does for `localhost` and `127.0.0.1` on its published port. Every refusal is logged with the origin and the variable's name.
+
+### Limits
+
+The server counts abuse in its own memory (one instance, ADR-005), and answers a call past a limit with 429 `LIMIT_REACHED` and `Retry-After` in whole seconds, without running it:
+
+| What | Per | Limit |
+|---|---|---|
+| Guests created by `POST /api/v1/guest-sessions` (a request with a valid session creates none and is not counted) | Client address | `BG_GUEST_SESSIONS_PER_HOUR` an hour, 120 by default |
+| Calls to the cookie routes | Guest | 600 a minute |
+| Matches started by `POST /api/v1/matches` | Guest | 60 an hour |
+
+A real game never meets them: the game goes over the socket, which these limits do not count, and a page makes a handful of REST calls. The address is the one the connection reports: the server never reads `X-Forwarded-For`, which any client can write. Behind a reverse proxy, tell uvicorn which proxies to trust (its `FORWARDED_ALLOW_IPS` setting), and it replaces the address by the forwarded one for those proxies only; without that, every visitor shares the proxy's address. The addresses of one IPv6 `/64` share a limit, and so do requests with no address.
+
+### Guests that never play
+
+A guest with no match is a user nobody will miss. The operator removes them with `backgammon-guests clean-up` (against `BG_DATABASE_URL`, like `backgammon-bots`): the guests that hold no seat in any match and none of whose sessions expired less than `BG_GUEST_RETENTION_DAYS` (30) ago or expires later, with their sessions. It prints how many guests and sessions it removed, and the cutoff. A guest with any match is never removed, however old its sessions: an expired session takes away a guest's way in, not its data, so its matches, their logs and its history stay (ADR-010). Schedule it with cron, or in Compose with `docker compose run --rm app backgammon-guests clean-up`.
 
 ## Who is asking
 
@@ -52,8 +92,8 @@ Every protected endpoint turns the cookie into the user behind it, the request's
 
 - no cookie, an unknown session or an expired one: 401 `NOT_AUTHENTICATED`;
 - starting a match needs a person with the player role: a bot, or a user without the role, gets 403 `FORBIDDEN`;
-- loading a match needs a seat in it, or the admin role: anyone else gets 403 `FORBIDDEN`. Watch-only access arrives with M5's live AI arena, for bot-against-bot matches only;
-- the history lists the principal's own matches and nobody else's, and a replay needs a seat in the match: no role reads another guest's matches, the admin role included (ADR-010).
+- loading a match needs a seat in it: anyone else gets 403 `FORBIDDEN`. Watch-only access arrives with M5's live AI arena, for bot-against-bot matches only;
+- the history lists the principal's own matches and nobody else's, and a replay needs a seat in the match: no role reads another guest's matches (ADR-010). Guests and bots hold the one role there is, the player role; accounts, and the roles that went with them, are gone.
 
 Outside bots do not use the cookie: they present a Bearer token that the operator issued from the server's command line, and no route of this API registers a bot or issues a token. See [bot tokens](05-bot-tokens.md). The two credentials never mix: the cookie routes ignore an `Authorization` header, and the bot routes ignore cookies, so a browser's session can never act as a bot; the bot's principal then meets the same checks inside the use cases (a seat to act in a match, a bot to use the Bot API).
 
@@ -166,7 +206,7 @@ The browser's history page (`/history`) asks for 20 matches at a time and follow
 | Status | Code | When |
 |---|---|---|
 | 401 | `NOT_AUTHENTICATED` | No session cookie, or its session is unknown or has expired; on a bot route, no bot token, or a malformed, unknown or revoked one, with `WWW-Authenticate: Bearer realm="bot"` |
-| 403 | `FORBIDDEN` | The user may not start this match, or holds no seat in the match it loads, replays or acts in |
+| 403 | `FORBIDDEN` | The user may not start this match, or holds no seat in the match it loads, replays or acts in; or a `POST`, `PUT`, `PATCH` or `DELETE` of a cookie route comes from a page that is not on `BG_ALLOWED_ORIGINS` |
 | 404 | `NOT_FOUND` | No match has this id, or no endpoint is served at the path |
 | 405 | `INVALID_MESSAGE` | The endpoint does not accept this method; `Allow` lists the ones it does |
 | 409 | `STALE_TURN`, `WRONG_PHASE`, `WRONG_SIDE`, `CUBE_UNAVAILABLE` | A bot's command answers a decision that has passed, or the rules refuse it |
@@ -174,7 +214,7 @@ The browser's history page (`/history`) asks for 20 matches at a time and follow
 | 422 | `INVALID_MESSAGE` | The body, the match id or a query parameter is not valid: malformed JSON, a missing or unknown field, a wrong type (the models are strict: `"5"` is not a length), a value out of range, a `cursor` this API did not write |
 | 422 | `NOT_FOUND` | The opponent names no bot, or, for a bot, no built-in bot |
 | 422 | `UNKNOWN_PLAY` | A bot's `submit_play` names no legal play |
-| 429 | `LIMIT_REACHED` | A bot token made all the calls its rate allows lately, or already has a poll waiting; `Retry-After` gives the seconds to wait |
+| 429 | `LIMIT_REACHED` | A bot token made all the calls its rate allows lately, or already has a poll waiting; or, on a cookie route, an address created too many guests, a guest made too many calls, or started too many matches; `Retry-After` gives the seconds to wait |
 | 500 | `INTERNAL_ERROR` | The server failed; the message reveals nothing, and the failure is logged |
 | 503 | `INTERNAL_ERROR` | The server is stopping while a bot's command or poll runs; send it again later, with the same `cmd_id` |
 
@@ -205,7 +245,11 @@ The server reads its settings from environment variables with the `BG_` prefix. 
 |---|---|---|---|
 | `BG_ENV` | `development`, `production` | `production` | Where the server runs |
 | `BG_COOKIE_SECURE` | `true` or `false` (also `1`, `0`, `yes`, `no`, `on`, `off`) | `true` | Whether the session cookie is Secure; `false` is refused unless `BG_ENV` is `development` |
-| `BG_ALLOWED_ORIGINS` | Origins separated by commas, such as `https://play.example.com` | The frontend's development server in development; none in production | The pages that may open a match's socket (see the [handshake page](02-handshake-and-reconnect.md)) |
+| `BG_ALLOWED_ORIGINS` | Origins separated by commas, such as `https://play.example.com` | The frontend's development server in development; none in production | The pages that may open a match's socket (see the [handshake page](02-handshake-and-reconnect.md)) and change something with a guest's cookie (see [requests from other pages](#requests-from-other-pages)) |
+| `BG_SESSION_LIFETIME_DAYS` | A whole number of days, at least 1 | 30 | How long a session lasts from its creation or last extension, and so the cookie's `Max-Age` |
+| `BG_SESSION_RENEWAL_HOURS` | A whole number of hours, at least 1 and shorter than the lifetime | 24 | How soon after its last extension a session in use is extended again |
+| `BG_GUEST_RETENTION_DAYS` | A whole number of days, at least 1 | 30 | How long after its last session expired a guest without a match is removed by `backgammon-guests clean-up` |
+| `BG_GUEST_SESSIONS_PER_HOUR` | A whole number, at least 1 | 120 | How many guests one client address may create in an hour |
 
 Some browsers refuse a Secure cookie over `http://localhost`: Chromium and recent Firefox accept one, while WebKit has historically refused it, and BG-30's end-to-end run in WebKit confirms which. Local development therefore runs with `BG_ENV=development` and `BG_COOKIE_SECURE=false`; production cannot.
 
@@ -219,6 +263,13 @@ curl -b cookies.txt http://localhost:8000/api/v1/me
 curl -i -b cookies.txt -H 'content-type: application/json' \
   -d '{"opponent": "random", "format": {"type": "match", "length": 5}}' \
   http://localhost:8000/api/v1/matches
+```
+
+A page that is not allowed gets the refusal, and a client that names no origin does not need the allowlist:
+
+```bash
+curl -i -X POST -H 'Origin: https://evil.example' http://localhost:8000/api/v1/guest-sessions   # 403
+curl -i -X POST http://localhost:8000/api/v1/guest-sessions                                      # 201
 ```
 
 A bot's session, with a token from `backgammon-bots issue` (the server needs `BG_DATABASE_URL` for the operator's commands), is on the [Bot API](06-bot-api.md) page. Open `http://localhost:8000/api/v1/docs` to browse the API.

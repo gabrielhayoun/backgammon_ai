@@ -2,7 +2,6 @@
 
 import pytest
 from server_builders import (
-    ADMIN,
     ALICE,
     BLACK,
     BOB,
@@ -17,7 +16,6 @@ from backgammon_server.application.errors import (
     MatchNotFoundError,
     NotAParticipantError,
 )
-from backgammon_server.application.identity import User
 from backgammon_server.application.ids import MatchId
 from backgammon_server.application.matches import Player
 from backgammon_server.application.participation import (
@@ -67,14 +65,13 @@ async def test_one_person_in_hot_seat_holds_both_sides() -> None:
     assert found.white == found.black == Player.of(ALICE)
 
 
-@pytest.mark.parametrize("stranger", [BOB, ADMIN], ids=["a-player", "an-admin"])
 @run_async
-async def test_whoever_holds_no_seat_has_no_place_in_the_match(stranger: User) -> None:
+async def test_whoever_holds_no_seat_has_no_place_in_the_match() -> None:
     harness = Harness()
     match = await harness.against_bot()
 
     with pytest.raises(NotAParticipantError, match="holds no seat in match match-1"):
-        await participation_of(harness).execute(principal(stranger), match)
+        await participation_of(harness).execute(principal(BOB), match)
 
 
 @run_async

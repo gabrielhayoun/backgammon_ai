@@ -179,6 +179,9 @@ class BotApiRig:
         self.get_match_snapshot = harness.get_match_snapshot
         self.list_my_matches = harness.list_my_matches
         self.get_match_replay = harness.get_match_replay
+        self.guest_creations = harness.guest_creations
+        self.session_calls = harness.session_calls
+        self.match_starts = harness.match_starts
         unit_of_work, clock, ids = harness.unit_of_work, harness.clock, harness.ids
         self.start_match = StartMatch(
             unit_of_work=unit_of_work, publisher=self.events, clock=clock, ids=ids
@@ -259,7 +262,7 @@ class BotApiRig:
 
     async def sign_in(self, user: User) -> str:
         """Give a person a session; return the session cookie's value."""
-        return (await store_session(self.harness, user)).id
+        return (await store_session(self.harness, user)).secret
 
     @asynccontextmanager
     async def _lifespan(self, _app: FastAPI) -> AsyncIterator[None]:

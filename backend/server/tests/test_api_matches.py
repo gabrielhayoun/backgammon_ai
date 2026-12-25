@@ -5,7 +5,7 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 from server_api import api_for, client_for, sign_in
-from server_builders import ADMIN, ALICE, BOB, RANDOM, SPECTATOR, principal
+from server_builders import ALICE, BOB, RANDOM, SPECTATOR, principal
 from server_fakes import ScriptedDice
 from server_harness import Harness
 
@@ -224,20 +224,6 @@ def test_a_match_is_forbidden_to_users_without_a_seat(
         "message": "Bob (bob) may not read match match-1: it holds no seat in it, "
         "and spectators arrive in M4",
     }
-
-
-def test_an_admin_without_a_seat_may_load_any_match(
-    harness: Harness, client: TestClient
-) -> None:
-    sign_in(harness, ALICE, client)
-    started = client.post(MATCHES, json=TO_FIVE)
-    admin = client_for(api_for(harness))
-    sign_in(harness, ADMIN, admin)
-
-    response = admin.get(f"{MATCHES}/match-1")
-
-    assert response.status_code == 200
-    assert response.json() == started.json()
 
 
 def test_an_unknown_match_is_not_found(harness: Harness, client: TestClient) -> None:

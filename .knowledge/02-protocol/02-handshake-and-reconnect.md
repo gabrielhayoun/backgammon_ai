@@ -25,6 +25,8 @@ A browser sends its cookies with every request to the server, whichever page mak
 | `development` | `http://localhost:3000` and `http://127.0.0.1:3000`, the frontend's development server | Exactly the listed origins |
 | `production` | None: every browser is refused until the deployment names its own origin | Exactly the listed origins |
 
+The same list guards the REST API: a `POST`, `PUT`, `PATCH` or `DELETE` on a cookie route from a page that is not on it gets 403 `FORBIDDEN` (see [requests from other pages](04-rest-api.md#requests-from-other-pages)), so a deployment names its own origin once, for both. The socket's handshake reads the session as it stands and never extends it: a handshake cannot set the cookie again, so only REST requests slide a session.
+
 The variable is a comma-separated list such as `https://play.example.com,https://www.example.com`. Each entry is `http` or `https`, a host and an optional port, and nothing else; the server writes it as browsers do (lower case, without the scheme's default port) and refuses to start on an entry it cannot read, naming the variable. A client that sends no `Origin` at all, such as a script or a bot, is not a browser and cannot borrow anyone's cookie: it passes this check, and its cookie decides. Refusals are logged with the origin.
 
 A browser cannot read the status of a failed handshake, only that the socket closed with 1006. That suits a hostile page. Every other refusal happens after the socket opens, with a close code the client can read.

@@ -72,8 +72,9 @@ type WinLevel = Literal["single", "gammon", "backgammon"]
 type CrawfordStatus = Literal["none", "crawford", "post_crawford"]
 """Where a game stands under the Crawford rule."""
 
-type UserKind = Literal["guest", "registered", "bot"]
-"""What kind of user holds a seat: a guest behind a cookie, an account, or a bot."""
+type UserKind = Literal["guest", "bot"]
+"""What kind of user holds a seat: a guest behind a cookie, or a bot. There are no
+accounts (ADR-010), so no message ever carried another kind."""
 
 type PresenceStatus = Literal["online", "offline"]
 """Whether a seat's player is connected to the match."""

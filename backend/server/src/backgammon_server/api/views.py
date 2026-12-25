@@ -68,7 +68,6 @@ JSON_MEDIA_TYPE: Final = "application/json"
 USER_KINDS: Final[Mapping[UserKind, wire.UserKind]] = MappingProxyType(
     {
         UserKind.GUEST: "guest",
-        UserKind.REGISTERED: "registered",
         UserKind.BOT: "bot",
     }
 )

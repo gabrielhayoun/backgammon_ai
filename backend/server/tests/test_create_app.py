@@ -7,17 +7,20 @@ and the start: spec BG-36, U001, U003 and U008 (over PostgreSQL, in
 
 import logging
 import uuid
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from server_api import PLAIN_BASE_URL, SECURE_BASE_URL, parse_set_cookie
+from server_builders import NOW
+from server_fakes import CountingIds, ManualClock
 from server_sockets import BROWSER, ClientView, Peer, hello, play_to_the_end
 from starlette.websockets import WebSocketDisconnect
 
 from backgammon_protocol import EventMessage
 from backgammon_server.api.paths import match_channel_path
 from backgammon_server.infrastructure.dice import SeededDiceSource
-from backgammon_server.infrastructure.settings import SettingsError
+from backgammon_server.infrastructure.settings import Settings, SettingsError
 from backgammon_server.main import RANDOM_BOT_ID, build_application, create_app
 
 DEVELOPMENT = {"BG_ENV": "development", "BG_COOKIE_SECURE": "false"}
@@ -195,3 +198,75 @@ def test_a_guest_plays_a_whole_match_against_the_random_bot_in_the_pool() -> Non
     assert view.state.winner in {"white", "black"}
     assert all(view.answers[command.cmd_id][0].type == "ack" for command in sent)
     assert application.match_sessions.closed
+
+
+# --------------------------------------------------------------------- BG-52, I006
+
+
+def test_the_session_settings_reach_the_guests_cookie_and_the_guest_limit() -> None:
+    environ = DEVELOPMENT | {
+        "BG_SESSION_LIFETIME_DAYS": "7",
+        "BG_SESSION_RENEWAL_HOURS": "6",
+        "BG_GUEST_SESSIONS_PER_HOUR": "2",
+    }
+    app = create_app(environ)
+
+    with TestClient(app, base_url=PLAIN_BASE_URL) as first:
+        created = first.post("/api/v1/guest-sessions")
+        TestClient(app, base_url=PLAIN_BASE_URL).post("/api/v1/guest-sessions")
+        refused = TestClient(app, base_url=PLAIN_BASE_URL).post(
+            "/api/v1/guest-sessions"
+        )
+
+    cookie = parse_set_cookie(created.headers["set-cookie"])
+    assert cookie.attributes["max-age"] == str(7 * 24 * 60 * 60)
+    assert refused.status_code == 429
+    assert refused.json()["code"] == "LIMIT_REACHED"
+    assert refused.headers["retry-after"] == "3600"
+
+
+def test_the_origins_the_settings_name_guard_the_cookie_routes_too() -> None:
+    with TestClient(create_app(DEVELOPMENT), base_url=PLAIN_BASE_URL) as client:
+        refused = client.post(
+            "/api/v1/guest-sessions", headers={"origin": "http://localhost:5173"}
+        )
+        allowed = client.post("/api/v1/guest-sessions", headers={"origin": BROWSER})
+        started = client.post(
+            "/api/v1/matches", json=TO_THREE, headers={"origin": BROWSER}
+        )
+
+    assert (refused.status_code, allowed.status_code, started.status_code) == (
+        403,
+        201,
+        201,
+    )
+
+
+def test_by_default_production_lets_no_browser_page_change_anything() -> None:
+    app = create_app({}, application=build_application())
+    with TestClient(app, base_url=SECURE_BASE_URL) as client:
+        browser = client.post("/api/v1/guest-sessions", headers={"origin": BROWSER})
+        script = client.post("/api/v1/guest-sessions")
+
+    assert (browser.status_code, script.status_code) == (403, 201)
+
+
+def test_a_session_that_is_due_slides_in_the_app_the_settings_describe() -> None:
+    clock = ManualClock(NOW)
+    environ = DEVELOPMENT | {
+        "BG_SESSION_LIFETIME_DAYS": "2",
+        "BG_SESSION_RENEWAL_HOURS": "12",
+    }
+    application = build_application(
+        clock=clock, ids=CountingIds(), settings=Settings.from_environ(environ)
+    )
+    app = create_app(environ, application=application)
+
+    with TestClient(app, base_url=PLAIN_BASE_URL) as client:
+        client.post("/api/v1/guest-sessions")
+        within = client.get("/api/v1/me")
+        clock.advance(timedelta(hours=12))
+        due = client.get("/api/v1/me")
+
+    assert "set-cookie" not in within.headers
+    assert "set-cookie" in due.headers

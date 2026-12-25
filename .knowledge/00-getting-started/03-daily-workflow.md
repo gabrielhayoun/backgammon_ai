@@ -83,7 +83,7 @@ Compose reads these variables from the environment, or from a git-ignored `.env`
 |---|---|---|
 | `BG_PORT` | `8000` | The port the app is published on, on `127.0.0.1` only; change it when `make api` already uses 8000 |
 | `BG_ENV`, `BG_COOKIE_SECURE` | `development`, `false` | The stack speaks plain HTTP, and a Secure session cookie would not stay in every browser. The image itself defaults to `production` with secure cookies, and production refuses an insecure cookie; behind TLS, set `BG_ENV=production BG_COOKIE_SECURE=true` |
-| `BG_ALLOWED_ORIGINS` | the page of `BG_PORT`, and in development also port 3000 | The pages that may open a match's socket; a page whose origin is not listed cannot play |
+| `BG_ALLOWED_ORIGINS` | the page of `BG_PORT`, and in development also port 3000 | The pages that may open a match's socket and change something with a guest's cookie (a `POST` of the REST API); a page whose origin is not listed cannot play. Scripts that send no `Origin`, such as `curl`, need no entry |
 | `BG_DATABASE_PASSWORD` | `backgammon` | The database's password, for development only; the volume keeps the password it was created with |
 | `BG_DB_PORT` | `55432` | The port the development override publishes the database on, on `127.0.0.1` only (`make db-up` and `make docker-up`); `make api` and `make db-migrate` reach it there |
 
@@ -150,6 +150,7 @@ From M3 the server can keep its data in PostgreSQL (`ADR-009-persistence-and-con
   make api
   ```
 - **Bots for it.** On the same database, `uv run backgammon-bots create "Sparring Partner"` registers an outside bot, `issue <id>` prints its Bearer token once, `list` shows the bots with their token prefixes and `revoke <prefix>` cuts a token off at once (BG-49). The command refuses without `BG_DATABASE_URL`: a server in memory has no tokens, and nothing but this command issues them. The protocol chapter's bot tokens page is the guide.
+- **Guests that never played.** On the same database, `uv run backgammon-guests clean-up` removes the guests that never started a match and whose sessions expired more than `BG_GUEST_RETENTION_DAYS` (30) ago, with their sessions, and prints how many; a guest with a match is never removed (BG-52). In Compose: `docker compose run --rm app backgammon-guests clean-up`. A session lasts `BG_SESSION_LIFETIME_DAYS` (30) and slides while a guest keeps coming back (`BG_SESSION_RENEWAL_HOURS`, 24); one address may create `BG_GUEST_SESSIONS_PER_HOUR` (120) guests an hour, which matters to a script that makes many.
 - **A new migration.** Change the tables in `infrastructure/postgres/tables.py`, then write a revision: `uv run backgammon-db revision -m "add the history" --rev-id 0002` writes it from the template, and `--autogenerate`, against a migrated `make db-up` database, fills in what changed. A test checks that the migrated schema and the tables agree. Stored events are never rewritten: an event whose shape changes gets a new schema version in the storage codec, and an upcaster.
 
 ## Branches

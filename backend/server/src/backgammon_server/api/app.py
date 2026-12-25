@@ -1,15 +1,16 @@
 """The API's application: :func:`create_api` builds it over the wired use cases.
 
 The API is built by hand from what the composition root gives it (Y103): the use cases
-it calls, how to write the session cookie, the bot that ``random`` names, the live
-channels of the matches, whose WebSocket route it serves when it is given them, the
-Bot API's channels, whose routes and socket it serves when it is given them (BG-50),
-and the probe of the database that the health check asks, when there is a database.
+it calls, the limits on the cookie routes, the origins whose pages may change something,
+how to write the session cookie, the bot that ``random`` names, the live channels of the
+matches, whose WebSocket route it serves when it is given them, the Bot API's channels,
+whose routes and socket it serves when it is given them (BG-50), and the probe of the
+database that the health check asks, when there is a database.
 There is no module-level app and no global state, so every test builds its own over
 in-memory adapters, and :func:`backgammon_server.main.create_app` builds the real one.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import AbstractAsyncContextManager
 from typing import Final, Protocol
 
@@ -24,13 +25,20 @@ from backgammon_server.api.health import DatabaseProbe, health_router
 from backgammon_server.api.history import history_router
 from backgammon_server.api.identity import identity_router
 from backgammon_server.api.matches import matches_router
+from backgammon_server.api.origins import origin_dependency
 from backgammon_server.api.paths import DOCS_URL, OPENAPI_URL
-from backgammon_server.api.sessions import SessionCookie
+from backgammon_server.api.renewal import SessionRenewal
+from backgammon_server.api.sessions import (
+    SessionCookie,
+    optional_principal_dependency,
+    principal_dependency,
+)
 from backgammon_server.application import (
     CreateGuest,
     GetMatchReplay,
     GetMatchSnapshot,
     ListMyMatches,
+    RateLimiter,
     ResolvePrincipal,
     StartMatch,
     UserId,
@@ -83,7 +91,19 @@ class RestUseCases(Protocol):
 
     @property
     def resolve_principal(self) -> ResolvePrincipal:
-        """Turns a session id into a principal."""
+        """Turns a session id into a principal, and slides the session."""
+
+    @property
+    def guest_creations(self) -> RateLimiter:
+        """Counts the guests each client address creates."""
+
+    @property
+    def session_calls(self) -> RateLimiter:
+        """Counts the cookie calls each guest makes."""
+
+    @property
+    def match_starts(self) -> RateLimiter:
+        """Counts the matches each guest starts."""
 
     @property
     def start_match(self) -> StartMatch:
@@ -107,6 +127,7 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
     *,
     session_cookie: SessionCookie,
     random_bot_id: UserId,
+    allowed_origins: Iterable[str] = (),
     channels: MatchChannels | None = None,
     bots: BotChannels | None = None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
@@ -118,6 +139,11 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
     :param session_cookie: Writes the session cookie, Secure or not.
     :param random_bot_id: The user of the bot that a request's ``random`` opponent
         names: the built-in Random bot.
+    :param allowed_origins: The origins whose pages may change something with a guest's
+        cookie, in canonical form (the settings' ``BG_ALLOWED_ORIGINS``): an unsafe
+        request of the cookie routes from any other page is refused with 403. None by
+        default, which refuses every page that names its origin; a request without an
+        ``Origin`` is not a browser's and goes on.
     :param channels: The live channels of the matches, if the app serves them: their
         WebSocket route is ``/ws/matches/{match_id}``, outside the OpenAPI document.
     :param bots: The Bot API's channels, if the app serves the Bot API: its routes
@@ -145,25 +171,40 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
         lifespan=lifespan,
     )
     add_error_handlers(app)
+    app.add_middleware(SessionRenewal, cookie=session_cookie)
+    origin_check = origin_dependency(allowed_origins)
+    current_principal = principal_dependency(
+        use_cases.resolve_principal, use_cases.session_calls
+    )
     app.include_router(health_router(database_probe))
     app.include_router(
         identity_router(
-            use_cases.create_guest, use_cases.resolve_principal, session_cookie
+            use_cases.create_guest,
+            session_cookie,
+            guest_creations=use_cases.guest_creations,
+            current_principal=current_principal,
+            current_principal_if_any=optional_principal_dependency(
+                use_cases.resolve_principal, use_cases.session_calls
+            ),
+            origin_check=origin_check,
         )
     )
     app.include_router(
         matches_router(
             use_cases.start_match,
             use_cases.get_match_snapshot,
-            use_cases.resolve_principal,
             random_bot_id,
+            match_starts=use_cases.match_starts,
+            current_principal=current_principal,
+            origin_check=origin_check,
         )
     )
     app.include_router(
         history_router(
             use_cases.list_my_matches,
             use_cases.get_match_replay,
-            use_cases.resolve_principal,
+            current_principal=current_principal,
+            origin_check=origin_check,
         )
     )
     if channels is not None:

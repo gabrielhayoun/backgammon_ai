@@ -130,6 +130,9 @@ class SocketRig:
         self.get_match_snapshot = harness.get_match_snapshot
         self.list_my_matches = harness.list_my_matches
         self.get_match_replay = harness.get_match_replay
+        self.guest_creations = harness.guest_creations
+        self.session_calls = harness.session_calls
+        self.match_starts = harness.match_starts
         self.start_match = StartMatch(
             unit_of_work=harness.unit_of_work,
             publisher=self.events,

@@ -26,9 +26,14 @@ from backgammon_protocol import (
     MatchReplay,
 )
 from backgammon_server.api.cursors import decode_cursor
-from backgammon_server.api.errors import NO_SESSION, documented_refusal
+from backgammon_server.api.errors import (
+    NO_SESSION,
+    TOO_MANY_REQUESTS,
+    documented_refusal,
+)
+from backgammon_server.api.origins import OriginCheck
 from backgammon_server.api.paths import API_PREFIX
-from backgammon_server.api.sessions import principal_dependency
+from backgammon_server.api.sessions import PrincipalDependency
 from backgammon_server.api.views import history_view, replay_view, wire_response
 from backgammon_server.application import (
     DEFAULT_PAGE_SIZE,
@@ -39,7 +44,6 @@ from backgammon_server.application import (
     ListMyMatches,
     MatchId,
     Principal,
-    ResolvePrincipal,
 )
 
 __all__ = ["history_router"]
@@ -54,16 +58,23 @@ def _checked_cursor(text: str) -> str:
 def history_router(
     list_my_matches: ListMyMatches,
     get_match_replay: GetMatchReplay,
-    resolve_principal: ResolvePrincipal,
+    *,
+    current_principal: PrincipalDependency,
+    origin_check: OriginCheck,
 ) -> APIRouter:
     """Build the router of the history and the replays.
 
     :param list_my_matches: Lists the principal's matches.
     :param get_match_replay: Reads a page of a match's replay.
-    :param resolve_principal: Resolves the session cookie.
+    :param current_principal: The dependency that resolves the session cookie.
+    :param origin_check: The dependency that refuses unsafe requests from other pages.
     """
-    router = APIRouter(prefix=API_PREFIX, tags=["history"])
-    current_principal = principal_dependency(resolve_principal)
+    router = APIRouter(
+        prefix=API_PREFIX,
+        tags=["history"],
+        dependencies=[Depends(origin_check)],
+        responses={HTTPStatus.TOO_MANY_REQUESTS: documented_refusal(TOO_MANY_REQUESTS)},
+    )
 
     @router.get(
         "/me/matches",

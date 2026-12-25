@@ -16,7 +16,7 @@ from backgammon_server.application.ids import (
     BotTokenId,
     CmdId,
     MatchId,
-    SessionId,
+    TokenHash,
     UserId,
 )
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
@@ -45,6 +45,7 @@ class Stage:
         "appends",
         "bot_tokens",
         "new_matches",
+        "session_extensions",
         "sessions",
         "token_revocations",
         "token_uses",
@@ -55,7 +56,8 @@ class Stage:
     def __init__(self) -> None:
         """Start with nothing staged."""
         self.users: dict[UserId, User] = {}
-        self.sessions: dict[SessionId, Session] = {}
+        self.sessions: dict[TokenHash, Session] = {}
+        self.session_extensions: dict[TokenHash, datetime] = {}
         self.bot_tokens: dict[BotTokenId, BotToken] = {}
         self.token_revocations: dict[BotTokenId, datetime] = {}
         self.token_uses: dict[BotTokenId, datetime] = {}
@@ -67,6 +69,7 @@ class Stage:
         """Drop every staged write."""
         self.users.clear()
         self.sessions.clear()
+        self.session_extensions.clear()
         self.bot_tokens.clear()
         self.token_revocations.clear()
         self.token_uses.clear()

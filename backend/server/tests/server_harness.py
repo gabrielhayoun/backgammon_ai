@@ -3,10 +3,13 @@
 The tests import this module as ``server_harness``. A :class:`Harness` holds a real
 in-memory database, seeded with the users of ``server_builders``, and fakes for chance,
 time, ids and delivery; its use cases write through the database's units of work, or
-through a wrapper of them that a test passes in.
+through a wrapper of them that a test passes in. The limiters of the cookie routes are
+real ones on the manual clock, so generous that a test never meets them unless it asks
+for a small one.
 """
 
 from collections.abc import Callable
+from datetime import timedelta
 
 from server_builders import ALICE, FIVE_POINTS, NOW, RANDOM, USERS, principal
 from server_fakes import (
@@ -27,7 +30,7 @@ from backgammon_server.application.create_guest import CreateGuest
 from backgammon_server.application.get_match_replay import GetMatchReplay
 from backgammon_server.application.get_match_snapshot import GetMatchSnapshot
 from backgammon_server.application.handle_turn_command import HandleTurnCommand
-from backgammon_server.application.identity import Principal
+from backgammon_server.application.identity import Principal, SessionPolicy
 from backgammon_server.application.ids import CmdId, MatchId, TurnId
 from backgammon_server.application.list_my_matches import ListMyMatches
 from backgammon_server.application.loading import load_match
@@ -40,7 +43,12 @@ from backgammon_server.application.start_match import (
     NewMatch,
     StartMatch,
 )
+from backgammon_server.infrastructure.limits import InMemoryRateLimiter
 from backgammon_server.infrastructure.memory import InMemoryDatabase
+from backgammon_server.infrastructure.tokens import Sha256SessionHasher
+
+GENEROUS: int = 100_000
+"""A limit no test meets by accident."""
 
 type Wrap = Callable[[UnitOfWorkFactory], UnitOfWorkFactory]
 """Wraps the database's unit of work factory, to watch or to race its units of work."""
@@ -53,14 +61,22 @@ class Harness:
         roll by default, which fail loudly if a test rolls without saying so.
     :param wrap: Wraps the unit of work factory the use cases write through.
     :param journal: Where the publisher writes ``publish``, if given.
+    :param policy: How sessions last and slide; the default policy unless given.
+    :param guest_creations: How many guests an address may create in an hour.
+    :param session_calls: How many cookie calls a guest may make in a minute.
+    :param match_starts: How many matches a guest may start in an hour.
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 (the harness's knobs, all keyword-only)
         self,
         *,
         dice: DiceSource | None = None,
         wrap: Wrap | None = None,
         journal: Journal | None = None,
+        policy: SessionPolicy | None = None,
+        guest_creations: int = GENEROUS,
+        session_calls: int = GENEROUS,
+        match_starts: int = GENEROUS,
     ) -> None:
         self.database = InMemoryDatabase(users=USERS)
         self.clock = ManualClock(NOW)
@@ -70,11 +86,29 @@ class Harness:
         factory: UnitOfWorkFactory = self.database.unit_of_work
         self.unit_of_work = factory if wrap is None else wrap(factory)
         self._commands = 0
+        self.hasher = Sha256SessionHasher()
+        self.policy = SessionPolicy() if policy is None else policy
         self.create_guest = CreateGuest(
-            unit_of_work=self.unit_of_work, clock=self.clock, ids=self.ids
+            unit_of_work=self.unit_of_work,
+            clock=self.clock,
+            ids=self.ids,
+            hasher=self.hasher,
+            policy=self.policy,
         )
         self.resolve_principal = ResolvePrincipal(
-            unit_of_work=self.unit_of_work, clock=self.clock
+            unit_of_work=self.unit_of_work,
+            clock=self.clock,
+            hasher=self.hasher,
+            policy=self.policy,
+        )
+        self.guest_creations = InMemoryRateLimiter(
+            limit=guest_creations, window=timedelta(hours=1), clock=self.clock
+        )
+        self.session_calls = InMemoryRateLimiter(
+            limit=session_calls, window=timedelta(minutes=1), clock=self.clock
+        )
+        self.match_starts = InMemoryRateLimiter(
+            limit=match_starts, window=timedelta(hours=1), clock=self.clock
         )
         self.start_match = StartMatch(
             unit_of_work=self.unit_of_work,

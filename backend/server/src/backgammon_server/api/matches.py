@@ -7,8 +7,9 @@
 - ``GET /api/v1/matches/{match_id}`` answers the match's ``MatchSnapshot`` as it stands.
 
 The use cases decide who may do this: a person with the player role starts a match, and
-a participant or an admin reads one. The routes map the request and the result, and
-nothing else.
+a participant reads one. The routes map the request and the result, and nothing else.
+Starting a match needs an allowed ``Origin`` and counts against the user's hourly limit
+of starts (BG-52).
 """
 
 from http import HTTPStatus
@@ -22,15 +23,21 @@ from backgammon_protocol import (
     CreateMatchRequest,
     MatchSnapshot,
 )
-from backgammon_server.api.errors import NO_SESSION, documented_refusal
+from backgammon_server.api.errors import (
+    NO_SESSION,
+    TOO_MANY_REQUESTS,
+    documented_refusal,
+)
+from backgammon_server.api.limits import admit
+from backgammon_server.api.origins import OriginCheck
 from backgammon_server.api.paths import API_PREFIX, match_path
-from backgammon_server.api.sessions import principal_dependency
+from backgammon_server.api.sessions import PrincipalDependency
 from backgammon_server.api.views import new_match, snapshot_view, wire_response
 from backgammon_server.application import (
     GetMatchSnapshot,
     MatchId,
     Principal,
-    ResolvePrincipal,
+    RateLimiter,
     StartMatch,
     UserId,
 )
@@ -38,21 +45,30 @@ from backgammon_server.application import (
 __all__ = ["matches_router"]
 
 
-def matches_router(
+def matches_router(  # noqa: PLR0913 (the parts the app wires in, mostly keyword-only)
     start_match: StartMatch,
     get_match_snapshot: GetMatchSnapshot,
-    resolve_principal: ResolvePrincipal,
     random_bot_id: UserId,
+    *,
+    match_starts: RateLimiter,
+    current_principal: PrincipalDependency,
+    origin_check: OriginCheck,
 ) -> APIRouter:
     """Build the router that starts and loads matches.
 
     :param start_match: Starts a match.
     :param get_match_snapshot: Reads a match.
-    :param resolve_principal: Resolves the session cookie.
     :param random_bot_id: The user of the bot that ``random`` names.
+    :param match_starts: Counts the matches each guest starts.
+    :param current_principal: The dependency that resolves the session cookie.
+    :param origin_check: The dependency that refuses unsafe requests from other pages.
     """
-    router = APIRouter(prefix=API_PREFIX, tags=["matches"])
-    current_principal = principal_dependency(resolve_principal)
+    router = APIRouter(
+        prefix=API_PREFIX,
+        tags=["matches"],
+        dependencies=[Depends(origin_check)],
+        responses={HTTPStatus.TOO_MANY_REQUESTS: documented_refusal(TOO_MANY_REQUESTS)},
+    )
 
     @router.post(
         "/matches",
@@ -79,7 +95,8 @@ def matches_router(
             HTTPStatus.UNAUTHORIZED: documented_refusal(NO_SESSION),
             HTTPStatus.FORBIDDEN: documented_refusal(
                 "`FORBIDDEN`: the user may not start a match: it is a bot, or lacks "
-                "the player role."
+                "the player role; or the request comes from a page whose `Origin` is "
+                "not on the server's allowed origins (`BG_ALLOWED_ORIGINS`)."
             ),
             HTTPStatus.UNPROCESSABLE_CONTENT: documented_refusal(
                 "`INVALID_MESSAGE`: the body is not a valid `CreateMatchRequest`; or "
@@ -92,6 +109,7 @@ def matches_router(
         principal: Annotated[Principal, Depends(current_principal)],
     ) -> Response:
         """Start the match the request asks for."""
+        admit(match_starts, principal.user_id, what="matches started by this guest")
         snapshot = await start_match.execute(
             principal, new_match(request, random_bot_id=random_bot_id)
         )
@@ -114,7 +132,7 @@ def matches_router(
         responses={
             HTTPStatus.UNAUTHORIZED: documented_refusal(NO_SESSION),
             HTTPStatus.FORBIDDEN: documented_refusal(
-                "`FORBIDDEN`: the user holds no seat in the match and is not an admin."
+                "`FORBIDDEN`: the user holds no seat in the match."
             ),
             HTTPStatus.NOT_FOUND: documented_refusal(
                 "`NOT_FOUND`: no match has this id."

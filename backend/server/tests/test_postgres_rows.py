@@ -9,7 +9,7 @@ from dataclasses import replace
 from datetime import timedelta, timezone
 
 import pytest
-from server_builders import ADMIN, ALICE, BOB, NOW, OWNER, RANDOM, SPECTATOR, a_user
+from server_builders import ALICE, BOB, NOW, RANDOM, SPECTATOR, a_user
 from server_stores import every_event, states_of_every_phase
 
 from backgammon_engine import Event, MatchState, Phase
@@ -20,7 +20,6 @@ from backgammon_server.application.ids import (
     BotTokenId,
     CmdId,
     MatchId,
-    SessionId,
     TokenHash,
 )
 from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
@@ -79,7 +78,7 @@ def a_record(state: MatchState, version: int = 3) -> MatchRecord:
 
 @pytest.mark.parametrize(
     "user",
-    [ALICE, BOB, ADMIN, OWNER, RANDOM, SPECTATOR, a_user("bot-7", owner_id="olga")],
+    [ALICE, BOB, RANDOM, SPECTATOR, a_user("bot-7", owner_id="olga")],
     ids=lambda user: user.id,
 )
 def test_a_user_reads_back_from_its_row(user: User) -> None:
@@ -87,13 +86,13 @@ def test_a_user_reads_back_from_its_row(user: User) -> None:
 
 
 def test_a_users_row_holds_its_kind_and_sorted_roles_as_text() -> None:
-    row = user_row(OWNER)
+    row = user_row(ALICE)
 
     assert row == {
-        "id": "olga",
-        "kind": "registered",
-        "display_name": "Olga",
-        "roles": ["bot_owner", "player"],
+        "id": "alice",
+        "kind": "guest",
+        "display_name": "Alice",
+        "roles": ["player"],
         "owner_id": None,
         "created_at": NOW,
     }
@@ -132,14 +131,14 @@ def test_times_read_back_in_utc() -> None:
 
 def test_a_session_reads_back_from_its_row() -> None:
     session = Session(
-        id=SessionId("s-1"),
+        token_hash=TokenHash("digest-1"),
         user_id=ALICE.id,
         created_at=NOW,
         expires_at=NOW + timedelta(days=30),
     )
 
     assert session_row(session) == {
-        "id": "s-1",
+        "token_hash": "digest-1",
         "user_id": "alice",
         "created_at": NOW,
         "expires_at": NOW + timedelta(days=30),

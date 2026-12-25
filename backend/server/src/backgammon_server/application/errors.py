@@ -5,7 +5,8 @@ to statuses and error codes (BG-23, BG-24), coarsely by group or one by one:
 
 - :class:`AuthenticationError`: no valid session or bot token stands behind the request;
 - :class:`PermissionDeniedError`: the principal may not do this, for lack of a role or
-  of a seat;
+  of a seat, or because the page that asks is not on the allowlist
+  (:class:`OriginNotAllowedError`, BG-52);
 - :class:`NotFoundError`: a match, a bot or a user does not exist;
 - :class:`StaleTurnError`: a command acts on a decision that has already been taken
   (``STALE_TURN``, ADR-005);
@@ -43,6 +44,7 @@ __all__ = [
     "MatchSessionClosedError",
     "NotAParticipantError",
     "NotFoundError",
+    "OriginNotAllowedError",
     "PermissionDeniedError",
     "RateLimitedError",
     "RevokedBotTokenError",
@@ -88,6 +90,14 @@ class RevokedBotTokenError(AuthenticationError):
 
 class PermissionDeniedError(ApplicationError):
     """The principal may not do what it asks."""
+
+
+class OriginNotAllowedError(PermissionDeniedError):
+    """The page that sent a state-changing request is not on the allowlist (BG-52).
+
+    A cross-site page could otherwise change something with a visitor's cookie; the
+    message names the setting that lists the allowed origins.
+    """
 
 
 class RoleRequiredError(PermissionDeniedError):

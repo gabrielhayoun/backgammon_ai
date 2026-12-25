@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 from server_api import api_for, client_for, parse_set_cookie, sign_in
-from server_builders import ADMIN, BOB, RANDOM
+from server_builders import ALICE, RANDOM
 from server_harness import Harness
 
 from backgammon_server.application import User
@@ -112,7 +112,7 @@ def test_an_expired_session_gets_a_new_guest(
 # --------------------------------------------------------------------- me
 
 
-@pytest.mark.parametrize("user", [BOB, ADMIN, RANDOM], ids=lambda user: user.id)
+@pytest.mark.parametrize("user", [ALICE, RANDOM], ids=lambda user: user.id)
 def test_me_is_the_user_behind_the_session(
     harness: Harness, client: TestClient, user: User
 ) -> None:

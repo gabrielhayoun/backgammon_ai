@@ -8,10 +8,9 @@ so a browser, a built-in bot and later an MCP client meet the same rules (FR-205
   except that a bot may start a match against a built-in bot (BG-50);
 - the Bot API's own use cases serve bots with the player role, and nobody else;
 - acting in a match needs a seat in it, and a principal acts for the sides it holds;
-- reading a match needs a seat in it, or the admin role.
+- reading a match needs a seat in it: no role reads another's match (ADR-010).
 
-The bot-owner role grants nothing here: the operator manages bots from the server's
-command line (ADR-010).
+The operator manages bots from the server's command line, so no role manages them here.
 """
 
 from backgammon_engine import MatchState, Side
@@ -88,13 +87,13 @@ def require_participant(principal: Principal, match: MatchRecord) -> frozenset[S
 
 
 def require_reader(principal: Principal, match: MatchRecord) -> None:
-    """Check that ``principal`` may read ``match``: a participant, or an admin.
+    """Check that ``principal`` may read ``match``: it holds a seat in it.
 
     :param principal: Who reads.
     :param match: The match it reads.
-    :raises NotAParticipantError: If it holds no seat and is not an admin.
+    :raises NotAParticipantError: If it holds no seat.
     """
-    if principal.has_role(Role.ADMIN) or match.seats.sides_of(principal.user_id):
+    if match.seats.sides_of(principal.user_id):
         return
     msg = (
         f"{_name(principal)} may not read match {match.match_id}: it holds no seat "

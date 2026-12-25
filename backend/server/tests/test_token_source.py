@@ -7,12 +7,13 @@ import secrets
 
 import pytest
 
-from backgammon_server.application.ports import TokenSource
+from backgammon_server.application.ports import SessionHasher, TokenSource
 from backgammon_server.infrastructure.tokens import (
     DISPLAY_PREFIX_LENGTH,
     TOKEN_BYTES,
     TOKEN_PREFIX,
     RandomTokenSource,
+    Sha256SessionHasher,
 )
 
 FORMAT = re.compile(r"bgb_[A-Za-z0-9_-]{43}")
@@ -108,3 +109,33 @@ def test_the_fingerprint_of_a_well_formed_text_is_its_sha256() -> None:
     fingerprint = RandomTokenSource().fingerprint(presented)
 
     assert fingerprint == hashlib.sha256(presented.encode("ascii")).hexdigest()
+
+
+# --------------------------------------------------------------------- session ids
+
+
+def test_a_session_id_is_hashed_with_sha256_in_lower_case_hexadecimal() -> None:
+    session_id = secrets.token_urlsafe(32)
+
+    digest = Sha256SessionHasher().fingerprint(session_id)
+
+    assert digest == hashlib.sha256(session_id.encode()).hexdigest()
+    assert re.fullmatch(r"[0-9a-f]{64}", digest)
+    assert session_id not in digest
+
+
+def test_the_hasher_is_a_session_hasher_port_and_is_stable() -> None:
+    hasher: SessionHasher = Sha256SessionHasher()
+
+    assert hasher.fingerprint("abc") == hasher.fingerprint("abc")
+    assert hasher.fingerprint("abc") != hasher.fingerprint("abd")
+    assert hasher.fingerprint("abc") == (
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    )
+
+
+@pytest.mark.parametrize("junk", ["", "x" * 10_000, "é€😀", "a\x00b", "\ud800"])
+def test_any_text_a_client_sends_hashes_and_nothing_fails_before_the_lookup(
+    junk: str,
+) -> None:
+    assert len(Sha256SessionHasher().fingerprint(junk)) == 64

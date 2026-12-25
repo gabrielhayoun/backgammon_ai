@@ -49,10 +49,12 @@ DEP002 = ["uvicorn", "websockets"]
 # document the TypeScript client is generated from (ADR-006, BG-25). `backgammon-db`
 # runs Alembic's commands on the server's migrations; `make db-migrate` runs
 # `backgammon-db upgrade head` (ADR-009, BG-35). `backgammon-bots` is the operator's
-# tool for outside bots and their tokens (ADR-010, BG-49).
+# tool for outside bots and their tokens (ADR-010, BG-49), and `backgammon-guests` its
+# clean-up of the guests that never played (BG-52).
 [project.scripts]
 backgammon-bots = "backgammon_server.bots_cli:main"
 backgammon-db = "backgammon_server.infrastructure.postgres.migrate:main"
+backgammon-guests = "backgammon_server.guests_cli:main"
 export-contracts = "backgammon_server.contracts:main"
 
 [build-system]

@@ -224,3 +224,90 @@ def test_an_entry_that_is_not_an_origin_is_refused_naming_the_variable(
     message = str(raised.value)
     assert "BG_ALLOWED_ORIGINS: " in message
     assert f"{origin!r} is not an origin" in message
+
+
+# --------------------------------------------------------------------- BG-52
+
+
+def test_the_session_and_guest_settings_have_safe_defaults() -> None:
+    settings = Settings.from_environ({})
+
+    assert settings.session_lifetime_days == 30
+    assert settings.session_renewal_hours == 24
+    assert settings.guest_retention_days == 30
+    assert settings.guest_sessions_per_hour == 120
+
+
+def test_each_session_and_guest_setting_is_read_from_its_variable() -> None:
+    settings = Settings.from_environ(
+        {
+            "BG_SESSION_LIFETIME_DAYS": "7",
+            "BG_SESSION_RENEWAL_HOURS": "6",
+            "BG_GUEST_RETENTION_DAYS": "90",
+            "BG_GUEST_SESSIONS_PER_HOUR": "5",
+        }
+    )
+
+    assert settings.session_lifetime_days == 7
+    assert settings.session_renewal_hours == 6
+    assert settings.guest_retention_days == 90
+    assert settings.guest_sessions_per_hour == 5
+
+
+def test_an_empty_session_setting_takes_its_default() -> None:
+    settings = Settings.from_environ(
+        {"BG_SESSION_LIFETIME_DAYS": "", "BG_GUEST_SESSIONS_PER_HOUR": ""}
+    )
+
+    assert (settings.session_lifetime_days, settings.guest_sessions_per_hour) == (
+        30,
+        120,
+    )
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [
+        ("BG_SESSION_LIFETIME_DAYS", "0"),
+        ("BG_SESSION_LIFETIME_DAYS", "-3"),
+        ("BG_SESSION_LIFETIME_DAYS", "a month"),
+        ("BG_SESSION_LIFETIME_DAYS", "1.5"),
+        ("BG_SESSION_RENEWAL_HOURS", "0"),
+        ("BG_GUEST_RETENTION_DAYS", "0"),
+        ("BG_GUEST_RETENTION_DAYS", "soon"),
+        ("BG_GUEST_SESSIONS_PER_HOUR", "0"),
+        ("BG_GUEST_SESSIONS_PER_HOUR", "many"),
+    ],
+)
+def test_a_setting_that_is_not_a_positive_whole_number_is_refused_by_name(
+    variable: str, value: str
+) -> None:
+    with pytest.raises(SettingsError) as refused:
+        Settings.from_environ({variable: value})
+
+    assert refused.value.args[0].startswith("the server cannot run with these settings")
+    assert f"{variable}:" in str(refused.value)
+    assert repr(value) in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("lifetime", "renewal", "valid"),
+    [("1", "23", True), ("1", "24", False), ("1", "25", False), ("30", "719", True)],
+)
+def test_the_renewal_must_be_shorter_than_the_lifetime(
+    lifetime: str, renewal: str, valid: bool
+) -> None:
+    environ = {
+        "BG_SESSION_LIFETIME_DAYS": lifetime,
+        "BG_SESSION_RENEWAL_HOURS": renewal,
+    }
+    if valid:
+        assert Settings.from_environ(environ).session_renewal_hours == int(renewal)
+        return
+
+    with pytest.raises(SettingsError) as refused:
+        Settings.from_environ(environ)
+
+    assert "BG_SESSION_RENEWAL_HOURS must be shorter than BG_SESSION_LIFETIME_DAYS" in (
+        str(refused.value)
+    )
