@@ -148,7 +148,7 @@ flowchart TD
 
 The search works on colour-free positions and asks the engine for the legal plays at every node, on a board that puts the side on roll on White: the rules are the same for both colours, so the search never writes a rule. The rolls are summed in one fixed order, from 1-1 to 6-6, so the same request gets the same play to the last bit in every process. This is the reference search, `Expectiminimax`, written to be plainly right: one recursion, and one evaluator call per decision node, for every position its plays lead to. The bots play with the fast search below, which gives the same values sooner.
 
-Cube decisions follow the baseline rule of the M2 policy bots until the M4 cube strategy, and resignation offers the rule every policy bot shares (see the [heuristic bot](05-heuristic.md) and the [agent contracts](01-agent-contracts.md)).
+Cube decisions follow the baseline rule of the M2 policy bots, unless the bot is given a `CubePlayer`, which asks an evaluator for the position's chances and a `CubeStrategy` for the answer (BG-58: the TD bots have one; see the [cube strategy](14-cube-strategy.md)), and resignation offers the rule every policy bot shares (see the [heuristic bot](05-heuristic.md) and the [agent contracts](01-agent-contracts.md)).
 
 ## The fast search
 

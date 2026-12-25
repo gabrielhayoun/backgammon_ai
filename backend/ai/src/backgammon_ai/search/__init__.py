@@ -15,7 +15,9 @@ and reply (spec BG-47):
   (:mod:`~backgammon_ai.search.table`) and iterative deepening within a time budget
   (spec BG-48);
 - :mod:`~backgammon_ai.search.policy` holds :class:`SearchPolicy`, the bot, which
-  searches with the fast search.
+  searches with the fast search;
+- :mod:`~backgammon_ai.search.cube_play` holds :class:`CubePlayer`, which a bot is
+  given to decide the doubling cube with a cube strategy (spec BG-58).
 
 The search knows evaluators only through their contract: the concrete ones live in
 :mod:`backgammon_ai.evaluators`, and an import contract keeps it that way. Every
@@ -29,6 +31,7 @@ public name of the modules is importable from here.
 True
 """
 
+from backgammon_ai.search.cube_play import ChanceEvaluator, CubePlayer, situation_of
 from backgammon_ai.search.evaluator import Evaluator, Position
 from backgammon_ai.search.expectiminimax import (
     DEFAULT_TOP_K,
@@ -60,7 +63,9 @@ __all__ = [
     "MAX_PLIES",
     "ORDERED_ROLLS",
     "ROLLS",
+    "ChanceEvaluator",
     "Clock",
+    "CubePlayer",
     "Deepening",
     "Evaluator",
     "Expectiminimax",
@@ -74,5 +79,6 @@ __all__ = [
     "check_settings",
     "child",
     "points_won",
+    "situation_of",
     "table_key",
 ]

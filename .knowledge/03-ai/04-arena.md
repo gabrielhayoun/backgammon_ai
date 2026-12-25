@@ -74,7 +74,7 @@ Points intervals: normal approximation over 20 pairs.
 ```
 
 - **Matches.** `--length N` plays matches to N points with the Crawford rule, as the server's matches. A match is a session of games between the same two seats: each keeps its colour for every game, and the first plays White in even matches and Black in odd ones. A gammon or a cube can take the winner past N: the winner's score is at least N and the loser's is below it.
-- **The cube.** `--cube` lets the bots double, up to `--max-cube` (BG-12's default of 64, PRD OQ-13; without `--cube` the maximum is 1, so no double is ever offered). The bots' `cube_action` and `respond_double` are asked at every cube decision the engine allows, and the bots that have only the baseline rule give the baseline's answers. The Crawford game is played without the cube and the games after it with it, as the decider says. In money games the cube is a game's stake, and `--jacoby` adds the Jacoby rule.
+- **The cube.** `--cube` lets the bots double, up to `--max-cube` (BG-12's default of 64, PRD OQ-13; without `--cube` the maximum is 1, so no double is ever offered). The bots' `cube_action` and `respond_double` are asked at every cube decision the engine allows, and the bots that have only the baseline rule give the baseline's answers; the TD bots decide by the cube strategy ([cube strategy](14-cube-strategy.md)), and `td-0ply-baseline` and `td-1ply-baseline` are the same bots with the baseline rule, to measure it against. The Crawford game is played without the cube and the games after it with it, as the decider says. In money games the cube is a game's stake, and `--jacoby` adds the Jacoby rule.
 - **Resignations.** Nobody resigns, as in BG-31: the policy bots never offer, and resignations belong to the server's game.
 - **People.** A person at the terminal plays single money games without the cube only; the terminal does not tell the cube or the score yet.
 
@@ -257,7 +257,7 @@ PolicyBot(name="heuristic", summary="...", build=lambda _: HeuristicPolicy())
 AgentBot(name="claude", summary="...", build=lambda _: ClaudeAgent(...))
 ```
 
-The built-in entries, in the order `--help` lists them, are `random`, `heuristic`, `pubeval`, the search bots on the heuristic evaluator (`heuristic-0ply`, `heuristic-1ply`, `heuristic-2ply`), the same search on the committed TD champion (`td-0ply`, `td-1ply`, `td-2ply`, BG-56) and, when the `llm` extra is installed, `claude`, always last. The TD bots import numpy only when one is built, so the other bots never pay for it, and a champion that cannot be read is a usage error (status 2) that names the file.
+The built-in entries, in the order `--help` lists them, are `random`, `heuristic`, `pubeval`, the search bots on the heuristic evaluator (`heuristic-0ply`, `heuristic-1ply`, `heuristic-2ply`), the same search on the committed TD champion (`td-0ply`, `td-1ply`, `td-2ply`, BG-56, which decide the cube by the [cube strategy](14-cube-strategy.md), and `td-0ply-baseline` and `td-1ply-baseline`, the same bots with the baseline cube rule, BG-58) and, when the `llm` extra is installed, `claude`, always last. The TD bots import numpy only when one is built, so the other bots never pay for it, and a champion that cannot be read is a usage error (status 2) that names the file.
 
 Adding one is a new entry: the game loop never changes. A series of matches and a round-robin build a bot for each unit, from that unit's source. The loop asks every bot through one synchronous interface, a **seat**:
 

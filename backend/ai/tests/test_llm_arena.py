@@ -67,6 +67,8 @@ POLICY_BOTS = (
     "td-0ply",
     "td-1ply",
     "td-2ply",
+    "td-0ply-baseline",
+    "td-1ply-baseline",
 )
 """The built-in policy bots, which come before Claude in the registry."""
 

@@ -262,7 +262,7 @@ source_modules = [
     "backgammon_ai.agent", "backgammon_ai.decisions", "backgammon_ai.errors",
     "backgammon_ai.policies", "backgammon_ai.policy", "backgammon_ai.resignation",
     "backgammon_ai.notation", "backgammon_ai.search", "backgammon_ai.evaluators",
-    "backgammon_ai.td",
+    "backgammon_ai.td", "backgammon_ai.cube",
 ]
 forbidden_modules = [
     "asyncio", "backgammon_ai.policy_agent", "backgammon_ai.pool", "concurrent",
