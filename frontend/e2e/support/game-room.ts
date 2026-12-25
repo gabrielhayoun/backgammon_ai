@@ -267,10 +267,28 @@ export class GameRoom {
     await expect(this.confirm).toBeVisible();
   }
 
-  /** Presses Confirm, and waits until the play has been sent and answered. */
+  /**
+   * Presses Confirm, and waits until the server has taken the play: the button has
+   * left, or, when the next decision is a play again, it can no longer be pressed and
+   * the play is in the moves tab. That happens when a game ends, by this play or by the
+   * bot's reply, and the guest opens the next one: the Confirm button is on the page the
+   * whole time (found by the manual 5-point match of BG-46: the stall that BG-30's plan
+   * left unexplained).
+   */
   async confirmThePlay(): Promise<void> {
+    const eventsBefore = await this.moves.count();
     await this.confirm.click();
-    await expect(this.confirmShown).toBeHidden();
+    await expect
+      .poll(async () => {
+        if (await this.confirm.isVisible()) {
+          return false;
+        }
+        return (
+          (await this.confirmShown.isHidden()) ||
+          (await this.moves.count()) > eventsBefore
+        );
+      })
+      .toBe(true);
   }
 
   /**

@@ -316,19 +316,27 @@ a running server that serves the app, its API and its match sockets from one ori
 `playwright.stack.config.ts` starts no dev server, runs with reduced motion and keeps a
 trace of every failed test; the playground's config ignores the folder.
 
-| Spec                        | What it checks                                                                                                                                          |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `random-bot.spec.ts`        | A guest plays three turns against the Random bot, resigns a backgammon, the bot accepts, the score changes and the next game starts                     |
-| `reconnect.spec.ts`         | A connection dropped after the roll, and a page reloaded, resume with the pending decision: the same dice and moves, the turn finishes                  |
-| `duplicate-command.spec.ts` | A `roll` that arrives twice (its answer lost, then resent after the reconnect; or a frame doubled) is acknowledged once as a duplicate and applied once |
-| `keyboard.spec.ts`          | A turn from the play page to the bot's reply with the keyboard alone; Escape and U take a move back                                                     |
-| `hot-seat.spec.ts`          | Two players take turns on one device, and a resignation the other side accepts ends a 1-point match                                                     |
-| `accessibility.spec.ts`     | axe on the game room in six states and on the play page: no violations                                                                                  |
+| Spec                        | What it checks                                                                                                                                                                                                 |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `random-bot.spec.ts`        | A guest plays three turns against the Random bot, resigns a backgammon, the bot accepts, the score changes and the next game starts                                                                            |
+| `reconnect.spec.ts`         | A connection dropped after the roll, and a page reloaded, resume with the pending decision: the same dice and moves, the turn finishes                                                                         |
+| `duplicate-command.spec.ts` | A `roll` that arrives twice (its answer lost, then resent after the reconnect; or a frame doubled) is acknowledged once as a duplicate and applied once                                                        |
+| `keyboard.spec.ts`          | A turn from the play page to the bot's reply with the keyboard alone; Escape and U take a move back                                                                                                            |
+| `hot-seat.spec.ts`          | Two players take turns on one device, and a resignation the other side accepts ends a 1-point match                                                                                                            |
+| `accessibility.spec.ts`     | axe on the game room in six states, the play page, and (BG-46) the settings, the theme editor, the history and the replay: no violations                                                                       |
+| `persistence.spec.ts`       | A guest keeps its match in the history and its theme on the board after a reload; a second browser starts as a new guest with an empty history and the default theme, and cannot open the first guest's replay |
+| `replay.spec.ts`            | A finished match is replayed event by event to its final position, which is the room's board and the API's snapshot; End, Home and the arrow keys reach any event, and the address holds the moment            |
 
 - **Any dice.** The server's dice are random, so no spec assumes a roll. `GameRoom`
   (`e2e/support/game-room.ts`) plays what the page offers: the first checker the board
   names `, can move`, the first place it names `, highlighted`, the first route when
   asked, then Confirm. A spec finds things by role and accessible name, like a person.
+- **A finished match** (BG-46). `playAMatchToItsEnd` (`e2e/support/matches.ts`) plays a
+  1-point match against Random for a few turns and resigns a single game, which the bot
+  accepts; the history and the replay specs start from it. `ReplayViewer`
+  (`e2e/support/replay.ts`) is the viewer by role and name. A spec that needs a second
+  guest opens a second browser context (`browser.newContext()`, which takes the
+  profile's options): its own cookies and `localStorage`, as another browser has.
 - **The relay** (`e2e/support/match-socket.ts`) sits between the page's own socket and
   the real server with `page.routeWebSocket`. It forwards and records every frame, and
   can drop the connection, lose the answer to the next command of a type, or send the
@@ -339,6 +347,9 @@ trace of every failed test; the playground's config ignores the folder.
   report is in `stack-results/report`. For a quick loop against a stack that is already
   up, such as `make docker-up`'s Vite on port 3000:
   `E2E_BASE_URL=http://localhost:3000 npm run e2e:stack -- --project=chromium`.
+- **Restarting the app is not a spec.** The runner shares the app container's network,
+  which a restart replaces, and no Docker socket is ever mounted: the restart mid-match
+  (UAT-15) is a recorded manual run, with the server's restart tests (BG-46 spec, Q001).
 - **In CI**, `e2e.yml` runs it after the playground suite, and keeps `stack-results/` on
   failure.
 

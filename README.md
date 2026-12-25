@@ -87,7 +87,7 @@ With Docker, `make docker-up` starts everything instead, PostgreSQL and the migr
 
 ## Engineering practices
 
-- **Test-first.** Hypothesis property tests for the rules (2,000 examples each in CI, 100,000 in the nightly run); a Playwright browser suite with visual baselines and axe scans on every pull request that touches the frontend; CI coverage gates.
+- **Test-first.** Hypothesis property tests for the rules (2,000 examples each in CI, 100,000 in the nightly run); a Playwright browser suite with visual baselines and axe scans on every pull request that touches the frontend, and a stack suite that plays whole journeys (a match against a bot, a reconnect, the history, the theme, the replay) in four browser profiles against the production image with PostgreSQL; CI coverage gates.
 - **Strict typing and docstrings.** `mypy --strict`, strict TypeScript, reStructuredText docstrings.
 - **Architecture as code.** import-linter and eslint-plugin-boundaries contracts.
 - **Documentation-first workflow.** PRD → blueprint → ADR → spec → plan → implement.
