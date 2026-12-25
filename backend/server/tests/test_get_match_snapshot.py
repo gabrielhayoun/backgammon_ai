@@ -4,11 +4,9 @@ from dataclasses import replace
 
 import pytest
 from server_builders import (
-    ADMIN,
     ALICE,
     BOB,
     NOW,
-    OWNER,
     RANDOM,
     SPECTATOR,
     created,
@@ -56,9 +54,9 @@ async def test_a_participant_reads_the_match_as_it_stands() -> None:
     assert snapshot.turn_id == TurnId(played.version)
 
 
-@pytest.mark.parametrize("reader", [ALICE, RANDOM, ADMIN], ids=repr)
+@pytest.mark.parametrize("reader", [ALICE, RANDOM], ids=repr)
 @run_async
-async def test_both_seats_and_admins_read_a_match_with_its_players(
+async def test_both_seats_read_a_match_with_its_players(
     reader: User,
 ) -> None:
     harness = Harness()
@@ -69,7 +67,7 @@ async def test_both_seats_and_admins_read_a_match_with_its_players(
     assert (snapshot.white, snapshot.black) == (Player.of(ALICE), Player.of(RANDOM))
 
 
-@pytest.mark.parametrize("reader", [BOB, OWNER, SPECTATOR], ids=repr)
+@pytest.mark.parametrize("reader", [BOB, SPECTATOR], ids=repr)
 @run_async
 async def test_nobody_else_reads_a_match(reader: User) -> None:
     harness = Harness()

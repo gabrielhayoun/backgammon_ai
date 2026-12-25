@@ -3,7 +3,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionResponses, ListMyMatchesData, ListMyMatchesErrors, ListMyMatchesResponses, LoadBotMatchData, LoadBotMatchErrors, LoadBotMatchResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadBotData, ReadBotErrors, ReadBotResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReplayMatchData, ReplayMatchErrors, ReplayMatchResponses, SendBotCommandData, SendBotCommandErrors, SendBotCommandResponses, StartBotMatchData, StartBotMatchErrors, StartBotMatchResponses, StartMatchData, StartMatchErrors, StartMatchResponses, WaitForDecisionsData, WaitForDecisionsErrors, WaitForDecisionsResponses } from './types.gen';
+import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionErrors, CreateGuestSessionResponses, ListMyMatchesData, ListMyMatchesErrors, ListMyMatchesResponses, LoadBotMatchData, LoadBotMatchErrors, LoadBotMatchResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadBotData, ReadBotErrors, ReadBotResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReplayMatchData, ReplayMatchErrors, ReplayMatchResponses, SendBotCommandData, SendBotCommandErrors, SendBotCommandResponses, StartBotMatchData, StartBotMatchErrors, StartBotMatchResponses, StartMatchData, StartMatchErrors, StartMatchResponses, WaitForDecisionsData, WaitForDecisionsErrors, WaitForDecisionsResponses } from './types.gen';
 import { zCheckHealthResponse, zCreateGuestSessionResponse, zListMyMatchesResponse, zLoadBotMatchResponse, zLoadMatchResponse, zReadBotResponse, zReadMeResponse, zReplayMatchResponse, zSendBotCommandResponse, zStartBotMatchResponse, zStartMatchResponse, zWaitForDecisionsResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
@@ -91,9 +91,9 @@ export const readBot = <ThrowOnError extends boolean = false>(options?: Options<
 /**
  * Start a guest session
  *
- * Creates a guest, a real user who plays unrated, and sets the `bg_session` cookie of its session: HttpOnly, SameSite=Lax, Secure outside local development, and as long-lived as the session (30 days). A request whose cookie already names a valid session creates nothing: it gets 200 and that session's user.
+ * Creates a guest, a real user who plays unrated, and sets the `bg_session` cookie of its session: HttpOnly, SameSite=Lax, Secure outside local development, and as long-lived as the session (30 days by default). A request whose cookie already names a valid session creates nothing: it gets 200 and that session's user, and a session that is due slides, which sets the cookie again with a fresh `Max-Age`. A page that is not on the allowed origins gets 403, and a client address that created too many guests lately gets 429 with `Retry-After`.
  */
-export const createGuestSession = <ThrowOnError extends boolean = false>(options?: Options<CreateGuestSessionData, ThrowOnError>): RequestResult<CreateGuestSessionResponses, unknown, ThrowOnError> => (options?.client ?? client).post<CreateGuestSessionResponses, unknown, ThrowOnError>({
+export const createGuestSession = <ThrowOnError extends boolean = false>(options?: Options<CreateGuestSessionData, ThrowOnError>): RequestResult<CreateGuestSessionResponses, CreateGuestSessionErrors, ThrowOnError> => (options?.client ?? client).post<CreateGuestSessionResponses, CreateGuestSessionErrors, ThrowOnError>({
     responseValidator: async (data) => await zCreateGuestSessionResponse.parseAsync(data),
     security: [{
             in: 'cookie',

@@ -5,12 +5,10 @@ from dataclasses import replace
 
 import pytest
 from server_builders import (
-    ADMIN,
     ALICE,
     BLACK,
     BOB,
     NOW,
-    OWNER,
     RANDOM,
     SPECTATOR,
     WHITE,
@@ -59,7 +57,7 @@ def a_match(seats: Seats) -> MatchRecord:
     )
 
 
-@pytest.mark.parametrize("user", [ALICE, BOB, ADMIN, OWNER, RANDOM], ids=repr)
+@pytest.mark.parametrize("user", [ALICE, BOB, RANDOM], ids=repr)
 def test_users_with_the_player_role_may_play(user: User) -> None:
     require_player(principal(user))
 
@@ -69,7 +67,7 @@ def test_a_principal_without_the_player_role_may_not_play() -> None:
         require_player(principal(SPECTATOR))
 
 
-@pytest.mark.parametrize("user", [ALICE, BOB, ADMIN, OWNER], ids=repr)
+@pytest.mark.parametrize("user", [ALICE, BOB], ids=repr)
 def test_people_with_the_player_role_may_start_matches(user: User) -> None:
     require_human_player(principal(user))
 
@@ -88,7 +86,7 @@ def test_a_bot_with_the_player_role_may_use_the_bot_api() -> None:
     require_bot_player(principal(RANDOM))
 
 
-@pytest.mark.parametrize("user", [ALICE, BOB, ADMIN, OWNER], ids=repr)
+@pytest.mark.parametrize("user", [ALICE, BOB], ids=repr)
 def test_people_may_not_use_the_bot_api(user: User) -> None:
     with pytest.raises(RoleRequiredError, match="is a person: the Bot API serves bots"):
         require_bot_player(principal(user))
@@ -116,18 +114,18 @@ def test_a_participant_acts_for_the_sides_it_holds(
     assert require_participant(principal(user), a_match(seats)) == sides
 
 
-@pytest.mark.parametrize("user", [BOB, ADMIN, OWNER], ids=repr)
+@pytest.mark.parametrize("user", [BOB, SPECTATOR], ids=repr)
 def test_nobody_acts_in_a_match_without_a_seat_in_it(user: User) -> None:
     with pytest.raises(NotAParticipantError, match="holds no seat in match m-1"):
         require_participant(principal(user), a_match(AGAINST_THE_BOT))
 
 
-@pytest.mark.parametrize("user", [ALICE, RANDOM, ADMIN], ids=repr)
-def test_participants_and_admins_may_read_a_match(user: User) -> None:
+@pytest.mark.parametrize("user", [ALICE, RANDOM], ids=repr)
+def test_participants_may_read_a_match(user: User) -> None:
     require_reader(principal(user), a_match(AGAINST_THE_BOT))
 
 
-@pytest.mark.parametrize("user", [BOB, OWNER, SPECTATOR], ids=repr)
+@pytest.mark.parametrize("user", [BOB, SPECTATOR], ids=repr)
 def test_others_may_not_read_a_match(user: User) -> None:
     with pytest.raises(NotAParticipantError, match="may not read match m-1"):
         require_reader(principal(user), a_match(AGAINST_THE_BOT))

@@ -5,7 +5,7 @@ the events the store holds, never against the use case's own folding.
 """
 
 import pytest
-from server_builders import ADMIN, ALICE, BOB, DECIDER, RANDOM, principal, run_async
+from server_builders import ALICE, BOB, DECIDER, RANDOM, principal, run_async
 from server_fakes import ScriptedDice
 from server_harness import Harness
 
@@ -19,7 +19,6 @@ from backgammon_server.application.get_match_replay import (
     DEFAULT_REPLAY_LIMIT,
     MAX_REPLAY_LIMIT,
 )
-from backgammon_server.application.identity import User
 from backgammon_server.application.ids import MatchId
 from backgammon_server.application.matches import Player
 
@@ -145,14 +144,13 @@ async def test_a_match_against_a_bot_replays_for_the_guest_and_for_the_bot() -> 
         assert (replay.white, replay.black) == (Player.of(ALICE), Player.of(RANDOM))
 
 
-@pytest.mark.parametrize("reader", [BOB, ADMIN], ids=["a-stranger", "an-admin"])
 @run_async
-async def test_only_the_holder_of_a_seat_reads_a_replay(reader: User) -> None:
+async def test_only_the_holder_of_a_seat_reads_a_replay() -> None:
     harness = a_harness()
     match = await harness.hot_seat()
 
     with pytest.raises(NotAParticipantError):
-        await harness.get_match_replay.execute(principal(reader), match)
+        await harness.get_match_replay.execute(principal(BOB), match)
 
 
 @run_async

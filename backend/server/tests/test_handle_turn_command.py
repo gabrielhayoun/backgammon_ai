@@ -9,14 +9,12 @@ from datetime import timedelta
 
 import pytest
 from server_builders import (
-    ADMIN,
     ALICE,
     BLACK,
     BOB,
     DECIDER,
     NOW,
     ONE_POINT,
-    OWNER,
     RANDOM,
     SPECTATOR,
     WHITE,
@@ -67,7 +65,6 @@ from backgammon_server.application.errors import (
     NotAParticipantError,
     RoleRequiredError,
 )
-from backgammon_server.application.identity import User
 from backgammon_server.application.ids import MatchId
 
 ALICE_PLAYS = principal(ALICE)
@@ -327,16 +324,13 @@ async def test_a_finished_match_refuses_every_action(action: TurnAction) -> None
 # --------------------------------------------------------------------- seats and roles
 
 
-@pytest.mark.parametrize("user", [BOB, ADMIN, OWNER], ids=repr)
 @run_async
-async def test_a_principal_without_a_seat_is_refused_whatever_it_sends(
-    user: User,
-) -> None:
+async def test_a_principal_without_a_seat_is_refused_whatever_it_sends() -> None:
     harness = Harness(dice=ScriptedDice((3, 1)))
     match = await harness.hot_seat()
 
     with pytest.raises(NotAParticipantError, match="holds no seat in match match-1"):
-        await harness.act(principal(user), match, StartNextGame())
+        await harness.act(principal(BOB), match, StartNextGame())
 
     assert harness.dice.roll() == Dice(3, 1)
     assert len(await harness.log(match)) == 1

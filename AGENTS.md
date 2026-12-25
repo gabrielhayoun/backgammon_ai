@@ -109,12 +109,16 @@ make api     # backend API on http://localhost:8000, with reload and development
 **Environment variables:** the server reads its settings from variables with the `BG_` prefix; none is required, and an unset or empty one takes its default:
 - `BG_ENV`: `production` (the default) or `development`;
 - `BG_COOKIE_SECURE`: whether the session cookie is `Secure`; `true` by default, and `false` is refused unless `BG_ENV` is `development` (`make api` sets both for local development);
-- `BG_ALLOWED_ORIGINS`: the origins whose pages may open a match's WebSocket, separated by commas; by default the frontend's development server in development, and none in production, which must name its own;
+- `BG_ALLOWED_ORIGINS`: the origins whose pages may open a match's WebSocket and change something with a guest's cookie (a `POST`, `PUT`, `PATCH` or `DELETE` of the REST API), separated by commas; by default the frontend's development server in development, and none in production, which must name its own;
 - `BG_DATABASE_URL`: the PostgreSQL database, a secret never logged. The server keeps its data there. Without it, development keeps everything in memory and warns at startup that nothing survives a restart, and production (`BG_ENV` unset or `production`) refuses to start (BG-37). `make db-migrate` (`backgammon-db`) migrates it, and `make db-up` starts the Compose database and prints its URL;
 - `BG_STATIC_DIR`: the folder of the built frontend, which the server then serves beside the API, with `index.html` for the app's routes (the Docker image sets it to `/app/static`); unset by default, and the server refuses to start if the folder holds no `index.html`;
 - `BG_ANTHROPIC_API_KEY` (optional; it enables the Claude opponent);
 - `BG_CLAUDE_KILL_SWITCH`: `true` turns the Claude opponent off, even with a key; `false` by default;
-- `BG_CLAUDE_MODEL` and `BG_CLAUDE_DIFFICULTY`: the Claude opponent's model, `claude-opus-5-5` by default, and its difficulty, `easy`, `medium` (the default) or `hard`, which sets the effort of its calls.
+- `BG_CLAUDE_MODEL` and `BG_CLAUDE_DIFFICULTY`: the Claude opponent's model, `claude-opus-5-5` by default, and its difficulty, `easy`, `medium` (the default) or `hard`, which sets the effort of its calls;
+- `BG_SESSION_LIFETIME_DAYS`: how long a guest's session lasts from its creation or last extension, `30` by default; it is also the cookie's `Max-Age`;
+- `BG_SESSION_RENEWAL_HOURS`: how soon after its last extension a session in use is extended again, `24` by default, at least 1 and shorter than the lifetime;
+- `BG_GUEST_RETENTION_DAYS`: how long after its last session expired a guest that never started a match is removed by `uv run backgammon-guests clean-up` (the operator's command, on `BG_DATABASE_URL`), `30` by default; a guest with a match is never removed;
+- `BG_GUEST_SESSIONS_PER_HOUR`: how many guests one client address may create an hour, `120` by default; behind a reverse proxy, uvicorn's own `FORWARDED_ALLOW_IPS` makes the address the visitor's.
 
 Keep secrets out of committed files: the server reads only its process environment, and a git-ignored `.env` is for Docker Compose.
 
@@ -294,6 +298,7 @@ make e2e-stack         # real games in four browser profiles against the product
 make validate-context  # validate .claude/context XML packs
 make clean             # delete caches and build outputs
 uv run backgammon-arena random random --seed 1  # two bots, 100 games; human plays one
+uv run backgammon-guests clean-up   # the operator's removal of guests that never played (BG_DATABASE_URL)
 ```
 
 ---

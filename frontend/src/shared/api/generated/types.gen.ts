@@ -1594,7 +1594,7 @@ export type TurnPassedEvent = {
     type: 'turn_passed';
 };
 
-export type UserKind = 'guest' | 'registered' | 'bot';
+export type UserKind = 'guest' | 'bot';
 
 /**
  * UserView
@@ -1841,6 +1841,19 @@ export type CreateGuestSessionData = {
     url: '/api/v1/guest-sessions';
 };
 
+export type CreateGuestSessionErrors = {
+    /**
+     * `FORBIDDEN`: the request changes something and comes from a page whose `Origin` is not on the server's allowed origins (`BG_ALLOWED_ORIGINS`).
+     */
+    403: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait.
+     */
+    429: ErrorResponse;
+};
+
+export type CreateGuestSessionError = CreateGuestSessionErrors[keyof CreateGuestSessionErrors];
+
 export type CreateGuestSessionResponses = {
     /**
      * The cookie already names a valid session: its user.
@@ -1892,13 +1905,17 @@ export type StartMatchErrors = {
      */
     401: ErrorResponse;
     /**
-     * `FORBIDDEN`: the user may not start a match: it is a bot, or lacks the player role.
+     * `FORBIDDEN`: the user may not start a match: it is a bot, or lacks the player role; or the request comes from a page whose `Origin` is not on the server's allowed origins (`BG_ALLOWED_ORIGINS`).
      */
     403: ErrorResponse;
     /**
      * `INVALID_MESSAGE`: the body is not a valid `CreateMatchRequest`; or `NOT_FOUND`: the opponent names no bot.
      */
     422: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait.
+     */
+    429: ErrorResponse;
 };
 
 export type StartMatchError = StartMatchErrors[keyof StartMatchErrors];
@@ -1932,7 +1949,7 @@ export type LoadMatchErrors = {
      */
     401: ErrorResponse;
     /**
-     * `FORBIDDEN`: the user holds no seat in the match and is not an admin.
+     * `FORBIDDEN`: the user holds no seat in the match.
      */
     403: ErrorResponse;
     /**
@@ -1943,6 +1960,10 @@ export type LoadMatchErrors = {
      * `INVALID_MESSAGE`: the match id is not a valid identifier.
      */
     422: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait.
+     */
+    429: ErrorResponse;
 };
 
 export type LoadMatchError = LoadMatchErrors[keyof LoadMatchErrors];
@@ -2000,6 +2021,10 @@ export type ReplayMatchErrors = {
      * `INVALID_MESSAGE`: the match id is not a valid identifier, or `after` or `limit` is out of range.
      */
     422: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait.
+     */
+    429: ErrorResponse;
 };
 
 export type ReplayMatchError = ReplayMatchErrors[keyof ReplayMatchErrors];
@@ -2025,6 +2050,10 @@ export type ReadMeErrors = {
      * `NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired.
      */
     401: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait.
+     */
+    429: ErrorResponse;
 };
 
 export type ReadMeError = ReadMeErrors[keyof ReadMeErrors];
@@ -2067,6 +2096,10 @@ export type ListMyMatchesErrors = {
      * `INVALID_MESSAGE`: `limit` is out of range, or `cursor` is not a `next_cursor` this API gave.
      */
     422: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait.
+     */
+    429: ErrorResponse;
 };
 
 export type ListMyMatchesError = ListMyMatchesErrors[keyof ListMyMatchesErrors];

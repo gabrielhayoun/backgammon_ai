@@ -11,7 +11,7 @@ from backgammon_server.application.identity import (
     User,
     UserKind,
 )
-from backgammon_server.application.ids import SessionId, UserId
+from backgammon_server.application.ids import TokenHash, UserId
 
 NOW = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
 DAY = timedelta(days=1)
@@ -31,7 +31,7 @@ def a_user(
 
 def a_session(expires_at: datetime) -> Session:
     return Session(
-        id=SessionId("session-1"),
+        token_hash=TokenHash("hash-1"),
         user_id=UserId("user-1"),
         created_at=NOW,
         expires_at=expires_at,
@@ -39,32 +39,32 @@ def a_session(expires_at: datetime) -> Session:
 
 
 def test_a_principal_is_its_users_identity_kind_roles_and_name() -> None:
-    user = a_user(UserKind.REGISTERED, frozenset({Role.PLAYER, Role.ADMIN}))
+    user = a_user(UserKind.BOT, frozenset({Role.PLAYER}))
 
     principal = Principal.of(user)
 
     assert principal == Principal(
         user_id=UserId("user-1"),
-        kind=UserKind.REGISTERED,
-        roles=frozenset({Role.PLAYER, Role.ADMIN}),
+        kind=UserKind.BOT,
+        roles=frozenset({Role.PLAYER}),
         display_name="Guest 7F3A",
     )
 
 
 @pytest.mark.parametrize(
     ("kind", "human"),
-    [(UserKind.GUEST, True), (UserKind.REGISTERED, True), (UserKind.BOT, False)],
+    [(UserKind.GUEST, True), (UserKind.BOT, False)],
 )
-def test_every_principal_but_a_bot_is_human(kind: UserKind, human: bool) -> None:
+def test_a_guest_is_human_and_a_bot_is_not(kind: UserKind, human: bool) -> None:
     assert Principal.of(a_user(kind)).is_human is human
 
 
-@pytest.mark.parametrize("role", list(Role))
-def test_a_principal_has_exactly_the_roles_of_its_user(role: Role) -> None:
-    principal = Principal.of(a_user(roles=frozenset({role})))
+def test_a_principal_has_exactly_the_roles_of_its_user() -> None:
+    player = Principal.of(a_user(roles=frozenset({Role.PLAYER})))
+    nobody = Principal.of(a_user(roles=frozenset()))
 
-    assert principal.has_role(role)
-    assert not any(principal.has_role(other) for other in Role if other is not role)
+    assert player.has_role(Role.PLAYER)
+    assert not nobody.has_role(Role.PLAYER)
 
 
 def test_people_and_built_in_bots_have_no_owner_and_other_bots_have_one() -> None:
@@ -99,8 +99,8 @@ def test_a_session_must_expire_after_it_starts(expires_at: datetime) -> None:
 @pytest.mark.parametrize(
     ("enum", "values"),
     [
-        (UserKind, ["guest", "registered", "bot"]),
-        (Role, ["player", "bot_owner", "admin"]),
+        (UserKind, ["guest", "bot"]),
+        (Role, ["player"]),
     ],
 )
 def test_kinds_and_roles_have_stable_lower_case_values(

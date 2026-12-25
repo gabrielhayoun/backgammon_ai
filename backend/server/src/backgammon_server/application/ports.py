@@ -10,8 +10,8 @@ constructor (Y103):
   commit, and a :class:`DecisionNotifier`, which tells a client seat what it must
   decide;
 - chance, time and naming: a :class:`DiceSource`, a :class:`Clock`, an
-  :class:`IdSource` and a :class:`TokenSource`, which makes and hashes bot tokens
-  (ADR-010);
+  :class:`IdSource`, a :class:`TokenSource`, which makes and hashes bot tokens, and a
+  :class:`SessionHasher`, which hashes session ids (ADR-010);
 - abuse limits: a :class:`RateLimiter`, which counts the calls made under a key
   (BG-50).
 
@@ -34,7 +34,7 @@ from typing import Protocol, Self
 from backgammon_engine import Dice, Event
 from backgammon_server.application.bot_tokens import BotToken, NewToken
 from backgammon_server.application.history import HistoryCursor, HistoryEntry
-from backgammon_server.application.identity import Session, User
+from backgammon_server.application.identity import RemovedGuests, Session, User
 from backgammon_server.application.ids import (
     BotTokenId,
     CmdId,
@@ -55,6 +55,7 @@ __all__ = [
     "IdSource",
     "MatchRepository",
     "RateLimiter",
+    "SessionHasher",
     "SessionRepository",
     "TokenSource",
     "UnitOfWork",
@@ -163,7 +164,7 @@ class MatchRepository(Protocol):
 
 
 class UserRepository(Protocol):
-    """The users: guests, registered players and bots."""
+    """The users: guests and bots."""
 
     async def add(self, user: User) -> None:
         """Insert a new user.
@@ -186,21 +187,53 @@ class UserRepository(Protocol):
         :return: The bots, oldest first: by creation time, then by id.
         """
 
+    async def remove_idle_guests(
+        self, *, session_expired_before: datetime
+    ) -> RemovedGuests:
+        """Remove the guests that never played and have no recent session (BG-52).
+
+        An idle guest is a user of kind guest that holds no seat in any match, and none
+        of whose sessions expires at or after ``session_expired_before``; it is removed
+        with its sessions. A guest with any match is never removed, however old its
+        sessions, and neither is a bot. Like every write, the removal is the unit of
+        work's own until it commits: it reads as removed here, and the others see the
+        guests until the commit; a rollback keeps them.
+
+        :param session_expired_before: The cutoff: a session that expired before it is
+            old enough to forget.
+        :return: How many guests and sessions the unit of work removed.
+        """
+
 
 class SessionRepository(Protocol):
-    """The browser sessions."""
+    """The browser sessions, keyed by the hash of their ids (ADR-010).
+
+    A store never sees a session id, only its hash, so a leaked table opens no session.
+    """
 
     async def add(self, session: Session) -> None:
         """Insert a new session.
 
         :param session: The session.
-        :raises DuplicateIdError: If a session with this id exists.
+        :raises DuplicateIdError: If a session with this hash exists; the message never
+            shows it.
         """
 
-    async def get(self, session_id: SessionId) -> Session | None:
+    async def get(self, token_hash: TokenHash) -> Session | None:
         """Return a session, or ``None`` if there is no such session.
 
-        :param session_id: The session.
+        :param token_hash: The hash of the session's id.
+        """
+
+    async def extend(self, token_hash: TokenHash, *, expires_at: datetime) -> None:
+        """Move a session's expiry to ``expires_at``, unless it is later already.
+
+        A session never gets shorter, so two extensions that race leave the later one.
+        The unit of work reads its own extension at once; the others, after the commit.
+
+        :param token_hash: The hash of the session's id.
+        :param expires_at: The new expiry.
+        :raises SessionNotFoundError: If the unit of work sees no such session.
         """
 
 
@@ -409,13 +442,28 @@ class TokenSource(Protocol):
         """
 
 
+class SessionHasher(Protocol):
+    """Hashes session ids: a store keeps the hash, never the id (ADR-010).
+
+    A session id is 256 random bits, so a fast hash is enough: nothing can be guessed
+    from its digest. Hashing is a port so that a keyed hash could replace the plain one
+    without touching a use case, and so that no use case imports :mod:`hashlib`.
+    """
+
+    def fingerprint(self, session_id: str) -> TokenHash:
+        """Return the digest of a session id the client presented.
+
+        :param session_id: The cookie's value.
+        """
+
+
 class RateLimiter(Protocol):
     """Admits at most a number of calls under each key in any window of time.
 
-    An abuse limit (ADR-010, BG-50): the Bot API keeps one per token, and BG-52 one per
-    client address for guest creation. Each limit is an instance of its own, with its
-    count and its window, so a key needs no namespace. The keys are not secrets: a
-    token's id, never the token; an address.
+    An abuse limit (ADR-010, BG-50, BG-52): the Bot API keeps one per token, guest
+    creation one per client address, and the cookie routes two per user. Each limit is
+    an instance of its own, with its count and its window, so a key needs no namespace.
+    The keys are not secrets: a token's id, never the token; a user's id; an address.
 
     It is synchronous: the server runs as one instance (ADR-005), whose limiter counts
     in its own memory. A limiter shared by several instances would need an asynchronous

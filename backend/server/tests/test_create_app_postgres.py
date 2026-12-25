@@ -5,20 +5,26 @@ runs its lifespan inside ``TestClient``'s own event loop, as uvicorn's would: it
 the Random bot, sweeps, serves, then shuts down and disposes of the database.
 """
 
+import hashlib
 import logging
 import socket
 import time
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any, Final
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from server_api import PLAIN_BASE_URL
+from server_api import PLAIN_BASE_URL, parse_set_cookie
+from server_builders import NOW
+from server_fakes import ManualClock
 from server_postgres import POSTGRES
 
 from backgammon_server.api.sessions import SESSION_COOKIE_NAME
-from backgammon_server.infrastructure.postgres import StorageError
-from backgammon_server.main import create_app
+from backgammon_server.infrastructure.postgres import PostgresDatabase, StorageError
+from backgammon_server.infrastructure.settings import Settings
+from backgammon_server.main import build_application, create_app
 
 DEVELOPMENT: Final = {"BG_ENV": "development", "BG_COOKIE_SECURE": "false"}
 TO_THREE: Final = {"opponent": "random", "format": {"type": "match", "length": 3}}
@@ -159,3 +165,39 @@ def test_a_restarted_app_still_lists_the_guests_matches_and_replays_them(
     assert replay["frames"][-1]["seq"] == snapshot["seq"] == replay["version"]
     assert theirs == {"matches": [], "next_cursor": None}
     assert refused.status_code == 403
+
+
+def test_the_sessions_table_holds_only_hashes_and_a_session_in_use_slides(
+    database_url: str,
+) -> None:
+    """Spec BG-52, I002, I004: the hash is what is stored, and the extension lands."""
+    clock = ManualClock(NOW)
+    settings = Settings.from_environ(
+        over(database_url)
+        | {"BG_SESSION_LIFETIME_DAYS": "10", "BG_SESSION_RENEWAL_HOURS": "24"}
+    )
+    application = build_application(
+        database=PostgresDatabase(database_url), clock=clock, settings=settings
+    )
+
+    def stored() -> list[tuple[str, object]]:
+        with psycopg.connect(database_url) as connection:
+            rows = connection.execute("SELECT token_hash, expires_at FROM sessions")
+            return list(rows.fetchall())
+
+    with TestClient(
+        create_app(over(database_url), application=application),
+        base_url=PLAIN_BASE_URL,
+    ) as client:
+        created = client.post("/api/v1/guest-sessions")
+        secret = parse_set_cookie(created.headers["set-cookie"]).value
+        first = stored()
+        clock.advance(timedelta(days=2))
+        slid = client.get("/api/v1/me")
+        second = stored()
+
+    assert [row[0] for row in first] == [hashlib.sha256(secret.encode()).hexdigest()]
+    assert secret not in str(first) + str(second)
+    assert first[0][1] == NOW + timedelta(days=10)
+    assert parse_set_cookie(slid.headers["set-cookie"]).value == secret
+    assert second[0][1] == NOW + timedelta(days=12)

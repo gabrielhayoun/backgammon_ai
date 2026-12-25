@@ -13,9 +13,20 @@ application sees the ports' errors only.
 
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Final
+from typing import Final, cast
 
-from sqlalchemy import ColumnElement, Executable, and_, func, or_, select, tuple_
+from sqlalchemy import (
+    ColumnElement,
+    Executable,
+    and_,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+    tuple_,
+)
+from sqlalchemy.engine import CursorResult, Result
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backgammon_engine import Event, MatchDecider, MatchState, Phase
@@ -25,6 +36,7 @@ from backgammon_server.application.errors import (
     DuplicateCommandError,
     DuplicateIdError,
     MatchNotFoundError,
+    SessionNotFoundError,
     VersionConflictError,
 )
 from backgammon_server.application.history import (
@@ -32,12 +44,16 @@ from backgammon_server.application.history import (
     HistoryEntry,
     newest_first,
 )
-from backgammon_server.application.identity import Session, User, UserKind
+from backgammon_server.application.identity import (
+    RemovedGuests,
+    Session,
+    User,
+    UserKind,
+)
 from backgammon_server.application.ids import (
     BotTokenId,
     CmdId,
     MatchId,
-    SessionId,
     TokenHash,
     UserId,
 )
@@ -123,9 +139,43 @@ class PostgresUserRepository:
         )
         return tuple(sorted(bots.values(), key=lambda user: (user.created_at, user.id)))
 
+    async def remove_idle_guests(
+        self, *, session_expired_before: datetime
+    ) -> RemovedGuests:
+        """Delete the guests that never played and have no recent session.
+
+        The deletes run inside the unit of work's transaction, so they are its own until
+        the commit and a rollback undoes them. They work on the committed rows: the
+        guests the unit of work itself staged are not in the database yet, and have a
+        session that is recent.
+
+        :param session_expired_before: The cutoff: a session that expires at or after
+            it is recent.
+        :return: How many guests and sessions were deleted.
+        """
+        users, sessions = tables.users, tables.sessions
+        recent = exists().where(
+            sessions.c.user_id == users.c.id,
+            sessions.c.expires_at >= session_expired_before,
+        )
+        played = exists().where(tables.match_history.c.user_id == users.c.id)
+        idle = and_(users.c.kind == UserKind.GUEST.value, ~recent, ~played)
+        with storage_errors():
+            of_idle = await self._session.execute(
+                delete(sessions).where(
+                    sessions.c.user_id.in_(select(users.c.id).where(idle))
+                )
+            )
+            idle_guests = await self._session.execute(delete(users).where(idle))
+        return RemovedGuests(guests=_deleted(idle_guests), sessions=_deleted(of_idle))
+
 
 class PostgresSessionRepository:
-    """The sessions, as one unit of work sees them."""
+    """The sessions, keyed by the hash of their ids, as one unit of work sees them.
+
+    An extension is staged apart from the session, and the commit writes it as an update
+    that never shortens a session, so two extensions that race leave the later one.
+    """
 
     __slots__ = ("_session", "_stage")
 
@@ -138,30 +188,50 @@ class PostgresSessionRepository:
         """Stage a new session.
 
         :param session: The session.
-        :raises DuplicateIdError: If a session with this id exists, now or at the
-            commit; the message never shows the id, which is a secret.
+        :raises DuplicateIdError: If a session with this hash exists, now or at the
+            commit; the message never shows it.
         """
-        taken = session.id in self._stage.sessions or await _found(
-            self._session, tables.sessions.c.id == session.id
+        taken = session.token_hash in self._stage.sessions or await _found(
+            self._session, tables.sessions.c.token_hash == session.token_hash
         )
         if taken:
             msg = "a session with this id already exists"
             raise DuplicateIdError(msg)
-        self._stage.sessions[session.id] = session
+        self._stage.sessions[session.token_hash] = session
 
-    async def get(self, session_id: SessionId) -> Session | None:
+    async def get(self, token_hash: TokenHash) -> Session | None:
         """Return the session, or ``None``.
 
-        :param session_id: The session.
+        :param token_hash: The hash of the session's id.
         """
-        staged = self._stage.sessions.get(session_id)
-        if staged is not None:
-            return staged
-        rows = await _rows(
-            self._session,
-            select(tables.sessions).where(tables.sessions.c.id == session_id),
+        staged = self._stage.sessions.get(token_hash)
+        if staged is None:
+            rows = await _rows(
+                self._session,
+                select(tables.sessions).where(
+                    tables.sessions.c.token_hash == token_hash
+                ),
+            )
+            if not rows:
+                return None
+            staged = session_of(rows[0])
+        extension = self._stage.session_extensions.get(token_hash)
+        return staged if extension is None else staged.extended_to(extension)
+
+    async def extend(self, token_hash: TokenHash, *, expires_at: datetime) -> None:
+        """Stage the extension of a session; the later expiry stays.
+
+        :param token_hash: The hash of the session's id.
+        :param expires_at: The new expiry.
+        :raises SessionNotFoundError: If the unit of work sees no such session.
+        """
+        if await self.get(token_hash) is None:
+            msg = "no session has this id"
+            raise SessionNotFoundError(msg)
+        staged = self._stage.session_extensions.get(token_hash)
+        self._stage.session_extensions[token_hash] = (
+            expires_at if staged is None else max(staged, expires_at)
         )
-        return session_of(rows[0]) if rows else None
 
 
 class PostgresBotTokenRepository:
@@ -565,6 +635,11 @@ async def _rows(
         result = await session.execute(statement)
         rows = result.mappings().all()
     return [{str(column): value for column, value in row.items()} for row in rows]
+
+
+def _deleted(result: Result[()]) -> int:
+    """Return how many rows a DELETE deleted: it answers with a cursor result."""
+    return cast("CursorResult[()]", result).rowcount
 
 
 async def _found(session: AsyncSession, condition: ColumnElement[bool]) -> bool:

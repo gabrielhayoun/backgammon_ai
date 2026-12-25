@@ -4,8 +4,9 @@ A :class:`PostgresUnitOfWork` owns one ``AsyncSession``, whose transaction runs 
 COMMITTED. Its repositories stage every write; :meth:`~PostgresUnitOfWork.commit`
 writes the stage in one transaction, in this order, then commits:
 
-1. the new users, sessions and bot tokens, then the tokens' revocations and uses, each
-   an update of its own column that a concurrent change of the other cannot undo;
+1. the new users, sessions and bot tokens, then the sessions' extensions and the
+   tokens' revocations and uses, each an update of its own column that a concurrent
+   change cannot undo (an extension never shortens a session);
 2. the new match rows with their history rows, then the changed matches' rows and
    history results;
 3. the commands, then the events.
@@ -149,6 +150,7 @@ class PostgresUnitOfWork:
         if stage.bot_tokens:
             rows = [token_row(token) for token in stage.bot_tokens.values()]
             await session.execute(insert(tables.bot_tokens), rows)
+        await self._write_session_extensions()
         await self._write_token_changes()
         if stage.new_matches:
             rows = [match_row(match) for match in stage.new_matches.values()]
@@ -184,6 +186,23 @@ class PostgresUnitOfWork:
         ]
         if events:
             await session.execute(insert(tables.match_events), events)
+
+    async def _write_session_extensions(self) -> None:
+        """Write the staged extensions, each only where it makes a session last longer.
+
+        An extension sets ``expires_at`` only where it is earlier, so two units of work
+        that extend the same session leave the later expiry, whoever commits last.
+        """
+        sessions = tables.sessions
+        for token_hash, expires_at in self._stage.session_extensions.items():
+            await self._session.execute(
+                update(sessions)
+                .where(
+                    sessions.c.token_hash == token_hash,
+                    sessions.c.expires_at < expires_at,
+                )
+                .values(expires_at=expires_at)
+            )
 
     async def _write_token_changes(self) -> None:
         """Write the staged revocations and uses, one column each.

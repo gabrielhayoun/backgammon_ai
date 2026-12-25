@@ -1,4 +1,4 @@
-"""Bot tokens: made from the operating system's randomness, hashed with SHA-256.
+"""Bot tokens and session ids: hashed with SHA-256, bot tokens made from randomness.
 
 A token is ``bgb_`` and 43 URL-safe characters, the encoding of 32 random bytes (256
 bits) from :mod:`secrets`. The prefix is what secret scanners look for: a token that
@@ -16,6 +16,13 @@ can be guessed from the digest, and a slow password hash would only cost every r
 True
 >>> source.fingerprint("not a token") is None
 True
+
+A browser's session id is a secret of the same kind: 256 random bits, which the id
+source makes. The store keeps its SHA-256 digest, as :class:`Sha256SessionHasher` writes
+it, and never the id (ADR-010).
+
+>>> Sha256SessionHasher().fingerprint("abc")
+'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
 """
 
 import hashlib
@@ -31,6 +38,7 @@ __all__ = [
     "TOKEN_BYTES",
     "TOKEN_PREFIX",
     "RandomTokenSource",
+    "Sha256SessionHasher",
 ]
 
 TOKEN_PREFIX: Final = "bgb_"  # noqa: S105
@@ -73,6 +81,25 @@ class RandomTokenSource:
         return _digest(presented)
 
 
+class Sha256SessionHasher:
+    """Hashes session ids with SHA-256, for the stores to keep instead of the ids."""
+
+    __slots__ = ()
+
+    def fingerprint(self, session_id: str) -> TokenHash:
+        """Return the digest of a session id, in lower-case hexadecimal.
+
+        :param session_id: The cookie's value; any text hashes, so that nothing a
+            client sends is a reason to fail before the lookup.
+        """
+        return _digest(session_id)
+
+
 def _digest(secret: str) -> TokenHash:
-    """Return the SHA-256 of a token's ASCII text, in lower-case hexadecimal."""
-    return TokenHash(hashlib.sha256(secret.encode("ascii")).hexdigest())
+    """Return the SHA-256 of a secret's text, in lower-case hexadecimal.
+
+    The text is encoded as UTF-8, which is ASCII for every token and session id this
+    server makes; a lone surrogate, which no header carries but a test may send, is
+    encoded too, so that hashing never fails.
+    """
+    return TokenHash(hashlib.sha256(secret.encode(errors="surrogatepass")).hexdigest())

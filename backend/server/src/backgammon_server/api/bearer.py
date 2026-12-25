@@ -16,7 +16,6 @@ counts the call against the token's rate (Q009), and :func:`bot_dependency` buil
 dependency of the Bot API's routes, which does both.
 """
 
-import math
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Final
 
@@ -24,10 +23,10 @@ from fastapi import Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.security.utils import get_authorization_scheme_param
 
+from backgammon_server.api.limits import admit
 from backgammon_server.application import (
     AuthenticatedBot,
     InvalidBotTokenError,
-    RateLimitedError,
     RateLimiter,
     VerifyBotToken,
 )
@@ -100,11 +99,7 @@ def count_call(calls: RateLimiter, caller: AuthenticatedBot) -> None:
     :raises RateLimitedError: If the token made all the calls its rate allows lately;
         the call is not counted.
     """
-    wait = calls.acquire(caller.token_id)
-    if wait is not None:
-        seconds = max(1, math.ceil(wait.total_seconds()))
-        msg = f"too many calls with this bot token: call again in {seconds} s"
-        raise RateLimitedError(msg, retry_after=wait)
+    admit(calls, caller.token_id, what="calls with this bot token")
 
 
 def bot_dependency(

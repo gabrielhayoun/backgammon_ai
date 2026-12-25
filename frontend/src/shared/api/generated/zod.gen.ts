@@ -624,11 +624,7 @@ export const zTurnPassedEvent = z.object({
     type: z.literal('turn_passed')
 });
 
-export const zUserKind = z.enum([
-    'guest',
-    'registered',
-    'bot'
-]);
+export const zUserKind = z.enum(['guest', 'bot']);
 
 /**
  * UserView

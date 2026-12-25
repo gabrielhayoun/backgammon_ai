@@ -13,7 +13,7 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from server_builders import ADMIN, ALICE, BOB, MONEY_JACOBY, RANDOM
+from server_builders import ALICE, BOB, MONEY_JACOBY, RANDOM
 from server_fakes import ScriptedDice
 from server_sessions import InstantAgent
 from server_sockets import (
@@ -57,7 +57,7 @@ from backgammon_server.api.connection import MAX_FRAME_SIZE, CloseCode
 from backgammon_server.api.errors import INTERNAL_ERROR_MESSAGE
 from backgammon_server.api.feed import REPLAY_LIMIT
 from backgammon_server.api.sessions import SessionCookie
-from backgammon_server.application import MAX_OPENING_ROLLS, MatchId, User
+from backgammon_server.application import MAX_OPENING_ROLLS, MatchId
 from backgammon_server.infrastructure.dice import SeededDiceSource
 
 ONLINE = PresenceMessage(type="presence", white="online", black="online")
@@ -175,14 +175,13 @@ def test_a_match_that_does_not_exist_is_not_found(match_id: str) -> None:
     assert closed == (CloseCode.NOT_FOUND, CloseCode.NOT_FOUND.reason)
 
 
-@pytest.mark.parametrize("stranger", [BOB, ADMIN], ids=["a-player", "an-admin"])
-def test_whoever_holds_no_seat_is_forbidden(stranger: User) -> None:
+def test_whoever_holds_no_seat_is_forbidden() -> None:
     rig = SocketRig()
     with rig.client() as client:
         match = a_hot_seat_match(client, rig)
-        sign_in(client, rig, stranger)
+        sign_in(client, rig, BOB)
 
-        with connect(client, match, user=stranger) as them:
+        with connect(client, match, user=BOB) as them:
             closed = them.closed()
 
     assert closed == (CloseCode.FORBIDDEN, CloseCode.FORBIDDEN.reason)

@@ -3,14 +3,18 @@
 Revision ``0002`` adds the flag of the unfinished matches (spec BG-36, U007, I002).
 Revision ``0003`` adds the history read model and backfills it (spec BG-44, U007, I002).
 Revision ``0004`` adds the bot tokens (spec BG-49, U009, I003).
+Revision ``0005`` hashes the session ids in place (spec BG-52, Q003, I002).
 
 The first tests need no database: Alembic writes the migrations' SQL instead of running
 it (``--sql``), and the command refuses what it cannot run. The others migrate real
 PostgreSQL databases (see ``server_postgres``).
 """
 
+import asyncio
+import hashlib
 import json
 import shutil
+from datetime import timedelta
 from importlib.metadata import entry_points
 from importlib.resources import as_file, files
 from pathlib import Path
@@ -23,9 +27,17 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
+from server_builders import NOW
+from server_fakes import ManualClock
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.pool import NullPool
 
+from backgammon_server.application import (
+    ResolvePrincipal,
+    SessionId,
+    SessionNotFoundError,
+)
+from backgammon_server.infrastructure.postgres import PostgresDatabase
 from backgammon_server.infrastructure.postgres.database import postgres_url
 from backgammon_server.infrastructure.postgres.migrate import (
     SCRIPT_LOCATION,
@@ -33,6 +45,7 @@ from backgammon_server.infrastructure.postgres.migrate import (
     main,
 )
 from backgammon_server.infrastructure.postgres.tables import metadata
+from backgammon_server.infrastructure.tokens import Sha256SessionHasher
 
 TABLES: Final = ("users", "sessions", "matches", "match_events", "match_commands")
 """The tables of the baseline revision, in the order it creates them."""
@@ -41,7 +54,7 @@ TABLES_AT_HEAD: Final = (*TABLES, "match_history", "bot_tokens")
 """The tables of the latest revision: the baseline's, the history read model and the
 bot tokens."""
 
-HEAD: Final = "0004"
+HEAD: Final = "0005"
 """The latest revision."""
 
 INSERT_MATCH: Final = (
@@ -75,11 +88,11 @@ def column_names(url: str) -> set[str]:
         engine.dispose()
 
 
-def index_names(url: str) -> set[str]:
-    """Return the names of the indexes of the ``matches`` table at ``url``."""
+def index_names(url: str, table: str = "matches") -> set[str]:
+    """Return the names of the indexes of a table (``matches``) at ``url``."""
     engine = create_engine(postgres_url(url), poolclass=NullPool)
     try:
-        return {str(index["name"]) for index in inspect(engine).get_indexes("matches")}
+        return {str(index["name"]) for index in inspect(engine).get_indexes(table)}
     finally:
         engine.dispose()
 
@@ -263,6 +276,7 @@ def test_the_migrations_ship_inside_the_package() -> None:
     assert (migrations / "versions" / "0002_unfinished_matches.py").is_file()
     assert (migrations / "versions" / "0003_match_history.py").is_file()
     assert (migrations / "versions" / "0004_bot_tokens.py").is_file()
+    assert (migrations / "versions" / "0005_hashed_sessions.py").is_file()
 
 
 def test_a_revision_from_the_template_follows_the_head(tmp_path: Path) -> None:
@@ -276,14 +290,14 @@ def test_a_revision_from_the_template_follows_the_head(tmp_path: Path) -> None:
     config = Config()
     config.set_main_option("script_location", str(scripts))
 
-    command.revision(config, message="add the history", rev_id="0005")
+    command.revision(config, message="add the history", rev_id="0006")
 
-    revision = ScriptDirectory.from_config(config).get_revision("0005")
+    revision = ScriptDirectory.from_config(config).get_revision("0006")
     assert revision is not None
     assert revision.down_revision == HEAD
-    source = (scripts / "versions" / "0005_add_the_history.py").read_text()
-    compile(source, "0005_add_the_history.py", "exec")
-    assert "revision: str = '0005'" in source
+    source = (scripts / "versions" / "0006_add_the_history.py").read_text()
+    compile(source, "0006_add_the_history.py", "exec")
+    assert "revision: str = '0006'" in source
     assert f"down_revision: str | None = '{HEAD}'" in source
 
 
@@ -481,3 +495,176 @@ def test_revision_0004_keeps_the_matches_and_drops_only_the_tokens(
     assert revision_of(empty_database_url) == "0003"
     with psycopg.connect(empty_database_url) as connection:
         assert connection.execute("SELECT count(*) FROM matches").fetchone() == (1,)
+
+
+# ------------------------------------------------------------- revision 0005 (BG-52)
+
+
+def test_revision_0005_renames_the_key_hashes_it_in_place_and_indexes_the_sessions(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["upgrade", "0004:0005", "--sql"], environ={})
+
+    sql = " ".join(capsys.readouterr().out.split())
+    assert "ALTER TABLE sessions RENAME id TO token_hash;" in sql
+    assert (
+        "UPDATE sessions SET token_hash = "
+        "encode(sha256(convert_to(token_hash, 'UTF8')), 'hex');" in sql
+    )
+    assert (
+        "CREATE INDEX ix_sessions_user_expires ON sessions (user_id, expires_at);"
+        in sql
+    )
+    assert "SET version_num='0005' WHERE alembic_version.version_num = '0004'" in sql
+
+
+def test_revision_0005_downgrades_by_deleting_the_sessions_whose_ids_are_lost(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["downgrade", "0005:0004", "--sql"], environ={})
+
+    sql = " ".join(capsys.readouterr().out.split())
+    assert "DROP INDEX ix_sessions_user_expires;" in sql
+    assert "DELETE FROM sessions;" in sql
+    assert "ALTER TABLE sessions RENAME token_hash TO id;" in sql
+    assert sql.index("DELETE FROM sessions") < sql.index("RENAME token_hash TO id")
+    assert "SET version_num='0004' WHERE alembic_version.version_num = '0005'" in sql
+
+
+RAW_IDS: Final = (
+    "Q2FkLW9wYXF1ZS1zZXNzaW9uLWlkLTI1Ni1iaXRz",
+    "session-alice",
+    "éclair-€-😀",
+)
+"""Session ids as revision ``0004`` stores them: raw, and of any shape."""
+
+INSERT_RAW_SESSION: Final = (
+    "INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES (%s, %s, %s, %s)"
+)
+
+
+async def resolve_over_a_new_connection(url: str, session_id: str) -> object:
+    """Resolve a cookie's value as a server process would, over its own connection."""
+    database = PostgresDatabase(url)
+    try:
+        resolve = ResolvePrincipal(
+            unit_of_work=database.unit_of_work,
+            clock=ManualClock(NOW),
+            hasher=Sha256SessionHasher(),
+        )
+        return await resolve.execute(SessionId(session_id))
+    finally:
+        await database.dispose()
+
+
+def test_revision_0005_hashes_every_session_in_place_so_no_guest_loses_its_session(
+    empty_database_url: str,
+) -> None:
+    config = alembic_config(postgres_url(empty_database_url))
+    command.upgrade(config, "0004")
+    with psycopg.connect(empty_database_url, autocommit=True) as connection:
+        for user in ("alice", "bob", "carol"):
+            connection.execute(
+                "INSERT INTO users (id, kind, display_name, roles, created_at) "
+                "VALUES (%s, 'guest', %s, ARRAY['player'], %s)",
+                (user, user.title(), NOW),
+            )
+        for raw, user in zip(RAW_IDS, ("alice", "bob", "carol"), strict=True):
+            connection.execute(
+                INSERT_RAW_SESSION, (raw, user, NOW, NOW + timedelta(days=29))
+            )
+        connection.execute(
+            "INSERT INTO matches (id, white_user_id, black_user_id, version, snapshot, "
+            "snapshot_schema_version, finished, created_at, updated_at) "
+            "VALUES ('m-1', 'alice', 'bob', 3, '{}', 1, false, now(), now())"
+        )
+
+    command.upgrade(config, "0005")
+
+    with psycopg.connect(empty_database_url) as connection:
+        rows = connection.execute(
+            "SELECT token_hash, user_id, created_at, expires_at FROM sessions "
+            "ORDER BY user_id"
+        ).fetchall()
+        assert connection.execute("SELECT count(*) FROM users").fetchone() == (3,)
+        assert connection.execute("SELECT count(*) FROM matches").fetchone() == (1,)
+    digests = [hashlib.sha256(raw.encode()).hexdigest() for raw in RAW_IDS]
+    assert [row[0] for row in rows] == digests
+    assert [row[1] for row in rows] == ["alice", "bob", "carol"]
+    assert [row[2:] for row in rows] == [(NOW, NOW + timedelta(days=29))] * 3
+    assert not {row[0] for row in rows} & set(RAW_IDS)
+    assert "ix_sessions_user_expires" in index_names(empty_database_url, "sessions")
+    for raw in RAW_IDS:
+        principal = asyncio.run(resolve_over_a_new_connection(empty_database_url, raw))
+        assert principal is not None
+
+
+def test_a_hash_is_not_a_session_id_after_revision_0005(
+    empty_database_url: str,
+) -> None:
+    config = alembic_config(postgres_url(empty_database_url))
+    command.upgrade(config, "0004")
+    with psycopg.connect(empty_database_url, autocommit=True) as connection:
+        connection.execute(
+            "INSERT INTO users (id, kind, display_name, roles, created_at) "
+            "VALUES ('alice', 'guest', 'Alice', ARRAY['player'], %s)",
+            (NOW,),
+        )
+        connection.execute(
+            INSERT_RAW_SESSION,
+            (RAW_IDS[0], "alice", NOW, NOW + timedelta(days=29)),
+        )
+    command.upgrade(config, "0005")
+    digest = hashlib.sha256(RAW_IDS[0].encode()).hexdigest()
+
+    with pytest.raises(SessionNotFoundError):
+        asyncio.run(resolve_over_a_new_connection(empty_database_url, digest))
+
+
+def test_revision_0005_downgrades_by_deleting_the_sessions_and_keeping_the_rest(
+    empty_database_url: str,
+) -> None:
+    config = alembic_config(postgres_url(empty_database_url))
+    command.upgrade(config, "0004")
+    with psycopg.connect(empty_database_url, autocommit=True) as connection:
+        connection.execute(
+            "INSERT INTO users (id, kind, display_name, roles, created_at) "
+            "VALUES ('alice', 'guest', 'Alice', ARRAY['player'], %s)",
+            (NOW,),
+        )
+        connection.execute(
+            INSERT_RAW_SESSION, (RAW_IDS[0], "alice", NOW, NOW + timedelta(days=29))
+        )
+        connection.execute(
+            "INSERT INTO matches (id, white_user_id, black_user_id, version, snapshot, "
+            "snapshot_schema_version, finished, created_at, updated_at) "
+            "VALUES ('m-1', 'alice', 'bob', 3, '{}', 1, false, now(), now())"
+        )
+    command.upgrade(config, "0005")
+
+    command.downgrade(config, "0004")
+
+    assert revision_of(empty_database_url) == "0004"
+    assert "id" in session_columns(empty_database_url)
+    assert "token_hash" not in session_columns(empty_database_url)
+    assert "ix_sessions_user_expires" not in index_names(empty_database_url, "sessions")
+    with psycopg.connect(empty_database_url) as connection:
+        assert connection.execute("SELECT count(*) FROM sessions").fetchone() == (0,)
+        assert connection.execute("SELECT count(*) FROM users").fetchone() == (1,)
+        assert connection.execute("SELECT count(*) FROM matches").fetchone() == (1,)
+
+    command.upgrade(config, "head")
+
+    assert revision_of(empty_database_url) == HEAD
+    assert "token_hash" in session_columns(empty_database_url)
+
+
+def session_columns(url: str) -> set[str]:
+    """Return the names of the columns of the ``sessions`` table at ``url``."""
+    engine = create_engine(postgres_url(url), poolclass=NullPool)
+    try:
+        return {
+            str(column["name"]) for column in inspect(engine).get_columns("sessions")
+        }
+    finally:
+        engine.dispose()

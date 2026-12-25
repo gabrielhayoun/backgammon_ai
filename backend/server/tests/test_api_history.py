@@ -12,7 +12,6 @@ import pytest
 from fastapi.testclient import TestClient
 from server_api import api_for, client_for, sign_in, store_session
 from server_builders import (
-    ADMIN,
     ALICE,
     BOB,
     MONEY_JACOBY,
@@ -51,8 +50,8 @@ def client(harness: Harness) -> TestClient:
 
 async def sign_in_here(harness: Harness, user: User, client: TestClient) -> None:
     """Give ``user`` a session and ``client`` its cookie, from inside a running loop."""
-    session = await store_session(harness, user)
-    client.cookies.set(SESSION_COOKIE_NAME, session.id)
+    stored = await store_session(harness, user)
+    client.cookies.set(SESSION_COOKIE_NAME, stored.secret)
 
 
 def replay_of(match: str) -> str:
@@ -278,14 +277,13 @@ async def test_a_match_in_progress_replays_the_events_so_far(
     assert replay["next_after"] is None
 
 
-@pytest.mark.parametrize("reader", [BOB, ADMIN], ids=["a-stranger", "an-admin"])
 @run_async
 async def test_only_the_holder_of_a_seat_replays_a_match(
-    harness: Harness, client: TestClient, reader: User
+    harness: Harness, client: TestClient
 ) -> None:
     match = await harness.hot_seat()
     other = client_for(api_for(harness))
-    await sign_in_here(harness, reader, other)
+    await sign_in_here(harness, BOB, other)
 
     response = other.get(replay_of(match))
 

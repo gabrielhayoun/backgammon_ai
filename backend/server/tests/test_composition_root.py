@@ -39,6 +39,7 @@ from backgammon_server.application import (
     Player,
     RecordedEvent,
     Role,
+    SessionPolicy,
     StartNextGame,
     TurnCommand,
     TurnId,
@@ -51,6 +52,8 @@ from backgammon_server.infrastructure.postgres import PostgresDatabase
 from backgammon_server.infrastructure.settings import Settings, SettingsError
 from backgammon_server.main import (
     BOT_DEADLINE,
+    COOKIE_CALLS_PER_MINUTE,
+    MATCH_STARTS_PER_HOUR,
     RANDOM_BOT_ID,
     Application,
     build_application,
@@ -59,6 +62,7 @@ from backgammon_server.main import (
     database_for,
     database_probe,
     seed_users,
+    session_policy,
     shutdown_application,
     start_application,
 )
@@ -99,7 +103,7 @@ async def test_a_guest_plays_the_random_bot_through_the_wired_use_cases() -> Non
     app.events.add_listener(listener)
 
     guest = await app.create_guest.execute()
-    alice = await app.resolve_principal.execute(guest.session.id)
+    alice = await app.resolve_principal.execute(guest.grant.secret)
     started = await app.start_match.execute(
         alice,
         NewMatch(settings=FIVE_POINTS, opponent=AgainstBot(bot_id=RANDOM_BOT_ID)),
@@ -159,7 +163,7 @@ async def test_by_default_the_server_uses_random_ids_and_the_system_clock() -> N
     guest = await app.create_guest.execute()
 
     assert uuid.UUID(guest.principal.user_id).version == 4
-    assert len(guest.session.id) >= 43
+    assert len(guest.grant.secret) >= 43
     assert before <= guest.session.created_at <= datetime.now(UTC)
     assert guest.session.expires_at - guest.session.created_at == timedelta(days=30)
 
@@ -441,3 +445,59 @@ async def test_a_restarted_server_resumes_the_matches_that_wait_on_a_bot() -> No
     }
     await shutdown_application(second)
     assert_no_tasks_left()
+
+
+# --------------------------------------------------------------------- BG-52
+
+
+@run_async
+async def test_the_settings_fix_how_long_a_session_lasts_and_how_it_slides() -> None:
+    settings = Settings(session_lifetime_days=3, session_renewal_hours=12)
+    clock = ManualClock(NOW)
+    app = build_application(clock=clock, ids=CountingIds(), settings=settings)
+
+    guest = await app.create_guest.execute()
+    clock.advance(timedelta(hours=11))
+    quiet = await app.resolve_principal.execute_and_renew(guest.grant.secret)
+    clock.advance(timedelta(hours=1))
+    slid = await app.resolve_principal.execute_and_renew(guest.grant.secret)
+
+    assert guest.session.expires_at == NOW + timedelta(days=3)
+    assert guest.grant.max_age == timedelta(days=3)
+    assert quiet.grant is None
+    assert slid.grant is not None
+    assert slid.grant.max_age == timedelta(days=3)
+
+
+def test_the_policy_is_the_one_the_settings_describe() -> None:
+    policy = session_policy(Settings(session_lifetime_days=7, session_renewal_hours=2))
+
+    assert (policy.lifetime, policy.renewal) == (timedelta(days=7), timedelta(hours=2))
+    assert session_policy(Settings()) == SessionPolicy()
+
+
+def test_the_guest_limit_is_the_setting_and_the_other_limits_are_the_constants() -> (
+    None
+):
+    app = build_application(
+        clock=ManualClock(NOW), settings=Settings(guest_sessions_per_hour=2)
+    )
+
+    assert [app.guest_creations.acquire("a") for _ in range(2)] == [None, None]
+    assert app.guest_creations.acquire("a") == timedelta(hours=1)
+    assert [app.session_calls.acquire("u") for _ in range(COOKIE_CALLS_PER_MINUTE)] == [
+        None
+    ] * COOKIE_CALLS_PER_MINUTE
+    assert app.session_calls.acquire("u") == timedelta(minutes=1)
+    assert [app.match_starts.acquire("u") for _ in range(MATCH_STARTS_PER_HOUR)] == [
+        None
+    ] * MATCH_STARTS_PER_HOUR
+    assert app.match_starts.acquire("u") == timedelta(hours=1)
+
+
+def test_a_real_game_stays_far_from_the_limits_of_the_cookie_routes() -> None:
+    # The game itself goes over the socket, which these limits never count: a page
+    # makes a handful of REST calls a game, and nobody starts a match a minute.
+    assert COOKIE_CALLS_PER_MINUTE >= 600
+    assert MATCH_STARTS_PER_HOUR >= 60
+    assert Settings().guest_sessions_per_hour >= 120

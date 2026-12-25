@@ -21,7 +21,7 @@ from server_builders import ALICE, BOB, DECIDER, NOW, a_user, created, run, run_
 
 from backgammon_engine import Dice, MatchCreated, MatchState, SeatId, StartGame
 from backgammon_server.application.identity import Role, Session, UserKind
-from backgammon_server.application.ids import CmdId, MatchId, SessionId
+from backgammon_server.application.ids import CmdId, MatchId, TokenHash
 from backgammon_server.application.matches import MatchRecord, Seats
 from backgammon_server.infrastructure.postgres import PostgresDatabase, StorageError
 from backgammon_server.infrastructure.postgres.codec import encode_state, gnubg_ids
@@ -50,7 +50,7 @@ INSERT_BOT_ROW: Final = (
 )
 
 INSERT_SESSION: Final = (
-    "INSERT INTO sessions (id, user_id, created_at, expires_at) "
+    "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) "
     "VALUES ('s-1', 'alice', %s, %s)"
 )
 
@@ -276,7 +276,7 @@ async def test_times_read_back_in_utc_whatever_the_databases_time_zone(
             sql.SQL("ALTER DATABASE {} SET timezone TO 'Asia/Tokyo'").format(name)
         )
     session = Session(
-        id=SessionId("s-1"),
+        token_hash=TokenHash("h-1"),
         user_id=ALICE.id,
         created_at=NOW,
         expires_at=NOW + timedelta(days=30),
@@ -289,7 +289,7 @@ async def test_times_read_back_in_utc_whatever_the_databases_time_zone(
 
         async with database.unit_of_work() as uow:
             user = await uow.users.get(ALICE.id)
-            stored = await uow.sessions.get(session.id)
+            stored = await uow.sessions.get(session.token_hash)
 
     with connected(database_url) as connection:
         zone = connection.execute("SHOW timezone").fetchone()
@@ -304,7 +304,7 @@ async def test_times_read_back_in_utc_whatever_the_databases_time_zone(
 async def test_a_failing_statement_never_shows_its_values(database_url: str) -> None:
     hidden = "s3cret-session"
     session = Session(
-        id=SessionId(f"{hidden}\x00"),
+        token_hash=TokenHash(f"{hidden}\x00"),
         user_id=ALICE.id,
         created_at=NOW,
         expires_at=NOW + timedelta(days=1),

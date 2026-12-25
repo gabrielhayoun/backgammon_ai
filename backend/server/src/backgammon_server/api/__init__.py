@@ -8,7 +8,10 @@ role, and the routes hold no rule.
 - :mod:`~backgammon_server.api.app`: :func:`create_api`, which builds the app over the
   wired use cases (:class:`RestUseCases`);
 - :mod:`~backgammon_server.api.sessions`: the session cookie, and the principal behind
-  it;
+  it, counted against the user's rate; :mod:`~backgammon_server.api.renewal`, the
+  middleware that writes the cookie again when a session slides;
+- :mod:`~backgammon_server.api.origins` and :mod:`~backgammon_server.api.limits`: the
+  pages that may change something with a guest's cookie, and the abuse limits (BG-52);
 - :mod:`~backgammon_server.api.errors`: every error to a status and a stable code;
 - :mod:`~backgammon_server.api.views`: application values to wire values;
 - :mod:`~backgammon_server.api.paths`: where everything lives, under ``/api/v1`` and
@@ -26,8 +29,7 @@ The live channel of a match, ``/ws/matches/{match_id}`` (BG-24), is a WebSocket:
 - :mod:`~backgammon_server.api.connection`: one participant's socket, its reader, its
   sender, its bounded queue and its close codes;
 - :mod:`~backgammon_server.api.feed`: one connection's view of its match's log;
-- :mod:`~backgammon_server.api.commands`: frames to turn commands, and their answers;
-- :mod:`~backgammon_server.api.origins`: the pages that may open a socket.
+- :mod:`~backgammon_server.api.commands`: frames to turn commands, and their answers.
 
 The Bot API (BG-50) lets outside bots play with a Bearer token the operator issued:
 
@@ -94,8 +96,10 @@ from backgammon_server.api.connection import (
 from backgammon_server.api.cursors import decode_cursor, encode_cursor
 from backgammon_server.api.errors import (
     BEARER_CHALLENGE,
+    CROSS_SITE,
     INTERNAL_ERROR_MESSAGE,
     NO_SESSION,
+    TOO_MANY_REQUESTS,
     Refusal,
     add_error_handlers,
     code_for_status,
@@ -111,8 +115,14 @@ from backgammon_server.api.health import (
 )
 from backgammon_server.api.history import history_router
 from backgammon_server.api.identity import identity_router
+from backgammon_server.api.limits import UNKNOWN_CLIENT, admit, client_key
 from backgammon_server.api.matches import matches_router
-from backgammon_server.api.origins import admits_origin
+from backgammon_server.api.origins import (
+    UNSAFE_METHODS,
+    OriginCheck,
+    admits_origin,
+    origin_dependency,
+)
 from backgammon_server.api.paths import (
     API_PREFIX,
     BOT_CHANNEL_PATH,
@@ -125,15 +135,19 @@ from backgammon_server.api.paths import (
     match_channel_path,
     match_path,
 )
+from backgammon_server.api.renewal import SessionRenewal
 from backgammon_server.api.sessions import (
+    GRANT_STATE_KEY,
     SESSION_COOKIE_NAME,
     SESSION_SCHEME,
+    OptionalPrincipalDependency,
+    PrincipalDependency,
     SessionCookie,
     authenticate,
-    cookie_max_age,
     identify,
     optional_principal_dependency,
     principal_dependency,
+    renew_session,
 )
 from backgammon_server.api.spa import (
     ASSETS_DIRECTORY,
@@ -164,8 +178,10 @@ __all__ = [
     "BOT_CHANNEL_PATH",
     "BOT_PREFIX",
     "BOT_SCHEME",
+    "CROSS_SITE",
     "DATABASE_TIMEOUT",
     "DOCS_URL",
+    "GRANT_STATE_KEY",
     "GUEST_SESSIONS_PATH",
     "INDEX",
     "INTERNAL_ERROR_MESSAGE",
@@ -182,6 +198,9 @@ __all__ = [
     "SESSION_COOKIE_NAME",
     "SESSION_SCHEME",
     "TOKEN_CHECK_INTERVAL",
+    "TOO_MANY_REQUESTS",
+    "UNKNOWN_CLIENT",
+    "UNSAFE_METHODS",
     "USER_KINDS",
     "BotChannels",
     "BotConnection",
@@ -198,13 +217,18 @@ __all__ = [
     "FrameSocket",
     "MatchChannels",
     "MatchFeed",
+    "OptionalPrincipalDependency",
+    "OriginCheck",
+    "PrincipalDependency",
     "Refusal",
     "RestUseCases",
     "SessionCookie",
+    "SessionRenewal",
     "SinglePageApp",
     "SocketConnection",
     "ack_message",
     "add_error_handlers",
+    "admit",
     "admits_origin",
     "authenticate",
     "authenticate_bot",
@@ -217,8 +241,8 @@ __all__ = [
     "bot_match_path",
     "bot_new_match",
     "bot_router",
+    "client_key",
     "code_for_status",
-    "cookie_max_age",
     "count_call",
     "create_api",
     "decode_cursor",
@@ -239,10 +263,12 @@ __all__ = [
     "mount_single_page_app",
     "new_match",
     "optional_principal_dependency",
+    "origin_dependency",
     "presence_of",
     "principal_dependency",
     "read_command_as_json",
     "refusal_for",
+    "renew_session",
     "replay_view",
     "retry_after_seconds",
     "snapshot_view",

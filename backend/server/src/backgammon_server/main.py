@@ -14,14 +14,17 @@ name, and puts the REST API of :mod:`backgammon_server.api` over its use cases, 
 the matches' live channels, which listen to the buses, and a health check that asks the
 database whether it answers.
 
-The server's operator, whoever runs it, has a command line of its own
-(:mod:`backgammon_server.bots_cli`): :func:`build_operator` wires the use cases that
-register outside bots and issue and revoke their tokens over the same store. They are
-not part of :class:`Application`, so no route can reach them; the application holds only
+The server's operator, whoever runs it, has command lines of its own
+(:mod:`backgammon_server.bots_cli` and :mod:`backgammon_server.guests_cli`):
+:func:`build_operator` wires the use cases that register outside bots and issue and
+revoke their tokens, and that remove the guests that never played, over the same store.
+They are not part of :class:`Application`, so no route can reach them; the application
+holds only
 what the Bot API calls (BG-50): the verifier of a presented token, the bots' decisions
-and matches, and the limiter of each token's calls (BG-49, ADR-010). The command line
-may not import an adapter, so this module re-exports the settings and the storage error
-it needs.
+and matches, and the limiter of each token's calls (BG-49, ADR-010), and what the
+cookie routes need (BG-52): the session policy that the settings fix, and the limiters
+of guest creation, cookie calls and match starts. The command lines may not import an
+adapter, so this module re-exports the settings and the storage error they need.
 
 The app's lifespan starts the server before it takes requests
 (:func:`start_application`): it seeds the built-in bots, then resumes the matches that
@@ -56,6 +59,7 @@ from backgammon_server.api import (
 )
 from backgammon_server.application import (
     CatchUp,
+    CleanUpGuests,
     Clock,
     CreateGuest,
     DiceSource,
@@ -74,6 +78,7 @@ from backgammon_server.application import (
     ResolvePrincipal,
     RevokeBotToken,
     Role,
+    SessionPolicy,
     SessionPorts,
     StartBotMatch,
     StartMatch,
@@ -97,11 +102,16 @@ from backgammon_server.infrastructure.postgres import (
     StorageError,
 )
 from backgammon_server.infrastructure.settings import Settings, SettingsError
-from backgammon_server.infrastructure.tokens import RandomTokenSource
+from backgammon_server.infrastructure.tokens import (
+    RandomTokenSource,
+    Sha256SessionHasher,
+)
 
 __all__ = [
     "BOT_CALLS_PER_MINUTE",
     "BOT_DEADLINE",
+    "COOKIE_CALLS_PER_MINUTE",
+    "MATCH_STARTS_PER_HOUR",
     "RANDOM_BOT_ID",
     "Application",
     "Database",
@@ -118,6 +128,7 @@ __all__ = [
     "database_for",
     "database_probe",
     "seed_users",
+    "session_policy",
     "shutdown_application",
     "start_application",
 ]
@@ -136,6 +147,14 @@ worker's start, about 0.2 s and more under load (ADR-012)."""
 BOT_CALLS_PER_MINUTE: Final = 1200
 """How many calls each bot token may make in any minute: REST requests, socket
 handshakes, ``hello`` and commands alike (spec BG-50, Q009)."""
+
+COOKIE_CALLS_PER_MINUTE: Final = 600
+"""How many REST calls each guest may make in any minute, whatever the route: a page
+makes a handful a game, since the game itself goes over the socket (BG-52, Q008)."""
+
+MATCH_STARTS_PER_HOUR: Final = 60
+"""How many matches each guest may start in any hour: a match against the Random bot
+lasts minutes (BG-52, Q008)."""
 
 type Database = InMemoryDatabase | PostgresDatabase
 """Where the server keeps its data: PostgreSQL, or memory when no database is set."""
@@ -235,7 +254,8 @@ class Application:
     """The wired server: its use cases, its match sessions, and the buses of delivery.
 
     :param create_guest: Creates a guest and its session.
-    :param resolve_principal: Turns a session id into a principal.
+    :param resolve_principal: Turns a session id into a principal, and slides the
+        session of a guest in use (BG-52).
     :param verify_bot_token: Turns a presented bot token into the bot's principal; the
         Bot API calls it (BG-50).
     :param list_bot_decisions: Lists the decisions a bot owes across its matches; the
@@ -243,6 +263,12 @@ class Application:
     :param start_bot_match: Starts a match between a bot and a built-in bot (BG-50).
     :param bot_calls: Counts each bot token's calls, at most
         :data:`BOT_CALLS_PER_MINUTE` a minute (BG-50).
+    :param guest_creations: Counts the guests each client address creates, at most
+        ``BG_GUEST_SESSIONS_PER_HOUR`` an hour (BG-52).
+    :param session_calls: Counts each guest's cookie calls, at most
+        :data:`COOKIE_CALLS_PER_MINUTE` a minute (BG-52).
+    :param match_starts: Counts each guest's match starts, at most
+        :data:`MATCH_STARTS_PER_HOUR` an hour (BG-52).
     :param start_match: Starts a match against a bot or in hot-seat.
     :param handle_turn_command: Carries out every seat's action.
     :param get_match_snapshot: Reads a match.
@@ -266,6 +292,9 @@ class Application:
     list_bot_decisions: ListBotDecisions
     start_bot_match: StartBotMatch
     bot_calls: RateLimiter
+    guest_creations: RateLimiter
+    session_calls: RateLimiter
+    match_starts: RateLimiter
     start_match: StartMatch
     handle_turn_command: HandleTurnCommand
     get_match_snapshot: GetMatchSnapshot
@@ -289,6 +318,7 @@ def build_application(  # noqa: PLR0913
     ids: IdSource | None = None,
     agents: Mapping[UserId, Agent] | None = None,
     tokens: TokenSource | None = None,
+    settings: Settings | None = None,
 ) -> Application:
     """Build the server over a store: the adapters, then the use cases.
 
@@ -305,9 +335,15 @@ def build_application(  # noqa: PLR0913
         bots', thinking in the application's pool, unless given, as tests do.
     :param tokens: The bot token source, which hashes what a bot presents; the real
         one unless given.
+    :param settings: The settings the use cases read: how long a session lasts and how
+        it slides, and how many guests an address may create; those of an empty
+        environment unless given.
     :return: Every use case, wired to the same database and buses. The built-in bots a
         bot may start a match against are the bots that decide through ``agents``.
     """
+    the_settings = Settings() if settings is None else settings
+    policy = session_policy(the_settings)
+    hasher = Sha256SessionHasher()
     the_database = InMemoryDatabase() if database is None else database
     the_dice = SecureDiceSource() if dice is None else dice
     the_clock = SystemClock() if clock is None else clock
@@ -332,9 +368,15 @@ def build_application(  # noqa: PLR0913
     )
     return Application(
         create_guest=CreateGuest(
-            unit_of_work=unit_of_work, clock=the_clock, ids=the_ids
+            unit_of_work=unit_of_work,
+            clock=the_clock,
+            ids=the_ids,
+            hasher=hasher,
+            policy=policy,
         ),
-        resolve_principal=ResolvePrincipal(unit_of_work=unit_of_work, clock=the_clock),
+        resolve_principal=ResolvePrincipal(
+            unit_of_work=unit_of_work, clock=the_clock, hasher=hasher, policy=policy
+        ),
         verify_bot_token=VerifyBotToken(
             unit_of_work=unit_of_work, clock=the_clock, tokens=the_tokens
         ),
@@ -351,6 +393,17 @@ def build_application(  # noqa: PLR0913
         ),
         bot_calls=InMemoryRateLimiter(
             limit=BOT_CALLS_PER_MINUTE, window=timedelta(minutes=1), clock=the_clock
+        ),
+        guest_creations=InMemoryRateLimiter(
+            limit=the_settings.guest_sessions_per_hour,
+            window=timedelta(hours=1),
+            clock=the_clock,
+        ),
+        session_calls=InMemoryRateLimiter(
+            limit=COOKIE_CALLS_PER_MINUTE, window=timedelta(minutes=1), clock=the_clock
+        ),
+        match_starts=InMemoryRateLimiter(
+            limit=MATCH_STARTS_PER_HOUR, window=timedelta(hours=1), clock=the_clock
         ),
         start_match=StartMatch(
             unit_of_work=unit_of_work, publisher=events, clock=the_clock, ids=the_ids
@@ -370,6 +423,17 @@ def build_application(  # noqa: PLR0913
     )
 
 
+def session_policy(settings: Settings) -> SessionPolicy:
+    """Return how sessions last and slide, as the settings fix it.
+
+    :param settings: The server's settings.
+    """
+    return SessionPolicy(
+        lifetime=timedelta(days=settings.session_lifetime_days),
+        renewal=timedelta(hours=settings.session_renewal_hours),
+    )
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Operator:
     """The operator's use cases, over the store: what the command line calls.
@@ -381,6 +445,8 @@ class Operator:
     :param issue_bot_token: Issues a bot a Bearer token, whose secret comes back once.
     :param list_bots: Lists the bots with their tokens.
     :param revoke_bot_token: Revokes a token by its display prefix.
+    :param clean_up_guests: Removes the guests that never played and whose sessions
+        are long gone (BG-52).
     :param database: Where the server keeps its data.
     """
 
@@ -388,6 +454,7 @@ class Operator:
     issue_bot_token: IssueBotToken
     list_bots: ListBots
     revoke_bot_token: RevokeBotToken
+    clean_up_guests: CleanUpGuests
     database: Database
 
 
@@ -397,6 +464,7 @@ def build_operator(
     clock: Clock | None = None,
     ids: IdSource | None = None,
     tokens: TokenSource | None = None,
+    settings: Settings | None = None,
 ) -> Operator:
     """Build the operator's use cases over a store.
 
@@ -407,11 +475,15 @@ def build_operator(
     :param clock: The clock; the system's, in UTC, unless given.
     :param ids: The id source; random ids unless given.
     :param tokens: The bot token source; the real one unless given.
+    :param settings: The settings the use cases read: how long a guest's last session
+        must have been expired for the clean-up to remove it; those of an empty
+        environment unless given.
     :return: The use cases, all over ``database``.
     """
     the_clock = SystemClock() if clock is None else clock
     the_ids = RandomIdSource() if ids is None else ids
     the_tokens = RandomTokenSource() if tokens is None else tokens
+    the_settings = Settings() if settings is None else settings
     unit_of_work = database.unit_of_work
     built_in = frozenset(bot.id for bot in built_in_bots(the_clock.now()))
     return Operator(
@@ -427,6 +499,11 @@ def build_operator(
         ),
         list_bots=ListBots(unit_of_work=unit_of_work, built_in=built_in),
         revoke_bot_token=RevokeBotToken(unit_of_work=unit_of_work, clock=the_clock),
+        clean_up_guests=CleanUpGuests(
+            unit_of_work=unit_of_work,
+            clock=the_clock,
+            retention=timedelta(days=the_settings.guest_retention_days),
+        ),
         database=database,
     )
 
@@ -517,7 +594,8 @@ def create_app(
     use cases, with the matches' live channels, which listen to the application's event
     and decision buses and admit the pages of the settings' allowed origins, the Bot
     API's channels, which listen to the decision bus (BG-50), and a health check that
-    asks the database (:func:`database_probe`). The session cookie
+    asks the database (:func:`database_probe`). The same allowed origins guard the
+    cookie routes' unsafe requests (BG-52). The session cookie
     is Secure unless the settings turn that off for local development; ``random``
     names the built-in Random bot. When ``BG_STATIC_DIR`` names a build of the
     frontend, the same app serves it too, with the fallback its routes need
@@ -542,7 +620,7 @@ def create_app(
     """
     settings = Settings.from_environ(os.environ if environ is None else environ)
     served = (
-        build_application(database=database_for(settings))
+        build_application(database=database_for(settings), settings=settings)
         if application is None
         else application
     )
@@ -567,6 +645,7 @@ def create_app(
         served,
         session_cookie=SessionCookie(secure=settings.cookie_secure),
         random_bot_id=RANDOM_BOT_ID,
+        allowed_origins=settings.allowed_origins,
         channels=channels,
         bots=bots,
         lifespan=lifespan,

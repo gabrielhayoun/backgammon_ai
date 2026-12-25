@@ -23,6 +23,7 @@ from backgammon_server.application import (
 )
 from backgammon_server.infrastructure.memory import InMemoryDatabase
 from backgammon_server.infrastructure.postgres import PostgresDatabase
+from backgammon_server.infrastructure.settings import Settings
 from backgammon_server.infrastructure.tokens import RandomTokenSource
 from backgammon_server.main import (
     RANDOM_BOT_ID,
@@ -152,6 +153,7 @@ def test_the_operator_holds_no_verifier_and_the_application_no_operator() -> Non
         "issue_bot_token",
         "list_bots",
         "revoke_bot_token",
+        "clean_up_guests",
         "database",
     }
 
@@ -206,3 +208,40 @@ def test_no_request_of_a_guest_can_register_a_bot_or_issue_a_token(
     entries = asyncio.run(operator.list_bots.execute())
     assert [entry.bot.id for entry in entries] == [RANDOM_BOT_ID]
     assert all(entry.tokens == () for entry in entries)
+
+
+@run_async
+async def test_the_operator_cleans_up_after_the_retention_the_settings_name() -> None:
+    clock, ids = ManualClock(NOW), CountingIds()
+    application = build_application(clock=clock, ids=ids)
+    operator = build_operator(
+        database=application.database,
+        clock=clock,
+        ids=ids,
+        settings=Settings(guest_retention_days=10),
+    )
+    guest = await application.create_guest.execute()
+    clock.advance(timedelta(days=30 + 9))
+
+    kept = await operator.clean_up_guests.execute()
+    clock.advance(timedelta(days=2))
+    removed = await operator.clean_up_guests.execute()
+
+    assert (kept.guests, removed.guests, removed.sessions) == (0, 1, 1)
+    async with application.database.unit_of_work() as uow:
+        assert await uow.users.get(guest.principal.user_id) is None
+
+
+@run_async
+async def test_by_default_the_operator_keeps_a_guest_thirty_days_past_its_session() -> (
+    None
+):
+    clock, ids = ManualClock(NOW), CountingIds()
+    application = build_application(clock=clock, ids=ids)
+    operator = build_operator(database=application.database, clock=clock, ids=ids)
+    await application.create_guest.execute()
+    clock.advance(timedelta(days=60))
+
+    assert (await operator.clean_up_guests.execute()).guests == 0
+    clock.advance(timedelta(days=1))
+    assert (await operator.clean_up_guests.execute()).guests == 1

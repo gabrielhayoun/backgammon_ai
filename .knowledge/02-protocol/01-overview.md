@@ -84,6 +84,7 @@ Because every model is closed, the rules for a change are:
 | A new optional field | Breaking: older readers refuse an unknown field | Compatible: older clients never send it |
 | A new message type, or a new value of a closed set | Breaking | Compatible, unless the server also sends that set back: a new `WinLevel` would reach clients in events |
 | A field removed, renamed or narrowed; a new required field | Breaking | Breaking |
+| A value removed from a closed set that no message ever carried (`registered` in `UserKind`, BG-52) | Compatible | Compatible |
 
 Every breaking change bumps `PROTOCOL_VERSION`. The frontend and the server ship together; the bot SDK (M3) will pin the version it speaks.
 

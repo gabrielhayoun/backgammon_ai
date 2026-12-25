@@ -2307,7 +2307,6 @@
       "UserKind": {
         "enum": [
           "guest",
-          "registered",
           "bot"
         ],
         "type": "string"
@@ -2804,7 +2803,7 @@
     },
     "/api/v1/guest-sessions": {
       "post": {
-        "description": "Creates a guest, a real user who plays unrated, and sets the `bg_session` cookie of its session: HttpOnly, SameSite=Lax, Secure outside local development, and as long-lived as the session (30 days). A request whose cookie already names a valid session creates nothing: it gets 200 and that session's user.",
+        "description": "Creates a guest, a real user who plays unrated, and sets the `bg_session` cookie of its session: HttpOnly, SameSite=Lax, Secure outside local development, and as long-lived as the session (30 days by default). A request whose cookie already names a valid session creates nothing: it gets 200 and that session's user, and a session that is due slides, which sets the cookie again with a fresh `Max-Age`. A page that is not on the allowed origins gets 403, and a client address that created too many guests lately gets 429 with `Retry-After`.",
         "operationId": "create_guest_session",
         "responses": {
           "200": {
@@ -2826,6 +2825,26 @@
               }
             },
             "description": "The new guest; `Set-Cookie` carries its session."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`FORBIDDEN`: the request changes something and comes from a page whose `Origin` is not on the server's allowed origins (`BG_ALLOWED_ORIGINS`)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait."
           }
         },
         "security": [
@@ -2923,7 +2942,7 @@
                 }
               }
             },
-            "description": "`FORBIDDEN`: the user may not start a match: it is a bot, or lacks the player role."
+            "description": "`FORBIDDEN`: the user may not start a match: it is a bot, or lacks the player role; or the request comes from a page whose `Origin` is not on the server's allowed origins (`BG_ALLOWED_ORIGINS`)."
           },
           "422": {
             "content": {
@@ -2934,6 +2953,16 @@
               }
             },
             "description": "`INVALID_MESSAGE`: the body is not a valid `CreateMatchRequest`; or `NOT_FOUND`: the opponent names no bot."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait."
           }
         },
         "security": [
@@ -2996,7 +3025,7 @@
                 }
               }
             },
-            "description": "`FORBIDDEN`: the user holds no seat in the match and is not an admin."
+            "description": "`FORBIDDEN`: the user holds no seat in the match."
           },
           "404": {
             "content": {
@@ -3017,6 +3046,16 @@
               }
             },
             "description": "`INVALID_MESSAGE`: the match id is not a valid identifier."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait."
           }
         },
         "security": [
@@ -3127,6 +3166,16 @@
               }
             },
             "description": "`INVALID_MESSAGE`: the match id is not a valid identifier, or `after` or `limit` is out of range."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait."
           }
         },
         "security": [
@@ -3164,6 +3213,16 @@
               }
             },
             "description": "`NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait."
           }
         },
         "security": [
@@ -3247,6 +3306,16 @@
               }
             },
             "description": "`INVALID_MESSAGE`: `limit` is out of range, or `cursor` is not a `next_cursor` this API gave."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait."
           }
         },
         "security": [

@@ -39,13 +39,23 @@ OPERATIONS = {
 
 RESPONSES = {
     ("/api/v1/health", "get"): {"200": "HealthResponse", "503": "ErrorResponse"},
-    ("/api/v1/guest-sessions", "post"): {"200": "UserView", "201": "UserView"},
-    ("/api/v1/me", "get"): {"200": "UserView", "401": "ErrorResponse"},
+    ("/api/v1/guest-sessions", "post"): {
+        "200": "UserView",
+        "201": "UserView",
+        "403": "ErrorResponse",
+        "429": "ErrorResponse",
+    },
+    ("/api/v1/me", "get"): {
+        "200": "UserView",
+        "401": "ErrorResponse",
+        "429": "ErrorResponse",
+    },
     ("/api/v1/matches", "post"): {
         "201": "MatchSnapshot",
         "401": "ErrorResponse",
         "403": "ErrorResponse",
         "422": "ErrorResponse",
+        "429": "ErrorResponse",
     },
     ("/api/v1/matches/{match_id}", "get"): {
         "200": "MatchSnapshot",
@@ -53,11 +63,13 @@ RESPONSES = {
         "403": "ErrorResponse",
         "404": "ErrorResponse",
         "422": "ErrorResponse",
+        "429": "ErrorResponse",
     },
     ("/api/v1/me/matches", "get"): {
         "200": "MatchHistory",
         "401": "ErrorResponse",
         "422": "ErrorResponse",
+        "429": "ErrorResponse",
     },
     ("/api/v1/matches/{match_id}/replay", "get"): {
         "200": "MatchReplay",
@@ -65,6 +77,7 @@ RESPONSES = {
         "403": "ErrorResponse",
         "404": "ErrorResponse",
         "422": "ErrorResponse",
+        "429": "ErrorResponse",
     },
 }
 

@@ -23,17 +23,19 @@ __all__ = [
 ]
 
 UserId = NewType("UserId", str)
-"""A user: a guest, a registered player or a bot. Bots are users too, so seats, history
-and ratings work the same way for everyone."""
+"""A user: a guest or a bot. Bots are users too, so seats, history and ratings work the
+same way for everyone."""
 
 SessionId = NewType("SessionId", str)
-"""A browser session: the opaque, unguessable value of the session cookie."""
+"""A browser session's id: the opaque, unguessable value of the session cookie. It is a
+secret, so a store never keeps it: it keeps its :data:`TokenHash` (ADR-010)."""
 
 BotTokenId = NewType("BotTokenId", str)
 """A bot token: the row's own id, which is not a secret and not the token itself."""
 
 TokenHash = NewType("TokenHash", str)
-"""The SHA-256 digest of a bot token, in lower-case hexadecimal: all a store keeps."""
+"""The SHA-256 digest of a secret, in lower-case hexadecimal: a bot token's or a session
+id's, and all a store keeps of either."""
 
 MatchId = NewType("MatchId", str)
 """A match on the platform."""

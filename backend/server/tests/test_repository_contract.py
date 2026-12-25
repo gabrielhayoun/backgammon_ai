@@ -8,10 +8,10 @@ refusal run the writes and the commit together, through :func:`write_and_commit`
 
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
-from server_builders import ALICE, BOB, NOW, created, run_async
+from server_builders import ALICE, BOB, NOW, a_user, created, run_async
 from server_stores import BACKENDS, StoreBackend, every_event, states_of_every_phase
 
 from backgammon_engine import Event, MatchCreated, MatchState, SeatId
@@ -20,11 +20,17 @@ from backgammon_server.application.errors import (
     DuplicateCommandError,
     DuplicateIdError,
     MatchNotFoundError,
+    SessionNotFoundError,
     VersionConflictError,
 )
 from backgammon_server.application.history import HistoryCursor, HistoryEntry
-from backgammon_server.application.identity import Session
-from backgammon_server.application.ids import CmdId, MatchId, SessionId, UserId
+from backgammon_server.application.identity import (
+    RemovedGuests,
+    Session,
+    User,
+    UserKind,
+)
+from backgammon_server.application.ids import CmdId, MatchId, TokenHash, UserId
 from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
 from backgammon_server.application.ports import UnitOfWork, UnitOfWorkFactory
 
@@ -62,9 +68,9 @@ def a_record(
     )
 
 
-def a_session(session_id: str = "s-1") -> Session:
+def a_session(hashed: str = "h-1") -> Session:
     return Session(
-        id=SessionId(session_id),
+        token_hash=TokenHash(hashed),
         user_id=ALICE.id,
         created_at=NOW,
         expires_at=NOW + timedelta(days=30),
@@ -167,12 +173,12 @@ async def test_a_session_reads_back_as_it_was_stored(store: StoreBackend) -> Non
         await commit_writes(unit_of_work, lambda uow: uow.sessions.add(a_session()))
 
         async with unit_of_work() as uow:
-            assert await uow.sessions.get(SessionId("s-1")) == a_session()
-            assert await uow.sessions.get(SessionId("nope")) is None
+            assert await uow.sessions.get(TokenHash("h-1")) == a_session()
+            assert await uow.sessions.get(TokenHash("nope")) is None
 
 
 @run_async
-async def test_a_session_id_is_stored_once(store: StoreBackend) -> None:
+async def test_a_session_hash_is_stored_once(store: StoreBackend) -> None:
     async with store.open() as unit_of_work:
         await commit_writes(unit_of_work, lambda uow: uow.sessions.add(a_session()))
 
@@ -181,9 +187,340 @@ async def test_a_session_id_is_stored_once(store: StoreBackend) -> None:
         with pytest.raises(DuplicateIdError):
             await commit_writes(
                 unit_of_work,
-                lambda uow: uow.sessions.add(a_session("s-2")),
-                lambda uow: uow.sessions.add(a_session("s-2")),
+                lambda uow: uow.sessions.add(a_session("h-2")),
+                lambda uow: uow.sessions.add(a_session("h-2")),
             )
+
+
+@run_async
+async def test_an_extension_moves_a_sessions_expiry_later_in_its_own_unit_of_work_first(
+    store: StoreBackend,
+) -> None:
+    later = NOW + timedelta(days=40)
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, lambda uow: uow.sessions.add(a_session()))
+
+        async with unit_of_work() as uow, unit_of_work() as other:
+            await uow.sessions.extend(TokenHash("h-1"), expires_at=later)
+
+            own = await uow.sessions.get(TokenHash("h-1"))
+            assert own == replace(a_session(), expires_at=later)
+            assert await other.sessions.get(TokenHash("h-1")) == a_session()
+            await uow.commit()
+
+        async with unit_of_work() as uow:
+            kept = await uow.sessions.get(TokenHash("h-1"))
+            assert kept == replace(a_session(), expires_at=later)
+            assert kept is not None
+            assert kept.created_at == NOW
+
+
+@run_async
+async def test_an_extension_never_shortens_a_session(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, lambda uow: uow.sessions.add(a_session()))
+
+        async with unit_of_work() as uow:
+            sooner = NOW + timedelta(days=5)
+            await uow.sessions.extend(TokenHash("h-1"), expires_at=sooner)
+
+            assert await uow.sessions.get(TokenHash("h-1")) == a_session()
+            await uow.commit()
+
+        async with unit_of_work() as uow:
+            assert await uow.sessions.get(TokenHash("h-1")) == a_session()
+
+
+@run_async
+async def test_two_extensions_that_race_leave_the_later_whoever_commits_last(
+    store: StoreBackend,
+) -> None:
+    sooner, later = NOW + timedelta(days=35), NOW + timedelta(days=40)
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, lambda uow: uow.sessions.add(a_session()))
+
+        async with unit_of_work() as first, unit_of_work() as second:
+            await first.sessions.extend(TokenHash("h-1"), expires_at=later)
+            await second.sessions.extend(TokenHash("h-1"), expires_at=sooner)
+            await first.commit()
+            await second.commit()
+
+        async with unit_of_work() as uow:
+            kept = await uow.sessions.get(TokenHash("h-1"))
+            assert kept == replace(a_session(), expires_at=later)
+
+
+@run_async
+async def test_a_staged_extension_is_dropped_by_a_rollback(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, lambda uow: uow.sessions.add(a_session()))
+
+        async with unit_of_work() as uow:
+            later = NOW + timedelta(days=40)
+            await uow.sessions.extend(TokenHash("h-1"), expires_at=later)
+            await uow.rollback()
+
+            assert await uow.sessions.get(TokenHash("h-1")) == a_session()
+
+
+@run_async
+async def test_a_session_staged_in_the_same_unit_of_work_can_be_extended(
+    store: StoreBackend,
+) -> None:
+    later = NOW + timedelta(days=40)
+    async with store.open() as unit_of_work:
+        async with unit_of_work() as uow:
+            await uow.sessions.add(a_session())
+            await uow.sessions.extend(TokenHash("h-1"), expires_at=later)
+            await uow.commit()
+
+        async with unit_of_work() as uow:
+            assert await uow.sessions.get(TokenHash("h-1")) == replace(
+                a_session(), expires_at=later
+            )
+
+
+@run_async
+async def test_an_unknown_session_cannot_be_extended(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work, unit_of_work() as uow:
+        with pytest.raises(SessionNotFoundError) as refused:
+            await uow.sessions.extend(
+                TokenHash("secret-hash"), expires_at=NOW + timedelta(days=40)
+            )
+
+    assert "secret-hash" not in str(refused.value)
+
+
+# --------------------------------------------------------------------- the clean-up
+
+CUTOFF = NOW - timedelta(days=30)
+"""Sessions that expired before this are old enough to forget."""
+
+
+def a_guest_session(user: User, token_hash: str, *, expires_at: datetime) -> Session:
+    """Return a session of ``user`` that expires at ``expires_at``."""
+    return Session(
+        token_hash=TokenHash(token_hash),
+        user_id=user.id,
+        created_at=expires_at - timedelta(days=30),
+        expires_at=expires_at,
+    )
+
+
+IDLE = a_user("idle")
+NEVER_HAD_ONE = a_user("never-had-a-session")
+RECENT = a_user("recent")
+LIVE = a_user("live")
+MIXED = a_user("mixed")
+A_BOT = a_user("bot-idle", kind=UserKind.BOT)
+EVERYONE = (ALICE, BOB, IDLE, NEVER_HAD_ONE, RECENT, LIVE, MIXED, A_BOT)
+
+
+async def populate(unit_of_work: UnitOfWorkFactory) -> None:
+    """Store guests that are, and are not, idle, a bot, and a match of Alice and Bob.
+
+    Alice and Bob hold the match, and their only sessions expired long ago, so they
+    are what the clean-up must keep.
+    """
+    expired_long_ago = CUTOFF - timedelta(days=60)
+    sessions = (
+        a_guest_session(ALICE, "h-alice", expires_at=expired_long_ago),
+        a_guest_session(BOB, "h-bob", expires_at=expired_long_ago),
+        a_guest_session(IDLE, "h-idle", expires_at=expired_long_ago),
+        a_guest_session(RECENT, "h-recent", expires_at=CUTOFF + timedelta(days=1)),
+        a_guest_session(LIVE, "h-live", expires_at=NOW + timedelta(days=3)),
+        a_guest_session(MIXED, "h-mixed-old", expires_at=expired_long_ago),
+        a_guest_session(MIXED, "h-mixed-new", expires_at=NOW + timedelta(days=1)),
+    )
+
+    async def store_all(uow: UnitOfWork) -> None:
+        for user in EVERYONE:
+            await uow.users.add(user)
+        for session in sessions:
+            await uow.sessions.add(session)
+        for write in starting():
+            await write(uow)
+
+    await commit_writes(unit_of_work, store_all)
+
+
+async def who_is_left(unit_of_work: UnitOfWorkFactory) -> list[str]:
+    """Return the ids of the users the store holds, sorted."""
+    async with unit_of_work() as uow:
+        found = [await uow.users.get(user.id) for user in EVERYONE]
+    return sorted(user.id for user in found if user is not None)
+
+
+@run_async
+async def test_the_clean_up_removes_the_guests_that_never_played_and_are_long_gone(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await populate(unit_of_work)
+
+        async with unit_of_work() as uow:
+            removed = await uow.users.remove_idle_guests(session_expired_before=CUTOFF)
+            await uow.commit()
+
+        assert removed == RemovedGuests(guests=2, sessions=1)
+        assert await who_is_left(unit_of_work) == [
+            "alice",
+            "bob",
+            "bot-idle",
+            "live",
+            "mixed",
+            "recent",
+        ]
+
+
+@run_async
+async def test_the_clean_up_keeps_what_a_history_or_a_replay_needs(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await populate(unit_of_work)
+
+        async with unit_of_work() as uow:
+            await uow.users.remove_idle_guests(session_expired_before=CUTOFF)
+            await uow.commit()
+
+        async with unit_of_work() as uow:
+            assert await uow.matches.get(MATCH) == a_record()
+            assert seqs(await uow.matches.events(MATCH)) == [1]
+            for player in (ALICE, BOB):
+                history = await uow.matches.history(player.id, limit=5)
+                assert [entry.match_id for entry in history] == [MATCH]
+
+
+@run_async
+async def test_the_clean_up_keeps_the_sessions_of_the_guests_it_keeps(
+    store: StoreBackend,
+) -> None:
+    kept = (
+        "h-alice",
+        "h-bob",
+        "h-recent",
+        "h-live",
+        "h-mixed-old",
+        "h-mixed-new",
+    )
+    async with store.open() as unit_of_work:
+        await populate(unit_of_work)
+
+        async with unit_of_work() as uow:
+            await uow.users.remove_idle_guests(session_expired_before=CUTOFF)
+            await uow.commit()
+
+        async with unit_of_work() as uow:
+            for token_hash in kept:
+                assert await uow.sessions.get(TokenHash(token_hash)) is not None
+            assert await uow.sessions.get(TokenHash("h-idle")) is None
+
+
+@run_async
+async def test_the_clean_up_reads_as_done_only_in_its_own_unit_of_work_until_it_commits(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await populate(unit_of_work)
+
+        async with unit_of_work() as uow, unit_of_work() as other:
+            await uow.users.remove_idle_guests(session_expired_before=CUTOFF)
+
+            assert await uow.users.get(IDLE.id) is None
+            assert await uow.sessions.get(TokenHash("h-idle")) is None
+            assert await other.users.get(IDLE.id) == IDLE
+            assert await other.sessions.get(TokenHash("h-idle")) is not None
+            await uow.commit()
+
+        assert IDLE.id not in await who_is_left(unit_of_work)
+
+
+@run_async
+async def test_leaving_the_clean_up_without_a_commit_keeps_every_guest(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await populate(unit_of_work)
+
+        async with unit_of_work() as uow:
+            removed = await uow.users.remove_idle_guests(session_expired_before=CUTOFF)
+
+        assert removed.guests == 2
+        assert len(await who_is_left(unit_of_work)) == len(EVERYONE)
+
+
+@run_async
+async def test_an_extension_of_a_session_the_clean_up_removed_meanwhile_is_dropped(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await populate(unit_of_work)
+
+        async with unit_of_work() as extending, unit_of_work() as cleaning:
+            await extending.sessions.extend(
+                TokenHash("h-idle"), expires_at=NOW + timedelta(days=40)
+            )
+            await cleaning.users.remove_idle_guests(session_expired_before=CUTOFF)
+            await cleaning.commit()
+
+            await extending.commit()
+
+        async with unit_of_work() as uow:
+            assert await uow.sessions.get(TokenHash("h-idle")) is None
+            assert await uow.users.get(IDLE.id) is None
+
+
+@run_async
+async def test_a_second_clean_up_finds_nothing_more(store: StoreBackend) -> None:
+    async with store.open() as unit_of_work:
+        await populate(unit_of_work)
+        async with unit_of_work() as uow:
+            await uow.users.remove_idle_guests(session_expired_before=CUTOFF)
+            await uow.commit()
+
+        async with unit_of_work() as uow:
+            again = await uow.users.remove_idle_guests(session_expired_before=CUTOFF)
+
+        assert again == RemovedGuests(guests=0, sessions=0)
+
+
+@pytest.mark.parametrize(
+    ("expires_at", "removed"),
+    [
+        (CUTOFF - timedelta(seconds=1), 1),
+        (CUTOFF, 0),
+        (CUTOFF + timedelta(seconds=1), 0),
+    ],
+    ids=["a-second-too-old", "exactly-at-the-cutoff", "a-second-recent"],
+)
+@run_async
+async def test_a_session_that_expired_exactly_at_the_cutoff_is_still_recent(
+    store: StoreBackend, expires_at: datetime, removed: int
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(
+            unit_of_work,
+            lambda uow: uow.users.add(IDLE),
+            lambda uow: uow.sessions.add(
+                a_guest_session(IDLE, "h-idle", expires_at=expires_at)
+            ),
+        )
+
+        async with unit_of_work() as uow:
+            found = await uow.users.remove_idle_guests(session_expired_before=CUTOFF)
+
+        assert found.guests == removed
+
+
+@run_async
+async def test_the_clean_up_of_an_empty_store_removes_nothing(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work, unit_of_work() as uow:
+        removed = await uow.users.remove_idle_guests(session_expired_before=CUTOFF)
+
+    assert removed == RemovedGuests(guests=0, sessions=0)
 
 
 # --------------------------------------------------------------------- match rows
@@ -405,7 +742,7 @@ async def test_a_unit_of_work_reads_its_own_writes(store: StoreBackend) -> None:
             await write(uow)
 
         assert await uow.users.get(ALICE.id) == ALICE
-        assert await uow.sessions.get(SessionId("s-1")) == a_session()
+        assert await uow.sessions.get(TokenHash("h-1")) == a_session()
         assert await uow.matches.get(MATCH) == a_record()
         assert seqs(await uow.matches.events(MATCH)) == [1]
 
@@ -569,7 +906,7 @@ async def test_a_failed_commit_writes_nothing_of_the_unit_of_work(
 
         async with unit_of_work() as uow:
             assert await uow.users.get(ALICE.id) is None
-            assert await uow.sessions.get(SessionId("s-1")) is None
+            assert await uow.sessions.get(TokenHash("h-1")) is None
             assert await uow.matches.get(OTHER_MATCH) is None
             assert await uow.matches.get(MATCH) == a_record()
             assert cmd_ids(await uow.matches.events(MATCH)) == [None, "c-1"]
