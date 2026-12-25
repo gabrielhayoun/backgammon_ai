@@ -32,6 +32,12 @@
 #                               plays (45)
 #   BG_LLM_USAGE_RETENTION_DAYS how long a call's record is kept (90)
 #
+# The arena (BG-67) reads these the same way:
+#   BG_ARENA_MATCHES            exhibitions between two bots in progress at once (2; 0 is off)
+#   BG_ARENA_PACE               the seconds each decision of an exhibition takes at least (1.5)
+#   BG_ARENA_PAID_MATCHES       the exhibitions with a paid model at once (1)
+#   BG_ARENA_WORKERS            the worker processes of the arena's own pool (2)
+#
 # The app's BG_DATABASE_URL is built here from the password, and the host's own is never
 # read. Production refuses to start without one, so a BG_ENV=production run of this
 # file has it. `make db-up` starts the database alone, for `make api` and `make
@@ -102,6 +108,10 @@ services:
       BG_LLM_DAILY_BUDGET_USD: ${BG_LLM_DAILY_BUDGET_USD:-}
       BG_LLM_DEADLINE: ${BG_LLM_DEADLINE:-}
       BG_LLM_USAGE_RETENTION_DAYS: ${BG_LLM_USAGE_RETENTION_DAYS:-}
+      BG_ARENA_MATCHES: ${BG_ARENA_MATCHES:-}
+      BG_ARENA_PACE: ${BG_ARENA_PACE:-}
+      BG_ARENA_PAID_MATCHES: ${BG_ARENA_PAID_MATCHES:-}
+      BG_ARENA_WORKERS: ${BG_ARENA_WORKERS:-}
     depends_on:
       db:
         condition: service_healthy

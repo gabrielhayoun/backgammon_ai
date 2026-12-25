@@ -2650,6 +2650,137 @@
       "description": "A bot starts a 3-point match against the Random bot.",
       "schema": "BotMatchRequest",
       "value": { "opponent": "bot-random", "format": { "type": "match", "length": 3 } }
+    },
+    {
+      "id": "watcher-welcome",
+      "description": "The first message a watcher gets after its hello: that it watches, from White's side of the board, and the two bots that play.",
+      "schema": "WatcherMessage",
+      "value": {
+        "type": "welcome",
+        "role": "watcher",
+        "perspective": "white",
+        "white": {
+          "id": "bot-claude-opus-5-5",
+          "display_name": "Claude Opus 5.5",
+          "kind": "bot"
+        },
+        "black": { "id": "bot-td-1ply", "display_name": "TD 1-ply", "kind": "bot" }
+      }
+    },
+    {
+      "id": "watcher-presence",
+      "description": "The presence a watcher gets: a bot's seat is always online.",
+      "schema": "WatcherMessage",
+      "value": { "type": "presence", "white": "online", "black": "online" }
+    },
+    {
+      "id": "watcher-command-refused",
+      "description": "What a watcher gets for any command it sends: FORBIDDEN, and the command is never applied.",
+      "schema": "WatcherMessage",
+      "value": {
+        "type": "error",
+        "cmd_id": "01a2a7ec-2200-7000-8000-000000000001",
+        "code": "FORBIDDEN",
+        "message": "a watcher only follows the match: it holds no seat, and no command of its own is ever applied"
+      }
+    },
+    {
+      "id": "start-exhibition-claude-against-td",
+      "description": "Start a 3-point exhibition between Claude Opus 5.5 at its hardest and the TD bot that looks one roll ahead.",
+      "schema": "StartExhibitionRequest",
+      "value": {
+        "white": "bot-claude-opus-5-5",
+        "black": "bot-td-1ply",
+        "format": { "type": "match", "length": 3 },
+        "white_difficulty": "hard",
+        "black_difficulty": null
+      }
+    },
+    {
+      "id": "start-exhibition-random-against-heuristic",
+      "description": "Start a 1-point exhibition between two bots without levels.",
+      "schema": "StartExhibitionRequest",
+      "value": {
+        "white": "bot-random",
+        "black": "bot-heuristic",
+        "format": { "type": "match", "length": 1 },
+        "white_difficulty": null,
+        "black_difficulty": null
+      }
+    },
+    {
+      "id": "exhibition-in-progress",
+      "description": "An exhibition being played, one a paid model plays in: the answer to the start, and a line of the list.",
+      "schema": "ExhibitionSummary",
+      "value": {
+        "match_id": "m-01a2a7ee",
+        "white": {
+          "id": "bot-claude-opus-5-5",
+          "display_name": "Claude Opus 5.5",
+          "kind": "bot"
+        },
+        "black": { "id": "bot-td-1ply", "display_name": "TD 1-ply", "kind": "bot" },
+        "white_difficulty": "hard",
+        "black_difficulty": null,
+        "format": { "type": "match", "length": 3 },
+        "score": { "white": 1, "black": 0 },
+        "status": "in_progress",
+        "winner": null,
+        "paid": true,
+        "started_at": "2026-12-25T18:00:00Z",
+        "finished_at": null
+      }
+    },
+    {
+      "id": "exhibitions-list",
+      "description": "The arena's list, newest first: the live exhibition and a finished one.",
+      "schema": "Exhibitions",
+      "value": {
+        "matches": [
+          {
+            "match_id": "m-01a2a7ee",
+            "white": {
+              "id": "bot-claude-opus-5-5",
+              "display_name": "Claude Opus 5.5",
+              "kind": "bot"
+            },
+            "black": { "id": "bot-td-1ply", "display_name": "TD 1-ply", "kind": "bot" },
+            "white_difficulty": "hard",
+            "black_difficulty": null,
+            "format": { "type": "match", "length": 3 },
+            "score": { "white": 1, "black": 0 },
+            "status": "in_progress",
+            "winner": null,
+            "paid": true,
+            "started_at": "2026-12-25T18:00:00Z",
+            "finished_at": null
+          },
+          {
+            "match_id": "m-01a2a7ef",
+            "white": { "id": "bot-random", "display_name": "Random", "kind": "bot" },
+            "black": {
+              "id": "bot-heuristic",
+              "display_name": "Heuristic",
+              "kind": "bot"
+            },
+            "white_difficulty": null,
+            "black_difficulty": null,
+            "format": { "type": "match", "length": 1 },
+            "score": { "white": 0, "black": 1 },
+            "status": "finished",
+            "winner": "black",
+            "paid": false,
+            "started_at": "2026-12-25T18:00:00Z",
+            "finished_at": "2026-12-25T18:07:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "exhibitions-none",
+      "description": "An arena where nothing has played: an empty list.",
+      "schema": "Exhibitions",
+      "value": { "matches": [] }
     }
   ]
 }

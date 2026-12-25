@@ -14,6 +14,8 @@ Everything that is not live play goes through a REST API under `/api/v1` (ADR-00
 | `GET /api/v1/matches/{match_id}` | Required | None | 200 `MatchSnapshot`; 401, 403, 404, 422, 429 |
 | `GET /api/v1/me/matches` | Required | None; query `limit`, `cursor` | 200 `MatchHistory`; 401, 422, 429 |
 | `GET /api/v1/matches/{match_id}/replay` | Required | None; query `after`, `limit` | 200 `MatchReplay`; 401, 403, 404, 422, 429 |
+| `POST /api/v1/arena/matches` | Required | `StartExhibitionRequest` | 201 `ExhibitionSummary` and `Location`; 401, 403, 409, 422, 429 |
+| `GET /api/v1/arena/matches` | Required | None; query `limit`, 1 to 50 | 200 `Exhibitions`; 401, 422, 429 |
 | `GET /api/v1/bot/me` | Bot token | None | 200 `UserView`; 401, 429 |
 | `GET /api/v1/bot/decisions` | Bot token | None; query `wait`, 0 to 30 | 200 `BotDecisions`; 401, 422, 429 |
 | `POST /api/v1/bot/matches` | Bot token | `BotMatchRequest` | 201 `MatchSnapshot` and `Location`; 401, 403, 409, 422, 429 |
@@ -166,6 +168,22 @@ The answer is 201 with the new match's `MatchSnapshot` and `Location: /api/v1/ma
 
 `GET /api/v1/matches/{match_id}` answers the same snapshot as the match stands: its seats, and its state after its last event, whose `seq` it carries. A match id is an identifier of the protocol: letters, digits, `-` and `_`, at most 64 characters.
 
+## The arena
+
+`POST /api/v1/arena/matches` starts an **exhibition** (BG-67, ADR-017): a match between any two bots of the catalogue, Claude included, which plays itself while anyone with a session watches it. The request names both bots by their catalogue ids (they may be the same bot), a format as `CreateMatchRequest` does, and the difficulty of each seat, which every request sends, `null` for a bot's default or a bot without levels. Colours only label the sides: the opening roll decides who moves first.
+
+```json
+{ "white": "bot-claude-opus-5-5", "black": "bot-td-1ply",
+  "format": { "type": "match", "length": 3 },
+  "white_difficulty": "hard", "black_difficulty": null }
+```
+
+The answer is 201 with the new exhibition's `ExhibitionSummary`, whose `match_id` is the match's id and whose `Location` is `/api/v1/matches/{match_id}`. The bots decide in the arena's own process pool, each decision taking at least `BG_ARENA_PACE` seconds, and the match is watched on its socket (see [watching an exhibition](02-handshake-and-reconnect.md#watching-an-exhibition)). A match with a paid seat counts against the daily money cap and the kill switch exactly as a match against Claude does: an unavailable bot is 409 `BOT_UNAVAILABLE`.
+
+The arena's limits are 409 `LIMIT_REACHED`: the arena holds at most `BG_ARENA_MATCHES` exhibitions in progress (2 by default; 0 closes it), a guest has one, and at most `BG_ARENA_PAID_MATCHES` (1) have a paid seat. An exhibition is in progress while it is unfinished and its last event is less than ten minutes old. A guest may start 20 in an hour (429, with `Retry-After`). Only a person starts one; a bot token does not.
+
+`GET /api/v1/arena/matches` lists the exhibitions, the live and the finished, newest first, `limit` of them (default 20, at most 50): each line has both players, the difficulty of each seat, the format, the score, the `status`, the `winner`, `paid`, and the times. A finished exhibition is an ordinary stored match, so its replay and its win-probability chart are read like any match's, and anyone with a session may read an exhibition's snapshot and replay (`GET /api/v1/matches/{match_id}` and `/replay`): it is the one public match. A guest's own match is still private to its seats.
+
 ## History and replay
 
 A guest's history belongs to its session cookie (ADR-010): another browser, a cleared cookie or an expired session is another guest, with an empty history and no way to reach the old one.
@@ -256,7 +274,7 @@ The browser's history page (`/history`) asks for 20 matches at a time and follow
 | 404 | `NOT_FOUND` | No match has this id, or no endpoint is served at the path |
 | 405 | `INVALID_MESSAGE` | The endpoint does not accept this method; `Allow` lists the ones it does |
 | 409 | `STALE_TURN`, `WRONG_PHASE`, `WRONG_SIDE`, `CUBE_UNAVAILABLE` | A bot's command answers a decision that has passed, or the rules refuse it |
-| 409 | `LIMIT_REACHED` | A bot already plays as many matches as it may at once, or a guest already has as many matches against bots in progress as it may; or the player already has a match against a Claude bot in progress (BG-65) |
+| 409 | `LIMIT_REACHED` | A bot already plays as many matches as it may at once, or a guest already has as many matches against bots in progress as it may; or the player already has a match against a Claude bot in progress (BG-65); or the arena is closed or full, the guest has an exhibition in progress, or the exhibitions with a paid bot are all playing (BG-67) |
 | 409 | `BOT_UNAVAILABLE` | The bot the request names is in the catalogue but cannot play now (BG-63): a TD bot without its champion, or Claude while the kill switch is on or the day's budget is spent (BG-65) |
 | 422 | `INVALID_MESSAGE` | The body, the match id or a query parameter is not valid: malformed JSON, a missing or unknown field, a wrong type (the models are strict: `"5"` is not a length), a value out of range, a `cursor` this API did not write |
 | 422 | `NOT_FOUND` | The opponent is no bot of the catalogue; the message lists the ids that are |
@@ -277,7 +295,7 @@ The same errors map to the same codes on the WebSocket channels: `STALE_TURN` an
 
 The server describes the API in an OpenAPI 3.1 document at `/api/v1/openapi.json`, and serves Swagger UI at `/api/v1/docs` to browse and try it. The document holds:
 
-- the twelve operations, with stable ids (`check_health`, `create_guest_session`, `read_me`, `start_match`, `load_match`, `list_my_matches`, `replay_match`, and the Bot API's `read_bot`, `wait_for_decisions`, `start_bot_match`, `load_bot_match` and `send_bot_command`) and the tags `health`, `sessions`, `matches`, `history` and `bots`;
+- the operations, with stable ids, the arena's `start_exhibition` and `list_exhibitions` among them (`check_health`, `create_guest_session`, `read_me`, `start_match`, `load_match`, `list_my_matches`, `replay_match`, and the Bot API's `read_bot`, `wait_for_decisions`, `start_bot_match`, `load_bot_match` and `send_bot_command`) and the tags `health`, `sessions`, `matches`, `history` and `bots`;
 - every status above with its body, refusals included, as `ErrorResponse`;
 - the session cookie as the `SessionCookie` security scheme, required by every operation of a person but the health check and the guest session, where it is optional; and the bot token as the `BotToken` scheme (HTTP Bearer), required by every operation of the Bot API;
 - the protocol's schemas, one per model, exactly as `backgammon_protocol.json_schemas()` writes them, so the WebSocket unions can join them in one document.
@@ -302,6 +320,10 @@ The server reads its settings from environment variables with the `BG_` prefix. 
 | `BG_LLM_DAILY_BUDGET_USD` | A number of US dollars, 0 or more | 100 | The most the paid calls of a UTC day may cost; 0 turns the paid models off |
 | `BG_LLM_DEADLINE` | A number of seconds, above 0 | 45 | How long a paid call may take before the heuristic bot plays instead |
 | `BG_LLM_USAGE_RETENTION_DAYS` | A whole number of days, at least 1 | 90 | How long the record of a paid call is kept before `backgammon-bots llm clean-up` removes it |
+| `BG_ARENA_MATCHES` | A whole number, 0 or more | 2 | How many exhibitions between two bots play at once; 0 turns the arena off (BG-67) |
+| `BG_ARENA_PACE` | A number of seconds, 0 or more | 1.5 | The least time each decision of an exhibition takes, so that a person can follow; 0 for none |
+| `BG_ARENA_PAID_MATCHES` | A whole number, 0 or more | 1 | How many exhibitions with a paid model play at once; 0 refuses every paid exhibition |
+| `BG_ARENA_WORKERS` | A whole number, at least 1 | 2 | The worker processes of the arena's own pool, which start on first use |
 
 `BG_ANTHROPIC_API_KEY` is not a setting: only the code that builds the Claude client reads it, and it never appears in a log, an error or a response.
 

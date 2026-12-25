@@ -425,3 +425,52 @@ def test_the_api_key_is_no_setting_and_never_in_an_error() -> None:
 
     assert "sk-not-a-real-key" not in str(refused.value)
     assert "anthropic" not in repr(Settings.from_environ({"BG_ANTHROPIC_API_KEY": "x"}))
+
+
+# --------------------------------------------------------------------- BG-67
+
+
+def test_the_arena_settings_default_to_a_small_paced_show() -> None:
+    settings = Settings.from_environ({})
+
+    assert settings.arena_matches == 2
+    assert settings.arena_pace == 1.5
+    assert settings.arena_paid_matches == 1
+    assert settings.arena_workers == 2
+
+
+def test_each_arena_setting_is_read_from_its_variable() -> None:
+    settings = Settings.from_environ(
+        {
+            "BG_ARENA_MATCHES": "5",
+            "BG_ARENA_PACE": "0",
+            "BG_ARENA_PAID_MATCHES": "0",
+            "BG_ARENA_WORKERS": "1",
+        }
+    )
+
+    assert settings.arena_matches == 5
+    assert settings.arena_pace == 0
+    assert settings.arena_paid_matches == 0
+    assert settings.arena_workers == 1
+
+
+def test_an_arena_of_no_match_is_allowed_and_turns_it_off() -> None:
+    assert Settings.from_environ({"BG_ARENA_MATCHES": "0"}).arena_matches == 0
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [
+        ("BG_ARENA_MATCHES", "-1"),
+        ("BG_ARENA_PACE", "-0.5"),
+        ("BG_ARENA_PACE", "nan"),
+        ("BG_ARENA_PAID_MATCHES", "-1"),
+        ("BG_ARENA_WORKERS", "0"),
+    ],
+)
+def test_an_arena_setting_out_of_range_is_refused_naming_its_variable(
+    variable: str, value: str
+) -> None:
+    with pytest.raises(SettingsError, match=variable):
+        Settings.from_environ({variable: value})

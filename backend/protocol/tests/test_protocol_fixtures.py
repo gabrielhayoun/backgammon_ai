@@ -14,6 +14,12 @@ from graph_fixtures import render
 from protocol_fixtures import FIXTURE_FILE, FORMAT, VERSION, fixture_file
 from pydantic import TypeAdapter
 
+from backgammon_protocol.arena import (
+    Exhibitions,
+    ExhibitionSummary,
+    StartExhibitionRequest,
+    WatcherMessage,
+)
 from backgammon_protocol.bot import (
     BotClientMessage,
     BotDecisions,
@@ -37,6 +43,10 @@ from backgammon_protocol.vocabulary import DecisionKind
 SCHEMAS: Final[dict[str, TypeAdapter[object]]] = {
     "ClientMessage": TypeAdapter[object](ClientMessage),
     "ServerMessage": TypeAdapter[object](ServerMessage),
+    "WatcherMessage": TypeAdapter[object](WatcherMessage),
+    "StartExhibitionRequest": TypeAdapter[object](StartExhibitionRequest),
+    "ExhibitionSummary": TypeAdapter[object](ExhibitionSummary),
+    "Exhibitions": TypeAdapter[object](Exhibitions),
     "CommandMessage": TypeAdapter[object](CommandMessage),
     "BotClientMessage": TypeAdapter[object](BotClientMessage),
     "BotServerMessage": TypeAdapter[object](BotServerMessage),
@@ -136,6 +146,8 @@ def test_the_fixtures_cover_every_message_event_decision_and_body() -> None:
     )
     assert {message["type"] for message in bot_server} == tags_of(BotServerMessage)
     assert any(message.get("plays") for message in bot_server)
+    watched = values_of("WatcherMessage")
+    assert {"welcome", "presence", "error"} == {message["type"] for message in watched}
 
 
 def fixture_value(id_: str) -> dict[str, object]:

@@ -43,7 +43,7 @@ This file gives AI agents (and humans) the context, defaults and standards for t
 - built-in bots, up to a TD-Gammon network that learns by self-play;
 - external AIs that join through a Bot API and an MCP server, with bot tokens that the operator issues.
 
-People play as guests, against the AIs or hot-seat on one device: there are no accounts and no online play between people (ADR-010, scope change of 2026-12-24).
+People play as guests, against the AIs or hot-seat on one device: there are no accounts and no online play between people (ADR-010, scope change of 2026-12-24). A guest can also make two AIs play each other in the arena, Claude against Claude or against TD-Gammon included, and anyone watches the match live and replays it afterwards (ADR-017).
 
 **Purpose:** a complete, polished game that is also a portfolio showcase of clean architecture, typing, tests and documentation.
 
@@ -119,6 +119,10 @@ make api     # backend API on http://localhost:8000, with reload and development
 - `BG_LLM_DEADLINE`: the seconds a paid model's call may take in the server before the heuristic bot plays instead, `45` by default;
 - `BG_LLM_USAGE_RETENTION_DAYS`: how long the record of a paid call is kept before `uv run backgammon-bots llm clean-up` removes it, `90` by default;
 - `BG_OPENAI_API_KEY` (optional; it enables the ChatGPT opponent, BG-82), `BG_OPENAI_MODEL` (`gpt-6.3-astra` by default), `BG_OPENAI_DIFFICULTY` (as Claude's) and `BG_OPENAI_KILL_SWITCH`: the arena's LLM bots read them, and the arena's `--env-file PATH` loads the `BG_*` variables of a git-ignored dotenv file (the keys) into a run without showing them;
+- `BG_ARENA_MATCHES`: how many exhibitions between two bots the arena holds in progress at once (BG-67), `2` by default; `0` turns the arena off;
+- `BG_ARENA_PACE`: the seconds each decision of an exhibition takes at least, so that a person can follow, `1.5` by default; `0` for no pacing;
+- `BG_ARENA_PAID_MATCHES`: how many exhibitions have a paid model playing in them at once, `1` by default; with the shared money cap it bounds the cost of the show; `0` refuses every paid exhibition;
+- `BG_ARENA_WORKERS`: the worker processes of the arena's own pool, `2` by default (they start on first use), so that a guest's bot never waits behind an exhibition;
 - `BG_SESSION_LIFETIME_DAYS`: how long a guest's session lasts from its creation or last extension, `30` by default; it is also the cookie's `Max-Age`;
 - `BG_SESSION_RENEWAL_HOURS`: how soon after its last extension a session in use is extended again, `24` by default, at least 1 and shorter than the lifetime;
 - `BG_GUEST_RETENTION_DAYS`: how long after its last session expired a guest that never started a match is removed by `uv run backgammon-guests clean-up` (the operator's command, on `BG_DATABASE_URL`), `30` by default; a guest with a match is never removed;
@@ -136,6 +140,7 @@ Keep secrets out of committed files: the server reads only its process environme
 - `BG_DATABASE_PASSWORD`: the database's password, `backgammon` by default, for development only; the data volume keeps the password it was created with;
 - `BG_DB_PORT`: the port on which the development override publishes the database, on `127.0.0.1` only, `55432` by default (`make db-up`, `make docker-up`);
 - `BG_BUILD_CA_FILE`: the root certificate of a network that intercepts TLS, for the image's downloads only; the Makefile sets it from `NODE_EXTRA_CA_CERTS`;
+- `BG_ARENA_MATCHES`, `BG_ARENA_PACE`, `BG_ARENA_PAID_MATCHES` and `BG_ARENA_WORKERS`: passed to the app as they are, empty (so the server's defaults) when unset (BG-67);
 - `BG_ANTHROPIC_API_KEY`, `BG_CLAUDE_KILL_SWITCH`, `BG_CLAUDE_DIFFICULTY`, `BG_LLM_DAILY_BUDGET_USD`, `BG_LLM_DEADLINE` and `BG_LLM_USAGE_RETENTION_DAYS`: passed to the app as they are, empty (so the server's defaults) when unset (BG-65); the image installs the server's `llm` extra, so the key is all Claude needs.
 
 Compose never reads `BG_DATABASE_URL` from the host (it builds the container's URL from the password), so a URL exported for `make api` cannot leak into the stack.

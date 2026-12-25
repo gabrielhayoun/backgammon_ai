@@ -1269,6 +1269,129 @@
         "title": "EventMessage",
         "type": "object"
       },
+      "ExhibitionSummary": {
+        "additionalProperties": false,
+        "description": "One exhibition: who plays, how, and how it stands or ended.",
+        "properties": {
+          "black": {
+            "$ref": "#/components/schemas/UserView",
+            "description": "The player of Black."
+          },
+          "black_difficulty": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Difficulty"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How hard Black plays, if it is a bot with levels."
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the match ended, or ``null`` while it is played.",
+            "title": "Finished At"
+          },
+          "format": {
+            "$ref": "#/components/schemas/MatchFormat",
+            "description": "How the match is scored."
+          },
+          "match_id": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The match's id: its socket is ``/ws/matches/{match_id}``, and anyone with a\nsession reads it and its replay."
+          },
+          "paid": {
+            "description": "Whether a paid model plays in it, under the operator's daily money cap.",
+            "title": "Paid",
+            "type": "boolean"
+          },
+          "score": {
+            "$ref": "#/components/schemas/ScoreView",
+            "description": "The points each side has won so far."
+          },
+          "started_at": {
+            "description": "When the match was created.",
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MatchStatus",
+            "description": "Whether the match is still being played."
+          },
+          "white": {
+            "$ref": "#/components/schemas/UserView",
+            "description": "The player of White."
+          },
+          "white_difficulty": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Difficulty"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How hard White plays, if it is a bot with levels."
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Side"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The side that won, once the match is finished; ``null`` before."
+          }
+        },
+        "required": [
+          "match_id",
+          "white",
+          "black",
+          "white_difficulty",
+          "black_difficulty",
+          "format",
+          "score",
+          "status",
+          "winner",
+          "paid",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "ExhibitionSummary",
+        "type": "object"
+      },
+      "Exhibitions": {
+        "additionalProperties": false,
+        "description": "The exhibitions, newest first: ``GET /api/v1/arena/matches``'s answer.",
+        "properties": {
+          "matches": {
+            "description": "The live and the recent exhibitions, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/ExhibitionSummary"
+            },
+            "maxItems": 50,
+            "title": "Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "matches"
+        ],
+        "title": "Exhibitions",
+        "type": "object"
+      },
       "GameStartedEvent": {
         "additionalProperties": false,
         "description": "A new game of the match started; its opening roll follows.",
@@ -2807,6 +2930,55 @@
         "title": "SnapshotMessage",
         "type": "object"
       },
+      "StartExhibitionRequest": {
+        "additionalProperties": false,
+        "description": "Start an exhibition: ``POST /api/v1/arena/matches``.",
+        "properties": {
+          "black": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The bot that plays Black; it may be the bot that plays White."
+          },
+          "black_difficulty": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Difficulty"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How hard Black plays; ``null`` for its default."
+          },
+          "format": {
+            "$ref": "#/components/schemas/MatchFormat",
+            "description": "How the match is scored, as people's matches are."
+          },
+          "white": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The bot that plays White, by its id in ``GET /api/v1/bots``."
+          },
+          "white_difficulty": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Difficulty"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How hard White plays, for a bot that has levels; ``null`` for its default, and\nignored for any other bot."
+          }
+        },
+        "required": [
+          "white",
+          "black",
+          "format",
+          "white_difficulty",
+          "black_difficulty"
+        ],
+        "title": "StartExhibitionRequest",
+        "type": "object"
+      },
       "SubmitPlayMessage": {
         "additionalProperties": false,
         "description": "Play the dice: choose a legal play by the id of its leaf in the turn's graph.",
@@ -2898,6 +3070,73 @@
         "title": "UserView",
         "type": "object"
       },
+      "WatcherMessage": {
+        "discriminator": {
+          "mapping": {
+            "error": "#/components/schemas/ErrorMessage",
+            "event": "#/components/schemas/EventMessage",
+            "presence": "#/components/schemas/PresenceMessage",
+            "snapshot": "#/components/schemas/SnapshotMessage",
+            "welcome": "#/components/schemas/WelcomeMessage"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/WelcomeMessage"
+          },
+          {
+            "$ref": "#/components/schemas/SnapshotMessage"
+          },
+          {
+            "$ref": "#/components/schemas/EventMessage"
+          },
+          {
+            "$ref": "#/components/schemas/ErrorMessage"
+          },
+          {
+            "$ref": "#/components/schemas/PresenceMessage"
+          }
+        ]
+      },
+      "WelcomeMessage": {
+        "additionalProperties": false,
+        "description": "What a watcher is told first: that it watches, from where, and whom.",
+        "properties": {
+          "black": {
+            "$ref": "#/components/schemas/UserView",
+            "description": "The player of Black."
+          },
+          "perspective": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side drawn at the bottom of the board: the same for every watcher."
+          },
+          "role": {
+            "const": "watcher",
+            "description": "What the connection is: a watcher, who sees the match and cannot act in it.",
+            "title": "Role",
+            "type": "string"
+          },
+          "type": {
+            "const": "welcome",
+            "title": "Type",
+            "type": "string"
+          },
+          "white": {
+            "$ref": "#/components/schemas/UserView",
+            "description": "The player of White."
+          }
+        },
+        "required": [
+          "type",
+          "role",
+          "perspective",
+          "white",
+          "black"
+        ],
+        "title": "WelcomeMessage",
+        "type": "object"
+      },
       "WinLevel": {
         "enum": [
           "single",
@@ -2929,6 +3168,172 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/arena/matches": {
+      "get": {
+        "description": "Lists the exhibitions, the ones being played and the finished ones, newest first, each with its two bots, the difficulty of each seat, its format, its score, its status and whether a paid bot plays. The `match_id` is the match's socket, `/ws/matches/{match_id}`, while it is played, and its replay, `GET /api/v1/matches/{match_id}/replay`, afterwards.",
+        "operationId": "list_exhibitions",
+        "parameters": [
+          {
+            "description": "How many exhibitions the list holds.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "How many exhibitions the list holds.",
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exhibitions"
+                }
+              }
+            },
+            "description": "The live and the recent exhibitions, newest first."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INVALID_MESSAGE`: `limit` is out of range."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "List the exhibitions",
+        "tags": [
+          "arena"
+        ]
+      },
+      "post": {
+        "description": "Starts a match between any two bots of the catalogue (`GET /api/v1/bots`), to a number of points or for money, and sets it going: the bots play by themselves, each decision taking at least the operator's pace, in the arena's own process pool. A bot with levels, such as Claude, plays at the difficulty its seat chooses, or at its default. Anyone with a session watches it on `/ws/matches/{match_id}` and reads its replay. A paid bot counts against the operator's daily money cap and kill switch, as in a match against it. The arena holds a few exhibitions at once, one for each guest, and fewer with a paid bot. `Location` names the match.",
+        "operationId": "start_exhibition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartExhibitionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExhibitionSummary"
+                }
+              }
+            },
+            "description": "The new exhibition, between games, at `seq` 1.",
+            "headers": {
+              "Location": {
+                "description": "The path that loads the new match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`FORBIDDEN`: the user may not start a match: it is a bot, or lacks the player role; or the request comes from a page whose `Origin` is not on the server's allowed origins (`BG_ALLOWED_ORIGINS`)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`BOT_UNAVAILABLE`: a bot exists but cannot play now, such as Claude while the kill switch is on or the day's budget is spent; or `LIMIT_REACHED`: the arena is closed or full, the guest has an exhibition in progress, or the exhibitions with a paid bot are all playing."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INVALID_MESSAGE`: the body is not a valid `StartExhibitionRequest`; or `NOT_FOUND`: a side is no bot of the catalogue."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Start an exhibition between two bots",
+        "tags": [
+          "arena"
+        ]
+      }
+    },
     "/api/v1/bot/decisions": {
       "get": {
         "description": "Returns every decision the bot's seats owe now, in all its matches, with the match view and, for a play, the numbered legal plays. When it owes none, waits up to `wait` seconds for one, then returns an empty list. A token may have one waiting poll at a time.",
@@ -4115,6 +4520,10 @@
     {
       "description": "A guest's own matches, and the replay of each.",
       "name": "history"
+    },
+    {
+      "description": "Exhibitions between two bots, which anyone watches and replays.",
+      "name": "arena"
     },
     {
       "description": "The Bot API: outside bots, with a Bearer token the operator issued, wait for their decisions, send commands and start matches against built-in bots.",

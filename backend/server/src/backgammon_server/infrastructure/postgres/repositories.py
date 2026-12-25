@@ -583,6 +583,52 @@ class PostgresMatchRepository:
         entries.update((record.match_id, HistoryEntry.of(record)) for record in staged)
         return newest_first(entries.values(), before=before, limit=limit)
 
+    async def exhibitions(self, *, limit: int) -> tuple[MatchRecord, ...]:
+        """Return the exhibitions, newest first, through ``ix_matches_exhibitions``.
+
+        The unit of work's staged exhibitions then replace their stored rows, as its
+        commit would; a staged one may take a place in the list or push another out of
+        it, so the query reads one row more for each of them.
+
+        :param limit: The most rows to return; at least 1.
+        :raises ValueError: If ``limit`` is below 1.
+        :raises CodecError: If a row cannot be read, or its snapshot can be neither
+            read nor rebuilt.
+        """
+        if limit < 1:
+            msg = f"a list of exhibitions holds at least one match, not {limit}"
+            raise ValueError(msg)
+        staged = [
+            record
+            for record in (
+                *self._stage.new_matches.values(),
+                *self._stage.updated_matches.values(),
+            )
+            if record.is_exhibition
+        ]
+        matches = tables.matches
+        statement = (
+            select(matches)
+            .where(matches.c.exhibition_by.is_not(None))
+            .order_by(matches.c.created_at.desc(), matches.c.id.desc())
+            .limit(limit + len(staged))
+        )
+        found: dict[MatchId, MatchRecord] = {}
+        for row in await _rows(self._session, statement):
+            snapshot = snapshot_of(row)
+            match_id = MatchId(as_text(row["id"], "an exhibition row.id"))
+            state, version = (
+                await self._rebuilt(match_id) if snapshot is None else snapshot
+            )
+            found[match_id] = record_of(row, state, version)
+        found.update((record.match_id, record) for record in staged)
+        ordered = sorted(
+            found.values(),
+            key=lambda record: (record.created_at, record.match_id),
+            reverse=True,
+        )
+        return tuple(ordered[:limit])
+
     async def _exists(self, match_id: MatchId) -> bool:
         """Tell whether the unit of work sees the match's row, staged or stored."""
         return match_id in self._stage.new_matches or await _found(

@@ -343,6 +343,7 @@ async def record_new_match(  # noqa: PLR0913 (one match's parts, all keyword-onl
     now: datetime,
     white_difficulty: Difficulty | None = None,
     black_difficulty: Difficulty | None = None,
+    exhibition_by: UserId | None = None,
 ) -> tuple[MatchSnapshot, tuple[RecordedEvent, ...]]:
     """Record a new match in a unit of work: its row and ``MatchCreated``, at ``seq`` 1.
 
@@ -356,6 +357,8 @@ async def record_new_match(  # noqa: PLR0913 (one match's parts, all keyword-onl
     :param now: When it is created.
     :param white_difficulty: How hard White plays, if White is a bot with levels.
     :param black_difficulty: How hard Black plays, if Black is a bot with levels.
+    :param exhibition_by: The guest who starts the match as an exhibition between two
+        built-in bots (BG-67); ``None`` for every other match.
     :return: The new match as its readers see it, and its first event as recorded.
     """
     create = CreateMatch(
@@ -376,6 +379,7 @@ async def record_new_match(  # noqa: PLR0913 (one match's parts, all keyword-onl
             version=1,
             created_at=now,
             updated_at=now,
+            exhibition_by=exhibition_by,
         )
     )
     recorded = await uow.matches.append(

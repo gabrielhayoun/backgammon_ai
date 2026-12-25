@@ -177,6 +177,18 @@ class MatchRepository(Protocol):
         :raises ValueError: If ``limit`` is below 1.
         """
 
+    async def exhibitions(self, *, limit: int) -> tuple[MatchRecord, ...]:
+        """Return the exhibitions, newest first: the arena's matches (BG-67).
+
+        An exhibition is a match whose row names the guest who started it
+        (``exhibition_by``), finished or not. The unit of work's own staged rows count.
+
+        :param limit: The most rows to return; at least 1.
+        :return: At most ``limit`` rows, by creation time then by match id, both
+            descending.
+        :raises ValueError: If ``limit`` is below 1.
+        """
+
 
 class UserRepository(Protocol):
     """The users: guests and bots."""

@@ -141,10 +141,13 @@ class SeatOptions:
         bot's default when ``None``.
     :param match_id: The match the seat plays in, which a metered bot's records name;
         ``None`` for an agent built for no match in particular.
+    :param exhibition: Whether the match is an exhibition between two bots (BG-67),
+        whose seats the arena's own seating builds, in its own pool and at its own pace.
     """
 
     difficulty: Difficulty | None = None
     match_id: MatchId | None = None
+    exhibition: bool = False
 
 
 class BotSeating(Protocol):

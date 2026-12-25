@@ -26,6 +26,10 @@ API's for the same error (:func:`~backgammon_server.api.errors.refusal_for`), so
 client reads both the same way. Frames the parser refuses, commands sent before
 ``hello`` and a ``hello`` in another protocol version have answers of their own.
 
+A watcher of an exhibition (BG-67) sends no command that is ever applied: its ``hello``
+is answered with a ``welcome`` (:func:`welcome_message`), and any command with
+``FORBIDDEN`` (:func:`watcher_command_message`).
+
 The Bot API (BG-50) takes the same game commands (the protocol's
 :data:`~backgammon_protocol.messages.CommandMessage`) and maps them the same way; its
 answers carry the match too (:func:`bot_ack_message`, :func:`bot_error_message`).
@@ -52,9 +56,11 @@ from backgammon_protocol import (
     RespondResignMessage,
     RollMessage,
     SubmitPlayMessage,
+    WelcomeMessage,
     WinLevel,
 )
-from backgammon_server.api.errors import Refusal
+from backgammon_server.api.errors import Refusal, refusal_for
+from backgammon_server.api.views import user_view
 from backgammon_server.application import (
     AnswerDouble,
     AnswerResignation,
@@ -62,6 +68,8 @@ from backgammon_server.application import (
     CmdId,
     Double,
     MatchId,
+    NotAParticipantError,
+    Participation,
     Resign,
     RollDice,
     StartNextGame,
@@ -81,6 +89,8 @@ __all__ = [
     "invalid_frame_message",
     "turn_command",
     "unsupported_version_message",
+    "watcher_command_message",
+    "welcome_message",
 ]
 
 _ENGINE_LEVELS: Final[Mapping[WinLevel, engine.WinLevel]] = MappingProxyType(
@@ -138,6 +148,36 @@ def invalid_frame_message(error: InvalidMessageError) -> ErrorMessage:
     return ErrorMessage(
         type="error", cmd_id=error.cmd_id, code="INVALID_MESSAGE", message=str(error)
     )
+
+
+WATCHER_CANNOT_ACT: Final = (
+    "a watcher only follows the match: it holds no seat, and no command it sends is "
+    "ever applied"
+)
+"""What a watcher is told when it sends a command."""
+
+
+def welcome_message(place: Participation) -> WelcomeMessage:
+    """Return the ``welcome`` a watcher gets after its ``hello``.
+
+    :param place: The watcher's place in the exhibition: its two players. Every watcher
+        sees the board from White's side.
+    """
+    return WelcomeMessage(
+        type="welcome",
+        role="watcher",
+        perspective="white",
+        white=user_view(place.white),
+        black=user_view(place.black),
+    )
+
+
+def watcher_command_message(cmd_id: CommandId) -> ErrorMessage:
+    """Return the ``error`` that refuses a command a watcher sent: ``FORBIDDEN``.
+
+    :param cmd_id: The command's id.
+    """
+    return error_message(cmd_id, refusal_for(NotAParticipantError(WATCHER_CANNOT_ACT)))
 
 
 def hello_first_message(cmd_id: CommandId) -> ErrorMessage:

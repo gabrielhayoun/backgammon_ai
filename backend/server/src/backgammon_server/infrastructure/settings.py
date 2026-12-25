@@ -42,6 +42,14 @@ settings are:
 - ``BG_POOL_WORKERS``: how many worker processes the bots think in; by default as many
   as the processors the server may use. A host with one processor should set 2, so that
   a quick bot is never queued behind a slow one.
+- ``BG_ARENA_MATCHES``: how many exhibitions between two bots the arena holds in
+  progress at once, 2 by default; 0 turns the arena off (BG-67, ADR-017).
+- ``BG_ARENA_PACE``: the seconds each decision of an exhibition takes at least, so that
+  a person can follow, 1.5 by default; 0 for no pacing.
+- ``BG_ARENA_PAID_MATCHES``: how many of the exhibitions have a paid model playing in
+  them at once, 1 by default; 0 refuses every paid exhibition.
+- ``BG_ARENA_WORKERS``: how many worker processes the arena's own pool has, 2 by
+  default: they start on first use, and a guest's bots never wait for them.
 - ``BG_CLAUDE_KILL_SWITCH``: the initial value of the kill switch of every paid model,
   ``false`` by default; the operator's ``backgammon-bots llm off`` and ``llm on`` set it
   live in the database (BG-65).
@@ -79,6 +87,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    NonNegativeInt,
     PositiveFloat,
     PositiveInt,
     SecretStr,
@@ -171,6 +180,22 @@ class Settings(BaseModel):
     pool_workers: PositiveInt | None = None
     """``BG_POOL_WORKERS``: the worker processes the bots think in; by default one for
     each processor this process may use."""
+
+    arena_matches: NonNegativeInt = 2
+    """``BG_ARENA_MATCHES``: how many exhibitions the arena holds in progress at once;
+    2 by default, and 0 turns the arena off."""
+
+    arena_pace: float = Field(default=1.5, ge=0, allow_inf_nan=False)
+    """``BG_ARENA_PACE``: the seconds each decision of an exhibition takes at least; 1.5
+    by default, and 0 for none."""
+
+    arena_paid_matches: NonNegativeInt = 1
+    """``BG_ARENA_PAID_MATCHES``: how many exhibitions with a paid model the arena holds
+    in progress at once; 1 by default."""
+
+    arena_workers: PositiveInt = 2
+    """``BG_ARENA_WORKERS``: the worker processes of the arena's own pool; 2 by
+    default."""
 
     claude_kill_switch: bool = False
     """``BG_CLAUDE_KILL_SWITCH``: whether every paid model is off until the operator

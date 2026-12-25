@@ -23,7 +23,11 @@ Two connections extend it:
   command goes through the match's session
   (:class:`~backgammon_server.application.MatchSessions`); its sender turns the
   catch-ups, the batches of events the match publishes and its pending decisions into
-  messages through the connection's :class:`~backgammon_server.api.feed.MatchFeed`;
+  messages through the connection's :class:`~backgammon_server.api.feed.MatchFeed`. It
+  also serves a **watcher** of an exhibition (BG-67, ADR-017): a connection without a
+  seat, whose ``hello`` is answered with a ``welcome`` before the same catch-up and
+  presence, which owes no decision and builds no session, and whose commands are all
+  refused with ``FORBIDDEN``, never applied;
 - :class:`~backgammon_server.api.bot_connection.BotConnection`, an outside bot's socket
   to all its matches (BG-50).
 """
@@ -56,6 +60,8 @@ from backgammon_server.api.commands import (
     invalid_frame_message,
     turn_command,
     unsupported_version_message,
+    watcher_command_message,
+    welcome_message,
 )
 from backgammon_server.api.errors import refusal_for
 from backgammon_server.api.feed import MatchFeed
@@ -434,6 +440,11 @@ class Connection(SocketConnection[_CatchUp | _Published | _Decision]):
         return self.participation.match_id
 
     @property
+    def watching(self) -> bool:
+        """Whether the connection only watches: it holds no seat in the match."""
+        return self.participation.is_watcher
+
+    @property
     def user_id(self) -> UserId:
         """The user the connection serves."""
         return self._principal.user_id
@@ -480,8 +491,12 @@ class Connection(SocketConnection[_CatchUp | _Published | _Decision]):
             return True
         presence = self._ports.hub.join(self)
         self._joined = True
+        if self.watching:
+            self._say(welcome_message(self.participation))
         self._put(_CatchUp(hello.last_seq))
         self._say(presence)
+        if self.watching:
+            return True  # a watcher owes no decision, and builds no session
         try:
             decisions = await self._ports.sessions.pending_decisions(
                 self._principal, self.match_id
@@ -497,6 +512,9 @@ class Connection(SocketConnection[_CatchUp | _Published | _Decision]):
         """Send a game command through the match's session, and queue its answer."""
         if not self._joined:
             self._say(hello_first_message(command.cmd_id))
+            return True
+        if self.watching:
+            self._say(watcher_command_message(command.cmd_id))
             return True
         try:
             outcome = await self._ports.sessions.submit(

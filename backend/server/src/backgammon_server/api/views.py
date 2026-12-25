@@ -21,6 +21,9 @@ them. They are pure, so each mapping is tested on its own:
   :func:`bot_match_detail_view`: a bot's list line, a page of them, and one match in
   detail, as the protocol's ``BotMatchSummary``, ``BotMatches`` and ``BotMatchDetail``
   (BG-60);
+- :func:`new_exhibition`, :func:`exhibition_view` and :func:`exhibitions_view`: the
+  arena's request to start an exhibition between two bots, and an exhibition and the
+  list of them, as the protocol's ``ExhibitionSummary`` and ``Exhibitions`` (BG-67);
 - :func:`wire_response`: any wire model, as a JSON response written by
   ``model_dump_json()``.
 
@@ -46,6 +49,8 @@ from backgammon_server.application import (
     BotMatchReport,
     BotRating,
     CatalogueListing,
+    Exhibition,
+    ExhibitionSeat,
     HistoryEntry,
     HistoryPage,
     HotSeat,
@@ -53,6 +58,7 @@ from backgammon_server.application import (
     MatchResult,
     MatchSnapshot,
     MatchSummary,
+    NewExhibition,
     NewMatch,
     Opponent,
     PendingDecision,
@@ -77,7 +83,10 @@ __all__ = [
     "bot_matches_view",
     "bot_new_match",
     "catalogue_view",
+    "exhibition_view",
+    "exhibitions_view",
     "history_view",
+    "new_exhibition",
     "new_match",
     "replay_view",
     "snapshot_view",
@@ -252,6 +261,58 @@ def new_match(request: wire.CreateMatchRequest, *, random_bot_id: UserId) -> New
     return NewMatch(
         settings=_settings(request.format),
         opponent=_opponent(request.opponent, random_bot_id, request.difficulty),
+    )
+
+
+def new_exhibition(request: wire.StartExhibitionRequest) -> NewExhibition:
+    """Return the exhibition a request asks for, as the application starts it.
+
+    :param request: The request's body.
+    :return: The settings, as a match to points or a money session plays, and the two
+        bots with the difficulty each seat chose, if any.
+    """
+    return NewExhibition(
+        settings=_settings(request.format),
+        white=ExhibitionSeat(
+            bot_id=UserId(request.white), difficulty=request.white_difficulty
+        ),
+        black=ExhibitionSeat(
+            bot_id=UserId(request.black), difficulty=request.black_difficulty
+        ),
+    )
+
+
+def exhibition_view(exhibition: Exhibition) -> wire.ExhibitionSummary:
+    """Return an exhibition as the arena's list line.
+
+    :param exhibition: The exhibition the use case read.
+    :return: Its players, the difficulty of each seat, format, score, status, winner,
+        whether a paid model plays, and the times.
+    """
+    entry = exhibition.entry
+    return wire.ExhibitionSummary(
+        match_id=entry.match_id,
+        white=user_view(exhibition.white),
+        black=user_view(exhibition.black),
+        white_difficulty=entry.seats.white_difficulty,
+        black_difficulty=entry.seats.black_difficulty,
+        format=_format_of(entry),
+        score=wire.ScoreView(white=entry.score.white, black=entry.score.black),
+        status="finished" if exhibition.finished else "in_progress",
+        winner=None if entry.winner is None else wire.SIDES[entry.winner],
+        paid=exhibition.paid,
+        started_at=entry.started_at,
+        finished_at=entry.updated_at if exhibition.finished else None,
+    )
+
+
+def exhibitions_view(exhibitions: tuple[Exhibition, ...]) -> wire.Exhibitions:
+    """Return the arena's list: the exhibitions as they were read, newest first.
+
+    :param exhibitions: What the use case read.
+    """
+    return wire.Exhibitions(
+        matches=tuple(exhibition_view(exhibition) for exhibition in exhibitions)
     )
 
 

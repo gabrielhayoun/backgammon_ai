@@ -626,6 +626,23 @@ class InMemoryMatchRepository:
         )
         return newest_first(entries, before=before, limit=limit)
 
+    async def exhibitions(self, *, limit: int) -> tuple[MatchRecord, ...]:
+        """Return the exhibitions, newest first by creation time, then id.
+
+        :param limit: The most rows to return; at least 1.
+        :raises ValueError: If ``limit`` is below 1.
+        """
+        if limit < 1:
+            msg = f"a list of exhibitions holds at least one match, not {limit}"
+            raise ValueError(msg)
+        rows = self._committed.matches | self._staged.matches
+        found = sorted(
+            (record for record in rows.values() if record.is_exhibition),
+            key=lambda record: (record.created_at, record.match_id),
+            reverse=True,
+        )
+        return tuple(found[:limit])
+
     def _exists(self, match_id: MatchId) -> bool:
         """Tell whether the unit of work sees the match's row."""
         return match_id in self._staged.matches or match_id in self._committed.matches

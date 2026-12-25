@@ -622,6 +622,19 @@ export const zGameView = z.object({
     turn: zSide
 });
 
+/**
+ * StartExhibitionRequest
+ *
+ * Start an exhibition: ``POST /api/v1/arena/matches``.
+ */
+export const zStartExhibitionRequest = z.object({
+    black: zIdentifier,
+    black_difficulty: zDifficulty.nullable(),
+    format: zMatchFormat,
+    white: zIdentifier,
+    white_difficulty: zDifficulty.nullable()
+});
+
 export const zTurnId = z.int().gte(0);
 
 /**
@@ -766,6 +779,35 @@ export const zBotMatches = z.object({
 });
 
 /**
+ * ExhibitionSummary
+ *
+ * One exhibition: who plays, how, and how it stands or ended.
+ */
+export const zExhibitionSummary = z.object({
+    black: zUserView,
+    black_difficulty: zDifficulty.nullable(),
+    finished_at: z.iso.datetime({ offset: true }).nullable(),
+    format: zMatchFormat,
+    match_id: zIdentifier,
+    paid: z.boolean(),
+    score: zScoreView,
+    started_at: z.iso.datetime({ offset: true }),
+    status: zMatchStatus,
+    white: zUserView,
+    white_difficulty: zDifficulty.nullable(),
+    winner: zSide.nullable()
+});
+
+/**
+ * Exhibitions
+ *
+ * The exhibitions, newest first: ``GET /api/v1/arena/matches``'s answer.
+ */
+export const zExhibitions = z.object({
+    matches: z.array(zExhibitionSummary).max(50)
+});
+
+/**
  * SeatsView
  *
  * Who sits on each side; in hot-seat, one user holds both seats.
@@ -801,6 +843,19 @@ export const zMatchSummary = z.object({
 export const zMatchHistory = z.object({
     matches: z.array(zMatchSummary).max(100),
     next_cursor: zPageCursor.nullable()
+});
+
+/**
+ * WelcomeMessage
+ *
+ * What a watcher is told first: that it watches, from where, and whom.
+ */
+export const zWelcomeMessage = z.object({
+    black: zUserView,
+    perspective: zSide,
+    role: z.literal('watcher'),
+    type: z.literal('welcome'),
+    white: zUserView
 });
 
 export const zWinLevel = z.enum([
@@ -1052,6 +1107,30 @@ export const zServerMessage = z.discriminatedUnion('type', [
     zPresenceMessage,
     zDecisionRequiredMessage
 ]);
+
+export const zWatcherMessage = z.discriminatedUnion('type', [
+    zWelcomeMessage,
+    zSnapshotMessage,
+    zEventMessage,
+    zErrorMessage,
+    zPresenceMessage
+]);
+
+export const zListExhibitionsQuery = z.object({
+    limit: z.int().gte(1).lte(50).optional().default(20)
+});
+
+/**
+ * The live and the recent exhibitions, newest first.
+ */
+export const zListExhibitionsResponse = zExhibitions;
+
+export const zStartExhibitionBody = zStartExhibitionRequest;
+
+/**
+ * The new exhibition, between games, at `seq` 1.
+ */
+export const zStartExhibitionResponse = zExhibitionSummary;
 
 export const zWaitForDecisionsQuery = z.object({
     wait: z.int().gte(0).lte(30).optional().default(0)

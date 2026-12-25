@@ -19,14 +19,18 @@ import {
   zCreateMatchRequest,
   zDecisionRequiredMessage,
   zErrorResponse,
+  zExhibitions,
+  zExhibitionSummary,
   zHealthResponse,
   zMatchEvent,
   zMatchHistory,
   zMatchReplay,
   zMatchSnapshot,
   zServerMessage,
+  zStartExhibitionRequest,
   zSubmitPlayMessage,
   zUserView,
+  zWatcherMessage,
 } from "./generated/zod.gen";
 import { parseWire, type WireParseResult } from "./wire";
 import { toCommandId, toMatchId, toPlayId, toTurnId, toUserId } from "./wire-ids";
@@ -57,6 +61,12 @@ const SCHEMAS: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
   ["BotMatchDetail", zBotMatchDetail],
   // The built-in bot catalogue (BG-63), which the bot picker reads (BG-68).
   ["BotCatalogue", zBotCatalogue],
+  // The arena (BG-67): the watcher's messages and the exhibitions' bodies, which the
+  // arena and watch pages read (BG-71).
+  ["WatcherMessage", zWatcherMessage],
+  ["StartExhibitionRequest", zStartExhibitionRequest],
+  ["ExhibitionSummary", zExhibitionSummary],
+  ["Exhibitions", zExhibitions],
 ]);
 
 const FIXTURES = PROTOCOL_FIXTURES.fixtures;

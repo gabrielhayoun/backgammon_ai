@@ -26,8 +26,10 @@ The use cases, one class each:
 - :class:`GetMatchSnapshot`: the match as it stands;
 - :class:`ListMyMatches` and :class:`GetMatchReplay`: a guest's own history, and the
   replay of any of its matches, event by event (BG-44);
-- :class:`GetParticipation` and :class:`CatchUp`: a participant's place in its match,
-  and what it missed, for the match's live channel.
+- :class:`GetParticipation`, :class:`GetWatching` and :class:`CatchUp`: a participant's
+  or a watcher's place in its match, and what it missed, for the match's live channel;
+- :class:`StartExhibition` and :class:`ListExhibitions`: the arena's matches between two
+  bots of the catalogue, which anyone may watch and read (BG-67).
 
 Every command of an active match goes through its single writer, a
 :class:`MatchSession`, which tells the seat that must act what it must decide, and asks
@@ -43,6 +45,7 @@ from backgammon_server.application.access import (
     require_participant,
     require_player,
     require_reader,
+    require_viewer,
     side_for,
 )
 from backgammon_server.application.actions import (
@@ -133,6 +136,20 @@ from backgammon_server.application.errors import (
     TooManyMatchesError,
     UserNotFoundError,
     VersionConflictError,
+)
+from backgammon_server.application.exhibitions import (
+    DEFAULT_ARENA_MATCHES,
+    DEFAULT_EXHIBITION_LIMIT,
+    DEFAULT_PAID_EXHIBITIONS,
+    EXHIBITION_ACTIVE_WITHIN,
+    MAX_EXHIBITION_LIMIT,
+    MAX_EXHIBITIONS_PER_GUEST,
+    Exhibition,
+    ExhibitionLimits,
+    ExhibitionSeat,
+    ListExhibitions,
+    NewExhibition,
+    StartExhibition,
 )
 from backgammon_server.application.get_bot_match import GetBotMatch
 from backgammon_server.application.get_match_replay import (
@@ -236,6 +253,7 @@ from backgammon_server.application.operator_llm import (
 )
 from backgammon_server.application.participation import (
     GetParticipation,
+    GetWatching,
     Participation,
 )
 from backgammon_server.application.ports import (
@@ -297,15 +315,21 @@ from backgammon_server.application.verify_bot_token import VerifyBotToken
 __all__ = [
     "ACTIVE_WITHIN",
     "CALL_OUTCOMES",
+    "DEFAULT_ARENA_MATCHES",
+    "DEFAULT_EXHIBITION_LIMIT",
     "DEFAULT_IDLE_TIMEOUT",
     "DEFAULT_PAGE_SIZE",
+    "DEFAULT_PAID_EXHIBITIONS",
     "DEFAULT_REPLAY_LIMIT",
     "DEFAULT_SESSION_LIFETIME",
     "DEFAULT_SESSION_RENEWAL",
     "DIFFICULTIES",
+    "EXHIBITION_ACTIVE_WITHIN",
     "LAST_USED_GRANULARITY",
     "LLM_KILL_SWITCH",
     "MAX_BOT_MATCHES_IN_PROGRESS",
+    "MAX_EXHIBITIONS_PER_GUEST",
+    "MAX_EXHIBITION_LIMIT",
     "MAX_MATCHES_IN_PROGRESS",
     "MAX_MATCH_LENGTH",
     "MAX_METERED_MATCHES_IN_PROGRESS",
@@ -358,6 +382,9 @@ __all__ = [
     "DuplicateCommandError",
     "DuplicateIdError",
     "EventPublisher",
+    "Exhibition",
+    "ExhibitionLimits",
+    "ExhibitionSeat",
     "FallbackNotice",
     "FixedSeating",
     "FoldedEvent",
@@ -365,6 +392,7 @@ __all__ = [
     "GetMatchReplay",
     "GetMatchSnapshot",
     "GetParticipation",
+    "GetWatching",
     "GuardRefusal",
     "GuestSession",
     "HandleTurnCommand",
@@ -384,6 +412,7 @@ __all__ = [
     "ListBotDecisions",
     "ListBotMatches",
     "ListBots",
+    "ListExhibitions",
     "ListMyMatches",
     "LlmGuard",
     "LlmStatus",
@@ -403,6 +432,7 @@ __all__ = [
     "MatchSnapshot",
     "MatchSummary",
     "MissedEvents",
+    "NewExhibition",
     "NewMatch",
     "NewToken",
     "NotAParticipantError",
@@ -455,6 +485,7 @@ __all__ = [
     "SideChances",
     "StaleTurnError",
     "StartBotMatch",
+    "StartExhibition",
     "StartMatch",
     "StartNextGame",
     "TokenCounts",
@@ -496,6 +527,7 @@ __all__ = [
     "require_participant",
     "require_player",
     "require_reader",
+    "require_viewer",
     "seat_difficulty",
     "seat_of",
     "side_for",

@@ -12,9 +12,10 @@ The page opens `wss://<its host>/ws/matches/{match_id}`, or `ws://` without TLS.
 | The server is not stopping | Accepted, then closed with 1012 |
 | The cookie names a valid session | Accepted, then closed with 4401 |
 | The path names a match: an identifier of 1 to 64 letters, digits, `-` or `_`, that exists | Accepted, then closed with 4404 |
-| The user holds a seat in it | Accepted, then closed with 4403 |
+| The user holds a seat in it, or the match is an exhibition between two bots (a watcher) | Accepted, then closed with 4403 |
+| For a watcher: fewer than 100 watchers on the match and 10 on the client's address | Accepted, then closed with 4429 |
 
-Anyone who holds no seat is refused: watch-only connections arrive with M5's live AI arena, for bot-against-bot matches only. The application decides who may take part, through its `GetParticipation` use case, as it decides everything else.
+Anyone who holds no seat is refused, except as a watcher of an *exhibition*: a match between two bots of the catalogue that a guest started in the arena (see [watching an exhibition](#watching-an-exhibition)). A guest's own match, a match the operator set up and a guessed id are never watched. The application decides who may take part, through its `GetParticipation` and `GetWatching` use cases, as it decides everything else.
 
 ### The Origin allowlist
 
@@ -40,9 +41,10 @@ A browser cannot read the status of a failed handshake, only that the socket clo
 | 1012 | The server is stopping | Reconnect with a backoff, then send its unanswered commands again |
 | 1013 | The connection fell too far behind (see below) | Reconnect at once, and catch up with `hello` |
 | 4401 | No cookie, or an unknown or expired session | Start a guest session, then reconnect |
-| 4403 | The user holds no seat in the match | Stop |
+| 4403 | The user holds no seat in the match, and it is not an exhibition | Stop |
 | 4404 | No such match, or an id that cannot be one | Stop |
 | 4426 | `hello` named a protocol version the server does not speak | Stop, and load the current version of the app |
+| 4429 | A watcher passed its bound: 100 on the match, or 10 on the client's address | Reconnect later |
 
 The application's refusals are 4000 plus the HTTP status REST gives the same refusal, and 4426 echoes 426 Upgrade Required. A close's reason is a short fixed text, for logs. A client that closes its own socket uses 1000, and a dropped network shows as 1006.
 
@@ -126,6 +128,36 @@ A client keeps each command it sent until its answer arrives. After a reconnect 
 ## Presence
 
 A seat is `online` while its holder has at least one connection to the match that has said `hello`, and a bot's seat is always `online`, since every bot of M2 decides in the server. Each `hello` gets the presence after its catch-up; the match's other connections get it whenever it changes, when a holder's first connection says `hello` or its last one closes. A second tab of the same user changes nothing.
+
+## Watching an exhibition
+
+An **exhibition** (BG-67, ADR-017) is a match between two bots of the catalogue, started by `POST /api/v1/arena/matches`. It plays itself, each decision taking at least `BG_ARENA_PACE` seconds, and anyone with a session may watch it on the match's socket as a **watcher**: a connection that holds no seat. The opening, the Origin allowlist and the session are those of a player's socket.
+
+A watcher sends `hello` with the last `seq` it applied, and nothing else. The server speaks to it in a `WatcherMessage`, a union beside `ServerMessage`, so players' clients are unchanged:
+
+1. `welcome`: `role` is `watcher`, `perspective` is the side drawn at the bottom of the board (always `white`, for every watcher) and `white` and `black` are the two players. A watcher has no other way to learn who plays, since the events name no names and it may not read the match through REST except as an exhibition's snapshot.
+2. The catch-up, exactly as a player's: the events it missed, each with the match after it, or a `snapshot` when it missed more than 200.
+3. The `presence` of the two seats, which are bots and always `online`. A watcher never counts in it.
+4. Then every event, in order, as the match commits it.
+
+A watcher never receives a `decision_required` and never builds the match's session: it only reads the log. A command it sends is never applied: the server answers it, after `hello`, with an `error` whose `code` is `FORBIDDEN` and whose `cmd_id` is the command's, and a command before `hello` is asked for its `hello` as for any client. A watcher that reconnects sends `hello` with its last `seq`, as a player does, and a finished exhibition gives the whole log and nothing more. Once an exhibition is over, its snapshot and its replay are read through REST by anyone with a session, like any match.
+
+```mermaid
+sequenceDiagram
+    participant W as Watcher
+    participant C as MatchChannels
+    participant S as MatchSession (bots)
+
+    W->>C: socket, cookie, Origin
+    C-->>W: accepted (4403 if the match is no exhibition)
+    W->>C: hello (last_seq)
+    C-->>W: welcome (watcher, white, the players)
+    C-->>W: events missed, then presence
+    S-->>C: events, as committed
+    C-->>W: event (seq, state)
+    W->>C: roll (a command)
+    C-->>W: error FORBIDDEN (nothing applied)
+```
 
 ## Frames, compression and slow clients
 
