@@ -105,6 +105,9 @@ class MatchRecord:
         since every match starts with ``MatchCreated``.
     :param created_at: When the match was created.
     :param updated_at: When the row was last written.
+    :param exhibition_by: The guest who started the match as an exhibition between two
+        built-in bots (BG-67), which anyone may watch and read; ``None`` for every
+        other match, which only its seats' holders read.
     :raises ValueError: If ``version`` is below 1.
     """
 
@@ -114,6 +117,7 @@ class MatchRecord:
     version: int
     created_at: datetime
     updated_at: datetime
+    exhibition_by: UserId | None = None
 
     def __post_init__(self) -> None:
         """Refuse a version before the match's creation."""
@@ -123,6 +127,11 @@ class MatchRecord:
                 f"not {self.version}"
             )
             raise ValueError(msg)
+
+    @property
+    def is_exhibition(self) -> bool:
+        """Whether the match is an exhibition: public to read and to watch (BG-67)."""
+        return self.exhibition_by is not None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

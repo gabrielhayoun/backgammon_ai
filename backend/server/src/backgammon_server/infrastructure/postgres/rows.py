@@ -202,6 +202,7 @@ def match_row(record: MatchRecord) -> dict[str, object]:
         "updated_at": record.updated_at,
         "white_difficulty": record.seats.white_difficulty,
         "black_difficulty": record.seats.black_difficulty,
+        "exhibition_by": record.exhibition_by,
     }
 
 
@@ -235,6 +236,9 @@ def record_of(row: Row, state: MatchState, version: int) -> MatchRecord:
     :raises CodecError: If a column cannot be read.
     """
     where = "a matches row"
+    exhibition_by = as_optional_text(
+        field(row, "exhibition_by", where), f"{where}.exhibition_by"
+    )
     return MatchRecord(
         match_id=MatchId(as_text(field(row, "id", where), f"{where}.id")),
         seats=Seats(
@@ -251,6 +255,7 @@ def record_of(row: Row, state: MatchState, version: int) -> MatchRecord:
         version=version,
         created_at=as_moment(field(row, "created_at", where), f"{where}.created_at"),
         updated_at=as_moment(field(row, "updated_at", where), f"{where}.updated_at"),
+        exhibition_by=None if exhibition_by is None else UserId(exhibition_by),
     )
 
 

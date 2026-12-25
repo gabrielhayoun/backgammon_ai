@@ -20,6 +20,15 @@ True
 from importlib.metadata import version
 
 from backgammon_protocol.analysis import PositionAnalysis, SideChances
+from backgammon_protocol.arena import (
+    MAX_EXHIBITIONS_PAGE,
+    Exhibitions,
+    ExhibitionSummary,
+    StartExhibitionRequest,
+    WatcherMessage,
+    WelcomeMessage,
+    parse_watcher_message,
+)
 from backgammon_protocol.base import WireModel
 from backgammon_protocol.bot import (
     BotAckMessage,
@@ -205,6 +214,7 @@ __all__ = [
     "MAX_BOT_SUMMARY_LENGTH",
     "MAX_CURSOR_LENGTH",
     "MAX_DISPLAY_NAME_LENGTH",
+    "MAX_EXHIBITIONS_PAGE",
     "MAX_HISTORY_PAGE",
     "MAX_IDENTIFIER_LENGTH",
     "MAX_MATCH_LENGTH",
@@ -254,6 +264,8 @@ __all__ = [
     "ErrorMessage",
     "ErrorResponse",
     "EventMessage",
+    "ExhibitionSummary",
+    "Exhibitions",
     "GameCommand",
     "GameStartedEvent",
     "GameView",
@@ -313,11 +325,14 @@ __all__ = [
     "SideChances",
     "SlotCounts",
     "SnapshotMessage",
+    "StartExhibitionRequest",
     "SubmitPlayMessage",
     "TurnId",
     "TurnPassedEvent",
     "UserKind",
     "UserView",
+    "WatcherMessage",
+    "WelcomeMessage",
     "WinLevel",
     "WireModel",
     "__version__",
@@ -338,6 +353,7 @@ __all__ = [
     "parse_client_message",
     "parse_frame",
     "parse_server_message",
+    "parse_watcher_message",
     "play_graph_view",
     "replay_frame",
     "settings_view",

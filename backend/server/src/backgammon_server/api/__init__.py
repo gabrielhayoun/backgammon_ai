@@ -21,14 +21,16 @@ role, and the routes hold no rule.
   :mod:`~backgammon_server.api.catalogue` (the built-in bots, BG-63),
   :mod:`~backgammon_server.api.matches` and :mod:`~backgammon_server.api.history`
   (a guest's own matches, and the replay of each; its page cursors are
-  :mod:`~backgammon_server.api.cursors`).
+  :mod:`~backgammon_server.api.cursors`) and :mod:`~backgammon_server.api.arena`
+  (exhibitions between two bots, BG-67).
 
 The live channel of a match, ``/ws/matches/{match_id}`` (BG-24), is a WebSocket:
 
 - :mod:`~backgammon_server.api.channels`: :class:`MatchChannels`, the handshake, the
-  fan-out of events and decisions, and the presence of the seats;
-- :mod:`~backgammon_server.api.connection`: one participant's socket, its reader, its
-  sender, its bounded queue and its close codes;
+  fan-out of events and decisions, the presence of the seats, and the admission and the
+  bounds of the watchers of an exhibition (BG-67);
+- :mod:`~backgammon_server.api.connection`: one participant's, or one watcher's, socket,
+  its reader, its sender, its bounded queue and its close codes;
 - :mod:`~backgammon_server.api.feed`: one connection's view of its match's log;
 - :mod:`~backgammon_server.api.commands`: frames to turn commands, and their answers.
 
@@ -50,7 +52,13 @@ package imports no adapter: import-linter keeps both in ``make lint``. Every pub
 of its modules is importable from the package itself.
 """
 
-from backgammon_server.api.app import API_TITLE, RestUseCases, create_api
+from backgammon_server.api.app import (
+    API_TITLE,
+    ArenaUseCases,
+    RestUseCases,
+    create_api,
+)
+from backgammon_server.api.arena import arena_router
 from backgammon_server.api.bearer import (
     BOT_SCHEME,
     authenticate_bot,
@@ -69,6 +77,8 @@ from backgammon_server.api.bot_feed import BotFeed, DecisionSubscriber
 from backgammon_server.api.bots import MAX_WAIT, bot_router, read_command_as_json
 from backgammon_server.api.catalogue import catalogue_router
 from backgammon_server.api.channels import (
+    MAX_WATCHERS_PER_CLIENT,
+    MAX_WATCHERS_PER_MATCH,
     ChannelUseCases,
     MatchChannels,
     match_channel_router,
@@ -84,6 +94,8 @@ from backgammon_server.api.commands import (
     invalid_frame_message,
     turn_command,
     unsupported_version_message,
+    watcher_command_message,
+    welcome_message,
 )
 from backgammon_server.api.connection import (
     MAX_FRAME_SIZE,
@@ -170,7 +182,10 @@ from backgammon_server.api.views import (
     bot_matches_view,
     bot_new_match,
     catalogue_view,
+    exhibition_view,
+    exhibitions_view,
     history_view,
+    new_exhibition,
     new_match,
     replay_view,
     snapshot_view,
@@ -201,6 +216,8 @@ __all__ = [
     "MATCH_RESULTS",
     "MAX_FRAME_SIZE",
     "MAX_WAIT",
+    "MAX_WATCHERS_PER_CLIENT",
+    "MAX_WATCHERS_PER_MATCH",
     "NO_SESSION",
     "OPENAPI_URL",
     "REFUSED_BOT_REASON",
@@ -213,6 +230,7 @@ __all__ = [
     "UNKNOWN_CLIENT",
     "UNSAFE_METHODS",
     "USER_KINDS",
+    "ArenaUseCases",
     "BotChannels",
     "BotConnection",
     "BotConnectionPorts",
@@ -242,6 +260,7 @@ __all__ = [
     "admit",
     "admits_origin",
     "analysis_view",
+    "arena_router",
     "authenticate",
     "authenticate_bot",
     "bearer_secret",
@@ -267,6 +286,8 @@ __all__ = [
     "documented_refusal",
     "encode_cursor",
     "error_message",
+    "exhibition_view",
+    "exhibitions_view",
     "health_router",
     "hello_first_message",
     "history_router",
@@ -279,6 +300,7 @@ __all__ = [
     "match_path",
     "matches_router",
     "mount_single_page_app",
+    "new_exhibition",
     "new_match",
     "optional_principal_dependency",
     "origin_dependency",
@@ -294,5 +316,7 @@ __all__ = [
     "turn_command",
     "unsupported_version_message",
     "user_view",
+    "watcher_command_message",
+    "welcome_message",
     "wire_response",
 ]

@@ -8,6 +8,7 @@ from backgammon_server import api
 
 MODULES = [
     "app",
+    "arena",
     "bearer",
     "bot_channels",
     "bot_connection",

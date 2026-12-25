@@ -832,6 +832,83 @@ export type EventMessage = {
 };
 
 /**
+ * ExhibitionSummary
+ *
+ * One exhibition: who plays, how, and how it stands or ended.
+ */
+export type ExhibitionSummary = {
+    /**
+     * The player of Black.
+     */
+    black: UserView;
+    /**
+     * How hard Black plays, if it is a bot with levels.
+     */
+    black_difficulty: Difficulty | null;
+    /**
+     * Finished At
+     *
+     * When the match ended, or ``null`` while it is played.
+     */
+    finished_at: string | null;
+    /**
+     * How the match is scored.
+     */
+    format: MatchFormat;
+    /**
+     * The match's id: its socket is ``/ws/matches/{match_id}``, and anyone with a
+     * session reads it and its replay.
+     */
+    match_id: Identifier;
+    /**
+     * Paid
+     *
+     * Whether a paid model plays in it, under the operator's daily money cap.
+     */
+    paid: boolean;
+    /**
+     * The points each side has won so far.
+     */
+    score: ScoreView;
+    /**
+     * Started At
+     *
+     * When the match was created.
+     */
+    started_at: string;
+    /**
+     * Whether the match is still being played.
+     */
+    status: MatchStatus;
+    /**
+     * The player of White.
+     */
+    white: UserView;
+    /**
+     * How hard White plays, if it is a bot with levels.
+     */
+    white_difficulty: Difficulty | null;
+    /**
+     * The side that won, once the match is finished; ``null`` before.
+     */
+    winner: Side | null;
+};
+
+/**
+ * Exhibitions
+ *
+ * The exhibitions, newest first: ``GET /api/v1/arena/matches``'s answer.
+ */
+export type Exhibitions = {
+    /**
+     * Matches
+     *
+     * The live and the recent exhibitions, newest first.
+     */
+    matches: Array<ExhibitionSummary>;
+};
+
+/**
  * GameStartedEvent
  *
  * A new game of the match started; its opening roll follows.
@@ -1945,6 +2022,35 @@ export type SnapshotMessage = {
 };
 
 /**
+ * StartExhibitionRequest
+ *
+ * Start an exhibition: ``POST /api/v1/arena/matches``.
+ */
+export type StartExhibitionRequest = {
+    /**
+     * The bot that plays Black; it may be the bot that plays White.
+     */
+    black: Identifier;
+    /**
+     * How hard Black plays; ``null`` for its default.
+     */
+    black_difficulty: Difficulty | null;
+    /**
+     * How the match is scored, as people's matches are.
+     */
+    format: MatchFormat;
+    /**
+     * The bot that plays White, by its id in ``GET /api/v1/bots``.
+     */
+    white: Identifier;
+    /**
+     * How hard White plays, for a bot that has levels; ``null`` for its default, and
+     * ignored for any other bot.
+     */
+    white_difficulty: Difficulty | null;
+};
+
+/**
  * SubmitPlayMessage
  *
  * Play the dice: choose a legal play by the id of its leaf in the turn's graph.
@@ -2012,7 +2118,130 @@ export type UserView = {
     kind: UserKind;
 };
 
+export type WatcherMessage = ({
+    type: 'welcome';
+} & WelcomeMessage) | ({
+    type: 'snapshot';
+} & SnapshotMessage) | ({
+    type: 'event';
+} & EventMessage) | ({
+    type: 'error';
+} & ErrorMessage) | ({
+    type: 'presence';
+} & PresenceMessage);
+
+/**
+ * WelcomeMessage
+ *
+ * What a watcher is told first: that it watches, from where, and whom.
+ */
+export type WelcomeMessage = {
+    /**
+     * The player of Black.
+     */
+    black: UserView;
+    /**
+     * The side drawn at the bottom of the board: the same for every watcher.
+     */
+    perspective: Side;
+    /**
+     * Role
+     *
+     * What the connection is: a watcher, who sees the match and cannot act in it.
+     */
+    role: 'watcher';
+    /**
+     * Type
+     */
+    type: 'welcome';
+    /**
+     * The player of White.
+     */
+    white: UserView;
+};
+
 export type WinLevel = 'single' | 'gammon' | 'backgammon';
+
+export type ListExhibitionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * How many exhibitions the list holds.
+         */
+        limit?: number;
+    };
+    url: '/api/v1/arena/matches';
+};
+
+export type ListExhibitionsErrors = {
+    /**
+     * `NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired.
+     */
+    401: ErrorResponse;
+    /**
+     * `INVALID_MESSAGE`: `limit` is out of range.
+     */
+    422: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait.
+     */
+    429: ErrorResponse;
+};
+
+export type ListExhibitionsError = ListExhibitionsErrors[keyof ListExhibitionsErrors];
+
+export type ListExhibitionsResponses = {
+    /**
+     * The live and the recent exhibitions, newest first.
+     */
+    200: Exhibitions;
+};
+
+export type ListExhibitionsResponse = ListExhibitionsResponses[keyof ListExhibitionsResponses];
+
+export type StartExhibitionData = {
+    body: StartExhibitionRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/arena/matches';
+};
+
+export type StartExhibitionErrors = {
+    /**
+     * `NOT_AUTHENTICATED`: the request has no session cookie, or its session is unknown or has expired.
+     */
+    401: ErrorResponse;
+    /**
+     * `FORBIDDEN`: the user may not start a match: it is a bot, or lacks the player role; or the request comes from a page whose `Origin` is not on the server's allowed origins (`BG_ALLOWED_ORIGINS`).
+     */
+    403: ErrorResponse;
+    /**
+     * `BOT_UNAVAILABLE`: a bot exists but cannot play now, such as Claude while the kill switch is on or the day's budget is spent; or `LIMIT_REACHED`: the arena is closed or full, the guest has an exhibition in progress, or the exhibitions with a paid bot are all playing.
+     */
+    409: ErrorResponse;
+    /**
+     * `INVALID_MESSAGE`: the body is not a valid `StartExhibitionRequest`; or `NOT_FOUND`: a side is no bot of the catalogue.
+     */
+    422: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: too many calls lately from this guest, or too many guests created, or matches started, from this address or by this guest; `Retry-After` says how many seconds to wait.
+     */
+    429: ErrorResponse;
+};
+
+export type StartExhibitionError = StartExhibitionErrors[keyof StartExhibitionErrors];
+
+export type StartExhibitionResponses = {
+    /**
+     * The new exhibition, between games, at `seq` 1.
+     */
+    201: ExhibitionSummary;
+};
+
+export type StartExhibitionResponse = StartExhibitionResponses[keyof StartExhibitionResponses];
 
 export type WaitForDecisionsData = {
     body?: never;

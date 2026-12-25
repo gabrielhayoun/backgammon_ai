@@ -1,5 +1,7 @@
 """Use case: catch a participant up on its match, after it connects again (ADR-005).
 
+A watcher of an exhibition (BG-67) is caught up the same way.
+
 A client remembers the ``seq`` of the last event it applied. When it connects, or sees a
 gap, it asks for what it missed, and :class:`CatchUp` answers one of two ways:
 
@@ -20,7 +22,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from backgammon_engine import MatchDecider, MatchState
-from backgammon_server.application.access import require_participant
+from backgammon_server.application.access import require_viewer
 from backgammon_server.application.identity import Principal
 from backgammon_server.application.ids import MatchId
 from backgammon_server.application.loading import load_match, load_players
@@ -102,7 +104,8 @@ class CatchUp:
         :return: The missed events, or the snapshot of the match as it stands.
         :raises ValueError: If ``after`` or ``most`` is negative.
         :raises MatchNotFoundError: If there is no such match.
-        :raises NotAParticipantError: If the principal holds no seat in it.
+        :raises NotAParticipantError: If the principal holds no seat in it and it is no
+            exhibition.
         :raises UserNotFoundError: If a seat's user is missing, which only corrupt data
             can cause.
         """
@@ -111,7 +114,7 @@ class CatchUp:
             raise ValueError(msg)
         async with self._unit_of_work() as uow:
             loaded = await load_match(uow.matches, match_id)
-            require_participant(principal, loaded.record)
+            require_viewer(principal, loaded.record)
             if after <= loaded.version and loaded.version - after <= most:
                 log = fold_events(None, await uow.matches.events(match_id))
                 last = log[-1]

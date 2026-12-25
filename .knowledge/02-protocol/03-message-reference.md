@@ -150,6 +150,33 @@ The cube may not be turned in the Crawford game, when the opponent owns it, or w
 }
 ```
 
+## Watcher messages
+
+A watcher of an exhibition (BG-67; see [watching an exhibition](02-handshake-and-reconnect.md#watching-an-exhibition)) sends `hello` and nothing else, and receives a `WatcherMessage`: `welcome`, then the `snapshot`, `event`, `presence` and `error` messages described above. It is a union beside `ServerMessage`, so the messages players receive are unchanged and `protocol_version` stays 2; a watcher never receives `ack` or `decision_required`.
+
+### welcome
+
+The first message a watcher gets after its `hello`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `role` | `watcher` | What the connection is: it sees the match and cannot act in it |
+| `perspective` | `white` or `black` | The side drawn at the bottom of the board: `white`, the same for every watcher |
+| `white`, `black` | `UserView` | The two players, which a watcher has no other way to learn |
+
+```json
+{ "type": "welcome", "role": "watcher", "perspective": "white",
+  "white": { "id": "bot-claude-opus-5-5", "display_name": "Claude Opus 5.5", "kind": "bot" },
+  "black": { "id": "bot-td-1ply", "display_name": "TD 1-ply", "kind": "bot" } }
+```
+
+Every command a watcher sends is answered with an `error` whose `code` is `FORBIDDEN`:
+
+```json
+{ "type": "error", "cmd_id": "01a2a7ec-2200-7000-8000-000000000001", "code": "FORBIDDEN",
+  "message": "a watcher only follows the match: it holds no seat, and no command it sends is ever applied" }
+```
+
 ## Match events
 
 An `event` message's `event` is one of these, named after the engine's events in snake case.
@@ -318,6 +345,9 @@ The routes, their statuses and the session cookie are on the [REST API](04-rest-
 | `ReplayFrame` | `seq`, `event` (a [match event](#match-events)), `state` (a [match view](#the-match-view)): an `event` message without its `type`; and `analysis`, a `PositionAnalysis` or `null` | The frames of a `MatchReplay` |
 | `PositionAnalysis` | `white` and `black`: the `SideChances` of each side in the position of a frame | `ReplayFrame.analysis` |
 | `SideChances` | `win`, `gammon` (a gammon or a backgammon) and `backgammon`: chances from 0 to 1, with `win` at least `gammon` and `gammon` at least `backgammon`; `equity`: the points a game the side expects, from -3 to +3 | The sides of a `PositionAnalysis` |
+| `StartExhibitionRequest` | `white`, `black`: ids of catalogue bots (they may be the same); `format`, as in `CreateMatchRequest`; `white_difficulty`, `black_difficulty`: `easy`, `medium`, `hard` or `null` for a bot's default (every key is sent) | `POST /api/v1/arena/matches` |
+| `ExhibitionSummary` | `match_id`, `white` and `black` (`UserView`), `white_difficulty`, `black_difficulty`, `format`, `score`, `status` (`in_progress` or `finished`), `winner`, `paid` (a paid model plays in it), `started_at`, `finished_at` | The answer to starting an exhibition, and the lines of `Exhibitions` |
+| `Exhibitions` | `matches`: up to 50 `ExhibitionSummary` lines, newest first | `GET /api/v1/arena/matches` |
 | `HealthResponse` | `status`: `ok` | `GET /api/v1/health` |
 | `ErrorResponse` | `code`, `message` | Every refused request |
 

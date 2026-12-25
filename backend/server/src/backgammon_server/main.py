@@ -48,6 +48,14 @@ guard every call (:class:`~backgammon_server.application.LlmGuard`), and each ca
 cost, at the list price of :mod:`backgammon_ai.llm.pricing`, is recorded
 (:func:`usage_of`). Without the extra or the key, nothing about Claude is listed; its
 users are seeded all the same, and the heuristic bot plays the stored Claude matches.
+
+The arena (BG-67, ADR-017) lets a guest start an exhibition between any two bots of the
+catalogue, Claude included: the match sessions seat an exhibition's bots through an
+:class:`~backgammon_server.infrastructure.arena.ArenaSeating`, which builds them over a
+process pool of the arena's own, each paced (``BG_ARENA_PACE``), and the guests' bots
+as before. The arena's limits and the same guards as a match against Claude bound what
+it costs; anyone with a session watches an exhibition on its match's socket, as a
+watcher that cannot act.
 """
 
 import logging
@@ -88,11 +96,14 @@ from backgammon_server.application import (
     CreateGuest,
     DailyBudget,
     DiceSource,
+    ExhibitionLimits,
     FallbackNotice,
+    FixedSeating,
     GetBotMatch,
     GetMatchReplay,
     GetMatchSnapshot,
     GetParticipation,
+    GetWatching,
     HandleTurnCommand,
     IdSource,
     IssueBotToken,
@@ -101,6 +112,7 @@ from backgammon_server.application import (
     ListBotDecisions,
     ListBotMatches,
     ListBots,
+    ListExhibitions,
     ListMyMatches,
     LlmGuard,
     LlmUsage,
@@ -119,6 +131,7 @@ from backgammon_server.application import (
     SetLlmSwitch,
     SetUpBotMatch,
     StartBotMatch,
+    StartExhibition,
     StartMatch,
     TokenCounts,
     TokenSource,
@@ -129,6 +142,7 @@ from backgammon_server.application import (
     VerifyBotToken,
 )
 from backgammon_server.infrastructure.analysis import champion_analyser
+from backgammon_server.infrastructure.arena import ArenaSeating, PacedSeating
 from backgammon_server.infrastructure.catalogue import (
     BOT_DEADLINE,
     RANDOM_BOT_ID,
@@ -171,6 +185,7 @@ __all__ = [
     "CALL_ATTEMPTS",
     "CALL_INPUT_BOUND",
     "COOKIE_CALLS_PER_MINUTE",
+    "EXHIBITION_STARTS_PER_HOUR",
     "MATCH_STARTS_PER_HOUR",
     "RANDOM_BOT_ID",
     "Application",
@@ -213,6 +228,10 @@ makes a handful a game, since the game itself goes over the socket (BG-52, Q008)
 MATCH_STARTS_PER_HOUR: Final = 60
 """How many matches each guest may start in any hour: a match against the Random bot
 lasts minutes (BG-52, Q008)."""
+
+EXHIBITION_STARTS_PER_HOUR: Final = 20
+"""How many exhibitions each guest may start in any hour: one plays at a time, and a
+short one lasts minutes (BG-67, spec Q005)."""
 
 CALL_INPUT_BOUND: Final = 10_000
 """The input tokens a paid call's bound allows for: the cached instructions and the
@@ -580,7 +599,13 @@ class Application:
     :param list_my_matches: Lists a guest's own matches, newest first (BG-44).
     :param get_match_replay: Reads a page of a match's replay (BG-44).
     :param get_participation: Returns a participant's place in its match.
-    :param catch_up: Tells a participant what it missed.
+    :param get_watching: Returns a watcher's place in an exhibition (BG-67).
+    :param start_exhibition: Starts an exhibition between two bots of the catalogue,
+        under the arena's limits (BG-67).
+    :param list_exhibitions: Lists the live and the recent exhibitions (BG-67).
+    :param exhibition_starts: Counts each guest's exhibition starts, at most
+        :data:`EXHIBITION_STARTS_PER_HOUR` an hour (BG-67).
+    :param catch_up: Tells a participant, or a watcher, what it missed.
     :param events: The bus the use cases publish to; delivery adds its listeners.
     :param decisions: The bus the match sessions tell client seats through; delivery
         adds its listeners.
@@ -591,7 +616,9 @@ class Application:
     :param llm_guard: The operator's kill switch and daily budget, which guard every
         paid model call (BG-65).
     :param usage_recorder: Records each paid call, off the decision's path.
-    :param pool: The process pool the built-in bots think in.
+    :param pool: The process pool the built-in bots think in for the guests' matches.
+    :param arena_pool: The arena's own process pool: the bots of the exhibitions think
+        there, so a show never queues a guest's decision (BG-67).
     :param database: Where the server keeps its data.
     :param bots: The built-in bots, which :func:`start_application` seeds.
     """
@@ -615,6 +642,10 @@ class Application:
     list_my_matches: ListMyMatches
     get_match_replay: GetMatchReplay
     get_participation: GetParticipation
+    get_watching: GetWatching
+    start_exhibition: StartExhibition
+    list_exhibitions: ListExhibitions
+    exhibition_starts: RateLimiter
     catch_up: CatchUp
     events: LocalEventBus
     decisions: LocalDecisionBus
@@ -623,6 +654,7 @@ class Application:
     llm_guard: LlmGuard
     usage_recorder: UsageRecorder
     pool: PolicyPool
+    arena_pool: PolicyPool
     database: Database
     bots: tuple[User, ...]
 
@@ -653,7 +685,8 @@ def build_application(  # noqa: PLR0913
     :param clock: The clock; the system's, in UTC, unless given.
     :param ids: The id source; random ids unless given.
     :param agents: The agent of each bot user that decides in the server; the built-in
-        bots', thinking in the application's pool, unless given, as tests do.
+        bots', thinking in the application's pool (the arena's, for an exhibition's
+        seats, paced), unless given, as tests do: then the same agents play both.
     :param tokens: The bot token source, which hashes what a bot presents; the real
         one unless given.
     :param settings: The settings the use cases read: how long a session lasts and how
@@ -691,6 +724,9 @@ def build_application(  # noqa: PLR0913
     )
     decisions = LocalDecisionBus()
     pool = PolicyPool(workers=the_settings.pool_workers, initializer=warm_champion)
+    arena_pool = PolicyPool(
+        workers=the_settings.arena_workers, initializer=warm_champion
+    )
     the_notices = log_notice if notices is None else notices
     budget = DailyBudget(
         usage=the_database.llm_usage,
@@ -726,8 +762,19 @@ def build_application(  # noqa: PLR0913
         deadline=the_settings.bot_deadline, budget=the_settings.bot_budget
     )
     seated = (*catalogue.entries, *standby)
-    the_agents = (
-        CatalogueSeating(seated, pool=pool, tuning=tuning) if agents is None else agents
+    guests_seating = (
+        CatalogueSeating(seated, pool=pool, tuning=tuning)
+        if agents is None
+        else FixedSeating(agents)
+    )
+    arena_seating = (
+        CatalogueSeating(seated, pool=arena_pool, tuning=tuning)
+        if agents is None
+        else guests_seating
+    )
+    the_agents = ArenaSeating(
+        guests=guests_seating,
+        arena=PacedSeating(arena_seating, pace=the_settings.arena_pace),
     )
     match_sessions = MatchSessions(
         ports=SessionPorts(
@@ -797,6 +844,27 @@ def build_application(  # noqa: PLR0913
             unit_of_work=unit_of_work, analyser=the_analyser
         ),
         get_participation=GetParticipation(unit_of_work=unit_of_work),
+        get_watching=GetWatching(unit_of_work=unit_of_work),
+        start_exhibition=StartExhibition(
+            unit_of_work=unit_of_work,
+            publisher=events,
+            clock=the_clock,
+            ids=the_ids,
+            sessions=match_sessions,
+            catalogue=catalogue,
+            limits=ExhibitionLimits(
+                matches=the_settings.arena_matches,
+                paid=the_settings.arena_paid_matches,
+            ),
+        ),
+        list_exhibitions=ListExhibitions(
+            unit_of_work=unit_of_work, catalogue=catalogue
+        ),
+        exhibition_starts=InMemoryRateLimiter(
+            limit=EXHIBITION_STARTS_PER_HOUR,
+            window=timedelta(hours=1),
+            clock=the_clock,
+        ),
         catch_up=CatchUp(unit_of_work=unit_of_work),
         events=events,
         decisions=decisions,
@@ -805,6 +873,7 @@ def build_application(  # noqa: PLR0913
         llm_guard=llm_guard,
         usage_recorder=recorder,
         pool=pool,
+        arena_pool=arena_pool,
         database=the_database,
         bots=users_of(seated, the_clock.now()),
     )
@@ -999,6 +1068,7 @@ async def shutdown_application(application: Application) -> None:
     await application.match_sessions.close()
     await application.usage_recorder.close()
     application.pool.close()
+    application.arena_pool.close()
     if isinstance(application.database, PostgresDatabase):
         await application.database.dispose()
 
@@ -1049,7 +1119,11 @@ def create_app(
         if application is None
         else application
     )
-    channels = MatchChannels(served, allowed_origins=settings.allowed_origins)
+    channels = MatchChannels(
+        served,
+        allowed_origins=settings.allowed_origins,
+        watching=served.get_watching,
+    )
     bots = BotChannels(served)
     served.events.add_listener(channels)
     served.decisions.add_listener(channels)
@@ -1073,6 +1147,7 @@ def create_app(
         allowed_origins=settings.allowed_origins,
         channels=channels,
         bots=bots,
+        arena=served,
         lifespan=lifespan,
         database_probe=database_probe(served.database),
     )

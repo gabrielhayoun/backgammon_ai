@@ -76,6 +76,7 @@ MODULES = [
     "clean_up_guests",
     "create_guest",
     "errors",
+    "exhibitions",
     "get_bot_match",
     "get_match_replay",
     "get_match_snapshot",

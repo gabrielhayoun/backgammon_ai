@@ -9,10 +9,11 @@ that restarts, or a session that retired when idle, picks the match up where the
 left it.
 
 A seat whose holder is a bot with an agent decides through that agent, which the
-seating builds for the seat, with its match and its difficulty (BG-65); every other
-seat is a client seat (:mod:`backgammon_server.application.seats`). Nobody's ``hello``
-waits on an agent, so at startup :meth:`MatchSessions.sweep` builds the sessions of the
-matches that wait on one (spec BG-36).
+seating builds for the seat, with its match, its difficulty (BG-65) and whether the
+match is an exhibition, whose seats the arena builds (BG-67); every other seat is a
+client seat (:mod:`backgammon_server.application.seats`). Nobody's ``hello`` waits on an
+agent, so at startup :meth:`MatchSessions.sweep` builds the sessions of the matches that
+wait on one (spec BG-36).
 """
 
 import asyncio
@@ -240,7 +241,11 @@ class MatchSessions:
             raise UserNotFoundError(msg)
         if user.kind is not UserKind.BOT:
             return ClientSeat(user_id=user_id)
-        options = SeatOptions(difficulty=holders.difficulty(side), match_id=match_id)
+        options = SeatOptions(
+            difficulty=holders.difficulty(side),
+            match_id=match_id,
+            exhibition=loaded.record.is_exhibition,
+        )
         agent = self._seating.agent(user_id, options)
         if agent is None:
             return ClientSeat(user_id=user_id)

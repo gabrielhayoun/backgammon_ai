@@ -4,8 +4,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { checkHealth, createGuestSession, listBotMatches, listBots, listMyMatches, loadBotMatch, loadMatch, type Options, readBot, readBotMatch, readMe, replayMatch, sendBotCommand, startBotMatch, startMatch, waitForDecisions } from '../sdk.gen';
-import type { CheckHealthData, CheckHealthError, CheckHealthResponse, CreateGuestSessionData, CreateGuestSessionError, CreateGuestSessionResponse, ListBotMatchesData, ListBotMatchesError, ListBotMatchesResponse, ListBotsData, ListBotsResponse, ListMyMatchesData, ListMyMatchesError, ListMyMatchesResponse, LoadBotMatchData, LoadBotMatchError, LoadBotMatchResponse, LoadMatchData, LoadMatchError, LoadMatchResponse, ReadBotData, ReadBotError, ReadBotMatchData, ReadBotMatchError, ReadBotMatchResponse, ReadBotResponse, ReadMeData, ReadMeError, ReadMeResponse, ReplayMatchData, ReplayMatchError, ReplayMatchResponse, SendBotCommandData, SendBotCommandError, SendBotCommandResponse, StartBotMatchData, StartBotMatchError, StartBotMatchResponse, StartMatchData, StartMatchError, StartMatchResponse, WaitForDecisionsData, WaitForDecisionsError, WaitForDecisionsResponse } from '../types.gen';
+import { checkHealth, createGuestSession, listBotMatches, listBots, listExhibitions, listMyMatches, loadBotMatch, loadMatch, type Options, readBot, readBotMatch, readMe, replayMatch, sendBotCommand, startBotMatch, startExhibition, startMatch, waitForDecisions } from '../sdk.gen';
+import type { CheckHealthData, CheckHealthError, CheckHealthResponse, CreateGuestSessionData, CreateGuestSessionError, CreateGuestSessionResponse, ListBotMatchesData, ListBotMatchesError, ListBotMatchesResponse, ListBotsData, ListBotsResponse, ListExhibitionsData, ListExhibitionsError, ListExhibitionsResponse, ListMyMatchesData, ListMyMatchesError, ListMyMatchesResponse, LoadBotMatchData, LoadBotMatchError, LoadBotMatchResponse, LoadMatchData, LoadMatchError, LoadMatchResponse, ReadBotData, ReadBotError, ReadBotMatchData, ReadBotMatchError, ReadBotMatchResponse, ReadBotResponse, ReadMeData, ReadMeError, ReadMeResponse, ReplayMatchData, ReplayMatchError, ReplayMatchResponse, SendBotCommandData, SendBotCommandError, SendBotCommandResponse, StartBotMatchData, StartBotMatchError, StartBotMatchResponse, StartExhibitionData, StartExhibitionError, StartExhibitionResponse, StartMatchData, StartMatchError, StartMatchResponse, WaitForDecisionsData, WaitForDecisionsError, WaitForDecisionsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -38,6 +38,45 @@ const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions
         params.query = options.query;
     }
     return [params];
+};
+
+export const listExhibitionsQueryKey = (options?: Options<ListExhibitionsData>) => createQueryKey('listExhibitions', options);
+
+/**
+ * List the exhibitions
+ *
+ * Lists the exhibitions, the ones being played and the finished ones, newest first, each with its two bots, the difficulty of each seat, its format, its score, its status and whether a paid bot plays. The `match_id` is the match's socket, `/ws/matches/{match_id}`, while it is played, and its replay, `GET /api/v1/matches/{match_id}/replay`, afterwards.
+ */
+export const listExhibitionsOptions = (options?: Options<ListExhibitionsData>) => queryOptions<ListExhibitionsResponse, ListExhibitionsError, ListExhibitionsResponse, ReturnType<typeof listExhibitionsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listExhibitions({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listExhibitionsQueryKey(options)
+});
+
+/**
+ * Start an exhibition between two bots
+ *
+ * Starts a match between any two bots of the catalogue (`GET /api/v1/bots`), to a number of points or for money, and sets it going: the bots play by themselves, each decision taking at least the operator's pace, in the arena's own process pool. A bot with levels, such as Claude, plays at the difficulty its seat chooses, or at its default. Anyone with a session watches it on `/ws/matches/{match_id}` and reads its replay. A paid bot counts against the operator's daily money cap and kill switch, as in a match against it. The arena holds a few exhibitions at once, one for each guest, and fewer with a paid bot. `Location` names the match.
+ */
+export const startExhibitionMutation = (options?: Partial<Options<StartExhibitionData>>): UseMutationOptions<StartExhibitionResponse, StartExhibitionError, Options<StartExhibitionData>> => {
+    const mutationOptions: UseMutationOptions<StartExhibitionResponse, StartExhibitionError, Options<StartExhibitionData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await startExhibition({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
 };
 
 export const waitForDecisionsQueryKey = (options?: Options<WaitForDecisionsData>) => createQueryKey('waitForDecisions', options);

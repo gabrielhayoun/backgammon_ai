@@ -25,6 +25,7 @@ OPENAPI_REFS: Final = "#/components/schemas/{model}"
 ROOTS: Final = (
     "ClientMessage",
     "ServerMessage",
+    "WatcherMessage",
     "MatchEvent",
     "CommandMessage",
     "BotClientMessage",
@@ -32,6 +33,9 @@ ROOTS: Final = (
     "BotDecisions",
     "BotMatchRequest",
     "CreateMatchRequest",
+    "StartExhibitionRequest",
+    "ExhibitionSummary",
+    "Exhibitions",
     "MatchSnapshot",
     "UserView",
     "MatchHistory",
@@ -72,6 +76,7 @@ def test_the_export_holds_every_union_every_body_and_the_named_types() -> None:
     [
         ("ClientMessage", 8),
         ("ServerMessage", 6),
+        ("WatcherMessage", 5),
         ("MatchEvent", 15),
         ("CommandMessage", 7),
         ("BotClientMessage", 2),

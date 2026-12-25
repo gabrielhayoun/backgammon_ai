@@ -8,7 +8,9 @@ so a browser, a built-in bot and later an MCP client meet the same rules (FR-205
   except that a bot may start a match against a built-in bot (BG-50);
 - the Bot API's own use cases serve bots with the player role, and nobody else;
 - acting in a match needs a seat in it, and a principal acts for the sides it holds;
-- reading a match needs a seat in it: no role reads another's match (ADR-010).
+- reading a match needs a seat in it: no role reads another's match (ADR-010), except
+  that anyone reads, and watches, an exhibition between two built-in bots (BG-67,
+  ADR-017).
 
 The operator manages bots from the server's command line, so no role manages them here.
 """
@@ -25,6 +27,7 @@ __all__ = [
     "require_participant",
     "require_player",
     "require_reader",
+    "require_viewer",
     "side_for",
 ]
 
@@ -87,19 +90,38 @@ def require_participant(principal: Principal, match: MatchRecord) -> frozenset[S
 
 
 def require_reader(principal: Principal, match: MatchRecord) -> None:
-    """Check that ``principal`` may read ``match``: it holds a seat in it.
+    """Check that ``principal`` may read ``match``.
+
+    It may when it holds a seat in it, or when the match is an exhibition, which anyone
+    reads.
 
     :param principal: Who reads.
     :param match: The match it reads.
-    :raises NotAParticipantError: If it holds no seat.
+    :raises NotAParticipantError: If it holds no seat in a match that is not an
+        exhibition.
     """
-    if match.seats.sides_of(principal.user_id):
+    if match.is_exhibition or match.seats.sides_of(principal.user_id):
         return
     msg = (
         f"{_name(principal)} may not read match {match.match_id}: it holds no seat "
         "in it, and spectators arrive in M4"
     )
     raise NotAParticipantError(msg)
+
+
+def require_viewer(principal: Principal, match: MatchRecord) -> None:
+    """Check that ``principal`` may follow ``match``'s events and replay them.
+
+    A holder of a seat does, and anyone does for an exhibition between two built-in
+    bots (BG-67): it holds no person's data, and the match's public.
+
+    :param principal: Who follows the match.
+    :param match: The match.
+    :raises NotAParticipantError: If it holds no seat in a match that is not an
+        exhibition.
+    """
+    if not match.is_exhibition:
+        require_participant(principal, match)
 
 
 def side_for(sides: frozenset[Side], state: MatchState, action: TurnAction) -> Side:

@@ -68,6 +68,12 @@ from backgammon_engine import (
     WinLevel,
 )
 from backgammon_protocol.analysis import PositionAnalysis, SideChances
+from backgammon_protocol.arena import (
+    Exhibitions,
+    ExhibitionSummary,
+    StartExhibitionRequest,
+    WelcomeMessage,
+)
 from backgammon_protocol.bot import (
     BotAckMessage,
     BotCommandMessage,
@@ -252,6 +258,7 @@ def fixture_file() -> dict[str, object]:
             *server_fixtures(),
             *rest_fixtures(),
             *bot_fixtures(),
+            *arena_fixtures(),
         ],
     }
 
@@ -1030,6 +1037,127 @@ def bot_fixtures() -> list[dict[str, object]]:
             BotMatchRequest(
                 opponent="bot-random", format=MatchToPoints(type="match", length=3)
             ),
+        ),
+    ]
+
+
+_ARENA_STARTED: Final = datetime(2026, 12, 25, 18, 0, tzinfo=UTC)
+_ARENA_ENDED: Final = datetime(2026, 12, 25, 18, 7, tzinfo=UTC)
+
+_HEURISTIC: Final = UserView(id="bot-heuristic", display_name="Heuristic", kind="bot")
+_OPUS: Final = UserView(
+    id="bot-claude-opus-5-5", display_name="Claude Opus 5.5", kind="bot"
+)
+_TD: Final = UserView(id="bot-td-1ply", display_name="TD 1-ply", kind="bot")
+
+
+def arena_fixtures() -> list[dict[str, object]]:
+    """Return the arena's bodies and the watcher's messages (BG-67)."""
+    watcher = "WatcherMessage"
+    live = ExhibitionSummary(
+        match_id="m-01a2a7ee",
+        white=_OPUS,
+        black=_TD,
+        white_difficulty="hard",
+        black_difficulty=None,
+        format=MatchToPoints(type="match", length=3),
+        score=ScoreView(white=1, black=0),
+        status="in_progress",
+        winner=None,
+        paid=True,
+        started_at=_ARENA_STARTED,
+        finished_at=None,
+    )
+    over = ExhibitionSummary(
+        match_id="m-01a2a7ef",
+        white=RANDOM,
+        black=_HEURISTIC,
+        white_difficulty=None,
+        black_difficulty=None,
+        format=MatchToPoints(type="match", length=1),
+        score=ScoreView(white=0, black=1),
+        status="finished",
+        winner="black",
+        paid=False,
+        started_at=_ARENA_STARTED,
+        finished_at=_ARENA_ENDED,
+    )
+    return [
+        fixture(
+            "watcher-welcome",
+            "The first message a watcher gets after its hello: that it watches, from "
+            "White's side of the board, and the two bots that play.",
+            watcher,
+            WelcomeMessage(
+                type="welcome",
+                role="watcher",
+                perspective="white",
+                white=_OPUS,
+                black=_TD,
+            ),
+        ),
+        fixture(
+            "watcher-presence",
+            "The presence a watcher gets: a bot's seat is always online.",
+            watcher,
+            PresenceMessage(type="presence", white="online", black="online"),
+        ),
+        fixture(
+            "watcher-command-refused",
+            "What a watcher gets for any command it sends: FORBIDDEN, and the "
+            "command is never applied.",
+            watcher,
+            ErrorMessage(
+                type="error",
+                cmd_id=command_id(1),
+                code="FORBIDDEN",
+                message="a watcher only follows the match: it holds no seat, and no "
+                "command of its own is ever applied",
+            ),
+        ),
+        fixture(
+            "start-exhibition-claude-against-td",
+            "Start a 3-point exhibition between Claude Opus 5.5 at its hardest and "
+            "the TD bot that looks one roll ahead.",
+            "StartExhibitionRequest",
+            StartExhibitionRequest(
+                white="bot-claude-opus-5-5",
+                black="bot-td-1ply",
+                format=MatchToPoints(type="match", length=3),
+                white_difficulty="hard",
+                black_difficulty=None,
+            ),
+        ),
+        fixture(
+            "start-exhibition-random-against-heuristic",
+            "Start a 1-point exhibition between two bots without levels.",
+            "StartExhibitionRequest",
+            StartExhibitionRequest(
+                white="bot-random",
+                black="bot-heuristic",
+                format=MatchToPoints(type="match", length=1),
+                white_difficulty=None,
+                black_difficulty=None,
+            ),
+        ),
+        fixture(
+            "exhibition-in-progress",
+            "An exhibition being played, one a paid model plays in: the answer to the "
+            "start, and a line of the list.",
+            "ExhibitionSummary",
+            live,
+        ),
+        fixture(
+            "exhibitions-list",
+            "The arena's list, newest first: the live exhibition and a finished one.",
+            "Exhibitions",
+            Exhibitions(matches=(live, over)),
+        ),
+        fixture(
+            "exhibitions-none",
+            "An arena where nothing has played: an empty list.",
+            "Exhibitions",
+            Exhibitions(matches=()),
         ),
     ]
 

@@ -6,6 +6,8 @@ Revision ``0004`` adds the bot tokens (spec BG-49, U009, I003).
 Revision ``0005`` hashes the session ids in place (spec BG-52, Q003, I002).
 Revision ``0006`` adds the guards of the paid models: the operator's settings, the usage
 records and the seats' difficulties (spec BG-65, U005).
+Revision ``0007`` marks the exhibitions between built-in bots: the guest who started
+each one (spec BG-67, U001).
 
 The first tests need no database: Alembic writes the migrations' SQL instead of running
 it (``--sql``), and the command refuses what it cannot run. The others migrate real
@@ -62,7 +64,7 @@ TABLES_AT_HEAD: Final = (
 """The tables of the latest revision: the baseline's, the history read model, the bot
 tokens, the operator's settings and the usage of the paid models."""
 
-HEAD: Final = "0006"
+HEAD: Final = "0007"
 """The latest revision."""
 
 INSERT_MATCH: Final = (
@@ -268,6 +270,32 @@ def test_revision_0006_downgrades_to_the_hashed_sessions(
     assert "SET version_num='0005' WHERE alembic_version.version_num = '0006'" in sql
 
 
+def test_revision_0007_adds_the_starter_of_an_exhibition_and_its_index(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["upgrade", "0006:0007", "--sql"], environ={})
+
+    sql = " ".join(capsys.readouterr().out.split())
+    assert "ALTER TABLE matches ADD COLUMN exhibition_by TEXT;" in sql
+    assert (
+        "CREATE INDEX ix_matches_exhibitions ON matches (created_at, id) "
+        "WHERE exhibition_by IS NOT NULL;"
+    ) in sql
+    assert "FOREIGN KEY" not in sql
+    assert "SET version_num='0007' WHERE alembic_version.version_num = '0006'" in sql
+
+
+def test_revision_0007_downgrades_to_the_guards_of_the_paid_models(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["downgrade", "0007:0006", "--sql"], environ={})
+
+    sql = " ".join(capsys.readouterr().out.split())
+    assert "DROP INDEX ix_matches_exhibitions;" in sql
+    assert "ALTER TABLE matches DROP COLUMN exhibition_by;" in sql
+    assert "SET version_num='0006' WHERE alembic_version.version_num = '0007'" in sql
+
+
 def test_migrating_without_a_database_url_is_refused_naming_the_variable(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -322,6 +350,7 @@ def test_the_migrations_ship_inside_the_package() -> None:
     assert (migrations / "versions" / "0004_bot_tokens.py").is_file()
     assert (migrations / "versions" / "0005_hashed_sessions.py").is_file()
     assert (migrations / "versions" / "0006_llm_guards.py").is_file()
+    assert (migrations / "versions" / "0007_exhibitions.py").is_file()
 
 
 def test_a_revision_from_the_template_follows_the_head(tmp_path: Path) -> None:
@@ -335,14 +364,14 @@ def test_a_revision_from_the_template_follows_the_head(tmp_path: Path) -> None:
     config = Config()
     config.set_main_option("script_location", str(scripts))
 
-    command.revision(config, message="add the history", rev_id="0007")
+    command.revision(config, message="add the history", rev_id="0008")
 
-    revision = ScriptDirectory.from_config(config).get_revision("0007")
+    revision = ScriptDirectory.from_config(config).get_revision("0008")
     assert revision is not None
     assert revision.down_revision == HEAD
-    source = (scripts / "versions" / "0007_add_the_history.py").read_text()
-    compile(source, "0007_add_the_history.py", "exec")
-    assert "revision: str = '0007'" in source
+    source = (scripts / "versions" / "0008_add_the_history.py").read_text()
+    compile(source, "0008_add_the_history.py", "exec")
+    assert "revision: str = '0008'" in source
     assert f"down_revision: str | None = '{HEAD}'" in source
 
 
@@ -756,5 +785,35 @@ def test_revision_0006_keeps_the_matches_and_downgrades_without_the_guards(
         table_names(empty_database_url)
     )
     assert revision_of(empty_database_url) == "0005"
+    with psycopg.connect(empty_database_url) as connection:
+        assert connection.execute("SELECT count(*) FROM matches").fetchone() == (1,)
+
+
+# ------------------------------------------------------------- revision 0007 (BG-67)
+
+
+def test_revision_0007_keeps_the_matches_and_downgrades_without_the_starters(
+    empty_database_url: str,
+) -> None:
+    config = alembic_config(postgres_url(empty_database_url))
+    command.upgrade(config, "0006")
+    with psycopg.connect(empty_database_url, autocommit=True) as connection:
+        connection.execute(
+            "INSERT INTO matches (id, white_user_id, black_user_id, version, "
+            "snapshot, snapshot_schema_version, finished, created_at, updated_at) "
+            "VALUES ('m-1', 'alice', 'bot-random', 3, '{}', 1, false, now(), now())"
+        )
+
+    command.upgrade(config, "0007")
+
+    with psycopg.connect(empty_database_url, autocommit=True) as connection:
+        assert connection.execute("SELECT exhibition_by FROM matches").fetchone() == (
+            None,
+        )
+        connection.execute("UPDATE matches SET exhibition_by = 'guest-1'")
+
+    command.downgrade(config, "0006")
+
+    assert revision_of(empty_database_url) == "0006"
     with psycopg.connect(empty_database_url) as connection:
         assert connection.execute("SELECT count(*) FROM matches").fetchone() == (1,)

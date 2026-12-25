@@ -3,8 +3,8 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionErrors, CreateGuestSessionResponses, ListBotMatchesData, ListBotMatchesErrors, ListBotMatchesResponses, ListBotsData, ListBotsResponses, ListMyMatchesData, ListMyMatchesErrors, ListMyMatchesResponses, LoadBotMatchData, LoadBotMatchErrors, LoadBotMatchResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadBotData, ReadBotErrors, ReadBotMatchData, ReadBotMatchErrors, ReadBotMatchResponses, ReadBotResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReplayMatchData, ReplayMatchErrors, ReplayMatchResponses, SendBotCommandData, SendBotCommandErrors, SendBotCommandResponses, StartBotMatchData, StartBotMatchErrors, StartBotMatchResponses, StartMatchData, StartMatchErrors, StartMatchResponses, WaitForDecisionsData, WaitForDecisionsErrors, WaitForDecisionsResponses } from './types.gen';
-import { zCheckHealthResponse, zCreateGuestSessionResponse, zListBotMatchesResponse, zListBotsResponse, zListMyMatchesResponse, zLoadBotMatchResponse, zLoadMatchResponse, zReadBotMatchResponse, zReadBotResponse, zReadMeResponse, zReplayMatchResponse, zSendBotCommandResponse, zStartBotMatchResponse, zStartMatchResponse, zWaitForDecisionsResponse } from './zod.gen';
+import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionErrors, CreateGuestSessionResponses, ListBotMatchesData, ListBotMatchesErrors, ListBotMatchesResponses, ListBotsData, ListBotsResponses, ListExhibitionsData, ListExhibitionsErrors, ListExhibitionsResponses, ListMyMatchesData, ListMyMatchesErrors, ListMyMatchesResponses, LoadBotMatchData, LoadBotMatchErrors, LoadBotMatchResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadBotData, ReadBotErrors, ReadBotMatchData, ReadBotMatchErrors, ReadBotMatchResponses, ReadBotResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReplayMatchData, ReplayMatchErrors, ReplayMatchResponses, SendBotCommandData, SendBotCommandErrors, SendBotCommandResponses, StartBotMatchData, StartBotMatchErrors, StartBotMatchResponses, StartExhibitionData, StartExhibitionErrors, StartExhibitionResponses, StartMatchData, StartMatchErrors, StartMatchResponses, WaitForDecisionsData, WaitForDecisionsErrors, WaitForDecisionsResponses } from './types.gen';
+import { zCheckHealthResponse, zCreateGuestSessionResponse, zListBotMatchesResponse, zListBotsResponse, zListExhibitionsResponse, zListMyMatchesResponse, zLoadBotMatchResponse, zLoadMatchResponse, zReadBotMatchResponse, zReadBotResponse, zReadMeResponse, zReplayMatchResponse, zSendBotCommandResponse, zStartBotMatchResponse, zStartExhibitionResponse, zStartMatchResponse, zWaitForDecisionsResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -19,6 +19,42 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * List the exhibitions
+ *
+ * Lists the exhibitions, the ones being played and the finished ones, newest first, each with its two bots, the difficulty of each seat, its format, its score, its status and whether a paid bot plays. The `match_id` is the match's socket, `/ws/matches/{match_id}`, while it is played, and its replay, `GET /api/v1/matches/{match_id}/replay`, afterwards.
+ */
+export const listExhibitions = <ThrowOnError extends boolean = false>(options?: Options<ListExhibitionsData, ThrowOnError>): RequestResult<ListExhibitionsResponses, ListExhibitionsErrors, ThrowOnError> => (options?.client ?? client).get<ListExhibitionsResponses, ListExhibitionsErrors, ThrowOnError>({
+    responseValidator: async (data) => await zListExhibitionsResponse.parseAsync(data),
+    security: [{
+            in: 'cookie',
+            name: 'bg_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/arena/matches',
+    ...options
+});
+
+/**
+ * Start an exhibition between two bots
+ *
+ * Starts a match between any two bots of the catalogue (`GET /api/v1/bots`), to a number of points or for money, and sets it going: the bots play by themselves, each decision taking at least the operator's pace, in the arena's own process pool. A bot with levels, such as Claude, plays at the difficulty its seat chooses, or at its default. Anyone with a session watches it on `/ws/matches/{match_id}` and reads its replay. A paid bot counts against the operator's daily money cap and kill switch, as in a match against it. The arena holds a few exhibitions at once, one for each guest, and fewer with a paid bot. `Location` names the match.
+ */
+export const startExhibition = <ThrowOnError extends boolean = false>(options: Options<StartExhibitionData, ThrowOnError>): RequestResult<StartExhibitionResponses, StartExhibitionErrors, ThrowOnError> => (options.client ?? client).post<StartExhibitionResponses, StartExhibitionErrors, ThrowOnError>({
+    responseValidator: async (data) => await zStartExhibitionResponse.parseAsync(data),
+    security: [{
+            in: 'cookie',
+            name: 'bg_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/arena/matches',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Wait for the decisions the bot owes

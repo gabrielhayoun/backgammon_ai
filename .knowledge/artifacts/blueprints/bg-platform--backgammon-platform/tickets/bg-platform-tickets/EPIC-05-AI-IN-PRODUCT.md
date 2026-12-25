@@ -558,6 +558,13 @@ and anyone can connect to them read-only. A watcher sees the match from a fixed 
 never receives a decision, and cannot send a command; a match with a person in it can never be
 watched. ADR-017 records the rules, since they extend ADR-005's spectators to bots only.
 
+**Revised 2026-12-25 (the owner's decision, `.knowledge/artifacts/tickets/BG-67/spec.md`, Q001
+and Q002):** no scheduler starts matches by itself. A guest starts each *exhibition*, between
+any two bots of the catalogue, Claude included, through a REST route; the guards of BG-65 and a
+limit on paid exhibitions bound the cost, which "never Claude" was meant to avoid. The flag is
+the column `matches.exhibition_by`. The criteria below read as the spec's requirements
+replace them where they differ.
+
 **Acceptance Criteria:**
 - [ ] ADR-017 (the live arena and watch-only connections) is written and accepted. It records
   the scheduler's place in the process (one instance, ADR-005), the pacing, the watchability

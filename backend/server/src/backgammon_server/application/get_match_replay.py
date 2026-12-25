@@ -3,7 +3,8 @@
 The log is the match (ADR-004): folding it gives the match after every event, so a
 viewer can show any moment, and never computes one. A match in progress replays the
 events it has so far. Only the holder of a seat reads a replay (ADR-010): no role, an
-admin's included, reads another guest's match.
+admin's included, reads another guest's match; anyone reads an exhibition between two
+built-in bots (BG-67).
 
 A replay is paged, because a log has no bound (a money session goes on): a page holds
 at most :data:`MAX_REPLAY_LIMIT` frames after the ``seq`` the caller names, and says
@@ -21,7 +22,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from backgammon_engine import MatchState
-from backgammon_server.application.access import require_participant
+from backgammon_server.application.access import require_viewer
 from backgammon_server.application.analysis import analyse_frames
 from backgammon_server.application.catch_up import FoldedEvent, fold_events
 from backgammon_server.application.chances import PositionAnalysis
@@ -103,14 +104,16 @@ class GetMatchReplay:
     ) -> MatchReplay:
         """Return the frames after the event ``after``, at most ``limit`` of them.
 
-        :param principal: Who reads: the holder of a seat in the match.
+        :param principal: Who reads: the holder of a seat in the match, or anyone for
+            an exhibition.
         :param match_id: The match.
         :param after: The ``seq`` of the last frame the caller has; 0 for the first
             page.
         :param limit: How many frames to return, from 1 to :data:`MAX_REPLAY_LIMIT`.
         :raises ValueError: If ``after`` is negative or ``limit`` is out of range.
         :raises MatchNotFoundError: If there is no such match.
-        :raises NotAParticipantError: If the principal holds no seat in it.
+        :raises NotAParticipantError: If the principal holds no seat in it and it is no
+            exhibition.
         :raises UserNotFoundError: If a seat's user is missing, which only corrupt data
             can cause.
         """
@@ -125,7 +128,7 @@ class GetMatchReplay:
             if record is None:
                 msg = f"no match has id {match_id}"
                 raise MatchNotFoundError(msg)
-            require_participant(principal, record)
+            require_viewer(principal, record)
             white, black = await load_players(uow, record)
             log = fold_events(None, await uow.matches.events(match_id))
         last = log[-1]

@@ -33,7 +33,11 @@ checks that both agree.
   has no foreign key: it outlives a deleted match.
 
 A ``matches`` row also holds the difficulty of each seat of a bot with levels, Claude's,
-null for every other seat (BG-65).
+null for every other seat (BG-65), and ``exhibition_by``, the id of the guest who
+started the match as an exhibition between two built-in bots, null for every other
+match (BG-67); the partial index ``ix_matches_exhibitions`` lists the exhibitions
+newest first. The column has no foreign key: it outlives a guest that the clean-up
+removed.
 
 Constraints are named by :data:`NAMING_CONVENTION`, so that the store can tell which
 key refused a write.
@@ -146,6 +150,7 @@ matches: Final = Table(
     Column("finished", Boolean, nullable=False),
     Column("white_difficulty", Text, nullable=True),
     Column("black_difficulty", Text, nullable=True),
+    Column("exhibition_by", Text, nullable=True),
     CheckConstraint("version >= 1", name="version"),
     CheckConstraint(
         "white_difficulty IN ('easy', 'medium', 'hard')", name="white_difficulty"
@@ -159,9 +164,16 @@ matches: Final = Table(
         "id",
         postgresql_where=text("NOT finished"),
     ),
+    Index(
+        "ix_matches_exhibitions",
+        "created_at",
+        "id",
+        postgresql_where=text("exhibition_by IS NOT NULL"),
+    ),
 )
-"""Each match's row: its seats and their difficulties, its latest snapshot, and whether
-the match is over."""
+"""Each match's row: its seats and their difficulties, its latest snapshot, whether the
+match is over, and, for an exhibition between two built-in bots, the guest who started
+it."""
 
 match_history: Final = Table(
     "match_history",

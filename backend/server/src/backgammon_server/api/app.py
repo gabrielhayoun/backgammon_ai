@@ -18,6 +18,7 @@ from typing import Final, Protocol
 from fastapi import FastAPI
 
 from backgammon_server import __version__
+from backgammon_server.api.arena import arena_router
 from backgammon_server.api.bot_channels import BotChannels
 from backgammon_server.api.bots import bot_router
 from backgammon_server.api.catalogue import catalogue_router
@@ -40,14 +41,16 @@ from backgammon_server.application import (
     GetMatchReplay,
     GetMatchSnapshot,
     ListBotCatalogue,
+    ListExhibitions,
     ListMyMatches,
     RateLimiter,
     ResolvePrincipal,
+    StartExhibition,
     StartMatch,
     UserId,
 )
 
-__all__ = ["API_TITLE", "RestUseCases", "create_api"]
+__all__ = ["API_TITLE", "ArenaUseCases", "RestUseCases", "create_api"]
 
 API_TITLE: Final = "Backgammon AI"
 """The title of the OpenAPI document."""
@@ -75,6 +78,11 @@ _TAGS: Final = (
         "description": "A guest's own matches, and the replay of each.",
     },
 )
+
+_ARENA_TAG: Final = {
+    "name": "arena",
+    "description": "Exhibitions between two bots, which anyone watches and replays.",
+}
 
 _BOT_TAG: Final = {
     "name": "bots",
@@ -133,6 +141,26 @@ class RestUseCases(Protocol):
         """Reads a page of a match's replay."""
 
 
+class ArenaUseCases(Protocol):
+    """The use cases of the arena's routes (BG-67): a server serves them or not.
+
+    The composition root's ``Application`` has them, and so does any test rig that
+    wires them.
+    """
+
+    @property
+    def start_exhibition(self) -> StartExhibition:
+        """Starts an exhibition between two bots."""
+
+    @property
+    def list_exhibitions(self) -> ListExhibitions:
+        """Lists the exhibitions."""
+
+    @property
+    def exhibition_starts(self) -> RateLimiter:
+        """Counts the exhibitions each guest starts."""
+
+
 def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only)
     use_cases: RestUseCases,
     *,
@@ -141,6 +169,7 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
     allowed_origins: Iterable[str] = (),
     channels: MatchChannels | None = None,
     bots: BotChannels | None = None,
+    arena: ArenaUseCases | None = None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
     database_probe: DatabaseProbe | None = None,
 ) -> FastAPI:
@@ -160,6 +189,8 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
     :param bots: The Bot API's channels, if the app serves the Bot API: its routes
         under ``/api/v1/bot``, with the ``BotToken`` scheme, and its socket
         ``/ws/bot``, outside the OpenAPI document (BG-50).
+    :param arena: The arena's use cases, if the app serves its routes under
+        ``/api/v1/arena`` (BG-67).
     :param lifespan: What runs when the server starts and stops, if anything: the
         composition root starts the application there, and closes the channels and
         shuts the application down.
@@ -168,7 +199,11 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
     :return: The app; its OpenAPI document is at ``/api/v1/openapi.json`` and its
         browsable documentation at ``/api/v1/docs``.
     """
-    tags = [*_TAGS] if bots is None else [*_TAGS, _BOT_TAG]
+    tags = [*_TAGS]
+    if arena is not None:
+        tags.append(_ARENA_TAG)
+    if bots is not None:
+        tags.append(_BOT_TAG)
     app = FastAPI(
         title=API_TITLE,
         version=__version__,
@@ -219,6 +254,16 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
             origin_check=origin_check,
         )
     )
+    if arena is not None:
+        app.include_router(
+            arena_router(
+                arena.start_exhibition,
+                arena.list_exhibitions,
+                exhibition_starts=arena.exhibition_starts,
+                current_principal=current_principal,
+                origin_check=origin_check,
+            )
+        )
     if channels is not None:
         app.include_router(match_channel_router(channels))
     if bots is not None:

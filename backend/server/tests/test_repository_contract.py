@@ -1265,3 +1265,121 @@ async def test_states_of_every_phase_read_back_equal(
 
         async with unit_of_work() as uow:
             assert await uow.matches.get(MATCH) == record
+
+
+# --------------------------------------------------------------------- exhibitions
+
+
+def an_exhibition(
+    match_id: str, *, minutes: int = 0, phase: str = "TURN_START"
+) -> MatchRecord:
+    """Return the row of a match between two bots, which Alice started."""
+    return replace(
+        a_match(match_id, minutes=minutes, phase=phase),
+        seats=Seats(white=UserId("bot-random"), black=UserId("bot-heuristic")),
+        exhibition_by=ALICE.id,
+    )
+
+
+def match_ids(found: tuple[MatchRecord, ...]) -> list[str]:
+    """Return the match ids of the rows."""
+    return [record.match_id for record in found]
+
+
+@run_async
+async def test_an_exhibitions_starter_is_stored_with_its_row(
+    store: StoreBackend,
+) -> None:
+    exhibition = an_exhibition("m-1")
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *adding(exhibition, a_match("m-2")))
+
+        async with unit_of_work() as uow:
+            read = await uow.matches.get(MatchId("m-1"))
+            other = await uow.matches.get(MatchId("m-2"))
+
+    assert read == exhibition
+    assert read is not None
+    assert read.exhibition_by == ALICE.id
+    assert read.is_exhibition
+    assert other is not None
+    assert other.exhibition_by is None
+    assert not other.is_exhibition
+
+
+@run_async
+async def test_the_exhibitions_are_listed_newest_first_and_only_they_are(
+    store: StoreBackend,
+) -> None:
+    rows = (
+        an_exhibition("m-old", minutes=-5, phase="MATCH_OVER"),
+        an_exhibition("m-b", minutes=2),
+        an_exhibition("m-a", minutes=2),
+        an_exhibition("m-new", minutes=9),
+    )
+    async with store.open() as unit_of_work:
+        await commit_writes(
+            unit_of_work, *adding(*rows, a_match("m-guest", minutes=20))
+        )
+
+        async with unit_of_work() as uow:
+            every = await uow.matches.exhibitions(limit=10)
+            two = await uow.matches.exhibitions(limit=2)
+
+    assert match_ids(every) == ["m-new", "m-b", "m-a", "m-old"]
+    assert every == (rows[3], rows[1], rows[2], rows[0])
+    assert match_ids(two) == ["m-new", "m-b"]
+
+
+@run_async
+async def test_a_store_without_exhibitions_lists_none_and_refuses_a_limit_below_one(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work, unit_of_work() as uow:
+        assert await uow.matches.exhibitions(limit=5) == ()
+        with pytest.raises(ValueError, match="at least one"):
+            await uow.matches.exhibitions(limit=0)
+
+
+@run_async
+async def test_a_unit_of_work_lists_its_own_staged_exhibitions_before_its_commit(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(
+            unit_of_work,
+            *adding(an_exhibition("m-1", minutes=1), an_exhibition("m-2", minutes=2)),
+        )
+
+        async with unit_of_work() as uow:
+            await uow.matches.add(an_exhibition("m-3", minutes=3))
+            ended = replace(
+                an_exhibition("m-1", minutes=1), state=STATES["MATCH_OVER"], version=9
+            )
+            await uow.matches.update(ended)
+
+            staged = await uow.matches.exhibitions(limit=2)
+            async with unit_of_work() as other:
+                outside = await other.matches.exhibitions(limit=5)
+
+    assert match_ids(staged) == ["m-3", "m-2"]
+    assert match_ids(outside) == ["m-2", "m-1"]
+    assert outside[1].state == an_exhibition("m-1").state
+
+
+@run_async
+async def test_a_staged_update_of_an_exhibition_replaces_its_stored_row_in_the_list(
+    store: StoreBackend,
+) -> None:
+    async with store.open() as unit_of_work:
+        await commit_writes(unit_of_work, *adding(an_exhibition("m-1", minutes=1)))
+
+        async with unit_of_work() as uow:
+            ended = replace(
+                an_exhibition("m-1", minutes=1), state=STATES["MATCH_OVER"], version=9
+            )
+            await uow.matches.update(ended)
+
+            (found,) = await uow.matches.exhibitions(limit=5)
+
+    assert found == ended

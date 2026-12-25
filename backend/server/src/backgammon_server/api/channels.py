@@ -11,6 +11,12 @@ before the step that may learn it:
    seat in it (4403); a server that is stopping closes it with 1012;
 3. an admitted socket is served by a :class:`~.connection.Connection` until it ends.
 
+A socket whose principal holds no seat is a **watcher** when the match is an
+exhibition between two built-in bots (BG-67, ADR-017), and refused with 4403 otherwise,
+as before. A watcher is admitted only below the bounds of
+:data:`MAX_WATCHERS_PER_MATCH` and :data:`MAX_WATCHERS_PER_CLIENT` (the client's
+address, as the guest limits name it): past them the socket closes with 4429.
+
 :class:`MatchChannels` is also the observer of the match sessions (Y221): the
 composition root adds it as a listener of the application's event bus and decision
 bus. Every batch of events a command commits reaches every connection of the match
@@ -45,14 +51,17 @@ from backgammon_server.api.connection import (
     ConnectionPorts,
 )
 from backgammon_server.api.errors import refusal_for
+from backgammon_server.api.limits import client_key
 from backgammon_server.api.origins import admits_origin
 from backgammon_server.api.paths import MATCH_CHANNEL_PATH
 from backgammon_server.api.sessions import SESSION_COOKIE_NAME, authenticate
 from backgammon_server.application import (
     CatchUp,
     GetParticipation,
+    GetWatching,
     MatchId,
     MatchSessions,
+    NotAParticipantError,
     Participation,
     PendingDecision,
     Player,
@@ -63,9 +72,25 @@ from backgammon_server.application import (
     UserKind,
 )
 
-__all__ = ["ChannelUseCases", "MatchChannels", "match_channel_router", "presence_of"]
+__all__ = [
+    "MAX_WATCHERS_PER_CLIENT",
+    "MAX_WATCHERS_PER_MATCH",
+    "ChannelUseCases",
+    "MatchChannels",
+    "match_channel_router",
+    "presence_of",
+]
 
 _LOGGER: Final = logging.getLogger(__name__)
+
+MAX_WATCHERS_PER_MATCH: Final = 100
+"""How many watchers one match's channel serves at once."""
+
+MAX_WATCHERS_PER_CLIENT: Final = 10
+"""How many watchers one client address has open at once, across the matches."""
+
+TOO_MANY_WATCHERS: Final = "too many watchers: reconnect later"
+"""The close reason of a watcher past a bound."""
 
 _CLOSE_CODES: Final[Mapping[ErrorCode, CloseCode]] = MappingProxyType(
     {
@@ -149,7 +174,11 @@ class _Room:
 
     def presence(self) -> PresenceMessage:
         """Return the presence of the match's seats now."""
-        connected = {connection.user_id for connection in self.connections}
+        connected = {
+            connection.user_id
+            for connection in self.connections
+            if not connection.watching
+        }
         return presence_of(self.white, self.black, connected)
 
 
@@ -160,26 +189,41 @@ class MatchChannels:
     :param allowed_origins: The origins whose pages may open a socket, in canonical
         form (the settings' ``BG_ALLOWED_ORIGINS``).
     :param queue_limit: How many items each connection's queue holds.
+    :param watching: Admits a watcher to an exhibition (BG-67); without it no socket
+        watches, and a stranger to a match is refused as always.
+    :param watchers_per_match: How many watchers a match's channel serves at once.
+    :param watchers_per_client: How many watchers one client address has open at once.
     """
 
     __slots__ = (
         "_allowed_origins",
         "_connections",
+        "_per_client",
+        "_per_match",
         "_ports",
         "_rooms",
         "_use_cases",
+        "_watchers",
+        "_watching",
         "closed",
     )
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 (the use cases and the bounds, all keyword-only)
         self,
         use_cases: ChannelUseCases,
         *,
         allowed_origins: Iterable[str],
         queue_limit: int = SEND_QUEUE_LIMIT,
+        watching: GetWatching | None = None,
+        watchers_per_match: int = MAX_WATCHERS_PER_MATCH,
+        watchers_per_client: int = MAX_WATCHERS_PER_CLIENT,
     ) -> None:
         """Keep the use cases; no socket is open yet."""
         self._use_cases = use_cases
+        self._watching = watching
+        self._per_match = watchers_per_match
+        self._per_client = watchers_per_client
+        self._watchers: dict[Connection, str] = {}
         self._allowed_origins = frozenset(allowed_origins)
         self._ports = ConnectionPorts(
             hub=self,
@@ -215,6 +259,10 @@ class MatchChannels:
             await websocket.close(admitted, admitted.reason)
             return
         principal, participation = admitted
+        client = client_key(None if websocket.client is None else websocket.client.host)
+        if participation.is_watcher and self._too_many_watchers(participation, client):
+            await websocket.close(CloseCode.LIMIT_REACHED, TOO_MANY_WATCHERS)
+            return
         connection = Connection(
             websocket,
             principal=principal,
@@ -222,10 +270,13 @@ class MatchChannels:
             ports=self._ports,
         )
         self._connections.add(connection)
+        if participation.is_watcher:
+            self._watchers[connection] = client
         try:
             await connection.serve()
         finally:
             self._connections.discard(connection)
+            self._watchers.pop(connection, None)
 
     def join(self, connection: Connection) -> PresenceMessage:
         """Deliver the match's events, decisions and presence to ``connection`` too.
@@ -301,6 +352,29 @@ class MatchChannels:
         for connection in tuple(self._connections):
             connection.abort(CloseCode.SERVICE_RESTART)
 
+    async def _participation(
+        self, principal: Principal, match_id: MatchId
+    ) -> Participation:
+        """Return the principal's place in the match: a participant's, else a watcher's.
+
+        :raises NotAParticipantError: If it holds no seat, and the match is no
+            exhibition between two bots (or the channels admit no watcher).
+        """
+        try:
+            return await self._use_cases.get_participation.execute(principal, match_id)
+        except NotAParticipantError:
+            if self._watching is None:
+                raise
+            return await self._watching.execute(principal, match_id)
+
+    def _too_many_watchers(self, place: Participation, client: str) -> bool:
+        """Tell whether the match, or the client, has all the watchers it may."""
+        on_match = sum(
+            1 for watcher in self._watchers if watcher.match_id == place.match_id
+        )
+        of_client = sum(1 for address in self._watchers.values() if address == client)
+        return on_match >= self._per_match or of_client >= self._per_client
+
     async def _admit(
         self, websocket: WebSocket, match_id: str
     ) -> tuple[Principal, Participation] | CloseCode:
@@ -312,9 +386,7 @@ class MatchChannels:
             )
             if not _is_identifier(match_id):
                 return CloseCode.NOT_FOUND
-            participation = await self._use_cases.get_participation.execute(
-                principal, MatchId(match_id)
-            )
+            participation = await self._participation(principal, MatchId(match_id))
         except Exception as error:  # every refusal closes the socket with its code
             return _close_code(error)
         return principal, participation

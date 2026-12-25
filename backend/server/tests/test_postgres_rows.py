@@ -242,6 +242,7 @@ def test_a_matches_row_holds_the_snapshot_its_version_and_the_gnubg_ids() -> Non
         "updated_at": NOW + timedelta(minutes=5),
         "white_difficulty": None,
         "black_difficulty": None,
+        "exhibition_by": None,
     }
     assert ids.position_id is not None
 
@@ -256,6 +257,14 @@ def test_a_seats_difficulty_reads_back_from_its_column(difficulty: Difficulty) -
     row = stored(match_row(record))
 
     assert (row["white_difficulty"], row["black_difficulty"]) == (None, difficulty)
+    assert record_of(row, record.state, record.version) == record
+
+
+def test_an_exhibitions_starter_reads_back_from_its_column() -> None:
+    record = replace(a_record(STATES["TURN_START"]), exhibition_by=ALICE.id)
+    row = stored(match_row(record))
+
+    assert row["exhibition_by"] == ALICE.id
     assert record_of(row, record.state, record.version) == record
 
 
