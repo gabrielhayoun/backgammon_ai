@@ -1,8 +1,8 @@
 /**
  * The wire contract on the client (BG-25, ADR-006): reading values from the wire with
  * the generated Zod schemas, and the branded ids they carry (TY107); the protocol
- * version, the sentences of the error codes and REST failures (BG-26), and the guest's
- * history and replays (BG-45). The generated
+ * version, the sentences of the error codes and REST failures (BG-26), the guest's
+ * history and replays (BG-45), and the bot catalogue (BG-68). The generated
  * client itself, in `generated/` (the SDK, the Zod schemas, the TanStack Query options),
  * is regenerated with `make gen-types` and never edited by hand; generated DTOs become
  * domain types in `src/shared`, never inside that folder.
@@ -17,6 +17,7 @@ export { ApiError, describeApiError, toApiError } from "./api-error";
 export type { ApiClientProviderProps } from "./ApiClientProvider";
 export { ApiClientProvider } from "./ApiClientProvider";
 export { describeErrorCode } from "./error-messages";
+export { BOT_CATALOGUE_KEY, botCatalogueOptions, loadBotCatalogue } from "./bots";
 export type { CreateMatchRequest } from "./generated/types.gen";
 export type { AsGuest } from "./guest-session";
 export {

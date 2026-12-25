@@ -10,7 +10,7 @@ import { type HttpHandler, http, HttpResponse } from "msw";
 import { type SetupServer, setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
-import type { ErrorCode } from "../shared/api/generated/types.gen";
+import type { BotCatalogue, ErrorCode } from "../shared/api/generated/types.gen";
 import { GUEST_ALICE, type WireSnapshot } from "./protocol-frames";
 import type { WireHistory, WireReplay } from "./replay-fixtures";
 
@@ -60,6 +60,11 @@ export function setupMockApi(...handlers: HttpHandler[]): MockApi {
 /** `POST /api/v1/guest-sessions` answers a guest, 201 (new) or 200 (existing). */
 export function guestSessionHandler(user = GUEST_ALICE, status = 201): HttpHandler {
   return http.post("/api/v1/guest-sessions", () => HttpResponse.json(user, { status }));
+}
+
+/** `GET /api/v1/bots` answers the catalogue (BG-68). */
+export function catalogueHandler(catalogue: BotCatalogue): HttpHandler {
+  return http.get("/api/v1/bots", () => HttpResponse.json(catalogue));
 }
 
 /** `POST /api/v1/matches` answers 201 with a snapshot. */

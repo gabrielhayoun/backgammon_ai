@@ -31,9 +31,9 @@ export function describeErrorCode(code: ErrorCode): string {
     case "NOT_FOUND":
       return "Not found: it may have been removed, or the server restarted.";
     case "LIMIT_REACHED":
-      return "Too many requests: wait a moment, then try again.";
+      return "Too many requests, or too many matches in progress: finish or resign one of your matches, or wait a moment, then try again.";
     case "BOT_UNAVAILABLE":
-      return "That opponent is not available right now: choose another one.";
+      return "That opponent is not available any more: the list has been updated, choose another one.";
     case "INTERNAL_ERROR":
       return "The server ran into a problem. Try again.";
   }

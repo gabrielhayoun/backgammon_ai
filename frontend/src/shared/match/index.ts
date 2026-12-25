@@ -7,6 +7,15 @@
  * @packageDocumentation
  */
 
+export { toBotCatalogue } from "./bot-mapping";
+export type {
+  BotCatalogue,
+  BotEntry,
+  BotRating,
+  Difficulty,
+  PubEvalRecord,
+  RatingsRun,
+} from "./bot-types";
 export { helloMessage, toClientMessage } from "./client-messages";
 export {
   toHistoryPage,

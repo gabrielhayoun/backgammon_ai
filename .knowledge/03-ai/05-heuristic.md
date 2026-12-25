@@ -17,7 +17,7 @@ from backgammon_ai import HeuristicPolicy, policy_decision
 decision = policy_decision(HeuristicPolicy(), request)
 ```
 
-In the server it is the Random bot's fallback; people cannot choose it as an opponent until the bot picker arrives (M5).
+In the server it is the Random bot's fallback and, since BG-63, a rung of the ladder that people choose in the bot picker of the play page (BG-68).
 
 ## The evaluation
 

@@ -9,6 +9,7 @@ import {
   themeLinkFragment,
   type ThemeV1,
 } from "../domain/theme";
+import { ladderCatalogue } from "../test/bot-catalogue";
 import { buildThemeInput } from "../test/builders/theme";
 import { type KeyValueStorage, PREFERENCES_STORAGE_KEY } from "../shared/preferences";
 import { commandIdSequence } from "../test/command-ids";
@@ -17,6 +18,7 @@ import { ManualScheduler } from "../test/manual-scheduler";
 import { setPreferredColorScheme } from "../test/match-media";
 import { MemoryStorage } from "../test/memory-storage";
 import {
+  catalogueHandler,
   guestSessionHandler,
   loadMatchHandler,
   networkErrorHandler,
@@ -31,6 +33,7 @@ import { createAppContext } from "./app-context";
 import { createAppRouter } from "./router";
 
 const api = setupMockApi(
+  catalogueHandler(ladderCatalogue()),
   guestSessionHandler(),
   startMatchHandler(newMatchSnapshot(1, "m-42")),
   loadMatchHandler(newMatchSnapshot(9, "m-42")),
@@ -84,7 +87,8 @@ describe("App", () => {
       "href",
       "/",
     );
-    expect(api.calls()).toEqual([]);
+    expect(await screen.findByRole("radio", { name: "Random" })).toBeChecked();
+    expect(api.calls()).toEqual(["GET /api/v1/bots"]);
   });
 
   it("wears Classic Tournament when the system is light, Midnight when it is dark", async () => {
@@ -109,6 +113,7 @@ describe("App", () => {
     expect(await roomHeading()).toBeVisible();
     expect(router.state.location.pathname).toBe("/matches/m-42");
     expect(api.calls()).toEqual([
+      "GET /api/v1/bots",
       "POST /api/v1/guest-sessions",
       "POST /api/v1/matches",
       "GET /api/v1/matches/m-42",
@@ -120,6 +125,22 @@ describe("App", () => {
     expect(server.last.sent).toEqual([
       { type: "hello", protocol_version: 2, last_seq: 9 },
     ]);
+  });
+
+  it("starts a game against the bot chosen, and finds it chosen again on the play page", async () => {
+    const storage = new MemoryStorage();
+    const { router } = renderApp("/", storage);
+
+    await userEvent.click(await screen.findByRole("radio", { name: "TD 0-ply" }));
+    await userEvent.click(screen.getByRole("button", { name: "Start the game" }));
+    await screen.findByRole("heading", { level: 1, name: /match/ });
+    expect(await api.requests[2]?.json()).toMatchObject({ opponent: "bot-td-0ply" });
+    await act(async () => {
+      await router.navigate({ to: "/" });
+    });
+
+    expect(await screen.findByRole("radio", { name: "TD 0-ply" })).toBeChecked();
+    expect(storage.items.get(PREFERENCES_STORAGE_KEY)).toContain("bot-td-0ply");
   });
 
   it("opens a room from its address, and shows the match's events", async () => {
