@@ -9,6 +9,8 @@ import { readAt, removeAt, replaceAt } from "../../test/json";
 import {
   zBotClientMessage,
   zBotDecisions,
+  zBotMatchDetail,
+  zBotMatches,
   zBotMatchRequest,
   zBotServerMessage,
   zClientMessage,
@@ -50,6 +52,8 @@ const SCHEMAS: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
   ["BotServerMessage", zBotServerMessage],
   ["BotDecisions", zBotDecisions],
   ["BotMatchRequest", zBotMatchRequest],
+  ["BotMatches", zBotMatches],
+  ["BotMatchDetail", zBotMatchDetail],
 ]);
 
 const FIXTURES = PROTOCOL_FIXTURES.fixtures;

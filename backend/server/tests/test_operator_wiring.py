@@ -18,6 +18,7 @@ from backgammon_server.application import (
     RegisterBot,
     RevokeBotToken,
     RevokedBotTokenError,
+    SetUpBotMatch,
     UserKind,
     VerifyBotToken,
 )
@@ -36,7 +37,13 @@ from backgammon_server.main import (
     start_application,
 )
 
-OPERATOR_USE_CASES = (RegisterBot, IssueBotToken, ListBots, RevokeBotToken)
+OPERATOR_USE_CASES = (
+    RegisterBot,
+    IssueBotToken,
+    ListBots,
+    RevokeBotToken,
+    SetUpBotMatch,
+)
 
 DEVELOPMENT = {"BG_ENV": "development", "BG_COOKIE_SECURE": "false"}
 
@@ -45,6 +52,7 @@ BOT_API_PATHS = {
     "/api/v1/bot/decisions",
     "/api/v1/bot/matches",
     "/api/v1/bot/matches/{match_id}",
+    "/api/v1/bot/matches/{match_id}/detail",
     "/api/v1/bot/matches/{match_id}/commands",
     "/ws/bot",
 }
@@ -153,6 +161,7 @@ def test_the_operator_holds_no_verifier_and_the_application_no_operator() -> Non
         "issue_bot_token",
         "list_bots",
         "revoke_bot_token",
+        "set_up_bot_match",
         "clean_up_guests",
         "database",
     }

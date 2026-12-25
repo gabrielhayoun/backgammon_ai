@@ -210,6 +210,83 @@ export type BotHelloMessage = {
 };
 
 /**
+ * BotMatchDetail
+ *
+ * One of the bot's matches in detail: its line, the view and the decision owed.
+ *
+ * ``GET /api/v1/bot/matches/{match_id}/detail`` answers it. The ``decision`` is
+ * current when the server reads it: a command that answers it later may meet
+ * ``STALE_TURN``.
+ */
+export type BotMatchDetail = {
+    /**
+     * The decision the bot owes, with the numbered legal plays for a play; ``null``
+     * when the bot owes none, and when the match is over.
+     */
+    decision: BotDecision | null;
+    /**
+     * Finished At
+     *
+     * When the match ended, or ``null`` while it is played.
+     */
+    finished_at: string | null;
+    /**
+     * How the match is scored.
+     */
+    format: MatchFormat;
+    /**
+     * The match's id, which the Bot API's other routes take.
+     */
+    match_id: Identifier;
+    /**
+     * The player on the other side: a built-in bot or another outside bot.
+     */
+    opponent: UserView;
+    /**
+     * Owes Decision
+     *
+     * Whether the match waits on the bot now; always ``false`` once it is finished.
+     */
+    owes_decision: boolean;
+    /**
+     * Whether the bot won or lost, once the match is finished; ``null`` before.
+     */
+    result: MatchResult | null;
+    /**
+     * The points each side has won so far.
+     */
+    score: ScoreView;
+    /**
+     * Seq
+     *
+     * The ``seq`` of the last event folded into ``state``.
+     */
+    seq: number;
+    /**
+     * The side the bot plays.
+     */
+    side: Side;
+    /**
+     * Started At
+     *
+     * When the match was created.
+     */
+    started_at: string;
+    /**
+     * The match as it stands.
+     */
+    state: MatchView;
+    /**
+     * Whether the match is still being played.
+     */
+    status: MatchStatus;
+    /**
+     * The side that won, once the match is finished; ``null`` before.
+     */
+    winner: Side | null;
+};
+
+/**
  * BotMatchRequest
  *
  * Start a match against a built-in bot: ``POST /api/v1/bot/matches``.
@@ -224,6 +301,82 @@ export type BotMatchRequest = {
      * ``bot-random``.
      */
     opponent: Identifier;
+};
+
+/**
+ * BotMatchSummary
+ *
+ * One line of a bot's matches: who it plays, how, and how it stands or ended.
+ */
+export type BotMatchSummary = {
+    /**
+     * Finished At
+     *
+     * When the match ended, or ``null`` while it is played.
+     */
+    finished_at: string | null;
+    /**
+     * How the match is scored.
+     */
+    format: MatchFormat;
+    /**
+     * The match's id, which the Bot API's other routes take.
+     */
+    match_id: Identifier;
+    /**
+     * The player on the other side: a built-in bot or another outside bot.
+     */
+    opponent: UserView;
+    /**
+     * Owes Decision
+     *
+     * Whether the match waits on the bot now; always ``false`` once it is finished.
+     */
+    owes_decision: boolean;
+    /**
+     * Whether the bot won or lost, once the match is finished; ``null`` before.
+     */
+    result: MatchResult | null;
+    /**
+     * The points each side has won so far.
+     */
+    score: ScoreView;
+    /**
+     * The side the bot plays.
+     */
+    side: Side;
+    /**
+     * Started At
+     *
+     * When the match was created.
+     */
+    started_at: string;
+    /**
+     * Whether the match is still being played.
+     */
+    status: MatchStatus;
+    /**
+     * The side that won, once the match is finished; ``null`` before.
+     */
+    winner: Side | null;
+};
+
+/**
+ * BotMatches
+ *
+ * A page of a bot's matches, newest first: ``GET /api/v1/bot/matches``'s answer.
+ */
+export type BotMatches = {
+    /**
+     * Matches
+     *
+     * The matches of this page, newest first.
+     */
+    matches: Array<BotMatchSummary>;
+    /**
+     * What to send as ``cursor`` to get the next, older page; ``null`` on the last.
+     */
+    next_cursor: PageCursor | null;
 };
 
 export type BotServerMessage = ({
@@ -1660,6 +1813,52 @@ export type WaitForDecisionsResponses = {
 
 export type WaitForDecisionsResponse = WaitForDecisionsResponses[keyof WaitForDecisionsResponses];
 
+export type ListBotMatchesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * How many matches the page lists.
+         */
+        limit?: number;
+        /**
+         * Cursor
+         *
+         * The previous page's `next_cursor`; none for the first.
+         */
+        cursor?: string | null;
+    };
+    url: '/api/v1/bot/matches';
+};
+
+export type ListBotMatchesErrors = {
+    /**
+     * `NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`.
+     */
+    401: ErrorResponse;
+    /**
+     * `INVALID_MESSAGE`: `limit` is out of range, or `cursor` is not a `next_cursor` this API gave.
+     */
+    422: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again.
+     */
+    429: ErrorResponse;
+};
+
+export type ListBotMatchesError = ListBotMatchesErrors[keyof ListBotMatchesErrors];
+
+export type ListBotMatchesResponses = {
+    /**
+     * A page of the bot's matches, newest first.
+     */
+    200: BotMatches;
+};
+
+export type ListBotMatchesResponse = ListBotMatchesResponses[keyof ListBotMatchesResponses];
+
 export type StartBotMatchData = {
     body: BotMatchRequest;
     path?: never;
@@ -1804,6 +2003,50 @@ export type SendBotCommandResponses = {
 };
 
 export type SendBotCommandResponse = SendBotCommandResponses[keyof SendBotCommandResponses];
+
+export type ReadBotMatchData = {
+    body?: never;
+    path: {
+        /**
+         * Match Id
+         *
+         * The match's id.
+         */
+        match_id: string;
+    };
+    query?: never;
+    url: '/api/v1/bot/matches/{match_id}/detail';
+};
+
+export type ReadBotMatchErrors = {
+    /**
+     * `NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`.
+     */
+    401: ErrorResponse;
+    /**
+     * `NOT_FOUND`: no match has this id, or the bot holds no seat in it: the answer is the same, so it never tells whether a match exists.
+     */
+    404: ErrorResponse;
+    /**
+     * `INVALID_MESSAGE`: the match id is not a valid identifier.
+     */
+    422: ErrorResponse;
+    /**
+     * `LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again.
+     */
+    429: ErrorResponse;
+};
+
+export type ReadBotMatchError = ReadBotMatchErrors[keyof ReadBotMatchErrors];
+
+export type ReadBotMatchResponses = {
+    /**
+     * The match, with the decision the bot owes, if any.
+     */
+    200: BotMatchDetail;
+};
+
+export type ReadBotMatchResponse = ReadBotMatchResponses[keyof ReadBotMatchResponses];
 
 export type ReadBotData = {
     body?: never;

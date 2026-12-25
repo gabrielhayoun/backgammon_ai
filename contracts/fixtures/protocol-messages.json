@@ -2157,6 +2157,167 @@
       "value": { "decisions": [] }
     },
     {
+      "id": "bot-matches",
+      "description": "A page of a bot's matches, newest first: the match it plays against the Random bot, which it must answer, and one it won; the cursor asks for the next, older page.",
+      "schema": "BotMatches",
+      "value": {
+        "matches": [
+          {
+            "match_id": "m-01a2a7ed",
+            "side": "white",
+            "opponent": { "id": "bot-random", "display_name": "Random", "kind": "bot" },
+            "format": { "type": "match", "length": 5 },
+            "score": { "white": 0, "black": 0 },
+            "status": "in_progress",
+            "owes_decision": true,
+            "winner": null,
+            "result": null,
+            "started_at": "2026-12-25T09:30:00Z",
+            "finished_at": null
+          },
+          {
+            "match_id": "m-7e41c0a9",
+            "side": "black",
+            "opponent": {
+              "id": "u-claude",
+              "display_name": "Claude Code",
+              "kind": "bot"
+            },
+            "format": { "type": "money", "jacoby": true },
+            "score": { "white": 0, "black": 2 },
+            "status": "finished",
+            "owes_decision": false,
+            "winner": "black",
+            "result": "won",
+            "started_at": "2026-12-24T16:00:00Z",
+            "finished_at": "2026-12-24T16:12:30Z"
+          }
+        ],
+        "next_cursor": "MjAyNi0xMi0yNVQwOTozMDowMCswMDowMHxtLTAxYTJhN2Vk"
+      }
+    },
+    {
+      "id": "bot-matches-none",
+      "description": "A bot that has no match yet: an empty page, and no next page.",
+      "schema": "BotMatches",
+      "value": { "matches": [], "next_cursor": null }
+    },
+    {
+      "id": "bot-match-detail",
+      "description": "One match of the bot in detail: its line, the match view and the decision it owes, the same value a poll lists.",
+      "schema": "BotMatchDetail",
+      "value": {
+        "match_id": "m-01a2a7ed",
+        "side": "white",
+        "opponent": { "id": "bot-random", "display_name": "Random", "kind": "bot" },
+        "format": { "type": "match", "length": 5 },
+        "score": { "white": 0, "black": 0 },
+        "status": "in_progress",
+        "owes_decision": true,
+        "winner": null,
+        "result": null,
+        "started_at": "2026-12-25T09:30:00Z",
+        "finished_at": null,
+        "seq": 6,
+        "state": {
+          "settings": {
+            "length": 5,
+            "crawford": true,
+            "jacoby": false,
+            "max_cube": 64,
+            "variant": "standard"
+          },
+          "phase": "turn_start",
+          "score": { "white": 0, "black": 0 },
+          "game_number": 1,
+          "crawford": "none",
+          "game": {
+            "board": {
+              "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+              "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+            },
+            "turn": "white",
+            "cube": { "value": 1, "owner": null },
+            "dice": null,
+            "position_id": "4PPgASTg2+ABMA"
+          },
+          "resignation": null,
+          "winner": null
+        },
+        "decision": {
+          "type": "decision",
+          "match_id": "m-01a2a7ed",
+          "turn_id": 6,
+          "side": "white",
+          "kind": "turn",
+          "actions": ["roll", "offer_double", "offer_resign"],
+          "state": {
+            "settings": {
+              "length": 5,
+              "crawford": true,
+              "jacoby": false,
+              "max_cube": 64,
+              "variant": "standard"
+            },
+            "phase": "turn_start",
+            "score": { "white": 0, "black": 0 },
+            "game_number": 1,
+            "crawford": "none",
+            "game": {
+              "board": {
+                "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+              },
+              "turn": "white",
+              "cube": { "value": 1, "owner": null },
+              "dice": null,
+              "position_id": "4PPgASTg2+ABMA"
+            },
+            "resignation": null,
+            "winner": null
+          },
+          "plays": null,
+          "deadline": null
+        }
+      }
+    },
+    {
+      "id": "bot-match-detail-finished",
+      "description": "A match the bot won, here by its opponent's forfeit, in detail: no decision, and the result from the bot's side.",
+      "schema": "BotMatchDetail",
+      "value": {
+        "match_id": "m-7e41c0a9",
+        "side": "black",
+        "opponent": { "id": "u-claude", "display_name": "Claude Code", "kind": "bot" },
+        "format": { "type": "money", "jacoby": true },
+        "score": { "white": 0, "black": 2 },
+        "status": "finished",
+        "owes_decision": false,
+        "winner": "black",
+        "result": "won",
+        "started_at": "2026-12-24T16:00:00Z",
+        "finished_at": "2026-12-24T16:12:30Z",
+        "seq": 2,
+        "state": {
+          "settings": {
+            "length": null,
+            "crawford": false,
+            "jacoby": true,
+            "max_cube": 64,
+            "variant": "standard"
+          },
+          "phase": "match_over",
+          "score": { "white": 0, "black": 0 },
+          "game_number": 0,
+          "crawford": "none",
+          "game": null,
+          "resignation": null,
+          "winner": "black"
+        },
+        "decision": null
+      }
+    },
+    {
       "id": "bot-match-against-random",
       "description": "A bot starts a 3-point match against the Random bot.",
       "schema": "BotMatchRequest",

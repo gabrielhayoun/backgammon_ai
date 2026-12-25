@@ -292,6 +292,121 @@
         "title": "BotHelloMessage",
         "type": "object"
       },
+      "BotMatchDetail": {
+        "additionalProperties": false,
+        "description": "One of the bot's matches in detail: its line, the view and the decision owed.\n\n``GET /api/v1/bot/matches/{match_id}/detail`` answers it. The ``decision`` is\ncurrent when the server reads it: a command that answers it later may meet\n``STALE_TURN``.",
+        "properties": {
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BotDecision"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The decision the bot owes, with the numbered legal plays for a play; ``null``\nwhen the bot owes none, and when the match is over."
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the match ended, or ``null`` while it is played.",
+            "title": "Finished At"
+          },
+          "format": {
+            "$ref": "#/components/schemas/MatchFormat",
+            "description": "How the match is scored."
+          },
+          "match_id": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The match's id, which the Bot API's other routes take."
+          },
+          "opponent": {
+            "$ref": "#/components/schemas/UserView",
+            "description": "The player on the other side: a built-in bot or another outside bot."
+          },
+          "owes_decision": {
+            "description": "Whether the match waits on the bot now; always ``false`` once it is finished.",
+            "title": "Owes Decision",
+            "type": "boolean"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the bot won or lost, once the match is finished; ``null`` before."
+          },
+          "score": {
+            "$ref": "#/components/schemas/ScoreView",
+            "description": "The points each side has won so far."
+          },
+          "seq": {
+            "description": "The ``seq`` of the last event folded into ``state``.",
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side the bot plays."
+          },
+          "started_at": {
+            "description": "When the match was created.",
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MatchView",
+            "description": "The match as it stands."
+          },
+          "status": {
+            "$ref": "#/components/schemas/MatchStatus",
+            "description": "Whether the match is still being played."
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Side"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The side that won, once the match is finished; ``null`` before."
+          }
+        },
+        "required": [
+          "match_id",
+          "side",
+          "opponent",
+          "format",
+          "score",
+          "status",
+          "owes_decision",
+          "winner",
+          "result",
+          "started_at",
+          "finished_at",
+          "seq",
+          "state",
+          "decision"
+        ],
+        "title": "BotMatchDetail",
+        "type": "object"
+      },
       "BotMatchRequest": {
         "additionalProperties": false,
         "description": "Start a match against a built-in bot: ``POST /api/v1/bot/matches``.",
@@ -310,6 +425,129 @@
           "format"
         ],
         "title": "BotMatchRequest",
+        "type": "object"
+      },
+      "BotMatchSummary": {
+        "additionalProperties": false,
+        "description": "One line of a bot's matches: who it plays, how, and how it stands or ended.",
+        "properties": {
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the match ended, or ``null`` while it is played.",
+            "title": "Finished At"
+          },
+          "format": {
+            "$ref": "#/components/schemas/MatchFormat",
+            "description": "How the match is scored."
+          },
+          "match_id": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The match's id, which the Bot API's other routes take."
+          },
+          "opponent": {
+            "$ref": "#/components/schemas/UserView",
+            "description": "The player on the other side: a built-in bot or another outside bot."
+          },
+          "owes_decision": {
+            "description": "Whether the match waits on the bot now; always ``false`` once it is finished.",
+            "title": "Owes Decision",
+            "type": "boolean"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the bot won or lost, once the match is finished; ``null`` before."
+          },
+          "score": {
+            "$ref": "#/components/schemas/ScoreView",
+            "description": "The points each side has won so far."
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side the bot plays."
+          },
+          "started_at": {
+            "description": "When the match was created.",
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MatchStatus",
+            "description": "Whether the match is still being played."
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Side"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The side that won, once the match is finished; ``null`` before."
+          }
+        },
+        "required": [
+          "match_id",
+          "side",
+          "opponent",
+          "format",
+          "score",
+          "status",
+          "owes_decision",
+          "winner",
+          "result",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "BotMatchSummary",
+        "type": "object"
+      },
+      "BotMatches": {
+        "additionalProperties": false,
+        "description": "A page of a bot's matches, newest first: ``GET /api/v1/bot/matches``'s answer.",
+        "properties": {
+          "matches": {
+            "description": "The matches of this page, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/BotMatchSummary"
+            },
+            "maxItems": 100,
+            "title": "Matches",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageCursor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to send as ``cursor`` to get the next, older page; ``null`` on the last."
+          }
+        },
+        "required": [
+          "matches",
+          "next_cursor"
+        ],
+        "title": "BotMatches",
         "type": "object"
       },
       "BotServerMessage": {
@@ -2444,6 +2682,97 @@
       }
     },
     "/api/v1/bot/matches": {
+      "get": {
+        "description": "Lists the matches where the bot holds a seat, in progress and finished, newest first: the ones it started and the ones the operator set up for it. Each line has the opponent, the format, the score, the status, whether the bot owes a decision now, and the result from the bot's side. Send `next_cursor` back as `cursor` for the next page.",
+        "operationId": "list_bot_matches",
+        "parameters": [
+          {
+            "description": "How many matches the page lists.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "How many matches the page lists.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The previous page's `next_cursor`; none for the first.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The previous page's `next_cursor`; none for the first.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotMatches"
+                }
+              }
+            },
+            "description": "A page of the bot's matches, newest first."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INVALID_MESSAGE`: `limit` is out of range, or `cursor` is not a `next_cursor` this API gave."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again."
+          }
+        },
+        "security": [
+          {
+            "BotToken": []
+          }
+        ],
+        "summary": "List the bot's matches",
+        "tags": [
+          "bots"
+        ]
+      },
       "post": {
         "description": "Starts a match between the bot (White) and a built-in bot, such as `bot-random`, to a number of points or for money. The first game starts at once; `Location` names the match.",
         "operationId": "start_bot_match",
@@ -2749,6 +3078,89 @@
           }
         ],
         "summary": "Send a command for one of the bot's matches",
+        "tags": [
+          "bots"
+        ]
+      }
+    },
+    "/api/v1/bot/matches/{match_id}/detail": {
+      "get": {
+        "description": "Returns one of the bot's matches as the bot sees it: its line (side, opponent, format, score, status and the result from the bot's side), the match view with its `seq`, and the decision the bot owes now, with the numbered legal plays for a play. The decision is current when read; a command that answers it later may meet `STALE_TURN`.",
+        "operationId": "read_bot_match",
+        "parameters": [
+          {
+            "description": "The match's id.",
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "description": "The match's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Match Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotMatchDetail"
+                }
+              }
+            },
+            "description": "The match, with the decision the bot owes, if any."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_AUTHENTICATED`: no bot token, or a malformed, unknown or revoked one; `WWW-Authenticate: Bearer`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`NOT_FOUND`: no match has this id, or the bot holds no seat in it: the answer is the same, so it never tells whether a match exists."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`INVALID_MESSAGE`: the match id is not a valid identifier."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`LIMIT_REACHED`: the token made all the calls its rate allows lately; `Retry-After` says when to call again."
+          }
+        },
+        "security": [
+          {
+            "BotToken": []
+          }
+        ],
+        "summary": "Read one of the bot's matches in detail",
         "tags": [
           "bots"
         ]

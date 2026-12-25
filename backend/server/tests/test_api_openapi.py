@@ -275,7 +275,9 @@ BOT_OPERATIONS = {
     ("/api/v1/bot/me", "get"): "read_bot",
     ("/api/v1/bot/decisions", "get"): "wait_for_decisions",
     ("/api/v1/bot/matches", "post"): "start_bot_match",
+    ("/api/v1/bot/matches", "get"): "list_bot_matches",
     ("/api/v1/bot/matches/{match_id}", "get"): "load_bot_match",
+    ("/api/v1/bot/matches/{match_id}/detail", "get"): "read_bot_match",
     ("/api/v1/bot/matches/{match_id}/commands", "post"): "send_bot_command",
 }
 
@@ -283,8 +285,17 @@ BOT_RESPONSES = {
     ("/api/v1/bot/me", "get"): {"200": "UserView", "401": "ErrorResponse"},
     ("/api/v1/bot/decisions", "get"): {"200": "BotDecisions", "429": "ErrorResponse"},
     ("/api/v1/bot/matches", "post"): {"201": "MatchSnapshot", "409": "ErrorResponse"},
+    ("/api/v1/bot/matches", "get"): {
+        "200": "BotMatches",
+        "422": "ErrorResponse",
+        "429": "ErrorResponse",
+    },
     ("/api/v1/bot/matches/{match_id}", "get"): {
         "200": "MatchSnapshot",
+        "404": "ErrorResponse",
+    },
+    ("/api/v1/bot/matches/{match_id}/detail", "get"): {
+        "200": "BotMatchDetail",
         "404": "ErrorResponse",
     },
     ("/api/v1/bot/matches/{match_id}/commands", "post"): {
@@ -302,7 +313,7 @@ def bot_document() -> Document:
     return BotApiRig().app.openapi()
 
 
-def test_the_bot_api_has_its_five_operations_under_the_bots_tag(
+def test_the_bot_api_has_its_seven_operations_under_the_bots_tag(
     bot_document: Document,
 ) -> None:
     found = {

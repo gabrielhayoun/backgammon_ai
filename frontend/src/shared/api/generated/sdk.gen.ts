@@ -3,8 +3,8 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionErrors, CreateGuestSessionResponses, ListMyMatchesData, ListMyMatchesErrors, ListMyMatchesResponses, LoadBotMatchData, LoadBotMatchErrors, LoadBotMatchResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadBotData, ReadBotErrors, ReadBotResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReplayMatchData, ReplayMatchErrors, ReplayMatchResponses, SendBotCommandData, SendBotCommandErrors, SendBotCommandResponses, StartBotMatchData, StartBotMatchErrors, StartBotMatchResponses, StartMatchData, StartMatchErrors, StartMatchResponses, WaitForDecisionsData, WaitForDecisionsErrors, WaitForDecisionsResponses } from './types.gen';
-import { zCheckHealthResponse, zCreateGuestSessionResponse, zListMyMatchesResponse, zLoadBotMatchResponse, zLoadMatchResponse, zReadBotResponse, zReadMeResponse, zReplayMatchResponse, zSendBotCommandResponse, zStartBotMatchResponse, zStartMatchResponse, zWaitForDecisionsResponse } from './zod.gen';
+import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionErrors, CreateGuestSessionResponses, ListBotMatchesData, ListBotMatchesErrors, ListBotMatchesResponses, ListMyMatchesData, ListMyMatchesErrors, ListMyMatchesResponses, LoadBotMatchData, LoadBotMatchErrors, LoadBotMatchResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadBotData, ReadBotErrors, ReadBotMatchData, ReadBotMatchErrors, ReadBotMatchResponses, ReadBotResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReplayMatchData, ReplayMatchErrors, ReplayMatchResponses, SendBotCommandData, SendBotCommandErrors, SendBotCommandResponses, StartBotMatchData, StartBotMatchErrors, StartBotMatchResponses, StartMatchData, StartMatchErrors, StartMatchResponses, WaitForDecisionsData, WaitForDecisionsErrors, WaitForDecisionsResponses } from './types.gen';
+import { zCheckHealthResponse, zCreateGuestSessionResponse, zListBotMatchesResponse, zListMyMatchesResponse, zLoadBotMatchResponse, zLoadMatchResponse, zReadBotMatchResponse, zReadBotResponse, zReadMeResponse, zReplayMatchResponse, zSendBotCommandResponse, zStartBotMatchResponse, zStartMatchResponse, zWaitForDecisionsResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -29,6 +29,18 @@ export const waitForDecisions = <ThrowOnError extends boolean = false>(options?:
     responseValidator: async (data) => await zWaitForDecisionsResponse.parseAsync(data),
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/bot/decisions',
+    ...options
+});
+
+/**
+ * List the bot's matches
+ *
+ * Lists the matches where the bot holds a seat, in progress and finished, newest first: the ones it started and the ones the operator set up for it. Each line has the opponent, the format, the score, the status, whether the bot owes a decision now, and the result from the bot's side. Send `next_cursor` back as `cursor` for the next page.
+ */
+export const listBotMatches = <ThrowOnError extends boolean = false>(options?: Options<ListBotMatchesData, ThrowOnError>): RequestResult<ListBotMatchesResponses, ListBotMatchesErrors, ThrowOnError> => (options?.client ?? client).get<ListBotMatchesResponses, ListBotMatchesErrors, ThrowOnError>({
+    responseValidator: async (data) => await zListBotMatchesResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bot/matches',
     ...options
 });
 
@@ -74,6 +86,18 @@ export const sendBotCommand = <ThrowOnError extends boolean = false>(options: Op
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Read one of the bot's matches in detail
+ *
+ * Returns one of the bot's matches as the bot sees it: its line (side, opponent, format, score, status and the result from the bot's side), the match view with its `seq`, and the decision the bot owes now, with the numbered legal plays for a play. The decision is current when read; a command that answers it later may meet `STALE_TURN`.
+ */
+export const readBotMatch = <ThrowOnError extends boolean = false>(options: Options<ReadBotMatchData, ThrowOnError>): RequestResult<ReadBotMatchResponses, ReadBotMatchErrors, ThrowOnError> => (options.client ?? client).get<ReadBotMatchResponses, ReadBotMatchErrors, ThrowOnError>({
+    responseValidator: async (data) => await zReadBotMatchResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bot/matches/{match_id}/detail',
+    ...options
 });
 
 /**

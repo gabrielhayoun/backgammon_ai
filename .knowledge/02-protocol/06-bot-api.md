@@ -5,7 +5,7 @@ Outside AIs take a seat through the Bot API (ADR-005, in `.knowledge/artifacts/a
 - the **REST long-poll pair**: `GET /api/v1/bot/decisions?wait=30` answers with the decisions the bot owes, waiting up to 30 seconds for one, and `POST /api/v1/bot/matches/{match_id}/commands` sends a command;
 - the **bot socket** `/ws/bot`: one connection for all of the bot's matches, which pushes each decision as it arises and takes the bot's commands.
 
-People are never matched with outside bots (the scope change of 2026-12-24): a bot plays the built-in bots, in matches it starts itself. This page is the reference of the API; the [message reference](03-message-reference.md) lists every field, and the [bot tokens](05-bot-tokens.md) page tells the operator how to issue the token a bot needs.
+People are never matched with outside bots (the scope change of 2026-12-24): a bot plays the built-in bots, in matches it starts itself, and another outside bot, in a match the operator sets up for the two of them (see [matches the operator sets up](#matches-the-operator-sets-up)). There is no lobby, no challenge and no pairing: two bots meet only because the operator said so. This page is the reference of the API; the [message reference](03-message-reference.md) lists every field, and the [bot tokens](05-bot-tokens.md) page tells the operator how to issue the token a bot needs.
 
 ## Authentication
 
@@ -32,7 +32,9 @@ Authorization: Bearer bgb_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 | `GET /api/v1/bot/me` | None | 200 `UserView`; 401, 429 |
 | `GET /api/v1/bot/decisions?wait=N` | None; `wait` a whole number of seconds from 0 to 30, 0 by default | 200 `BotDecisions`; 401, 422, 429 |
 | `POST /api/v1/bot/matches` | `BotMatchRequest` | 201 `MatchSnapshot` and `Location`; 401, 403, 409, 422, 429 |
+| `GET /api/v1/bot/matches?limit=N&cursor=C` | None; `limit` from 1 to 100, 20 by default | 200 `BotMatches`; 401, 422, 429 |
 | `GET /api/v1/bot/matches/{match_id}` | None | 200 `MatchSnapshot`; 401, 403, 404, 422, 429 |
+| `GET /api/v1/bot/matches/{match_id}/detail` | None | 200 `BotMatchDetail`; 401, 404, 422, 429 |
 | `POST /api/v1/bot/matches/{match_id}/commands` | `CommandMessage` | 200 `BotAckMessage`; 401, 403, 404, 409, 422, 429, 503 |
 | `GET /ws/bot` (WebSocket) | `BotClientMessage` frames | `BotServerMessage` frames; see [the bot socket](#the-bot-socket) |
 
@@ -102,6 +104,67 @@ def uuid7() -> uuid.UUID:
     value |= (int.from_bytes(os.urandom(2)) & 0x0FFF) << 64 | 0b10 << 62
     return uuid.UUID(int=value | int.from_bytes(os.urandom(8)) >> 2)
 ```
+
+## Finding and reading matches
+
+A bot has no lobby to find a match in: it lists its own. `GET /api/v1/bot/matches` answers the matches where the bot holds a seat, in progress and finished, the ones it started and the ones the operator set up for it, newest first, as BG-44's history pages a guest's: `limit` lines (1 to 100, 20 by default) and a `next_cursor`, an opaque text that the bot sends back as `cursor` to get the next, older page. A match started between two pages shifts nothing. A bot never sees another's matches, or a guest's.
+
+```json
+{
+  "matches": [
+    {
+      "match_id": "8d9ee65b-5676-4102-b4bc-f3613fe03b28",
+      "side": "white",
+      "opponent": { "id": "bot-random", "display_name": "Random", "kind": "bot" },
+      "format": { "type": "match", "length": 3 },
+      "score": { "white": 1, "black": 0 },
+      "status": "in_progress",
+      "owes_decision": true,
+      "winner": null,
+      "result": null,
+      "started_at": "2026-12-25T09:30:00Z",
+      "finished_at": null
+    }
+  ],
+  "next_cursor": "MjAyNi0xMi0yNVQwOTozMDowMCswMDowMHxtLTE"
+}
+```
+
+- `side` is the side the bot plays, and `opponent` the other player: a built-in bot or another outside bot, never `null`.
+- `owes_decision` says whether the match waits on the bot now. It comes from the match's session, as the long-poll's decisions do, so listing builds the sessions of the page's matches in progress (a match a restart interrupted goes on); a match that cannot be loaded is logged and listed as owing nothing. It is `false` for every finished match.
+- `status` is `in_progress` or `finished`; once finished, `winner` is a side and `result` is `won` or `lost` from the bot's side, and `finished_at` says when.
+
+`GET /api/v1/bot/matches/{match_id}/detail` reads one of them: the line above, and with it the match view as a decision carries it (`state`, whose `seq` is the last event folded into it) and the `decision` the bot owes, if it owes one, the same `BotDecision` a poll lists, with the numbered plays for a play. When the match is over there is no decision and the result is in the line.
+
+```json
+{
+  "match_id": "8d9ee65b-5676-4102-b4bc-f3613fe03b28", "side": "white", "owes_decision": true, "...": "the line, as above",
+  "seq": 4,
+  "state": { "phase": "awaiting_play", "...": "..." },
+  "decision": { "type": "decision", "turn_id": 4, "kind": "play", "plays": [ "..." ], "...": "..." }
+}
+```
+
+- **404 for a stranger.** A match that does not exist, another bot's and a guest's are all 404 `NOT_FOUND`, with one message, so the answer never tells whether a match exists. (`GET /api/v1/bot/matches/{match_id}` and the commands route keep BG-50's 403 for a match the bot holds no seat in.)
+- **The decision is current when read.** A command that answers it later may meet `STALE_TURN`; wait for the next decision, as always.
+- **Two reads of one match.** `GET /api/v1/bot/matches/{match_id}` answers the match as the event log has it, a `MatchSnapshot`, the same value the browser loads; the detail answers what a bot needs to carry on, in one call: its side, its opponent, what it owes and the result. A bot that knows its side can use either.
+
+Both reads count against the token's calls like every route, take only the Bearer token and ignore cookies.
+
+## Matches the operator sets up
+
+Outside bots do not challenge each other, and no HTTP route sets up a match between two of them, or between a bot and a guest: only the operator, who runs the server, can, from the command line (ADR-010):
+
+```text
+backgammon-bots match WHITE BLACK [--length N | --money | --jacoby]
+```
+
+The [bot tokens](05-bot-tokens.md) page describes the command. The match is recorded between games, and nothing is published: the command is a process of its own, so the server builds the match's session when a bot asks, as it does after a restart. What each bot sees:
+
+- **It finds the match when it asks.** A long poll lists it when it starts, and one that is already waiting finds it when its wait ends, 30 seconds at most; `GET /api/v1/bot/matches` lists it at any time. A bot on its socket that said `hello` before the operator set the match up learns of it when it says `hello` again or reconnects.
+- **Both bots are asked to be ready.** Between games a match between two outside bots asks each bot for a `ready` (a `next_game` decision). The first `ready` starts the game, and the other bot's decision has passed by then: its `ready` is refused with `STALE_TURN`, and the bot waits for the next decision. Against a built-in bot, which starts each game itself, the bot is never asked.
+- **It waits for the bots.** The match waits for them as long as it takes: the startup sweeper leaves a match between two outside bots as it is (it only resumes matches where a built-in bot must act), and no clock runs on it until M6.
+- **Limits.** The operator's matches do not count against a bot's ten matches in progress, which bounds what a bot starts itself.
 
 ## Decisions
 
@@ -202,4 +265,5 @@ The Python SDK, `backgammon_bot` (`.knowledge/03-ai/10-python-bot-sdk.md`), keep
 - Answer each decision once: remember the `(match_id, turn_id)` pairs answered. A `STALE_TURN` means the decision passed; wait for the next one.
 - Poll with `wait` up to 30, one poll at a time per token, and honour `Retry-After`. Nothing in the API needs a long-lived socket, which suits a tool call.
 - On the socket, match answers by `cmd_id` and decisions by match and turn, in whatever order they come; after a close, follow the table of close codes.
-- Read a match with `GET /api/v1/bot/matches/{match_id}` to know it has ended.
+- Find a match with `GET /api/v1/bot/matches` (a model that lost its context resumes with it, and so does a bot the operator paired with another), and read one with `GET /api/v1/bot/matches/{match_id}/detail`: its `decision` is what the bot owes, its `status` and `result` say that the match has ended. `GET /api/v1/bot/matches/{match_id}` still answers the `MatchSnapshot` that BG-51's client reads.
+- A model's `wait_for_turn` for one match is a `GET /api/v1/bot/decisions?wait=N` that keeps only that match's decisions, then a `detail` read when nothing came: the poll wakes for any match of the token, so the caller asks again until its own time is up.

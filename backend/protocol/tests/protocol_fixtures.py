@@ -75,6 +75,11 @@ from backgammon_protocol.bot import (
     BotHelloMessage,
     BotMatchRequest,
 )
+from backgammon_protocol.bot_matches import (
+    BotMatchDetail,
+    BotMatches,
+    BotMatchSummary,
+)
 from backgammon_protocol.errors import InvalidMessageError
 from backgammon_protocol.history import MatchHistory, MatchReplay, MatchSummary
 from backgammon_protocol.mappers import (
@@ -83,6 +88,7 @@ from backgammon_protocol.mappers import (
     error_code,
     event_message,
     match_snapshot,
+    match_view,
     replay_frame,
     settings_view,
 )
@@ -653,6 +659,27 @@ def _history_page() -> MatchHistory:
     )
 
 
+_BOT_STARTED: Final = datetime(2026, 12, 25, 9, 30, tzinfo=UTC)
+"""When the bot's match against the Random bot started."""
+
+
+def _bot_line_won() -> BotMatchSummary:
+    """Return the line of an older match the bot won, on Black, against another bot."""
+    return BotMatchSummary(
+        match_id="m-7e41c0a9",
+        side="black",
+        opponent=UserView(id="u-claude", display_name="Claude Code", kind="bot"),
+        format=MoneySession(type="money", jacoby=True),
+        score=ScoreView(white=0, black=2),
+        status="finished",
+        owes_decision=False,
+        winner="black",
+        result="won",
+        started_at=datetime(2026, 12, 24, 16, 0, tzinfo=UTC),
+        finished_at=datetime(2026, 12, 24, 16, 12, 30, tzinfo=UTC),
+    )
+
+
 def rest_fixtures() -> list[dict[str, object]]:
     """Return one fixture or more per REST body."""
     created = _Match(FIVE_POINTS, "u-alice", "bot-random")
@@ -717,6 +744,21 @@ def bot_fixtures() -> list[dict[str, object]]:
         SubmitPlay(side=BLACK, play_id=PlayId(0)),
     )
     turn = bot_decision(BOT_MATCH_ID, sparring.current, WHITE, turn_id=sparring.seq)
+    bot_line = BotMatchSummary(
+        match_id=BOT_MATCH_ID,
+        side="white",
+        opponent=RANDOM,
+        format=MatchToPoints(type="match", length=5),
+        score=ScoreView(white=0, black=0),
+        status="in_progress",
+        owes_decision=True,
+        winner=None,
+        result=None,
+        started_at=_BOT_STARTED,
+        finished_at=None,
+    )
+    forfeited = _Match(JACOBY, "u-claude", "u-sparring")
+    forfeited.send(Forfeit(side=WHITE))
     roll = RollMessage(type="roll", cmd_id=command_id(20), turn_id=sparring.seq)
     return [
         fixture(
@@ -790,6 +832,47 @@ def bot_fixtures() -> list[dict[str, object]]:
             "A long-poll whose wait ran out: no decision.",
             "BotDecisions",
             BotDecisions(decisions=()),
+        ),
+        fixture(
+            "bot-matches",
+            "A page of a bot's matches, newest first: the match it plays against the "
+            "Random bot, which it must answer, and one it won; the cursor asks for the "
+            "next, older page.",
+            "BotMatches",
+            BotMatches(
+                matches=(bot_line, _bot_line_won()),
+                next_cursor=_cursor(_BOT_STARTED, BOT_MATCH_ID),
+            ),
+        ),
+        fixture(
+            "bot-matches-none",
+            "A bot that has no match yet: an empty page, and no next page.",
+            "BotMatches",
+            BotMatches(matches=(), next_cursor=None),
+        ),
+        fixture(
+            "bot-match-detail",
+            "One match of the bot in detail: its line, the match view and the "
+            "decision it owes, the same value a poll lists.",
+            "BotMatchDetail",
+            BotMatchDetail(
+                **bot_line.model_dump(),
+                seq=sparring.seq,
+                state=match_view(sparring.current),
+                decision=turn,
+            ),
+        ),
+        fixture(
+            "bot-match-detail-finished",
+            "A match the bot won, here by its opponent's forfeit, in detail: no "
+            "decision, and the result from the bot's side.",
+            "BotMatchDetail",
+            BotMatchDetail(
+                **_bot_line_won().model_dump(),
+                seq=forfeited.seq,
+                state=match_view(forfeited.current),
+                decision=None,
+            ),
         ),
         fixture(
             "bot-match-against-random",

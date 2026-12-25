@@ -33,6 +33,11 @@ from backgammon_protocol.bot import (
     parse_bot_client_message,
     parse_bot_server_message,
 )
+from backgammon_protocol.bot_matches import (
+    BotMatchDetail,
+    BotMatches,
+    BotMatchSummary,
+)
 from backgammon_protocol.errors import (
     InvalidMessageError,
     NoDecisionError,
@@ -206,7 +211,10 @@ __all__ = [
     "BotDecisions",
     "BotErrorMessage",
     "BotHelloMessage",
+    "BotMatchDetail",
     "BotMatchRequest",
+    "BotMatchSummary",
+    "BotMatches",
     "BotServerMessage",
     "CheckerCounts",
     "CheckerMoveView",

@@ -26,7 +26,7 @@ from typing import Final
 from backgammon_protocol import IDENTIFIER_PATTERN
 from backgammon_server.application import HistoryCursor, MatchId
 
-__all__ = ["decode_cursor", "encode_cursor"]
+__all__ = ["checked_cursor", "decode_cursor", "encode_cursor"]
 
 _ALPHABET: Final = re.compile(r"[A-Za-z0-9_-]+")
 _MATCH_ID: Final = re.compile(IDENTIFIER_PATTERN)
@@ -60,3 +60,16 @@ def decode_cursor(text: str) -> HistoryCursor:
         msg = "the cursor is not one this API gave: send back a next_cursor as it is"
         raise ValueError(msg) from None
     return HistoryCursor(started_at=moment.astimezone(UTC), match_id=MatchId(match_id))
+
+
+def checked_cursor(text: str) -> str:
+    """Return ``text`` if it is a cursor this API wrote; else refuse the request.
+
+    It is the validator of a page route's ``cursor`` parameter: a mistake shows as a 422
+    instead of a page that starts somewhere else.
+
+    :param text: The ``cursor`` query parameter.
+    :raises ValueError: If it is not a cursor this API gave.
+    """
+    decode_cursor(text)
+    return text

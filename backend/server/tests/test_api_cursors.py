@@ -8,7 +8,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from backgammon_protocol import IDENTIFIER_PATTERN, MAX_CURSOR_LENGTH
-from backgammon_server.api.cursors import decode_cursor, encode_cursor
+from backgammon_server.api.cursors import checked_cursor, decode_cursor, encode_cursor
 from backgammon_server.application import HistoryCursor, MatchId
 
 CURSOR = HistoryCursor(
@@ -89,3 +89,16 @@ def test_a_text_the_api_did_not_write_is_refused_without_being_echoed(
         decode_cursor(text)
 
     assert text not in str(refused.value) or text == ""
+
+
+def test_the_checker_of_a_cursor_parameter_returns_a_cursor_as_it_is() -> None:
+    text = encode_cursor(CURSOR)
+
+    assert checked_cursor(text) == text
+
+
+def test_the_checker_of_a_cursor_parameter_refuses_what_this_api_did_not_write() -> (
+    None
+):
+    with pytest.raises(ValueError, match="not one this API gave"):
+        checked_cursor("not-a-cursor")

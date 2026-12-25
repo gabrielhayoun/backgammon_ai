@@ -25,7 +25,7 @@ from backgammon_protocol import (
     MatchHistory,
     MatchReplay,
 )
-from backgammon_server.api.cursors import decode_cursor
+from backgammon_server.api.cursors import checked_cursor, decode_cursor
 from backgammon_server.api.errors import (
     NO_SESSION,
     TOO_MANY_REQUESTS,
@@ -47,12 +47,6 @@ from backgammon_server.application import (
 )
 
 __all__ = ["history_router"]
-
-
-def _checked_cursor(text: str) -> str:
-    """Return ``text`` if it is a cursor this API wrote; else refuse the request."""
-    decode_cursor(text)
-    return text
 
 
 def history_router(
@@ -115,7 +109,7 @@ def history_router(
                 max_length=MAX_CURSOR_LENGTH,
                 description="The previous page's `next_cursor`; none for the first.",
             ),
-            AfterValidator(_checked_cursor),
+            AfterValidator(checked_cursor),
         ] = None,
     ) -> Response:
         """List a page of the principal's matches."""

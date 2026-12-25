@@ -16,6 +16,7 @@ from server_fakes import CountingIds, ManualClock
 
 from backgammon_server.application import (
     InvalidBotTokenError,
+    MatchId,
     NewToken,
     RevokedBotTokenError,
     TokenHash,
@@ -378,6 +379,208 @@ def test_revoke_refuses_a_whole_token_without_echoing_it(
     assert rig.verify(secret) is not None
 
 
+# --------------------------------------------------------------------- match
+
+
+def a_pair(rig: Rig, capsys: pytest.CaptureFixture[str]) -> None:
+    """Register two outside bots, user-1 and user-2, each with a token, and clear the
+    output."""
+    rig.run("create", "Sparring Partner")
+    rig.run("create", "Claude Code")
+    rig.run("issue", "user-1")
+    rig.run("issue", "user-2")
+    capsys.readouterr()
+
+
+async def seed_random(rig: Rig) -> None:
+    """Store the built-in Random bot, which the server seeds when it starts."""
+    async with rig.operator.database.unit_of_work() as uow:
+        await uow.users.add(RANDOM)
+        await uow.commit()
+
+
+def stored_matches(rig: Rig) -> tuple[MatchId, ...]:
+    """Return the ids of the matches the store holds."""
+
+    async def unfinished() -> tuple[MatchId, ...]:
+        async with rig.operator.database.unit_of_work() as uow:
+            return await uow.matches.unfinished()
+
+    return asyncio.run(unfinished())
+
+
+def test_match_sets_up_a_match_between_two_outside_bots_and_says_what_to_run(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rig = Rig()
+    a_pair(rig, capsys)
+
+    status = rig.run("match", "user-1", "user-2")
+
+    printed = capsys.readouterr()
+    assert status == 0
+    assert printed.err == ""
+    assert printed.out == (
+        "Set up match match-1: Sparring Partner (user-1) as White against "
+        "Claude Code (user-2) as Black, to 3 points.\n"
+        "Nothing starts until the bots connect: each finds the match in "
+        "GET /api/v1/bot/matches and in its decisions. The opening roll decides "
+        "who moves first.\n"
+        "Sparring Partner (user-1): start the bot with its own token; it reads "
+        "match-1 with GET /api/v1/bot/matches/match-1/detail.\n"
+        "Claude Code (user-2): start the bot with its own token; it reads "
+        "match-1 with GET /api/v1/bot/matches/match-1/detail.\n"
+    )
+    assert stored_matches(rig) == ("match-1",)
+
+
+def test_match_with_a_built_in_bot_needs_nothing_run_for_the_built_in_one(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rig = Rig()
+    asyncio.run(seed_random(rig))
+    a_pair(rig, capsys)
+
+    status = rig.run("match", "bot-random", "user-1", "--length", "5")
+
+    printed = capsys.readouterr()
+    assert status == 0
+    assert printed.out.splitlines()[0] == (
+        "Set up match match-1: Bot-Random (bot-random) as White against "
+        "Sparring Partner (user-1) as Black, to 5 points."
+    )
+    assert printed.out.splitlines()[2:] == [
+        "Bot-Random (bot-random): a built-in bot; it plays inside the server, and "
+        "nothing is run for it.",
+        "Sparring Partner (user-1): start the bot with its own token; it reads "
+        "match-1 with GET /api/v1/bot/matches/match-1/detail.",
+    ]
+
+
+def test_match_says_which_bot_has_no_token_yet(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rig = Rig()
+    rig.run("create", "Sparring Partner")
+    rig.run("create", "Idle")
+    rig.run("issue", "user-1")
+    capsys.readouterr()
+
+    status = rig.run("match", "user-1", "user-2")
+
+    printed = capsys.readouterr()
+    assert status == 0
+    assert printed.out.splitlines()[3] == (
+        "Idle (user-2): it has no token yet; issue one with: "
+        "backgammon-bots issue user-2, then start the bot; it reads "
+        "match-1 with GET /api/v1/bot/matches/match-1/detail."
+    )
+
+
+@pytest.mark.parametrize(
+    ("options", "format_"),
+    [
+        ([], "to 3 points"),
+        (["--length", "1"], "to 1 point"),
+        (["--length", "64"], "to 64 points"),
+        (["--money"], "a money session"),
+        (["--jacoby"], "a money session with the Jacoby rule"),
+    ],
+)
+def test_match_names_the_format_it_set_up(
+    capsys: pytest.CaptureFixture[str], options: list[str], format_: str
+) -> None:
+    rig = Rig()
+    a_pair(rig, capsys)
+
+    status = rig.run("match", "user-1", "user-2", *options)
+
+    first = capsys.readouterr().out.splitlines()[0]
+    assert status == 0
+    assert first.endswith(f"as Black, {format_}.")
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--length", "0"],
+        ["--length", "65"],
+        ["--length", "many"],
+        ["--length", "3", "--money"],
+        ["--money", "--jacoby"],
+        ["--length", "3", "--jacoby"],
+    ],
+)
+def test_match_refuses_a_format_that_cannot_be_played_as_a_usage_error(
+    options: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as raised:
+        main(["match", "user-1", "user-2", *options], environ={})
+
+    assert raised.value.code == 2
+    assert "usage: backgammon-bots match" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("white", "black", "message"),
+    [
+        ("user-1", "user-1", "a bot does not play itself"),
+        ("user-1", "user-9", "no bot has this id"),
+        ("user-9", "user-1", "no bot has this id"),
+    ],
+    ids=["itself", "unknown-black", "unknown-white"],
+)
+def test_match_refuses_what_it_cannot_set_up_and_stores_nothing(
+    capsys: pytest.CaptureFixture[str], white: str, black: str, message: str
+) -> None:
+    rig = Rig()
+    asyncio.run(seed_random(rig))
+    a_pair(rig, capsys)
+
+    status = rig.run("match", white, black)
+
+    printed = capsys.readouterr()
+    assert status == 1
+    assert printed.out == ""
+    assert printed.err.startswith(f"backgammon-bots: {message}")
+    assert stored_matches(rig) == ()
+
+
+def test_match_refuses_a_person_and_a_pasted_token_without_echoing_either(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rig = Rig()
+    a_pair(rig, capsys)
+    pasted = RandomTokenSource().new_token().secret
+
+    status = rig.run("match", "user-1", pasted)
+
+    printed = capsys.readouterr()
+    assert status == 1
+    assert pasted not in printed.out + printed.err
+    assert "backgammon-bots list" in printed.err
+
+
+def test_match_refuses_a_retired_bot_and_says_how_to_bring_it_back(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rig = Rig()
+    a_pair(rig, capsys)
+    rig.run("list")
+    prefix = capsys.readouterr().out.splitlines()[1].split()[0]
+    rig.run("revoke", prefix)
+    capsys.readouterr()
+
+    status = rig.run("match", "user-1", "user-2")
+
+    printed = capsys.readouterr()
+    assert status == 1
+    assert printed.out == ""
+    assert "every token of" in printed.err
+    assert "backgammon-bots issue user-1" in printed.err
+    assert stored_matches(rig) == ()
+
+
 # --------------------------------------------------------------------- arguments
 
 
@@ -390,7 +593,17 @@ def test_a_command_is_needed(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 @pytest.mark.parametrize(
-    "argv", [["frobnicate"], ["create"], ["issue"], ["revoke"], ["issue", "a", "b"]]
+    "argv",
+    [
+        ["frobnicate"],
+        ["create"],
+        ["issue"],
+        ["revoke"],
+        ["issue", "a", "b"],
+        ["match"],
+        ["match", "a"],
+        ["match", "a", "b", "c"],
+    ],
 )
 def test_arguments_that_make_no_command_are_a_usage_error(
     argv: list[str], capsys: pytest.CaptureFixture[str]
@@ -402,13 +615,13 @@ def test_arguments_that_make_no_command_are_a_usage_error(
     assert "usage: backgammon-bots" in capsys.readouterr().err
 
 
-def test_help_names_the_four_commands(capsys: pytest.CaptureFixture[str]) -> None:
+def test_help_names_the_five_commands(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as raised:
         main(["--help"], environ={})
 
     help_text = capsys.readouterr().out
     assert raised.value.code == 0
-    for command in ("create", "issue", "list", "revoke", "BG_DATABASE_URL"):
+    for command in ("create", "issue", "list", "revoke", "match", "BG_DATABASE_URL"):
         assert command in help_text
 
 

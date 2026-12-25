@@ -16,10 +16,12 @@ Everything that is not live play goes through a REST API under `/api/v1` (ADR-00
 | `GET /api/v1/bot/me` | Bot token | None | 200 `UserView`; 401, 429 |
 | `GET /api/v1/bot/decisions` | Bot token | None; query `wait`, 0 to 30 | 200 `BotDecisions`; 401, 422, 429 |
 | `POST /api/v1/bot/matches` | Bot token | `BotMatchRequest` | 201 `MatchSnapshot` and `Location`; 401, 403, 409, 422, 429 |
+| `GET /api/v1/bot/matches` | Bot token | None; query `limit`, `cursor` | 200 `BotMatches`; 401, 422, 429 |
 | `GET /api/v1/bot/matches/{match_id}` | Bot token | None | 200 `MatchSnapshot`; 401, 403, 404, 422, 429 |
+| `GET /api/v1/bot/matches/{match_id}/detail` | Bot token | None | 200 `BotMatchDetail`; 401, 404, 422, 429 |
 | `POST /api/v1/bot/matches/{match_id}/commands` | Bot token | `CommandMessage` | 200 `BotAckMessage`; 401, 403, 404, 409, 422, 429, 503 |
 
-Every refusal is an `ErrorResponse`: a stable `code` and a `message` (see [refusals](#refusals)). The bot routes take no cookie, only `Authorization: Bearer <token>`; the [Bot API](06-bot-api.md) page explains them, their long-poll and their limits.
+Every refusal is an `ErrorResponse`: a stable `code` and a `message` (see [refusals](#refusals)). The bot routes take no cookie, only `Authorization: Bearer <token>`; the [Bot API](06-bot-api.md) page explains them, their long-poll, the bot's list of its matches (BG-60) and their limits. No route sets up a match between two outside bots, or between a bot and a guest: the operator does it from the command line (`backgammon-bots match`).
 
 The health check is for Docker Compose and load balancers: it answers `{"status": "ok"}` while the server runs and its PostgreSQL database answers within three seconds, and 503 `INTERNAL_ERROR` ("the server is up, but its database does not answer") otherwise (BG-36). A server that keeps its data in memory answers 200 while it runs.
 

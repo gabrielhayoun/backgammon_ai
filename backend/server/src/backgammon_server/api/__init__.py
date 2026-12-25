@@ -93,7 +93,7 @@ from backgammon_server.api.connection import (
     FrameSocket,
     SocketConnection,
 )
-from backgammon_server.api.cursors import decode_cursor, encode_cursor
+from backgammon_server.api.cursors import checked_cursor, decode_cursor, encode_cursor
 from backgammon_server.api.errors import (
     BEARER_CHALLENGE,
     CROSS_SITE,
@@ -160,6 +160,9 @@ from backgammon_server.api.views import (
     MATCH_RESULTS,
     USER_KINDS,
     bot_decision_view,
+    bot_match_detail_view,
+    bot_match_line_view,
+    bot_matches_view,
     bot_new_match,
     history_view,
     new_match,
@@ -238,9 +241,13 @@ __all__ = [
     "bot_dependency",
     "bot_error_message",
     "bot_hello_first_message",
+    "bot_match_detail_view",
+    "bot_match_line_view",
     "bot_match_path",
+    "bot_matches_view",
     "bot_new_match",
     "bot_router",
+    "checked_cursor",
     "client_key",
     "code_for_status",
     "count_call",
