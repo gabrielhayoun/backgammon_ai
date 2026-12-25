@@ -16,6 +16,9 @@ from backgammon_protocol import (
     BotAckMessage,
     BotDecision,
     BotErrorMessage,
+    BotMatchDetail,
+    BotMatches,
+    BotMatchSummary,
     MatchSnapshot,
     PlayView,
     RollMessage,
@@ -190,6 +193,50 @@ def error(
         "retry_after": retry_after,
     }
     return BotErrorMessage.model_validate_json(json.dumps(frame))
+
+
+def _summary_frame(
+    match_id: str, *, over: bool, owes_decision: bool
+) -> dict[str, object]:
+    """Return the line of a bot's match as a dictionary: in progress, or won by it."""
+    return {
+        "match_id": match_id,
+        "side": "white",
+        "opponent": {"id": "bot-random", "display_name": "Random", "kind": "bot"},
+        "format": {"type": "match", "length": 3},
+        "score": {"white": 3 if over else 1, "black": 1 if over else 0},
+        "status": "finished" if over else "in_progress",
+        "owes_decision": owes_decision,
+        "winner": "white" if over else None,
+        "result": "won" if over else None,
+        "started_at": "2026-12-25T09:30:00Z",
+        "finished_at": "2026-12-25T09:41:00Z" if over else None,
+    }
+
+
+def match_summary(match_id: str = MATCH, *, over: bool = False) -> BotMatchSummary:
+    """Return one line of a bot's matches, in progress or won by the bot."""
+    frame = _summary_frame(match_id, over=over, owes_decision=False)
+    return BotMatchSummary.model_validate_json(json.dumps(frame))
+
+
+def match_page(*lines: BotMatchSummary, next_cursor: str | None = None) -> BotMatches:
+    """Return a page of a bot's matches."""
+    return BotMatches(matches=lines, next_cursor=next_cursor)
+
+
+def match_detail(kind: str | None = "turn", *, match_id: str = MATCH) -> BotMatchDetail:
+    """Return a match in detail: owing a decision of ``kind``, or over if ``None``."""
+    owed = None if kind is None else decision(kind, match_id=match_id)
+    frame = _summary_frame(match_id, over=kind is None, owes_decision=owed is not None)
+    frame["seq"] = 1
+    frame["state"] = (
+        view("match_over", winner="white", white=3, black=1)
+        if kind is None
+        else view(_PHASES[kind])
+    )
+    frame["decision"] = None if owed is None else json.loads(owed.model_dump_json())
+    return BotMatchDetail.model_validate_json(json.dumps(frame))
 
 
 def roll(turn_id: int = 1) -> RollMessage:

@@ -258,7 +258,7 @@ The Bot API speaks protocol version 2, the version of the browser's socket: the 
 
 ## For SDK and MCP writers
 
-The Python SDK, `backgammon_bot` (`.knowledge/03-ai/10-python-bot-sdk.md`), keeps all of this for a bot, and the M4 MCP server builds on its client. Anyone who writes another client builds on this page:
+The Python SDK, `backgammon_bot` (`.knowledge/03-ai/10-python-bot-sdk.md`), keeps all of this for a bot, and the MCP server, `backgammon_mcp` (`.knowledge/03-ai/13-mcp-server.md`), builds on its client, which has the two reads above (`list_matches` and `match_detail`). Anyone who writes another client builds on this page:
 
 - Check the token at start with `GET /api/v1/bot/me`.
 - Give each command a new UUIDv7 `cmd_id`, keep it until its answer arrives, and send an unanswered command again, with the same id, after a reconnect or a timeout.

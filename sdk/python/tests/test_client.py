@@ -5,7 +5,15 @@ from typing import NoReturn
 
 import httpx2
 import pytest
-from sdk_builders import MATCH, ack, decision, snapshot
+from sdk_builders import (
+    MATCH,
+    ack,
+    decision,
+    match_detail,
+    match_page,
+    match_summary,
+    snapshot,
+)
 from sdk_rest import BASE_URL, TOKEN, FakeRest, answered, refused
 
 from backgammon_bot.client import BotClient
@@ -148,6 +156,66 @@ async def test_a_match_is_read_as_it_stands() -> None:
     read = await client_for(rest).match(MATCH)
 
     assert read.state.phase == "match_over"
+
+
+async def test_the_bots_matches_are_listed_a_page_at_a_time() -> None:
+    page = match_page(match_summary("m-2"), match_summary("m-1", over=True))
+    rest = FakeRest()
+    rest.on("GET", MATCHES, answered(page))
+
+    listed = await client_for(rest).list_matches()
+
+    assert listed == page
+    (request,) = rest.requests
+    assert dict(request.url.params) == {"limit": "20"}
+
+
+async def test_a_listing_asks_for_its_size_and_its_cursor() -> None:
+    rest = FakeRest()
+    rest.on("GET", MATCHES, answered(match_page(match_summary(), next_cursor="abc")))
+
+    listed = await client_for(rest).list_matches(limit=5, cursor="MjAyNi0xMi0yNQ")
+
+    assert listed.next_cursor == "abc"
+    (request,) = rest.requests
+    assert dict(request.url.params) == {"limit": "5", "cursor": "MjAyNi0xMi0yNQ"}
+    assert TOKEN not in str(request.url)
+
+
+async def test_a_match_is_read_in_detail_with_the_decision_it_owes() -> None:
+    rest = FakeRest()
+    rest.on("GET", f"{MATCHES}/{MATCH}/detail", answered(match_detail("play")))
+
+    read = await client_for(rest).match_detail(MATCH)
+
+    assert read.owes_decision is True
+    assert read.decision is not None
+    assert read.decision.kind == "play"
+
+
+async def test_a_finished_match_in_detail_owes_nothing() -> None:
+    rest = FakeRest()
+    rest.on("GET", f"{MATCHES}/{MATCH}/detail", answered(match_detail(None)))
+
+    read = await client_for(rest).match_detail(MATCH)
+
+    assert read.status == "finished"
+    assert read.decision is None
+    assert read.result == "won"
+
+
+async def test_a_stranger_s_match_in_detail_is_not_found() -> None:
+    rest = FakeRest()
+    rest.on(
+        "GET",
+        f"{MATCHES}/m-other/detail",
+        refused(404, "NOT_FOUND", "no such match"),
+    )
+
+    with pytest.raises(CommandRefusedError) as raised:
+        await client_for(rest).match_detail("m-other")
+
+    assert raised.value.code == "NOT_FOUND"
 
 
 @pytest.mark.parametrize(

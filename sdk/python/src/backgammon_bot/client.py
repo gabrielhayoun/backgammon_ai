@@ -2,7 +2,7 @@
 
 :class:`BotClient` speaks the routes of the Bot API (the reference is the page
 ``06-bot-api.md`` of the protocol chapter): it checks the token (``GET
-/api/v1/bot/me``), starts and reads matches, long-polls for decisions and posts
+/api/v1/bot/me``), starts, lists and reads matches, long-polls for decisions and posts
 commands. Every reply is read by the protocol's own strict models, so a reply that this
 SDK does not understand is a :class:`~backgammon_bot.errors.ProtocolViolationError`, not
 a half-read value. The client raises the SDK's errors and nothing of ``httpx2``:
@@ -46,6 +46,8 @@ from backgammon_protocol import (
     BotAckMessage,
     BotDecision,
     BotDecisions,
+    BotMatchDetail,
+    BotMatches,
     BotMatchRequest,
     CommandMessage,
     ErrorResponse,
@@ -62,6 +64,9 @@ _SOCKET_SCHEMES: Final = {"http": "ws", "https": "wss"}
 _CONNECT_TIMEOUT: Final = 10.0
 _POLL_SLACK: Final = 15.0
 """Seconds a poll's read may take beyond its wait before the client gives up on it."""
+
+_PAGE: Final = 20
+"""How many matches a page of the list holds unless the caller says."""
 
 _JSON: Final = {"content-type": "application/json"}
 
@@ -163,6 +168,42 @@ class BotClient:
         response = await self._call("GET", f"/matches/{quote(match_id, safe='')}")
         return _read(MatchSnapshot, response, "/matches/{id}")
 
+    async def list_matches(
+        self, *, limit: int = _PAGE, cursor: str | None = None
+    ) -> BotMatches:
+        """List the bot's own matches, newest first, a page at a time (BG-60).
+
+        These are the matches where the bot holds a seat, in progress and finished, the
+        ones it started and the ones the operator set up for it: a bot has no lobby to
+        find a match in, and one that lost its context resumes from this list.
+
+        :param limit: The most matches the page holds, from 1 to 100.
+        :param cursor: The ``next_cursor`` of the previous page, to get the next, older
+            one; none for the first page.
+        :raises CommandRefusedError: If the server refuses the size or the cursor
+            (``INVALID_MESSAGE``).
+        """
+        params: dict[str, int | str] = {"limit": limit}
+        if cursor is not None:
+            params["cursor"] = cursor
+        response = await self._call("GET", "/matches", params=params)
+        return _read(BotMatches, response, "/matches")
+
+    async def match_detail(self, match_id: str) -> BotMatchDetail:
+        """Read one of the bot's matches in detail: what it owes, and how it stands.
+
+        The detail carries the match's line, its view and the decision the bot owes now,
+        with the numbered legal plays for a play; once the match is over there is no
+        decision, and ``status`` and ``result`` say how it ended. Another bot's match, a
+        guest's and one that does not exist are all ``NOT_FOUND``.
+
+        :raises CommandRefusedError: ``NOT_FOUND`` if the bot holds no seat in it.
+        """
+        response = await self._call(
+            "GET", f"/matches/{quote(match_id, safe='')}/detail"
+        )
+        return _read(BotMatchDetail, response, "/matches/{id}/detail")
+
     async def poll(self, wait: int = MAX_POLL_WAIT) -> tuple[BotDecision, ...]:
         """List the decisions the bot owes, waiting up to ``wait`` seconds for one.
 
@@ -208,7 +249,7 @@ class BotClient:
         route: str,
         *,
         content: str | None = None,
-        params: Mapping[str, int] | None = None,
+        params: Mapping[str, int | str] | None = None,
         headers: Mapping[str, str] | None = None,
         timeouts: httpx2.Timeout | None = None,
     ) -> httpx2.Response:

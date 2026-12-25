@@ -68,6 +68,8 @@ A class subclasses `Bot` to inherit the defaults (Protocol subclassing, which my
 | `me()` | `GET /api/v1/bot/me` | the bot's `UserView`; checks the token |
 | `start_match(request)` | `POST /api/v1/bot/matches` | the new `MatchSnapshot` |
 | `match(match_id)` | `GET /api/v1/bot/matches/{id}` | the match as it stands; its phase says when it is over |
+| `list_matches(limit=20, cursor=None)` | `GET /api/v1/bot/matches` | a page of the bot's own matches, newest first, with `next_cursor` (BG-60) |
+| `match_detail(match_id)` | `GET /api/v1/bot/matches/{id}/detail` | the match's line, its view and the decision the bot owes, with the numbered plays; its `status` and `result` say when it is over (BG-60) |
 | `poll(wait=30)` | `GET /api/v1/bot/decisions?wait=N` | the decisions the bot owes |
 | `send(match_id, command)` | `POST /api/v1/bot/matches/{id}/commands` | the `BotAckMessage` |
 | `long_poll(wait=30)`, `socket()` | | a transport |
@@ -135,4 +137,4 @@ The SDK has 100% line and branch coverage, enforced by `make test-backend`.
 
 ## What the MCP server builds on
 
-`backgammon_mcp` (BG-61) reuses `BotClient`: `me()` at start, `match()` to read a position, `send()` with a UUIDv7 from `uuid7()` and the decision's `turn_id`, `poll()` for `wait_for_turn`; its errors are the SDK's, so a refusal, a limit and a lost connection map to tool errors the same way. It does not need the runner, since a model decides inside a tool call; it needs the rules above (the same id on a resend, no retry loop on a limit) and the secrets test.
+`backgammon_mcp` (BG-61, the page `13-mcp-server.md` of this chapter) reuses `BotClient`: `me()` at start, `match_detail()` to read a position and what the bot owes, `list_matches()` to find a match, `send()` with a UUIDv7 from `uuid7()` and the decision's `turn_id`, `poll()` for `wait_for_turn`; its errors are the SDK's, so a refusal, a limit and a lost connection map to tool errors the same way. It does not need the runner, since a model decides inside a tool call; it needs the rules above (the same id on a resend, no retry loop on a limit) and the secrets test. Its package asks the client through a port of its own, which the client satisfies as it stands.

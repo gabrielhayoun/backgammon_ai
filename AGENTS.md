@@ -120,6 +120,8 @@ make api     # backend API on http://localhost:8000, with reload and development
 - `BG_GUEST_RETENTION_DAYS`: how long after its last session expired a guest that never started a match is removed by `uv run backgammon-guests clean-up` (the operator's command, on `BG_DATABASE_URL`), `30` by default; a guest with a match is never removed;
 - `BG_GUEST_SESSIONS_PER_HOUR`: how many guests one client address may create an hour, `120` by default; behind a reverse proxy, uvicorn's own `FORWARDED_ALLOW_IPS` makes the address the visitor's.
 
+The bot SDK's example and the MCP server (`backgammon-mcp`, BG-61) are clients of the Bot API, not of the server's settings: they read `BG_BOT_TOKEN` (required: the token the operator issued with `backgammon-bots issue`) and `BG_SERVER_URL` (`http://localhost:8000` by default).
+
 Keep secrets out of committed files: the server reads only its process environment, and a git-ignored `.env` is for Docker Compose.
 
 **Compose variables** (BG-29): `compose.yaml` reads these from the environment, or from a git-ignored `.env` beside it, and each has a safe default for a developer's machine; none is baked into an image:
@@ -207,6 +209,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 ├── docs/                 # Sphinx site (conf.py mirrors .knowledge pages at build time)
 ├── frontend/             # React + TypeScript app (Vite)
 ├── sdk/                  # Client SDKs: outside AIs reach the server only over the network
+│   ├── mcp/              # backgammon_mcp: the MCP server over stdio, whose tools play a match through the Bot API; the backgammon-mcp command (BG-61)
 │   └── python/           # backgammon_bot: BotClient, the Bot protocol, BotRunner and an example bot (BG-51)
 ├── .dockerignore         # What the image's build context leaves out (an allowlist)
 ├── AGENTS.md             # This file
@@ -220,7 +223,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 ```
 
 Planned additions:
-- `sdk/mcp/` (the MCP server, M4).
+- the MCP server's game-finding tools and its Claude Code acceptance run (BG-62).
 
 ---
 
@@ -307,6 +310,7 @@ uv run backgammon-gate runs/first --seed 0      # 10,000 duplicate-dice games ag
 uv run backgammon-promote runs/first            # copy the candidate into models/champion/ only on a passing, matching, newest report
 uv run backgammon-guests clean-up   # the operator's removal of guests that never played (BG_DATABASE_URL)
 BG_BOT_TOKEN=bgb_... uv run python sdk/python/examples/random_bot.py --length 3  # the SDK's example bot plays a match on the server at :8000
+BG_BOT_TOKEN=bgb_... uv run backgammon-mcp      # the MCP server over stdio (an MCP client starts it: claude mcp add --env BG_BOT_TOKEN=... backgammon -- uv run backgammon-mcp; the owner's step)
 ```
 
 ---
