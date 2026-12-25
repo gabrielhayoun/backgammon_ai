@@ -134,7 +134,7 @@ A command sent again with the same `cmd_id` gets the same `ack` again, and one w
 ### Other flows
 
 - **Reconnect.** A client sends `hello` with the last `seq` it applied. The server replays up to 200 missed events or sends a snapshot, then re-sends the pending decision.
-- **Bots and LLMs.** An external bot or the MCP server polls `GET /api/v1/bot/decisions?wait=30`, which returns as soon as one of its seats must act, and answers with `POST /api/v1/bot/matches/{id}/commands`. Built-in bots answer from a process pool through the match's queue, with a deadline and a heuristic fallback.
+- **Bots and LLMs.** An external bot or the MCP server polls `GET /api/v1/bot/decisions?wait=30`, which returns as soon as one of its seats must act, and answers with `POST /api/v1/bot/matches/{id}/commands`; or it holds one socket, `/ws/bot`, which pushes each decision of all its matches and takes its commands (BG-50). Either way it authenticates with the Bearer token the operator issued, and sends the browser's commands through the same match sessions. Built-in bots answer from a process pool through the match's queue, with a deadline and a heuristic fallback.
 - **Training.** `backgammon_training` trains the network by self-play, offline. A new model is promoted only if it beats the champion with 95% confidence over 10,000 duplicate-dice games, and the champion's weights are committed for `backgammon_ai` to load. Recorded matches can feed analysis and training too.
 - **Contracts.** The Pydantic models are exported to `contracts/openapi.json`, from which the TypeScript client and its Zod validators are generated. CI fails if they drift ([ADR-006](ADR-006-contract-codegen.md)).
 
@@ -145,14 +145,14 @@ A command sent again with the same `cmd_id` gets the same `ack` again, and one w
 ```mermaid
 flowchart LR
     subgraph application ["application: use cases and ports"]
-        usecases["CreateGuest, ResolvePrincipal,<br/>VerifyBotToken, StartMatch,<br/>HandleTurnCommand, GetMatchSnapshot,<br/>ListMyMatches, GetMatchReplay,<br/>the operator's RegisterBot, IssueBotToken,<br/>ListBots, RevokeBotToken"]
-        ports["Ports: a UnitOfWork over the match, user,<br/>session and bot token repositories,<br/>EventPublisher, DiceSource, Clock,<br/>IdSource, TokenSource"]
+        usecases["CreateGuest, ResolvePrincipal,<br/>VerifyBotToken, StartMatch,<br/>StartBotMatch, ListBotDecisions,<br/>HandleTurnCommand, GetMatchSnapshot,<br/>ListMyMatches, GetMatchReplay,<br/>the operator's RegisterBot, IssueBotToken,<br/>ListBots, RevokeBotToken"]
+        ports["Ports: a UnitOfWork over the match, user,<br/>session and bot token repositories,<br/>EventPublisher, DiceSource, Clock,<br/>IdSource, TokenSource, RateLimiter"]
         usecases --> ports
     end
     subgraph infrastructure ["infrastructure: adapters"]
         memory["InMemoryDatabase<br/>and its units of work"]
         postgres["PostgresDatabase and its units of work<br/>(when BG_DATABASE_URL is set)"]
-        sources["SecureDiceSource, SystemClock,<br/>RandomIdSource, RandomTokenSource"]
+        sources["SecureDiceSource, SystemClock,<br/>RandomIdSource, RandomTokenSource,<br/>InMemoryRateLimiter"]
         bus["LocalEventBus"]
     end
     main["main.py: build_application"]
@@ -180,7 +180,9 @@ flowchart LR
 | `GetMatchSnapshot` | Returns the players, the state, the version and the turn id of a match | A participant or an admin |
 | `ListMyMatches` | Lists the principal's own matches, newest first, page by page, each with its opponent, format, score, status and result from the principal's side | Anyone with a session: the principal's own, never another's |
 | `GetMatchReplay` | Folds a match's log and returns a page of its events, each with the match after it | A participant: a seat in the match, no role |
-| `VerifyBotToken` | Turns a presented bot token into the bot's principal; refuses a malformed, unknown, revoked or orphaned token (BG-49) | Anyone with a token; the Bot API calls it (BG-50) |
+| `VerifyBotToken` | Turns a presented bot token into the bot's principal and the token's id; refuses a malformed, unknown, revoked or orphaned token (BG-49) | Anyone with a token; the Bot API calls it before anything else (BG-50) |
+| `StartBotMatch` | Starts a match between an outside bot and a built-in bot (one that decides through an agent), at most 10 unfinished per bot, and starts its session so the first game begins at once (BG-50) | A bot with the player role: the one case where a bot starts a match |
+| `ListBotDecisions` | Lists the decisions a bot owes in each of its unfinished matches, building their sessions as a `hello` does; a match that cannot be loaded is logged and skipped (BG-50) | A bot with the player role |
 | `RegisterBot`, `IssueBotToken`, `ListBots`, `RevokeBotToken` | The operator's: register an outside bot as a user of kind bot owned by nobody, issue it a token whose secret comes back once, list the bots with their tokens, revoke a token by its prefix (BG-49) | The operator, from the command line only (ADR-010): no principal, and no route |
 
 The use cases see engine values and the application's own values only: ids are `NewType`s, and commands and results are frozen dataclasses. Each checks its `Principal` (a guest, a registered player or a bot, with the player, bot-owner or admin roles) before anything else, so a browser, a built-in bot and later an MCP client meet the same rules. Bots are users: a match against a bot seats the bot's user, and the bot acts with its own principal. A match is created between games; `StartNextGame` starts each game, the first included.
@@ -210,7 +212,7 @@ sequenceDiagram
 - **Command ids.** A command id the match has already recorded returns the events it recorded, marked as a duplicate: nothing is written, drawn or published. This check comes before the turn id's, so a retry whose turn has passed is still recognised.
 - **Conflicts.** The store refuses an append after another version than the match's, or with a command id the match has recorded, either at the append or at the commit. `HandleTurnCommand` then runs the command once more: the rerun sees the new version, so it answers with the duplicate or with `STALE_TURN`.
 - **Dice.** They are drawn from the dice source after the checks, recorded by the engine in `OpeningRolled` or `DiceRolled`, committed, and only then published. Tied opening rolls are drawn again within the same command. Dice drawn for a command the engine refuses are never stored or shown.
-- **Errors.** The application's errors fall into four groups (authentication, permission, not found, conflict) plus `StaleTurnError`; the engine's refusals pass through unchanged. The delivery layer maps both to statuses and error codes (BG-23, BG-24).
+- **Errors.** The application's errors fall into four groups (authentication, permission, not found, conflict) plus `StaleTurnError`, `MatchSessionClosedError` and the abuse limits' `LimitReachedError` (BG-50); the engine's refusals pass through unchanged. The delivery layer maps both to statuses and error codes (BG-23, BG-24).
 
 ### Adapters and the contract suite
 
@@ -261,28 +263,35 @@ sequenceDiagram
 
 ## The server's delivery layer
 
-`backgammon_server.api` (from BG-23) serves the REST API v1, a FastAPI app that stays a thin layer over the use cases ([ADR-002](ADR-002-layering-and-package-boundaries.md)), and, from BG-24, the live channel of each match, a WebSocket. Each route resolves who is asking from the session cookie, turns the protocol's request body or frame into an application value, calls one use case, and turns the result into a protocol model; the use cases check every seat and role. The REST reference is `.knowledge/02-protocol/04-rest-api.md`, and the socket's is `.knowledge/02-protocol/02-handshake-and-reconnect.md`.
+`backgammon_server.api` (from BG-23) serves the REST API v1, a FastAPI app that stays a thin layer over the use cases ([ADR-002](ADR-002-layering-and-package-boundaries.md)), from BG-24 the live channel of each match, a WebSocket, and from BG-50 the Bot API, with which outside bots play. Each route resolves who is asking from the session cookie, or a bot's from its Bearer token, turns the protocol's request body or frame into an application value, calls one use case, and turns the result into a protocol model; the use cases check every seat and role. The REST reference is `.knowledge/02-protocol/04-rest-api.md`, the match socket's is `.knowledge/02-protocol/02-handshake-and-reconnect.md`, and the Bot API's is `.knowledge/02-protocol/06-bot-api.md`.
 
 ```mermaid
 flowchart LR
     browser["Browser"]
-    subgraph api ["api: REST API v1 and match channels"]
+    bot["Outside bot"]
+    subgraph api ["api: REST API v1, match channels and the Bot API"]
         routes["Routers: health, guest sessions<br/>and me, matches, history"]
         channels["MatchChannels: handshake,<br/>fan-out, presence"]
         connections["Connections: reader, sender,<br/>bounded queue, feed"]
         sessions["Session cookie<br/>and principal"]
+        botroutes["Bot routes: me, decisions,<br/>matches, commands"]
+        botchannels["BotChannels: the bots' feed,<br/>long-polls and sockets"]
+        bearer["Bearer token, the bot<br/>and its rate"]
         views["Views: application values<br/>to protocol models"]
         errors["Refusals: errors to<br/>statuses and codes"]
     end
-    usecases["application: CreateGuest, ResolvePrincipal,<br/>StartMatch, GetMatchSnapshot, ListMyMatches,<br/>GetMatchReplay, GetParticipation, CatchUp"]
+    usecases["application: CreateGuest, ResolvePrincipal,<br/>StartMatch, GetMatchSnapshot, ListMyMatches,<br/>GetMatchReplay, GetParticipation, CatchUp,<br/>VerifyBotToken, ListBotDecisions, StartBotMatch"]
     matchsessions["application: MatchSessions"]
     buses["infrastructure: event bus<br/>and decision bus"]
+    limiter["infrastructure: InMemoryRateLimiter"]
     protocol["backgammon_protocol"]
     main["main.py: create_app"]
     settings["infrastructure: Settings<br/>(BG_ variables)"]
 
     browser -->|"JSON, bg_session cookie"| routes
     browser -->|"/ws/matches/{id}: cookie, Origin, frames"| channels
+    bot -->|"JSON, Authorization: Bearer"| botroutes
+    bot -->|"/ws/bot: Bearer, frames"| botchannels
     routes --> sessions
     routes --> usecases
     routes --> views
@@ -291,7 +300,14 @@ flowchart LR
     channels --> usecases
     channels --> connections
     connections --> matchsessions
+    botroutes --> bearer
+    botroutes --> botchannels
+    botchannels --> bearer
+    botchannels --> matchsessions
+    bearer --> usecases
+    bearer -.->|"RateLimiter port"| limiter
     buses -.->|"events, decisions"| channels
+    buses -.->|"decisions"| botchannels
     views --> protocol
     errors --> protocol
     main --> api
@@ -299,14 +315,15 @@ flowchart LR
     main --> buses
 ```
 
-- **Endpoints.** `GET /api/v1/health`, which answers 503 when the database does not answer within three seconds, for the Compose health check; `POST /api/v1/guest-sessions`, which creates a guest and its session (or returns the user of a valid one); `GET /api/v1/me`; `POST /api/v1/matches`, against the Random bot or in hot-seat; `GET /api/v1/matches/{match_id}`, the match's snapshot; `GET /api/v1/me/matches`, the principal's own matches, newest first, page by page with an opaque keyset cursor; and `GET /api/v1/matches/{match_id}/replay`, the match's events with the match after each, in pages of at most 500 frames. A guest lists only its own matches, and only a holder of a seat replays one: no role, the admin's included, reads another guest's (ADR-010).
+- **Endpoints.** `GET /api/v1/health`, which answers 503 when the database does not answer within three seconds, for the Compose health check; `POST /api/v1/guest-sessions`, which creates a guest and its session (or returns the user of a valid one); `GET /api/v1/me`; `POST /api/v1/matches`, against the Random bot or in hot-seat; `GET /api/v1/matches/{match_id}`, the match's snapshot; `GET /api/v1/me/matches`, the principal's own matches, newest first, page by page with an opaque keyset cursor; `GET /api/v1/matches/{match_id}/replay`, the match's events with the match after each, in pages of at most 500 frames; and the Bot API's `GET /api/v1/bot/me`, `GET /api/v1/bot/decisions`, `POST /api/v1/bot/matches`, `GET /api/v1/bot/matches/{match_id}` and `POST /api/v1/bot/matches/{match_id}/commands`, with `/ws/bot` (BG-50). A guest lists only its own matches, and only a holder of a seat replays one: no role, the admin's included, reads another guest's (ADR-010).
 - **Sessions.** A browser carries one opaque cookie, `bg_session`, whose value is its session's id: HttpOnly, SameSite=Lax, `Path=/` so that the WebSocket channel gets it too, Secure unless local development turns it off, and as long-lived as its session. Protected routes resolve it with `ResolvePrincipal`; no cookie, an unknown session or an expired one is 401. The WebSocket channel (BG-24) reuses the same cookie and resolution.
 - **Refusals.** One table maps the application's error groups and the engine's refusals to a status and a stable code (`NOT_AUTHENTICATED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `STALE_TURN` 409, and so on); invalid requests are 422 `INVALID_MESSAGE`; anything unexpected is 500 `INTERNAL_ERROR` with a message that reveals nothing, and is logged. Every refusal is an `ErrorResponse`.
 - **Bodies and the contract.** Responses are the protocol's models, written by `model_dump_json()`; FastAPI validates requests with the same strict models. The OpenAPI document at `/api/v1/openapi.json` holds exactly the protocol's schemas, one per model, which BG-25 exports to `contracts/openapi.json` ([ADR-006](ADR-006-contract-codegen.md)).
 - **The match channel.** `/ws/matches/{match_id}` (BG-24) refuses a page whose `Origin` is not on `BG_ALLOWED_ORIGINS` at the handshake, then closes a socket with a code when the cookie is not valid (4401), the match does not exist (4404) or the user holds no seat (4403, from `GetParticipation`). The client's `hello` catches it up through `CatchUp`: up to 200 missed events, each with the match after it, or a snapshot. Every command goes through `MatchSessions`, one at a time per connection, and gets one `ack` or `error` with its `cmd_id`.
+- **The Bot API** (BG-50). Outside bots hold client seats, like browsers, and act through the same commands and the same `MatchSessions`. Every bot route and the bot socket read the Bearer token of `Authorization` and nothing else (never a query string or a cookie, while the cookie routes never read the header); `VerifyBotToken` turns it into the bot's principal and the token's id, and each call counts against the token's rate (1,200 a minute) through the `RateLimiter` port, whose `InMemoryRateLimiter` keeps a sliding window per key on the injected clock. `GET /api/v1/bot/decisions?wait=N` lists the decisions the bot owes (`ListBotDecisions`) and, when there are none, waits on a bell that the decision bus rings for the bot, up to 30 seconds, one waiting poll per token; a client that leaves ends its poll at once. `POST /api/v1/bot/matches/{id}/commands` reads a `CommandMessage` in JSON mode and submits it; `POST /api/v1/bot/matches` starts a match against a built-in bot (`StartBotMatch`, 10 in progress per bot). `/ws/bot` is a `BotConnection`, which shares the match socket's reader, sender and bounded queue (`SocketConnection`): after `hello` it sends every pending decision of every match, then each new one, read afresh from the match's session and never twice; it verifies the token again before each command and every 30 seconds, and closes with 4401 once the token is revoked.
 - **Fan-out without waiting.** `MatchChannels` listens to the event bus and the decision bus: each batch of committed events goes to every connection of the match that has said `hello`, each pending decision to its holder's connections only, and the presence of the seats to all when it changes. Each connection has its own bounded queue and sender task, so a listener never waits and a slow client never holds up its match session; a connection 64 items behind is closed with 1013 and catches up when it reconnects. The sender reads the catch-up and forwards the live events through the same queue, so each connection sends each event once, in order, and only the decisions still current.
 - **The single-page app.** When `BG_STATIC_DIR` names the built frontend, `create_app()` mounts `api/spa.py` last, so every route of the API wins over it (BG-29). It serves a file of the build as it is, with the hashed files under `assets/` cached for ever and everything else revalidated; it answers a path without a file extension that is not a file, such as `/matches/<id>`, with `index.html`, so a reload or a shared link reaches the router of the page; it answers a missing file with an extension, and every unknown path under `/api` or `/ws`, with a 404 (the latter in the API's JSON error), never with the page. It refuses to start without an `index.html`.
-- **Settings and wiring.** `infrastructure/settings.py` reads `BG_ENV`, `BG_COOKIE_SECURE`, `BG_ALLOWED_ORIGINS`, `BG_DATABASE_URL` and `BG_STATIC_DIR`, and refuses insecure cookies in production; the rule that production needs a database lives in `main.py`'s `database_for`, not here, so the tools that only read the settings (`backgammon-db`) do not depend on it. `create_app()` in `main.py` reads them, builds the server with `build_application()`, subscribes the match channels to its buses, and builds the API over its use cases; uvicorn serves that factory on port 8000, with the `websockets` library for the sockets, which negotiates `permessage-deflate`. The app's lifespan starts the server with `start_application()` before it takes requests; a database that does not answer, or is not migrated, fails the start. At the end, the lifespan closes every socket (1012), then calls `shutdown_application()`: the match sessions, the policy pool's workers, then the database.
+- **Settings and wiring.** `infrastructure/settings.py` reads `BG_ENV`, `BG_COOKIE_SECURE`, `BG_ALLOWED_ORIGINS`, `BG_DATABASE_URL` and `BG_STATIC_DIR`, and refuses insecure cookies in production; the rule that production needs a database lives in `main.py`'s `database_for`, not here, so the tools that only read the settings (`backgammon-db`) do not depend on it. `create_app()` in `main.py` reads them, builds the server with `build_application()`, subscribes the match channels to its buses and the Bot API's channels to its decision bus, and builds the API over its use cases; uvicorn serves that factory on port 8000, with the `websockets` library for the sockets, which negotiates `permessage-deflate`. The app's lifespan starts the server with `start_application()` before it takes requests; a database that does not answer, or is not migrated, fails the start. At the end, the lifespan closes every socket (1012) and ends the waiting polls, then calls `shutdown_application()`: the match sessions, the policy pool's workers, then the database.
 - **Boundaries.** import-linter keeps `api` and `infrastructure` apart: `api` imports the application and the protocol but no adapter, and mints no id; `infrastructure` imports no web framework and no protocol model; only `main.py` imports either, and the operator's command line reaches the adapters through it. No module of the server imports a WebSocket library: it speaks ASGI through Starlette.
 
 ## Runtime and deployment view

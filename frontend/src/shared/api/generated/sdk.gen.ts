@@ -3,8 +3,8 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionResponses, ListMyMatchesData, ListMyMatchesErrors, ListMyMatchesResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReplayMatchData, ReplayMatchErrors, ReplayMatchResponses, StartMatchData, StartMatchErrors, StartMatchResponses } from './types.gen';
-import { zCheckHealthResponse, zCreateGuestSessionResponse, zListMyMatchesResponse, zLoadMatchResponse, zReadMeResponse, zReplayMatchResponse, zStartMatchResponse } from './zod.gen';
+import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionResponses, ListMyMatchesData, ListMyMatchesErrors, ListMyMatchesResponses, LoadBotMatchData, LoadBotMatchErrors, LoadBotMatchResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadBotData, ReadBotErrors, ReadBotResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReplayMatchData, ReplayMatchErrors, ReplayMatchResponses, SendBotCommandData, SendBotCommandErrors, SendBotCommandResponses, StartBotMatchData, StartBotMatchErrors, StartBotMatchResponses, StartMatchData, StartMatchErrors, StartMatchResponses, WaitForDecisionsData, WaitForDecisionsErrors, WaitForDecisionsResponses } from './types.gen';
+import { zCheckHealthResponse, zCreateGuestSessionResponse, zListMyMatchesResponse, zLoadBotMatchResponse, zLoadMatchResponse, zReadBotResponse, zReadMeResponse, zReplayMatchResponse, zSendBotCommandResponse, zStartBotMatchResponse, zStartMatchResponse, zWaitForDecisionsResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -19,6 +19,74 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * Wait for the decisions the bot owes
+ *
+ * Returns every decision the bot's seats owe now, in all its matches, with the match view and, for a play, the numbered legal plays. When it owes none, waits up to `wait` seconds for one, then returns an empty list. A token may have one waiting poll at a time.
+ */
+export const waitForDecisions = <ThrowOnError extends boolean = false>(options?: Options<WaitForDecisionsData, ThrowOnError>): RequestResult<WaitForDecisionsResponses, WaitForDecisionsErrors, ThrowOnError> => (options?.client ?? client).get<WaitForDecisionsResponses, WaitForDecisionsErrors, ThrowOnError>({
+    responseValidator: async (data) => await zWaitForDecisionsResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bot/decisions',
+    ...options
+});
+
+/**
+ * Start a match against a built-in bot
+ *
+ * Starts a match between the bot (White) and a built-in bot, such as `bot-random`, to a number of points or for money. The first game starts at once; `Location` names the match.
+ */
+export const startBotMatch = <ThrowOnError extends boolean = false>(options: Options<StartBotMatchData, ThrowOnError>): RequestResult<StartBotMatchResponses, StartBotMatchErrors, ThrowOnError> => (options.client ?? client).post<StartBotMatchResponses, StartBotMatchErrors, ThrowOnError>({
+    responseValidator: async (data) => await zStartBotMatchResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bot/matches',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Load one of the bot's matches
+ *
+ * Returns one of the bot's matches as it stands; its phase says when it is over, after which no decision comes.
+ */
+export const loadBotMatch = <ThrowOnError extends boolean = false>(options: Options<LoadBotMatchData, ThrowOnError>): RequestResult<LoadBotMatchResponses, LoadBotMatchErrors, ThrowOnError> => (options.client ?? client).get<LoadBotMatchResponses, LoadBotMatchErrors, ThrowOnError>({
+    responseValidator: async (data) => await zLoadBotMatchResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bot/matches/{match_id}',
+    ...options
+});
+
+/**
+ * Send a command for one of the bot's matches
+ *
+ * Sends one of the browser's game commands, with its `cmd_id` and the `turn_id` of the decision it answers, through the match's session. A `cmd_id` sent again gets the same `ack`, marked as a duplicate.
+ */
+export const sendBotCommand = <ThrowOnError extends boolean = false>(options: Options<SendBotCommandData, ThrowOnError>): RequestResult<SendBotCommandResponses, SendBotCommandErrors, ThrowOnError> => (options.client ?? client).post<SendBotCommandResponses, SendBotCommandErrors, ThrowOnError>({
+    responseValidator: async (data) => await zSendBotCommandResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bot/matches/{match_id}/commands',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Read the bot behind a token
+ *
+ * Returns the bot user the token stands for, to check a token.
+ */
+export const readBot = <ThrowOnError extends boolean = false>(options?: Options<ReadBotData, ThrowOnError>): RequestResult<ReadBotResponses, ReadBotErrors, ThrowOnError> => (options?.client ?? client).get<ReadBotResponses, ReadBotErrors, ThrowOnError>({
+    responseValidator: async (data) => await zReadBotResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/bot/me',
+    ...options
+});
 
 /**
  * Start a guest session

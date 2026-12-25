@@ -25,14 +25,17 @@ flowchart LR
 
 ## Two unions
 
-Every WebSocket frame is one JSON object whose `type` names its message. The client sends a `ClientMessage`; the server sends a `ServerMessage`. Both are unions discriminated on `type`, so a reader knows at once which model a frame is.
+Every WebSocket frame is one JSON object whose `type` names its message. On a match's socket the client sends a `ClientMessage` and the server a `ServerMessage`; on the Bot API's socket (BG-50) the bot sends a `BotClientMessage` and the server a `BotServerMessage`. All are unions discriminated on `type`, so a reader knows at once which model a frame is.
 
 | Union | Messages |
 |---|---|
 | `ClientMessage` | `hello`, then the game commands `roll`, `submit_play`, `offer_double`, `respond_double`, `offer_resign`, `respond_resign` and `ready` |
 | `ServerMessage` | `snapshot`, `event`, `ack`, `error`, `presence` and `decision_required` |
+| `CommandMessage` | The seven game commands: every client message but `hello` |
+| `BotClientMessage` | `hello`, and `command`: a `CommandMessage` in an envelope that names its match |
+| `BotServerMessage` | `decision` (with the match view and the numbered plays), `ack` and `error`, each naming its match |
 
-Every game command carries a `cmd_id`, which makes it idempotent, and the `turn_id` of the decision it answers, which makes a late command detectable. `hello` carries neither: it opens a connection rather than acting on the match. Each engine command a seat can send has exactly one message: `roll` is `Roll` (the server draws the dice), `respond_double` is `TakeDouble` or `DropDouble`, `respond_resign` is `AcceptResignation` or `RejectResignation`, and `ready` is `StartGame` (the server rolls the opening). `CreateMatch` is a REST request, and `Forfeit` comes from the server.
+Every game command carries a `cmd_id`, which makes it idempotent, and the `turn_id` of the decision it answers, which makes a late command detectable. `hello` carries neither: it opens a connection rather than acting on the match. Each engine command a seat can send has exactly one message: `roll` is `Roll` (the server draws the dice), `respond_double` is `TakeDouble` or `DropDouble`, `respond_resign` is `AcceptResignation` or `RejectResignation`, and `ready` is `StartGame` (the server rolls the opening). `CreateMatch` is a REST request, and `Forfeit` comes from the server. A bot sends the same commands, over REST as they are and on its socket in their envelope, so one seat contract serves browsers and bots alike (the [Bot API](06-bot-api.md) page).
 
 The match events have a union of their own, `MatchEvent`, one model per engine event, which `event` messages carry.
 
@@ -72,7 +75,7 @@ The client holds no game rules (ADR-003), so the messages carry everything it wo
 
 ## Versions and compatibility
 
-`PROTOCOL_VERSION` is 1. `hello` keeps its shape in every version, so a server can always read the version a client speaks, and refuse one it does not with `UNSUPPORTED_PROTOCOL_VERSION`. A server speaks one version.
+`PROTOCOL_VERSION` is 2: version 2 came with the Bot API, whose `LIMIT_REACHED` joined the error codes (BG-50). `hello` keeps its shape in every version, so a server can always read the version a client speaks, and refuse one it does not with `UNSUPPORTED_PROTOCOL_VERSION`. A server speaks one version.
 
 Because every model is closed, the rules for a change are:
 
@@ -96,6 +99,7 @@ The server never assembles a wire value by hand: `api/` passes engine values to 
 | `event_message(seq, event, state)` | An event, its `seq` and the match after it | `EventMessage` |
 | `play_graph_view(graph)` | `PlayGraph` | `PlayGraphView` |
 | `decision_message(state, side, turn_id=..., deadline=None)` | A `MatchState` and the side that must act | `DecisionRequiredMessage`; `NoDecisionError` if the side has nothing to decide |
+| `bot_decision(match_id, state, side, turn_id=..., deadline=None)` | The match's id, a `MatchState` and the side a bot plays | `BotDecision`: the same kind and actions, with the match view and the numbered legal plays instead of the graph (BG-50) |
 | `error_code(error)` | An engine error | Its `ErrorCode`; anything unexpected is `INTERNAL_ERROR` |
 | `settings_view`, `game_view`, `checker_move_view` | Their engine values | Their views |
 
@@ -105,13 +109,13 @@ The engine's enums map through explicit tables (`SIDES`, `PHASES`, `WIN_LEVELS`,
 
 ## The JSON Schema
 
-`json_schemas(ref_template=...)` returns every schema definition by name: the unions `ClientMessage`, `ServerMessage` and `MatchEvent` (each a `oneOf` with a `discriminator` on `type`), the REST bodies, and every model and named type they use, 78 in all. Each closed set and id is a named definition (`Side`, `Phase`, `CommandId`, `TurnId`), so the generated TypeScript has named types to brand. Field docstrings become the schema's descriptions, and the generated code's comments.
+`json_schemas(ref_template=...)` returns every schema definition by name: the unions `ClientMessage`, `ServerMessage`, `MatchEvent`, `CommandMessage`, `BotClientMessage` and `BotServerMessage` (each a `oneOf` with a `discriminator` on `type`), the REST bodies, and every model and named type they use, 88 in all. Each closed set and id is a named definition (`Side`, `Phase`, `CommandId`, `TurnId`), so the generated TypeScript has named types to brand. Field docstrings become the schema's descriptions, and the generated code's comments.
 
 `export_json_schema()` writes them as one JSON Schema document (draft 2020-12) with sorted keys: the same text in every run, every process and every hash seed, which a test checks in two fresh processes. The server's `export-contracts` command calls `json_schemas(ref_template="#/components/schemas/{model}")` and merges the result into `contracts/openapi.json` (next section); the protocol commits no schema file of its own.
 
 ## The contract file and the TypeScript client
 
-`contracts/openapi.json` is the whole wire contract in one document (ADR-006, BG-25): the REST API's OpenAPI document, as the server serves it at `/api/v1/openapi.json`, with every schema of `json_schemas()` added to its components, so the WebSocket unions `ClientMessage`, `ServerMessage` and `MatchEvent` and everything they use sit beside the REST bodies, 78 schemas in all. A schema both define must be the same, or the export fails; the protocol's rule that every key is present, with no default, keeps FastAPI's copy and the protocol's identical. OpenAPI has no channels: this chapter says which socket carries which union.
+`contracts/openapi.json` is the whole wire contract in one document (ADR-006, BG-25): the REST API's OpenAPI document, as the server serves it at `/api/v1/openapi.json`, with every schema of `json_schemas()` added to its components, so the WebSocket unions `ClientMessage`, `ServerMessage` and `MatchEvent` and everything they use sit beside the REST bodies, 88 schemas in all. A schema both define must be the same, or the export fails; the protocol's rule that every key is present, with no default, keeps FastAPI's copy and the protocol's identical. OpenAPI has no channels: this chapter says which socket carries which union.
 
 From that document, `@hey-api/openapi-ts`, pinned exactly, generates the frontend's client into `frontend/src/shared/api/generated/`: a type and a Zod schema per wire type, an SDK whose responses are parsed with Zod, and TanStack Query options. Both are committed and never edited by hand; `make gen-types` regenerates them, and `make check-types` (in `make check`, and CI's "Contract drift" job) fails when they differ from what the sources generate. After any change to a model of this package, run `make gen-types` and commit the result with the change.
 
@@ -119,7 +123,7 @@ The generated Zod schemas check what the models check, required keys, `null` onl
 
 ## The golden fixtures
 
-`contracts/fixtures/protocol-messages.json` holds examples of every client message, every server message, every match event, every decision kind and every REST body: a snapshot, a graph (ADR-003's 6-1 example) and 48 fixtures in all. They are generated from real engine states, driven by commands through the decider and mapped by the protocol's mappers, so every example is one the server can send. Each fixture names the schema its value validates against; pytest checks every value against its model, and Vitest checks them against the generated Zod schemas (BG-25). `contracts/README.md` describes the format.
+`contracts/fixtures/protocol-messages.json` holds examples of every client message, every server message, every match event, every decision kind and every REST body: a snapshot, a graph (ADR-003's 6-1 example), the Bot API's messages and bodies, and 58 fixtures in all. They are generated from real engine states, driven by commands through the decider and mapped by the protocol's mappers, so every example is one the server can send. Each fixture names the schema its value validates against; pytest checks every value against its model, and Vitest checks them against the generated Zod schemas (BG-25). `contracts/README.md` describes the format.
 
 The file is never edited by hand. A test fails when it differs from what the generator writes now; check the change (a breaking one bumps the version), then regenerate it from the repository root:
 

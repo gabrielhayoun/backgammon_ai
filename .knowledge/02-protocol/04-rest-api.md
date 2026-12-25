@@ -1,6 +1,6 @@
 # REST API
 
-Everything that is not live play goes through a REST API under `/api/v1` (ADR-005, in `.knowledge/artifacts/architecture/`): a browser becomes a guest, reads who it is, starts a match, loads it, lists its own matches and replays them. Live play goes through the match's WebSocket, as the [handshake and reconnect](02-handshake-and-reconnect.md) page describes. Every body is one of the protocol's models, listed in the [message reference](03-message-reference.md); the server's `backgammon_server.api` package serves them, as a thin layer over the use cases (ADR-002).
+Everything that is not live play goes through a REST API under `/api/v1` (ADR-005, in `.knowledge/artifacts/architecture/`): a browser becomes a guest, reads who it is, starts a match, loads it, lists its own matches and replays them. Live play goes through the match's WebSocket, as the [handshake and reconnect](02-handshake-and-reconnect.md) page describes. Outside bots play through the Bot API under `/api/v1/bot`, with a Bearer token, which the [Bot API](06-bot-api.md) page describes. Every body is one of the protocol's models, listed in the [message reference](03-message-reference.md); the server's `backgammon_server.api` package serves them, as a thin layer over the use cases (ADR-002).
 
 ## Endpoints
 
@@ -13,8 +13,13 @@ Everything that is not live play goes through a REST API under `/api/v1` (ADR-00
 | `GET /api/v1/matches/{match_id}` | Required | None | 200 `MatchSnapshot`; 401, 403, 404, 422 |
 | `GET /api/v1/me/matches` | Required | None; query `limit`, `cursor` | 200 `MatchHistory`; 401, 422 |
 | `GET /api/v1/matches/{match_id}/replay` | Required | None; query `after`, `limit` | 200 `MatchReplay`; 401, 403, 404, 422 |
+| `GET /api/v1/bot/me` | Bot token | None | 200 `UserView`; 401, 429 |
+| `GET /api/v1/bot/decisions` | Bot token | None; query `wait`, 0 to 30 | 200 `BotDecisions`; 401, 422, 429 |
+| `POST /api/v1/bot/matches` | Bot token | `BotMatchRequest` | 201 `MatchSnapshot` and `Location`; 401, 403, 409, 422, 429 |
+| `GET /api/v1/bot/matches/{match_id}` | Bot token | None | 200 `MatchSnapshot`; 401, 403, 404, 422, 429 |
+| `POST /api/v1/bot/matches/{match_id}/commands` | Bot token | `CommandMessage` | 200 `BotAckMessage`; 401, 403, 404, 409, 422, 429, 503 |
 
-Every refusal is an `ErrorResponse`: a stable `code` and a `message` (see [refusals](#refusals)).
+Every refusal is an `ErrorResponse`: a stable `code` and a `message` (see [refusals](#refusals)). The bot routes take no cookie, only `Authorization: Bearer <token>`; the [Bot API](06-bot-api.md) page explains them, their long-poll and their limits.
 
 The health check is for Docker Compose and load balancers: it answers `{"status": "ok"}` while the server runs and its PostgreSQL database answers within three seconds, and 503 `INTERNAL_ERROR` ("the server is up, but its database does not answer") otherwise (BG-36). A server that keeps its data in memory answers 200 while it runs.
 
@@ -50,7 +55,7 @@ Every protected endpoint turns the cookie into the user behind it, the request's
 - loading a match needs a seat in it, or the admin role: anyone else gets 403 `FORBIDDEN`. Watch-only access arrives with M5's live AI arena, for bot-against-bot matches only;
 - the history lists the principal's own matches and nobody else's, and a replay needs a seat in the match: no role reads another guest's matches, the admin role included (ADR-010).
 
-Outside bots do not use the cookie: they present a Bearer token that the operator issued from the server's command line, and no route of this API registers a bot or issues a token. See [bot tokens](05-bot-tokens.md).
+Outside bots do not use the cookie: they present a Bearer token that the operator issued from the server's command line, and no route of this API registers a bot or issues a token. See [bot tokens](05-bot-tokens.md). The two credentials never mix: the cookie routes ignore an `Authorization` header, and the bot routes ignore cookies, so a browser's session can never act as a bot; the bot's principal then meets the same checks inside the use cases (a seat to act in a match, a bot to use the Bot API).
 
 ## Starting and loading a match
 
@@ -160,13 +165,18 @@ The browser's history page (`/history`) asks for 20 matches at a time and follow
 
 | Status | Code | When |
 |---|---|---|
-| 401 | `NOT_AUTHENTICATED` | No session cookie, or its session is unknown or has expired |
-| 403 | `FORBIDDEN` | The user may not start this match, or holds no seat in the match it loads or replays |
+| 401 | `NOT_AUTHENTICATED` | No session cookie, or its session is unknown or has expired; on a bot route, no bot token, or a malformed, unknown or revoked one, with `WWW-Authenticate: Bearer realm="bot"` |
+| 403 | `FORBIDDEN` | The user may not start this match, or holds no seat in the match it loads, replays or acts in |
 | 404 | `NOT_FOUND` | No match has this id, or no endpoint is served at the path |
 | 405 | `INVALID_MESSAGE` | The endpoint does not accept this method; `Allow` lists the ones it does |
+| 409 | `STALE_TURN`, `WRONG_PHASE`, `WRONG_SIDE`, `CUBE_UNAVAILABLE` | A bot's command answers a decision that has passed, or the rules refuse it |
+| 409 | `LIMIT_REACHED` | A bot already plays as many matches as it may at once |
 | 422 | `INVALID_MESSAGE` | The body, the match id or a query parameter is not valid: malformed JSON, a missing or unknown field, a wrong type (the models are strict: `"5"` is not a length), a value out of range, a `cursor` this API did not write |
-| 422 | `NOT_FOUND` | The opponent names no bot |
+| 422 | `NOT_FOUND` | The opponent names no bot, or, for a bot, no built-in bot |
+| 422 | `UNKNOWN_PLAY` | A bot's `submit_play` names no legal play |
+| 429 | `LIMIT_REACHED` | A bot token made all the calls its rate allows lately, or already has a poll waiting; `Retry-After` gives the seconds to wait |
 | 500 | `INTERNAL_ERROR` | The server failed; the message reveals nothing, and the failure is logged |
+| 503 | `INTERNAL_ERROR` | The server is stopping while a bot's command or poll runs; send it again later, with the same `cmd_id` |
 
 The message says what was wrong, for logs and developers; clients map the code:
 
@@ -174,18 +184,18 @@ The message says what was wrong, for logs and developers; clients map the code:
 { "code": "INVALID_MESSAGE", "message": "body.format.match.length: Input should be less than or equal to 64" }
 ```
 
-The same errors map to the same codes on the WebSocket channel: `STALE_TURN` and the engine's codes (`WRONG_PHASE`, `WRONG_SIDE`, `UNKNOWN_PLAY`, `CUBE_UNAVAILABLE`) come from turn commands, which the REST API of M2 does not take.
+The same errors map to the same codes on the WebSocket channels: `STALE_TURN` and the engine's codes (`WRONG_PHASE`, `WRONG_SIDE`, `UNKNOWN_PLAY`, `CUBE_UNAVAILABLE`) come from turn commands, which only the Bot API takes over REST.
 
 ## The OpenAPI document
 
 The server describes the API in an OpenAPI 3.1 document at `/api/v1/openapi.json`, and serves Swagger UI at `/api/v1/docs` to browse and try it. The document holds:
 
-- the seven operations, with stable ids (`check_health`, `create_guest_session`, `read_me`, `start_match`, `load_match`, `list_my_matches`, `replay_match`) and the tags `health`, `sessions`, `matches` and `history`;
+- the twelve operations, with stable ids (`check_health`, `create_guest_session`, `read_me`, `start_match`, `load_match`, `list_my_matches`, `replay_match`, and the Bot API's `read_bot`, `wait_for_decisions`, `start_bot_match`, `load_bot_match` and `send_bot_command`) and the tags `health`, `sessions`, `matches`, `history` and `bots`;
 - every status above with its body, refusals included, as `ErrorResponse`;
-- the session cookie as the `SessionCookie` security scheme, required by every operation but the health check and the guest session, where it is optional;
+- the session cookie as the `SessionCookie` security scheme, required by every operation of a person but the health check and the guest session, where it is optional; and the bot token as the `BotToken` scheme (HTTP Bearer), required by every operation of the Bot API;
 - the protocol's schemas, one per model, exactly as `backgammon_protocol.json_schemas()` writes them, so the WebSocket unions can join them in one document.
 
-`make gen-types` exports this document to `contracts/openapi.json`, with the WebSocket unions added to its schemas, and generates the TypeScript client from it (ADR-006); the [overview](01-overview.md) describes both. The operation ids name the client's functions (`checkHealth`, `createGuestSession`, `readMe`, `startMatch`, `loadMatch`, `listMyMatches`, `replayMatch`), so renaming one is a contract change.
+`make gen-types` exports this document to `contracts/openapi.json`, with the WebSocket unions added to its schemas, and generates the TypeScript client from it (ADR-006); the [overview](01-overview.md) describes both. The operation ids name the client's functions (`checkHealth`, `createGuestSession`, `readMe`, `startMatch`, `loadMatch`, `listMyMatches`, `replayMatch`, and the Bot API's, which the browser never calls), so renaming one is a contract change.
 
 ## Settings
 
@@ -211,4 +221,4 @@ curl -i -b cookies.txt -H 'content-type: application/json' \
   http://localhost:8000/api/v1/matches
 ```
 
-Open `http://localhost:8000/api/v1/docs` to browse the API.
+A bot's session, with a token from `backgammon-bots issue` (the server needs `BG_DATABASE_URL` for the operator's commands), is on the [Bot API](06-bot-api.md) page. Open `http://localhost:8000/api/v1/docs` to browse the API.

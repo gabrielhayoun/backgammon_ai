@@ -36,6 +36,7 @@ from types import MappingProxyType
 from typing import Final
 
 import backgammon_engine as engine
+from backgammon_protocol.bot import BotDecision
 from backgammon_protocol.errors import NoDecisionError
 from backgammon_protocol.events import (
     CubeDroppedEvent,
@@ -91,6 +92,7 @@ __all__ = [
     "PHASES",
     "SIDES",
     "WIN_LEVELS",
+    "bot_decision",
     "checker_move_view",
     "decision_message",
     "error_code",
@@ -470,6 +472,70 @@ def decision_message(
     >>> decision.kind, decision.actions
     ('next_game', ('ready',))
     """
+    kind, actions = _kind_and_actions(state, side)
+    return DecisionRequiredMessage(
+        type="decision_required",
+        turn_id=turn_id,
+        side=SIDES[side],
+        kind=kind,
+        actions=actions,
+        graph=_roll_graph(state, side),
+        deadline=deadline,
+    )
+
+
+def bot_decision(
+    match_id: str,
+    state: engine.MatchState,
+    side: engine.Side,
+    *,
+    turn_id: int,
+    deadline: datetime | None = None,
+) -> BotDecision:
+    """Return the decision ``side`` must make in ``state``, as the Bot API sends it.
+
+    The kind and the actions are those of :func:`decision_message`; the decision
+    carries the match view instead of a browser's event stream, and for a play the
+    legal plays as a numbered list, without the graph: a bot names its play by its id
+    (ADR-003).
+
+    :param match_id: The match's id, chosen by the server.
+    :param state: The match.
+    :param side: The side the bot plays, which must act.
+    :param turn_id: The decision's id, chosen by the server.
+    :param deadline: When the decision times out, with its time zone; ``None`` if it
+        does not.
+    :return: The decision.
+    :raises NoDecisionError: If the match is over, or ``side`` may send no command.
+
+    >>> import backgammon_engine as engine
+    >>> settings = engine.MatchSettings(length=5, crawford=True, jacoby=False)
+    >>> new = engine.MatchState(settings=settings, phase=engine.Phase.GAME_OVER)
+    >>> decision = bot_decision("m-1", new, engine.Side.BLACK, turn_id=1)
+    >>> decision.match_id, decision.kind, decision.actions, decision.plays
+    ('m-1', 'next_game', ('ready',), None)
+    """
+    kind, actions = _kind_and_actions(state, side)
+    return BotDecision(
+        type="decision",
+        match_id=match_id,
+        turn_id=turn_id,
+        side=SIDES[side],
+        kind=kind,
+        actions=actions,
+        state=match_view(state),
+        plays=_roll_plays(state, side),
+        deadline=deadline,
+    )
+
+
+def _kind_and_actions(
+    state: engine.MatchState, side: engine.Side
+) -> tuple[DecisionKind, tuple[CommandType, ...]]:
+    """Return what ``side`` must decide in ``state``, and the commands it may send.
+
+    :raises NoDecisionError: If the match is over, or ``side`` may send no command.
+    """
     kind = _DECISION_KINDS.get(state.phase)
     if kind is None:
         msg = "the match is over: no side has a decision to make"
@@ -485,15 +551,33 @@ def decision_message(
             "match accepts no command from it now"
         )
         raise NoDecisionError(msg)
-    return DecisionRequiredMessage(
-        type="decision_required",
-        turn_id=turn_id,
-        side=SIDES[side],
-        kind=kind,
-        actions=tuple(action for action in COMMAND_TYPES if action in accepted),
-        graph=_roll_graph(state, side),
-        deadline=deadline,
-    )
+    return kind, tuple(action for action in COMMAND_TYPES if action in accepted)
+
+
+def _roll_plays(
+    state: engine.MatchState, side: engine.Side
+) -> tuple[PlayView, ...] | None:
+    """Return the legal plays of the roll ``side`` must play, if a play is awaited.
+
+    They are the engine's ``legal_plays``, in the order that numbers them: the plays of
+    the turn's graph, without the graph.
+    """
+    plays: tuple[PlayView, ...] | None
+    match state:
+        case engine.MatchState(
+            phase=engine.Phase.AWAITING_PLAY,
+            game=engine.GameState(board=board, dice=engine.Dice() as dice),
+        ):
+            plays = tuple(
+                PlayView(
+                    id=index,
+                    moves=tuple(checker_move_view(move) for move in play.moves),
+                )
+                for index, play in enumerate(engine.legal_plays(board, side, dice))
+            )
+        case _:
+            plays = None
+    return plays
 
 
 def _roll_graph(state: engine.MatchState, side: engine.Side) -> PlayGraphView | None:

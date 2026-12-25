@@ -1,6 +1,6 @@
 # Message Reference
 
-Every message of the wire protocol, version 1, with its fields and an example. The models live in `backgammon_protocol`; the [overview](01-overview.md) explains how they are built and checked, and the [handshake and reconnect](02-handshake-and-reconnect.md) page how they are exchanged. More examples, one or more for every message, event, decision kind and body, are in `contracts/fixtures/protocol-messages.json`.
+Every message of the wire protocol, version 2, with its fields and an example. The models live in `backgammon_protocol`; the [overview](01-overview.md) explains how they are built and checked, the [handshake and reconnect](02-handshake-and-reconnect.md) page how a browser exchanges them, and the [Bot API](06-bot-api.md) page how a bot does. More examples, one or more for every message, event, decision kind and body, are in `contracts/fixtures/protocol-messages.json`.
 
 ## Conventions
 
@@ -22,12 +22,12 @@ The first frame of a connection.
 | `last_seq` | integer, from 0 | The `seq` of the last event the client applied; 0 for none |
 
 ```json
-{ "type": "hello", "protocol_version": 1, "last_seq": 7 }
+{ "type": "hello", "protocol_version": 2, "last_seq": 7 }
 ```
 
 ### Game commands
 
-Every game command has these fields, besides `type`:
+The seven game commands make the union `CommandMessage`: every client message but `hello`. The Bot API takes the same union, as a REST body and inside the bot socket's envelope (see [bot messages](#bot-messages)). Every game command has these fields, besides `type`:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -214,6 +214,65 @@ A `PlayGraphView` has the shape of `contracts/fixtures/play-graphs.json`.
 
 Every path from the root ends in a leaf, and every order of every legal play is a path. A roll with no legal move has a single node, the root, which is the leaf of play 0, the empty play.
 
+## Bot messages
+
+The Bot API's messages (BG-50) make two unions of their own, so that the browser's do not change: `BotClientMessage`, what a bot sends on `/ws/bot`, and `BotServerMessage`, what the server sends it. The long-poll's answer and the REST command's `ack` are the same models.
+
+### Bot client messages
+
+| `type` | Fields besides `type` | What it does |
+|---|---|---|
+| `hello` | `protocol_version` (integer, from 1) | Opens the socket; the server answers with every decision the bot owes. It names no `seq`: the socket follows no single log |
+| `command` | `match_id`; `command`: a `CommandMessage`, with its `cmd_id` and `turn_id` | A game command for one of the bot's matches |
+
+```json
+{
+  "type": "command",
+  "match_id": "m-01a2a7ed",
+  "command": { "type": "roll", "cmd_id": "01a2a7ec-2200-7000-8000-000000000014", "turn_id": 7 }
+}
+```
+
+### Bot server messages
+
+`decision`, a `BotDecision`: a decision one of the bot's seats owes.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `match_id` | `Identifier` | The match that awaits it |
+| `turn_id` | `TurnId` | The decision's id, which the answering command echoes; also the `seq` of the last event folded into `state` |
+| `side` | `white` or `black` | The side the bot plays |
+| `kind` | `DecisionKind` | What it must decide |
+| `actions` | array of `CommandType` | The command types it may send now, as `decision_required` lists them |
+| `state` | `MatchView` | The match as it stands |
+| `plays` | array of `PlayView`, or `null` | For a play, every legal play in play-id order: `id` and the canonical `moves`; `null` otherwise |
+| `deadline` | ISO 8601 date and time, or `null` | When the decision times out, if it does |
+
+A play decision lists at least one play, and only a play decision lists plays; its actions follow the rules of `decision_required`.
+
+`ack`, a `BotAckMessage`: `match_id`, `cmd_id` and `duplicate`, as the match socket's `ack` with the match added; `POST /api/v1/bot/matches/{match_id}/commands` answers it too.
+
+`error`, a `BotErrorMessage`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `match_id` | `Identifier` or `null` | The refused command's match; `null` when the frame named none |
+| `cmd_id` | `CommandId` or `null` | The refused command; `null` when the frame had no readable one |
+| `code` | `ErrorCode` | Why it was refused |
+| `message` | text, not empty | What was wrong, in words |
+| `retry_after` | integer from 1, or `null` | For `LIMIT_REACHED`, the seconds to wait before sending again |
+
+```json
+{
+  "type": "error",
+  "match_id": "m-01a2a7ed",
+  "cmd_id": "01a2a7ec-2200-7000-8000-000000000015",
+  "code": "LIMIT_REACHED",
+  "message": "too many calls with this bot token: at most 1200 a minute; send again in 3 s",
+  "retry_after": 3
+}
+```
+
 ## Error codes
 
 | Code | Meaning |
@@ -225,9 +284,10 @@ Every path from the root ends in a leaf, and every order of every legal play is 
 | `WRONG_SIDE` | The sender may not act now |
 | `UNKNOWN_PLAY` | The `play_id` names no leaf of the turn's graph |
 | `CUBE_UNAVAILABLE` | The cube may not be turned: the Crawford game, the opponent's cube, or the maximum |
-| `NOT_AUTHENTICATED` | No session (HTTP 401) |
+| `NOT_AUTHENTICATED` | No session, or no valid bot token (HTTP 401) |
 | `FORBIDDEN` | The principal may not act on this match (HTTP 403) |
 | `NOT_FOUND` | No such match (HTTP 404) |
+| `LIMIT_REACHED` | An abuse limit refused the call: too many calls (HTTP 429, with `Retry-After`), a second waiting poll (429), or too many matches in progress (409); added in version 2 |
 | `INTERNAL_ERROR` | A failure the client cannot fix |
 
 ## REST bodies
@@ -237,8 +297,12 @@ The routes, their statuses and the session cookie are on the [REST API](04-rest-
 | Body | Fields | Used by |
 |---|---|---|
 | `CreateMatchRequest` | `opponent` (`random` or `hot_seat`); `format`: `{ "type": "match", "length": 1 to 64 }` or `{ "type": "money", "jacoby": boolean }` | `POST /api/v1/matches` |
-| `MatchSnapshot` | See [the match view](#the-match-view) | The answer to starting and to loading a match |
-| `UserView` | `id`, `display_name` (1 to 64 characters), `kind` (`guest`, `registered` or `bot`) | `POST /api/v1/guest-sessions`, `GET /api/v1/me`, and the seats |
+| `BotMatchRequest` | `opponent`: the user id of a built-in bot, such as `bot-random`; `format`, as in `CreateMatchRequest` | `POST /api/v1/bot/matches` |
+| `BotDecisions` | `decisions`: the `BotDecision` values the bot owes, oldest match first, possibly none | `GET /api/v1/bot/decisions` |
+| `CommandMessage` | A game command (see [game commands](#game-commands)) | `POST /api/v1/bot/matches/{match_id}/commands` |
+| `BotAckMessage` | `type` (`ack`), `match_id`, `cmd_id`, `duplicate` | The answer to a bot's command |
+| `MatchSnapshot` | See [the match view](#the-match-view) | The answer to starting and to loading a match, a person's or a bot's |
+| `UserView` | `id`, `display_name` (1 to 64 characters), `kind` (`guest`, `registered` or `bot`) | `POST /api/v1/guest-sessions`, `GET /api/v1/me`, `GET /api/v1/bot/me`, and the seats |
 | `MatchHistory` | `matches`: up to 100 `MatchSummary`; `next_cursor`: an opaque text, or `null` on the last page | `GET /api/v1/me/matches` |
 | `MatchSummary` | `match_id`, `seats`, `opponent` (`null` in hot-seat), `format` (as in `CreateMatchRequest`), `score`, `status`, `winner`, `result`, `started_at`, `finished_at` | The lines of a `MatchHistory` |
 | `MatchReplay` | `match_id`, `seats`, `settings`, `status`, `version`, `frames`: up to 500 `ReplayFrame`; `next_after`: a `seq`, or `null` on the last page | `GET /api/v1/matches/{match_id}/replay` |

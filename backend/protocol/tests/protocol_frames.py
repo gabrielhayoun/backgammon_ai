@@ -234,6 +234,45 @@ SERVER_FRAMES: Final[dict[str, dict[str, object]]] = {
 }
 """One frame per server message type."""
 
+BOT_CLIENT_FRAMES: Final[dict[str, dict[str, object]]] = {
+    "hello": {"type": "hello", "protocol_version": 2},
+    "command": {
+        "type": "command",
+        "match_id": "m-0190a29b",
+        "command": CLIENT_FRAMES["submit_play"],
+    },
+}
+"""One frame per message a bot sends on its socket (BG-50)."""
+
+BOT_SERVER_FRAMES: Final[dict[str, dict[str, object]]] = {
+    "decision": {
+        "type": "decision",
+        "match_id": "m-0190a29b",
+        "turn_id": 4,
+        "side": "white",
+        "kind": "play",
+        "actions": ["submit_play", "offer_resign"],
+        "state": AWAITING_WHITES_OPENING,
+        "plays": DEAD_END_GRAPH["plays"],
+        "deadline": None,
+    },
+    "ack": {
+        "type": "ack",
+        "match_id": "m-0190a29b",
+        "cmd_id": COMMAND_ID,
+        "duplicate": True,
+    },
+    "error": {
+        "type": "error",
+        "match_id": "m-0190a29b",
+        "cmd_id": COMMAND_ID,
+        "code": "LIMIT_REACHED",
+        "message": "too many calls: at most 1200 a minute for each token",
+        "retry_after": 3,
+    },
+}
+"""One frame per message the server sends on a bot socket (BG-50)."""
+
 
 def changed(data: dict[str, object], path: str, value: object) -> dict[str, object]:
     """Return a deep copy of ``data`` with the value at ``path`` replaced.

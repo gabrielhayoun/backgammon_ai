@@ -11,11 +11,13 @@ constructor (Y103):
   decide;
 - chance, time and naming: a :class:`DiceSource`, a :class:`Clock`, an
   :class:`IdSource` and a :class:`TokenSource`, which makes and hashes bot tokens
-  (ADR-010).
+  (ADR-010);
+- abuse limits: a :class:`RateLimiter`, which counts the calls made under a key
+  (BG-50).
 
 Storage and delivery do I/O (async SQLAlchemy in M3, WebSockets in M2), so their
-methods are all async. Rolling dice, reading the clock and making ids never do, so
-theirs are all sync. No interface mixes the two (PZ113).
+methods are all async. Rolling dice, reading the clock, making ids and counting calls in
+the process never do, so theirs are all sync. No interface mixes the two (PZ113).
 
 The storage ports raise the
 :class:`~backgammon_server.application.errors.ConflictError` family and
@@ -25,7 +27,7 @@ promises.
 """
 
 from collections.abc import Callable, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import TracebackType
 from typing import Protocol, Self
 
@@ -52,6 +54,7 @@ __all__ = [
     "EventPublisher",
     "IdSource",
     "MatchRepository",
+    "RateLimiter",
     "SessionRepository",
     "TokenSource",
     "UnitOfWork",
@@ -403,4 +406,26 @@ class TokenSource(Protocol):
         an attacker sends reaches the store.
 
         :param presented: What the client sent as its Bearer token.
+        """
+
+
+class RateLimiter(Protocol):
+    """Admits at most a number of calls under each key in any window of time.
+
+    An abuse limit (ADR-010, BG-50): the Bot API keeps one per token, and BG-52 one per
+    client address for guest creation. Each limit is an instance of its own, with its
+    count and its window, so a key needs no namespace. The keys are not secrets: a
+    token's id, never the token; an address.
+
+    It is synchronous: the server runs as one instance (ADR-005), whose limiter counts
+    in its own memory. A limiter shared by several instances would need an asynchronous
+    port.
+    """
+
+    def acquire(self, key: str) -> timedelta | None:
+        """Count one call under ``key``, if the limit admits it.
+
+        :param key: Whose calls are counted together.
+        :return: ``None`` when the call is admitted, and counted; otherwise how long
+            until a call under ``key`` would be admitted, and nothing is counted.
         """

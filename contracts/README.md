@@ -6,7 +6,7 @@ Data that both halves of the platform read: the Python backend and the TypeScrip
 |---|---|---|
 | `fixtures/golden-positions.json` | The golden positions of move generation: positions, rolls and every legal play, checked by hand (BG-8), with their GNU Backgammon Position IDs (BG-11) | Edited by hand, with the behaviour it pins down; a test checks each Position ID against the engine |
 | `fixtures/play-graphs.json` | The legal-move graphs of ten golden positions: every node, edge and play, with their ids (BG-10), and the positions' Position IDs (BG-11) | Generated from the goldens and the engine by `uv run python backend/engine/tests/graph_fixtures.py`; never edited by hand |
-| `fixtures/protocol-messages.json` | Examples of every WebSocket message, match event, decision kind and REST body of the wire protocol, each naming its schema (BG-19) | Generated from engine scenarios and the protocol's mappers by `PYTHONPATH=backend/engine/tests uv run python backend/protocol/tests/protocol_fixtures.py`; never edited by hand |
+| `fixtures/protocol-messages.json` | Examples of every WebSocket message, match event, decision kind and REST body of the wire protocol, the Bot API's included, each naming its schema (BG-19, BG-50) | Generated from engine scenarios and the protocol's mappers by `PYTHONPATH=backend/engine/tests uv run python backend/protocol/tests/protocol_fixtures.py`; never edited by hand |
 | `openapi.json` | The wire contract: the REST API's OpenAPI document, with every schema of the wire protocol (the WebSocket unions included) in its components (BG-25) | Exported by the server's `export-contracts` command, through `make gen-types`, which then generates the TypeScript client in `frontend/src/shared/api/generated/` from it; never edited by hand. `make check-types` and CI's "Contract drift" job fail when it differs from what the sources export |
 
 Other fixtures (notation, event streams) join `fixtures/` with the tickets that produce them.
@@ -176,7 +176,7 @@ Every golden carries its `position_id`, the Position ID of its board with its ro
 
 ## Protocol message fixtures
 
-`fixtures/protocol-messages.json` holds examples of the wire protocol defined by `backgammon_protocol` (BG-19): every client message, every server message, every match event, every decision kind, a snapshot, a legal-move graph and every REST body of the playable slice. They come from four scenarios played through the engine's decider and written by the protocol's mappers, so each is a message the server can send: a 5-point match between a guest and the Random bot, a money session in hot-seat with a dropped double, a turn that passes on the bar, and a forfeit. The first of them is also recorded whole, as the replay of a finished match, with its final snapshot and a page of its guest's history (BG-45): the frontend's replay tests serve them through MSW, and a test checks that the replay's last frame is the snapshot's state. The "Wire protocol" chapter of the knowledge base (`.knowledge/02-protocol/`) describes the messages.
+`fixtures/protocol-messages.json` holds examples of the wire protocol defined by `backgammon_protocol` (BG-19): every client message, every server message, every match event, every decision kind, a snapshot, a legal-move graph, every REST body, and the Bot API's messages and bodies (BG-50). They come from five scenarios played through the engine's decider and written by the protocol's mappers, so each is a message the server can send: a 5-point match between a guest and the Random bot, a money session in hot-seat with a dropped double, a turn that passes on the bar, and a forfeit. The first of them is also recorded whole, as the replay of a finished match, with its final snapshot and a page of its guest's history (BG-45): the frontend's replay tests serve them through MSW, and an outside bot's mat ch agains that the Random bot's state. The "Wire protocol" chapter of the knowledge base (`.knowledge/02-protocol/`) describes the messages.
 
 ### The file
 
@@ -184,12 +184,12 @@ Every golden carries its `position_id`, the Position ID of its board with its ro
 |---|---|---|
 | `format` | string | Always `"backgammon-protocol-fixtures"` |
 | `version` | integer | The version of this file's format: `1` |
-| `protocol_version` | integer | The protocol version the messages belong to: `1` |
+| `protocol_version` | integer | The protocol version the messages belong to: `2` |
 | `note` | string | Why the file exists; readers ignore it |
 | `fixtures` | array | The examples |
 | `fixtures[].id` | string | Kebab-case, unique in the file: `decision-play` |
 | `fixtures[].description` | string | What the example shows |
-| `fixtures[].schema` | string | The schema `value` validates against, as the exported JSON Schema names it: `ClientMessage`, `ServerMessage`, `CreateMatchRequest`, `MatchSnapshot`, `MatchReplay`, `MatchHistory`, `UserView`, `HealthResponse` or `ErrorResponse` |
+| `fixtures[].schema` | string | The schema `value` validates against, as the exported JSON Schema names it: `ClientMessage`, `ServerMessage`, `CreateMatchRequest`, `MatchSnapshot`, `MatchReplay`, `MatchHistory`, `UserView`, `HealthResponse`, `ErrorResponse`, or the Bot API's `CommandMessage`, `BotClientMessage`, `BotServerMessage`, `BotDecisions` and `BotMatchRequest` |
 | `fixtures[].value` | object | The message or body, exactly as it travels |
 
 pytest reads every value with the protocol's models and checks that it writes back to the same JSON; Vitest reads them with the generated Zod schemas, chosen by `schema`, and checks that nothing is lost (BG-25, `frontend/src/shared/api/protocol-fixtures.test.ts`). A test also checks that the file holds every message type, event, decision kind and body.

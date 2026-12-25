@@ -1,8 +1,9 @@
 """The wire contract of the backgammon platform (ADR-005, ADR-006).
 
 The package is the single definition of everything that crosses the network: the
-WebSocket messages, as two unions discriminated on ``type`` (client to server and
-server to client), the REST bodies of the playable slice, and the values they carry.
+WebSocket messages, as unions discriminated on ``type`` (client to server and server to
+client, for the match socket and for the Bot API's socket), the REST bodies, and the
+values they carry.
 It depends on the engine and Pydantic only, and its mappers turn engine values into
 wire values, so the server never assembles a message by hand.
 
@@ -10,7 +11,7 @@ Every public name of its modules is importable from the package itself:
 
 >>> from backgammon_protocol import PROTOCOL_VERSION, parse_client_message
 >>> hello = parse_client_message(
-...     '{"type": "hello", "protocol_version": 1, "last_seq": 0}'
+...     '{"type": "hello", "protocol_version": 2, "last_seq": 0}'
 ... )
 >>> hello.protocol_version == PROTOCOL_VERSION
 True
@@ -19,6 +20,19 @@ True
 from importlib.metadata import version
 
 from backgammon_protocol.base import WireModel
+from backgammon_protocol.bot import (
+    BotAckMessage,
+    BotClientMessage,
+    BotCommandMessage,
+    BotDecision,
+    BotDecisions,
+    BotErrorMessage,
+    BotHelloMessage,
+    BotMatchRequest,
+    BotServerMessage,
+    parse_bot_client_message,
+    parse_bot_server_message,
+)
 from backgammon_protocol.errors import (
     InvalidMessageError,
     NoDecisionError,
@@ -66,6 +80,7 @@ from backgammon_protocol.mappers import (
     PHASES,
     SIDES,
     WIN_LEVELS,
+    bot_decision,
     checker_move_view,
     decision_message,
     error_code,
@@ -83,6 +98,7 @@ from backgammon_protocol.messages import (
     PROTOCOL_VERSION,
     AckMessage,
     ClientMessage,
+    CommandMessage,
     DecisionRequiredMessage,
     ErrorMessage,
     EventMessage,
@@ -98,7 +114,9 @@ from backgammon_protocol.messages import (
     ServerMessage,
     SnapshotMessage,
     SubmitPlayMessage,
+    check_decision_actions,
     parse_client_message,
+    parse_frame,
     parse_server_message,
 )
 from backgammon_protocol.rest import (
@@ -181,10 +199,20 @@ __all__ = [
     "SLOT_COUNT",
     "WIN_LEVELS",
     "AckMessage",
+    "BotAckMessage",
+    "BotClientMessage",
+    "BotCommandMessage",
+    "BotDecision",
+    "BotDecisions",
+    "BotErrorMessage",
+    "BotHelloMessage",
+    "BotMatchRequest",
+    "BotServerMessage",
     "CheckerCounts",
     "CheckerMoveView",
     "ClientMessage",
     "CommandId",
+    "CommandMessage",
     "CommandType",
     "CrawfordStatus",
     "CreateMatchRequest",
@@ -264,6 +292,8 @@ __all__ = [
     "WinLevel",
     "WireModel",
     "__version__",
+    "bot_decision",
+    "check_decision_actions",
     "checker_move_view",
     "decision_message",
     "error_code",
@@ -274,7 +304,10 @@ __all__ = [
     "match_event",
     "match_snapshot",
     "match_view",
+    "parse_bot_client_message",
+    "parse_bot_server_message",
     "parse_client_message",
+    "parse_frame",
     "parse_server_message",
     "play_graph_view",
     "replay_frame",

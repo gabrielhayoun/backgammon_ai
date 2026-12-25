@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from server_api import api_for
+from server_bot_api import BotApiRig
 from server_harness import Harness
 
 import backgammon_server
@@ -253,3 +254,110 @@ def test_every_reference_resolves_to_a_schema(document: Document) -> None:
     for reference in references(document):
         assert reference.startswith(REF)
         assert reference.removeprefix(REF) in schemas, reference
+
+
+# --------------------------------------------------------------------- the Bot API
+
+BOT_OPERATIONS = {
+    ("/api/v1/bot/me", "get"): "read_bot",
+    ("/api/v1/bot/decisions", "get"): "wait_for_decisions",
+    ("/api/v1/bot/matches", "post"): "start_bot_match",
+    ("/api/v1/bot/matches/{match_id}", "get"): "load_bot_match",
+    ("/api/v1/bot/matches/{match_id}/commands", "post"): "send_bot_command",
+}
+
+BOT_RESPONSES = {
+    ("/api/v1/bot/me", "get"): {"200": "UserView", "401": "ErrorResponse"},
+    ("/api/v1/bot/decisions", "get"): {"200": "BotDecisions", "429": "ErrorResponse"},
+    ("/api/v1/bot/matches", "post"): {"201": "MatchSnapshot", "409": "ErrorResponse"},
+    ("/api/v1/bot/matches/{match_id}", "get"): {
+        "200": "MatchSnapshot",
+        "404": "ErrorResponse",
+    },
+    ("/api/v1/bot/matches/{match_id}/commands", "post"): {
+        "200": "BotAckMessage",
+        "409": "ErrorResponse",
+        "503": "ErrorResponse",
+    },
+}
+
+BOT_TOKEN: list[dict[str, list[str]]] = [{"BotToken": []}]
+
+
+@pytest.fixture(scope="module")
+def bot_document() -> Document:
+    return BotApiRig().app.openapi()
+
+
+def test_the_bot_api_has_its_five_operations_under_the_bots_tag(
+    bot_document: Document,
+) -> None:
+    found = {
+        (path, method): details["operationId"]
+        for path, methods in bot_document["paths"].items()
+        for method, details in methods.items()
+        if path.startswith("/api/v1/bot")
+    }
+
+    assert found == BOT_OPERATIONS
+    for path, method in BOT_OPERATIONS:
+        assert operation(bot_document, path, method)["tags"] == ["bots"]
+    assert [tag["name"] for tag in bot_document["tags"]][-1] == "bots"
+
+
+@pytest.mark.parametrize(("key", "statuses"), BOT_RESPONSES.items(), ids=str)
+def test_each_bot_operation_answers_with_the_protocol_s_models(
+    bot_document: Document, key: tuple[str, str], statuses: dict[str, str]
+) -> None:
+    responses = operation(bot_document, *key)["responses"]
+
+    for status, model in statuses.items():
+        content = responses[status]["content"]["application/json"]
+        assert content["schema"] == {"$ref": f"{REF}{model}"}
+    unauthorized = responses["401"]["content"]["application/json"]
+    assert unauthorized["schema"] == {"$ref": f"{REF}ErrorResponse"}
+
+
+def test_every_bot_operation_asks_for_a_bot_token_and_no_cookie(
+    bot_document: Document,
+) -> None:
+    for path, method in BOT_OPERATIONS:
+        assert operation(bot_document, path, method)["security"] == BOT_TOKEN
+    scheme = bot_document["components"]["securitySchemes"]["BotToken"]
+    assert (scheme["type"], scheme["scheme"]) == ("http", "bearer")
+
+
+def test_a_command_is_a_command_message_and_a_start_a_bot_match_request(
+    bot_document: Document,
+) -> None:
+    path = "/api/v1/bot/matches/{match_id}/commands"
+    commands = operation(bot_document, path, "post")["requestBody"]["content"]
+    starts = operation(bot_document, "/api/v1/bot/matches", "post")["requestBody"]
+
+    assert commands["application/json"]["schema"] == {"$ref": f"{REF}CommandMessage"}
+    assert starts["content"]["application/json"]["schema"] == {
+        "$ref": f"{REF}BotMatchRequest"
+    }
+
+
+def test_a_poll_waits_at_most_thirty_seconds(bot_document: Document) -> None:
+    (wait,) = operation(bot_document, "/api/v1/bot/decisions", "get")["parameters"]
+
+    assert (wait["name"], wait["in"]) == ("wait", "query")
+    assert (wait["schema"]["minimum"], wait["schema"]["maximum"]) == (0, 30)
+    assert wait["schema"]["default"] == 0
+
+
+def test_the_bot_document_s_schemas_are_the_protocol_s_and_resolve(
+    bot_document: Document,
+) -> None:
+    schemas = bot_document["components"]["schemas"]
+    protocol = json_schemas(ref_template=REF + "{model}")
+
+    assert not set(schemas) - set(protocol)
+    for name, schema in schemas.items():
+        assert schema == protocol[name], name
+    for reference in references(bot_document):
+        assert reference.removeprefix(REF) in schemas, reference
+    assert not {name for name in schemas if name.endswith(("-Input", "-Output"))}
+    assert not set(schemas) & {"HTTPValidationError", "ValidationError"}

@@ -1,4 +1,5 @@
-"""The delivery layer's public names (spec BG-23, U006; BG-24, U002; BG-29, U001)."""
+"""The delivery layer's public names (spec BG-23, U006; BG-24, U002; BG-29, U001;
+BG-50)."""
 
 import pkgutil
 from importlib import import_module
@@ -7,6 +8,11 @@ from backgammon_server import api
 
 MODULES = [
     "app",
+    "bearer",
+    "bot_channels",
+    "bot_connection",
+    "bot_feed",
+    "bots",
     "channels",
     "commands",
     "connection",

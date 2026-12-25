@@ -10,8 +10,10 @@ from server_builders import created
 
 import backgammon_engine as engine
 from backgammon_protocol import (
+    PROTOCOL_VERSION,
     WIN_LEVELS,
     AckMessage,
+    CommandMessage,
     ErrorCode,
     ErrorMessage,
     InvalidMessageError,
@@ -25,7 +27,6 @@ from backgammon_protocol import (
     parse_client_message,
 )
 from backgammon_server.api.commands import (
-    CommandMessage,
     ack_message,
     error_message,
     hello_first_message,
@@ -198,8 +199,8 @@ def test_a_command_before_hello_is_an_invalid_message() -> None:
 
 
 def test_an_unsupported_version_is_refused_naming_both_versions() -> None:
-    answer = unsupported_version_message(2)
+    answer = unsupported_version_message(7)
 
     assert (answer.cmd_id, answer.code) == (None, "UNSUPPORTED_PROTOCOL_VERSION")
-    assert "version 1" in answer.message
-    assert "2" in answer.message
+    assert f"version {PROTOCOL_VERSION}" in answer.message
+    assert "not 7" in answer.message

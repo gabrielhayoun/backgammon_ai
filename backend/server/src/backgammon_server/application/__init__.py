@@ -13,6 +13,9 @@ The use cases, one class each:
   :class:`RegisterBot`, :class:`IssueBotToken`, :class:`ListBots` and
   :class:`RevokeBotToken` (BG-49);
 - :class:`StartMatch`: a match against a bot, or in hot-seat;
+- :class:`StartBotMatch` and :class:`ListBotDecisions`: the Bot API's own, an outside
+  bot's match against a built-in bot, and the decisions a bot owes across its matches
+  (BG-50);
 - :class:`HandleTurnCommand`: every seat's action, as one unit of work;
 - :class:`GetMatchSnapshot`: the match as it stands;
 - :class:`ListMyMatches` and :class:`GetMatchReplay`: a guest's own history, and the
@@ -29,6 +32,7 @@ Every public name of the layer's modules is importable from the package itself.
 """
 
 from backgammon_server.application.access import (
+    require_bot_player,
     require_human_player,
     require_participant,
     require_player,
@@ -48,8 +52,10 @@ from backgammon_server.application.actions import (
     TurnOutcome,
     acting_side,
 )
+from backgammon_server.application.bot_decisions import ListBotDecisions
 from backgammon_server.application.bot_tokens import (
     LAST_USED_GRANULARITY,
+    AuthenticatedBot,
     BotToken,
     IssuedToken,
     NewToken,
@@ -75,16 +81,19 @@ from backgammon_server.application.errors import (
     DuplicateIdError,
     InvalidBotNameError,
     InvalidBotTokenError,
+    LimitReachedError,
     MatchNotFoundError,
     MatchSessionClosedError,
     NotAParticipantError,
     NotFoundError,
     PermissionDeniedError,
+    RateLimitedError,
     RevokedBotTokenError,
     RoleRequiredError,
     SessionExpiredError,
     SessionNotFoundError,
     StaleTurnError,
+    TooManyMatchesError,
     UserNotFoundError,
     VersionConflictError,
 )
@@ -163,6 +172,7 @@ from backgammon_server.application.ports import (
     EventPublisher,
     IdSource,
     MatchRepository,
+    RateLimiter,
     SessionRepository,
     TokenSource,
     UnitOfWork,
@@ -180,12 +190,18 @@ from backgammon_server.application.seats import (
     acting_seats,
     agent_action,
 )
+from backgammon_server.application.start_bot_match import (
+    MAX_MATCHES_IN_PROGRESS,
+    StartBotMatch,
+)
 from backgammon_server.application.start_match import (
     AgainstBot,
     HotSeat,
     NewMatch,
     Opponent,
     StartMatch,
+    players_of,
+    record_new_match,
 )
 from backgammon_server.application.verify_bot_token import VerifyBotToken
 
@@ -195,6 +211,7 @@ __all__ = [
     "DEFAULT_REPLAY_LIMIT",
     "DEFAULT_SESSION_LIFETIME",
     "LAST_USED_GRANULARITY",
+    "MAX_MATCHES_IN_PROGRESS",
     "MAX_NAME_LENGTH",
     "MAX_OPENING_ROLLS",
     "MAX_PAGE_SIZE",
@@ -205,6 +222,7 @@ __all__ = [
     "AnswerDouble",
     "AnswerResignation",
     "ApplicationError",
+    "AuthenticatedBot",
     "AuthenticationError",
     "BotEntry",
     "BotNotFoundError",
@@ -240,6 +258,8 @@ __all__ = [
     "InvalidBotTokenError",
     "IssueBotToken",
     "IssuedToken",
+    "LimitReachedError",
+    "ListBotDecisions",
     "ListBots",
     "ListMyMatches",
     "LoadedMatch",
@@ -266,6 +286,8 @@ __all__ = [
     "PermissionDeniedError",
     "Player",
     "Principal",
+    "RateLimitedError",
+    "RateLimiter",
     "RecordedEvent",
     "RegisterBot",
     "Resign",
@@ -284,10 +306,12 @@ __all__ = [
     "SessionPorts",
     "SessionRepository",
     "StaleTurnError",
+    "StartBotMatch",
     "StartMatch",
     "StartNextGame",
     "TokenHash",
     "TokenSource",
+    "TooManyMatchesError",
     "TurnAction",
     "TurnCommand",
     "TurnId",
@@ -308,6 +332,9 @@ __all__ = [
     "load_match",
     "load_players",
     "newest_first",
+    "players_of",
+    "record_new_match",
+    "require_bot_player",
     "require_human_player",
     "require_participant",
     "require_player",

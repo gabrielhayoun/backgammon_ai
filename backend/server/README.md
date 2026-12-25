@@ -30,6 +30,11 @@ The package follows the layers of ADR-002:
   seats decide who may open it; `hello` catches a client up by replay or snapshot;
   commands go through the match sessions and get an `ack` or an `error`; events,
   decisions and presence fan out to each connection through its own bounded queue.
+  And the Bot API (BG-50): with the Bearer token the operator issued, an outside bot
+  waits for its decisions on the long-poll `GET /api/v1/bot/decisions?wait=N` or on its
+  socket `/ws/bot`, sends the browser's commands through the same match sessions,
+  starts matches against the built-in bots, and meets abuse limits kept by a rate
+  limiter behind a port (`.knowledge/02-protocol/06-bot-api.md`).
 - `main.py`: the composition root, wired by hand; `create_app()` is the factory uvicorn
   serves (`make api` runs it on port 8000). The server keeps its data in the PostgreSQL
   database `BG_DATABASE_URL` names, or in memory without it, and says so at startup;

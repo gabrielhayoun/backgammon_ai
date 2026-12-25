@@ -107,7 +107,7 @@ describe("GameRoom", () => {
     serve(server, presenceFrame("online", "offline"));
 
     expect(connection.sent).toEqual([
-      { type: "hello", protocol_version: 1, last_seq: 1 },
+      { type: "hello", protocol_version: 2, last_seq: 1 },
     ]);
     expect(
       screen.getByRole("heading", {

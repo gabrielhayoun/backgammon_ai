@@ -2,10 +2,11 @@
 
 The API is built by hand from what the composition root gives it (Y103): the use cases
 it calls, how to write the session cookie, the bot that ``random`` names, the live
-channels of the matches, whose WebSocket route it serves when it is given them, and the
-probe of the database that the health check asks, when there is a database. There
-is no module-level app and no global state, so every test builds its own over in-memory
-adapters, and :func:`backgammon_server.main.create_app` builds the real one.
+channels of the matches, whose WebSocket route it serves when it is given them, the
+Bot API's channels, whose routes and socket it serves when it is given them (BG-50),
+and the probe of the database that the health check asks, when there is a database.
+There is no module-level app and no global state, so every test builds its own over
+in-memory adapters, and :func:`backgammon_server.main.create_app` builds the real one.
 """
 
 from collections.abc import Callable
@@ -15,6 +16,8 @@ from typing import Final, Protocol
 from fastapi import FastAPI
 
 from backgammon_server import __version__
+from backgammon_server.api.bot_channels import BotChannels
+from backgammon_server.api.bots import bot_router
 from backgammon_server.api.channels import MatchChannels, match_channel_router
 from backgammon_server.api.errors import add_error_handlers
 from backgammon_server.api.health import DatabaseProbe, health_router
@@ -40,10 +43,11 @@ API_TITLE: Final = "Backgammon AI"
 
 _DESCRIPTION: Final = (
     "The REST API of the backgammon platform: guest sessions, starting a match, "
-    "loading it, a guest's own history and the replay of a match. Live play goes "
-    "through the WebSocket channel.\n\n"
+    "loading it, a guest's own history and the replay of a match, and the Bot API of "
+    "outside bots. Live play goes through the WebSocket channels.\n\n"
     "A browser authenticates with the `bg_session` cookie that "
-    "`POST /api/v1/guest-sessions` sets. Every refusal is an `ErrorResponse` whose "
+    "`POST /api/v1/guest-sessions` sets; an outside bot with the Bearer token the "
+    "operator issued, under `/api/v1/bot`. Every refusal is an `ErrorResponse` whose "
     "`code` is stable."
 )
 
@@ -56,6 +60,14 @@ _TAGS: Final = (
         "description": "A guest's own matches, and the replay of each.",
     },
 )
+
+_BOT_TAG: Final = {
+    "name": "bots",
+    "description": (
+        "The Bot API: outside bots, with a Bearer token the operator issued, wait for "
+        "their decisions, send commands and start matches against built-in bots."
+    ),
+}
 
 
 class RestUseCases(Protocol):
@@ -96,10 +108,11 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
     session_cookie: SessionCookie,
     random_bot_id: UserId,
     channels: MatchChannels | None = None,
+    bots: BotChannels | None = None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
     database_probe: DatabaseProbe | None = None,
 ) -> FastAPI:
-    """Build the API over the use cases: REST, and the matches' live channels.
+    """Build the API over the use cases: REST, the live channels, and the Bot API.
 
     :param use_cases: The wired use cases.
     :param session_cookie: Writes the session cookie, Secure or not.
@@ -107,6 +120,9 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
         names: the built-in Random bot.
     :param channels: The live channels of the matches, if the app serves them: their
         WebSocket route is ``/ws/matches/{match_id}``, outside the OpenAPI document.
+    :param bots: The Bot API's channels, if the app serves the Bot API: its routes
+        under ``/api/v1/bot``, with the ``BotToken`` scheme, and its socket
+        ``/ws/bot``, outside the OpenAPI document (BG-50).
     :param lifespan: What runs when the server starts and stops, if anything: the
         composition root starts the application there, and closes the channels and
         shuts the application down.
@@ -115,12 +131,13 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
     :return: The app; its OpenAPI document is at ``/api/v1/openapi.json`` and its
         browsable documentation at ``/api/v1/docs``.
     """
+    tags = [*_TAGS] if bots is None else [*_TAGS, _BOT_TAG]
     app = FastAPI(
         title=API_TITLE,
         version=__version__,
         description=_DESCRIPTION,
         openapi_url=OPENAPI_URL,
-        openapi_tags=list(_TAGS),
+        openapi_tags=tags,
         docs_url=DOCS_URL,
         redoc_url=None,
         swagger_ui_oauth2_redirect_url=None,
@@ -151,4 +168,6 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
     )
     if channels is not None:
         app.include_router(match_channel_router(channels))
+    if bots is not None:
+        app.include_router(bot_router(bots))
     return app

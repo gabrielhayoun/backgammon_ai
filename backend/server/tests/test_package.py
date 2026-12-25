@@ -21,6 +21,7 @@ from backgammon_server.application import (
     AgentSeat,
     AnswerDouble,
     AnswerResignation,
+    AuthenticatedBot,
     BotEntry,
     BotToken,
     BotTokenId,
@@ -60,6 +61,7 @@ from backgammon_server.application import (
 MODULES = [
     "access",
     "actions",
+    "bot_decisions",
     "bot_tokens",
     "catch_up",
     "create_guest",
@@ -80,6 +82,7 @@ MODULES = [
     "ports",
     "resolve_principal",
     "seats",
+    "start_bot_match",
     "start_match",
     "verify_bot_token",
 ]
@@ -125,6 +128,7 @@ VALUE_OBJECTS = [
     TOKEN,
     NewToken(secret="s", prefix="p", token_hash=TokenHash("h")),  # noqa: S106
     IssuedToken(token=TOKEN, secret="s"),  # noqa: S106
+    AuthenticatedBot(principal=Principal.of(RANDOM), token_id=BotTokenId("t-1")),
     BotEntry(bot=RANDOM, tokens=(TOKEN,), built_in=True),
     Principal.of(ALICE),
     SEATS,

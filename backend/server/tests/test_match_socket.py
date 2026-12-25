@@ -41,6 +41,7 @@ from starlette.websockets import WebSocketDisconnect
 from backgammon_ai.policies import RandomPolicy
 from backgammon_engine import DieFace
 from backgammon_protocol import (
+    PROTOCOL_VERSION,
     AckMessage,
     DecisionRequiredMessage,
     ErrorMessage,
@@ -523,13 +524,16 @@ def test_a_hello_in_another_protocol_version_is_refused_then_the_socket_closes()
         match = a_hot_seat_match(client, rig)
 
         with connect(client, match) as alice:
-            alice.send(hello(version=2))
+            alice.send(hello(version=PROTOCOL_VERSION + 1))
             refused = alice.receive()
             closed = alice.closed()
 
     assert isinstance(refused, ErrorMessage)
     assert (refused.cmd_id, refused.code) == (None, "UNSUPPORTED_PROTOCOL_VERSION")
-    assert "protocol version 1, not 2" in refused.message
+    assert (
+        f"protocol version {PROTOCOL_VERSION}, not {PROTOCOL_VERSION + 1}"
+        in refused.message
+    )
     assert closed == (
         CloseCode.UNSUPPORTED_PROTOCOL_VERSION,
         CloseCode.UNSUPPORTED_PROTOCOL_VERSION.reason,

@@ -2,7 +2,8 @@
 
 The Bot API (BG-50) takes the token from ``Authorization: Bearer`` and calls this before
 any other use case, answering 401 when it refuses; from then on the bot acts as any
-other principal, under the same seat and role checks (FR-205).
+other principal, under the same seat and role checks (FR-205). The answer also names
+the token, by its id, so that the Bot API can keep each token's limits.
 
 The check never compares the token itself. It hashes what was presented, looks the
 digest up through its unique key, and compares the digests again in constant time, so
@@ -13,7 +14,10 @@ secret, so its digest is not something a caller can steer: a fast hash is enough
 
 import hmac
 
-from backgammon_server.application.bot_tokens import LAST_USED_GRANULARITY
+from backgammon_server.application.bot_tokens import (
+    LAST_USED_GRANULARITY,
+    AuthenticatedBot,
+)
 from backgammon_server.application.errors import (
     InvalidBotTokenError,
     RevokedBotTokenError,
@@ -42,8 +46,8 @@ class VerifyBotToken:
         self._clock = clock
         self._tokens = tokens
 
-    async def execute(self, presented: str) -> Principal:
-        """Return the principal of the bot the token stands for.
+    async def execute(self, presented: str) -> AuthenticatedBot:
+        """Return the principal of the bot the token stands for, and the token's id.
 
         A live token's use is recorded, to the minute: at most one write a minute.
 
@@ -74,7 +78,7 @@ class VerifyBotToken:
             ):
                 await uow.bot_tokens.touch(token.id, at=now)
                 await uow.commit()
-        return Principal.of(bot)
+        return AuthenticatedBot(principal=Principal.of(bot), token_id=token.id)
 
 
 def _unknown() -> InvalidBotTokenError:

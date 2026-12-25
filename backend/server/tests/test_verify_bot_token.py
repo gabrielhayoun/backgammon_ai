@@ -1,5 +1,5 @@
 """Verifying a presented bot token: the principal, and every refusal (spec BG-49, F007,
-S003, U006)."""
+S003, U006); and the token's id, which keys the Bot API's limits (spec BG-50, Q004)."""
 
 from datetime import datetime, timedelta
 
@@ -8,7 +8,11 @@ from server_bots import BotRig
 from server_builders import ALICE, NOW, run_async
 from server_fakes import WrappedUnitOfWork
 
-from backgammon_server.application.bot_tokens import BotToken, IssuedToken
+from backgammon_server.application.bot_tokens import (
+    AuthenticatedBot,
+    BotToken,
+    IssuedToken,
+)
 from backgammon_server.application.errors import (
     AuthenticationError,
     InvalidBotTokenError,
@@ -50,12 +54,26 @@ async def test_a_live_token_gives_the_principal_of_its_bot() -> None:
     rig = BotRig()
     bot, issued = await issued_token(rig)
 
-    principal = await rig.verify_bot_token.execute(issued.secret)
+    caller = await rig.verify_bot_token.execute(issued.secret)
 
+    principal = caller.principal
     assert principal == Principal.of(bot)
     assert principal.kind is UserKind.BOT
     assert principal.has_role(Role.PLAYER)
     assert not principal.is_human
+
+
+@run_async
+async def test_a_live_token_names_itself_by_its_id_never_by_its_secret() -> None:
+    rig = BotRig()
+    _, issued = await issued_token(rig)
+
+    caller = await rig.verify_bot_token.execute(issued.secret)
+
+    assert caller == AuthenticatedBot(
+        principal=caller.principal, token_id=issued.token.id
+    )
+    assert issued.secret not in repr(caller)
 
 
 @run_async
@@ -64,10 +82,12 @@ async def test_tokens_of_two_bots_give_each_its_own_principal() -> None:
     first, first_token = await issued_token(rig)
     second, second_token = await issued_token(rig)
 
-    assert (await rig.verify_bot_token.execute(first_token.secret)).user_id == first.id
-    assert (
-        await rig.verify_bot_token.execute(second_token.secret)
-    ).user_id == second.id
+    first_caller = await rig.verify_bot_token.execute(first_token.secret)
+    second_caller = await rig.verify_bot_token.execute(second_token.secret)
+
+    assert first_caller.principal.user_id == first.id
+    assert second_caller.principal.user_id == second.id
+    assert first_caller.token_id != second_caller.token_id
 
 
 @run_async
@@ -139,7 +159,8 @@ async def test_revoking_one_token_leaves_the_bots_other_tokens_working() -> None
 
     await rig.revoke_bot_token.execute(first.token.prefix)
 
-    assert (await rig.verify_bot_token.execute(second.secret)).user_id == bot.id
+    caller = await rig.verify_bot_token.execute(second.secret)
+    assert caller.principal.user_id == bot.id
     with pytest.raises(RevokedBotTokenError):
         await rig.verify_bot_token.execute(first.secret)
 
@@ -237,7 +258,8 @@ async def test_a_store_that_matches_a_digest_loosely_cannot_open_a_token() -> No
     _, issued = await issued_token(rig)
     stranger = RandomTokenSource().new_token().secret
 
-    assert (await rig.verify_bot_token.execute(issued.secret)).kind is UserKind.BOT
+    caller = await rig.verify_bot_token.execute(issued.secret)
+    assert caller.principal.kind is UserKind.BOT
     with pytest.raises(InvalidBotTokenError):
         await rig.verify_bot_token.execute(stranger)
 

@@ -1,6 +1,7 @@
 """The seat and role checks every use case makes against its principal."""
 
 from collections.abc import Callable
+from dataclasses import replace
 
 import pytest
 from server_builders import (
@@ -21,6 +22,7 @@ from server_builders import (
 
 from backgammon_engine import MatchState, PlayId, Side
 from backgammon_server.application.access import (
+    require_bot_player,
     require_human_player,
     require_participant,
     require_player,
@@ -80,6 +82,23 @@ def test_a_bot_may_not_start_a_match() -> None:
 def test_a_person_without_the_player_role_may_not_start_a_match() -> None:
     with pytest.raises(RoleRequiredError, match="needs the player role"):
         require_human_player(principal(SPECTATOR))
+
+
+def test_a_bot_with_the_player_role_may_use_the_bot_api() -> None:
+    require_bot_player(principal(RANDOM))
+
+
+@pytest.mark.parametrize("user", [ALICE, BOB, ADMIN, OWNER], ids=repr)
+def test_people_may_not_use_the_bot_api(user: User) -> None:
+    with pytest.raises(RoleRequiredError, match="is a person: the Bot API serves bots"):
+        require_bot_player(principal(user))
+
+
+def test_a_bot_without_the_player_role_may_not_use_the_bot_api() -> None:
+    silent = replace(RANDOM, roles=frozenset())
+
+    with pytest.raises(RoleRequiredError, match="needs the player role"):
+        require_bot_player(principal(silent))
 
 
 @pytest.mark.parametrize(

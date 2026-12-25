@@ -319,8 +319,9 @@ def test_an_inconsistent_decision_is_refused(
 # --------------------------------------------------------------------- hello
 
 
-def test_the_protocol_is_at_its_first_version() -> None:
-    assert PROTOCOL_VERSION == 1
+def test_the_protocol_is_at_its_second_version() -> None:
+    # 2 since the Bot API added LIMIT_REACHED to the error codes (BG-50, Q003).
+    assert PROTOCOL_VERSION == 2
 
 
 @pytest.mark.parametrize("version", [1, 2, 99])

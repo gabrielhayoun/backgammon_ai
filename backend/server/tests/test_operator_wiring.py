@@ -1,4 +1,4 @@
-"""The composition root's bot wiring: the verifier in the application, the operator's
+"""The composition root's bot wiring: the Bot API in the application, the operator's
 use cases beside it, and no way in over HTTP (spec BG-49, F011, S004, U008)."""
 
 import asyncio
@@ -37,6 +37,18 @@ from backgammon_server.main import (
 
 OPERATOR_USE_CASES = (RegisterBot, IssueBotToken, ListBots, RevokeBotToken)
 
+DEVELOPMENT = {"BG_ENV": "development", "BG_COOKIE_SECURE": "false"}
+
+BOT_API_PATHS = {
+    "/api/v1/bot/me",
+    "/api/v1/bot/decisions",
+    "/api/v1/bot/matches",
+    "/api/v1/bot/matches/{match_id}",
+    "/api/v1/bot/matches/{match_id}/commands",
+    "/ws/bot",
+}
+"""Every route of the Bot API (BG-50): none registers a bot or issues a token."""
+
 
 @run_async
 async def test_the_applications_verifier_and_the_operator_share_one_store() -> None:
@@ -49,8 +61,10 @@ async def test_the_applications_verifier_and_the_operator_share_one_store() -> N
     issued = await operator.issue_bot_token.execute(bot.id, label="laptop")
 
     assert isinstance(application.verify_bot_token, VerifyBotToken)
-    principal = await application.verify_bot_token.execute(issued.secret)
+    caller = await application.verify_bot_token.execute(issued.secret)
+    principal = caller.principal
     assert (principal.user_id, principal.kind) == (bot.id, UserKind.BOT)
+    assert caller.token_id == issued.token.id
 
     await operator.revoke_bot_token.execute(issued.token.prefix)
     with pytest.raises(RevokedBotTokenError):
@@ -69,8 +83,8 @@ async def test_the_applications_tokens_are_the_ones_it_is_given() -> None:
 
     issued = await operator.issue_bot_token.execute(bot.id)
 
-    principal = await application.verify_bot_token.execute(issued.secret)
-    assert principal.user_id == bot.id
+    caller = await application.verify_bot_token.execute(issued.secret)
+    assert caller.principal.user_id == bot.id
 
 
 @run_async
@@ -142,15 +156,27 @@ def test_the_operator_holds_no_verifier_and_the_application_no_operator() -> Non
     }
 
 
-def test_no_route_of_the_app_mentions_bots_or_tokens() -> None:
-    app = create_app({"BG_ENV": "development"})
+def test_the_only_routes_about_bots_are_the_bot_api_s_and_none_issues_a_token() -> None:
+    app = create_app(DEVELOPMENT)
 
-    paths = {getattr(route, "path", "") for route in app.routes}
-    paths |= set(app.openapi()["paths"])
+    paths = set(app.openapi()["paths"]) | {
+        app.url_path_for("bot_channel"),
+        app.url_path_for("match_channel", match_id="{match_id}"),
+    }
+    methods = {
+        (path, method)
+        for path, operations in app.openapi()["paths"].items()
+        for method in operations
+        if path.startswith("/api/v1/bot")
+    }
 
-    for path in paths:
-        assert "bot" not in path.lower(), path
-        assert "token" not in path.lower(), path
+    assert {path for path in paths if "bot" in path.lower()} == BOT_API_PATHS
+    assert not [path for path in paths if "token" in path.lower()]
+    # The one creating request makes a match, never a bot or a token (spec BG-50).
+    assert {(path, method) for path, method in methods if method != "get"} == {
+        ("/api/v1/bot/matches", "post"),
+        ("/api/v1/bot/matches/{match_id}/commands", "post"),
+    }
 
 
 @pytest.mark.parametrize(

@@ -25,6 +25,10 @@ already, or an ``error`` (:func:`error_message`), whose code and message are the
 API's for the same error (:func:`~backgammon_server.api.errors.refusal_for`), so that a
 client reads both the same way. Frames the parser refuses, commands sent before
 ``hello`` and a ``hello`` in another protocol version have answers of their own.
+
+The Bot API (BG-50) takes the same game commands (the protocol's
+:data:`~backgammon_protocol.messages.CommandMessage`) and maps them the same way; its
+answers carry the match too (:func:`bot_ack_message`, :func:`bot_error_message`).
 """
 
 from collections.abc import Mapping
@@ -36,11 +40,13 @@ from backgammon_protocol import (
     PROTOCOL_VERSION,
     WIN_LEVELS,
     AckMessage,
+    BotAckMessage,
+    BotErrorMessage,
     CommandId,
+    CommandMessage,
     ErrorMessage,
     InvalidMessageError,
     OfferDoubleMessage,
-    OfferResignMessage,
     ReadyMessage,
     RespondDoubleMessage,
     RespondResignMessage,
@@ -66,25 +72,16 @@ from backgammon_server.application import (
 )
 
 __all__ = [
-    "CommandMessage",
     "ack_message",
+    "bot_ack_message",
+    "bot_error_message",
+    "bot_hello_first_message",
     "error_message",
     "hello_first_message",
     "invalid_frame_message",
     "turn_command",
     "unsupported_version_message",
 ]
-
-type CommandMessage = (
-    RollMessage
-    | SubmitPlayMessage
-    | OfferDoubleMessage
-    | RespondDoubleMessage
-    | OfferResignMessage
-    | RespondResignMessage
-    | ReadyMessage
-)
-"""Every game command a client sends: every client message but ``hello``."""
 
 _ENGINE_LEVELS: Final[Mapping[WinLevel, engine.WinLevel]] = MappingProxyType(
     {wire: level for level, wire in WIN_LEVELS.items()}
@@ -175,12 +172,68 @@ def unsupported_version_message(version: int) -> ErrorMessage:
     )
 
 
+def bot_ack_message(
+    match_id: MatchId, cmd_id: CommandId, outcome: TurnOutcome
+) -> BotAckMessage:
+    """Return the Bot API's ``ack`` of a command the match has applied, now or before.
+
+    The bot socket sends it, and ``POST /api/v1/bot/matches/{match_id}/commands``
+    answers it (BG-50).
+
+    :param match_id: The command's match.
+    :param cmd_id: The command's id, as the bot sent it.
+    :param outcome: What the command recorded; a duplicate changed nothing.
+    """
+    return BotAckMessage(
+        type="ack", match_id=match_id, cmd_id=cmd_id, duplicate=outcome.duplicate
+    )
+
+
+def bot_error_message(
+    error: ErrorMessage, *, match_id: str | None, retry_after: int | None = None
+) -> BotErrorMessage:
+    """Return the bot socket's ``error`` for what the match socket would answer.
+
+    The code and the message are the browser's, so that every client reads them the
+    same way; the bot's adds the match, and how long to wait after ``LIMIT_REACHED``.
+
+    :param error: The match socket's answer to the same frame.
+    :param match_id: The frame's match, when it named a valid one.
+    :param retry_after: For ``LIMIT_REACHED``, the seconds to wait.
+    """
+    return BotErrorMessage(
+        type="error",
+        match_id=match_id,
+        cmd_id=error.cmd_id,
+        code=error.code,
+        message=error.message,
+        retry_after=retry_after,
+    )
+
+
+def bot_hello_first_message(match_id: str, cmd_id: CommandId) -> BotErrorMessage:
+    """Return the bot socket's ``error`` that refuses a command sent before ``hello``.
+
+    :param match_id: The command's match.
+    :param cmd_id: The command's id.
+    """
+    return BotErrorMessage(
+        type="error",
+        match_id=match_id,
+        cmd_id=cmd_id,
+        code="INVALID_MESSAGE",
+        message="this connection has not said hello: send hello, then the command",
+        retry_after=None,
+    )
+
+
 def _action(message: CommandMessage) -> TurnAction:
     """Return the turn action a game command asks for.
 
     The last case is the one message left, ``offer_resign``: mypy narrows the
-    wildcard to it, so a message added to :data:`CommandMessage` without a case of its
-    own fails the type check.
+    wildcard to it, so a message added to
+    :data:`~backgammon_protocol.messages.CommandMessage` without a case of its own
+    fails the type check.
     """
     action: TurnAction
     match message:

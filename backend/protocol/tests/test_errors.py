@@ -30,3 +30,10 @@ def test_an_invalid_message_carries_its_command_id_when_it_has_one() -> None:
 
 def test_an_invalid_message_has_no_command_id_by_default() -> None:
     assert InvalidMessageError("not JSON").cmd_id is None
+
+
+def test_an_invalid_message_carries_its_match_id_when_it_has_one() -> None:
+    error = InvalidMessageError("not a bot message", cmd_id=COMMAND, match_id="m-1")
+
+    assert (error.cmd_id, error.match_id) == (COMMAND, "m-1")
+    assert InvalidMessageError("not JSON").match_id is None

@@ -4,11 +4,14 @@ Every use case makes its checks here, whatever the transport that brought the re
 so a browser, a built-in bot and later an MCP client meet the same rules (FR-205):
 
 - playing needs the player role;
-- starting a match needs a person with the player role: bots are seated by others;
+- starting a match needs a person with the player role: bots are seated by others,
+  except that a bot may start a match against a built-in bot (BG-50);
+- the Bot API's own use cases serve bots with the player role, and nobody else;
 - acting in a match needs a seat in it, and a principal acts for the sides it holds;
 - reading a match needs a seat in it, or the admin role.
 
-The bot-owner role grants nothing here yet: bot management arrives in M3.
+The bot-owner role grants nothing here: the operator manages bots from the server's
+command line (ADR-010).
 """
 
 from backgammon_engine import MatchState, Side
@@ -18,6 +21,7 @@ from backgammon_server.application.identity import Principal, Role
 from backgammon_server.application.matches import MatchRecord
 
 __all__ = [
+    "require_bot_player",
     "require_human_player",
     "require_participant",
     "require_player",
@@ -48,6 +52,22 @@ def require_human_player(principal: Principal) -> None:
         msg = (
             f"{_name(principal)} is a bot: bots take the seats that people start "
             "matches against, and never start one"
+        )
+        raise RoleRequiredError(msg)
+
+
+def require_bot_player(principal: Principal) -> None:
+    """Check that ``principal`` may use the Bot API: a bot that may play.
+
+    :param principal: Who acts.
+    :raises RoleRequiredError: If it lacks the player role, or is a person: people play
+        through the match's socket.
+    """
+    require_player(principal)
+    if principal.is_human:
+        msg = (
+            f"{_name(principal)} is a person: the Bot API serves bots, and people "
+            "play through the match's socket"
         )
         raise RoleRequiredError(msg)
 
