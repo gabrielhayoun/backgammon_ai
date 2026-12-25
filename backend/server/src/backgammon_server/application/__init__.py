@@ -56,6 +56,11 @@ from backgammon_server.application.actions import (
     TurnOutcome,
     acting_side,
 )
+from backgammon_server.application.analysis import (
+    analyse_frames,
+    analyse_state,
+    position_to_analyse,
+)
 from backgammon_server.application.bot_decisions import ListBotDecisions, owed_decisions
 from backgammon_server.application.bot_matches import (
     BotMatchLine,
@@ -74,6 +79,11 @@ from backgammon_server.application.catch_up import (
     FoldedEvent,
     MissedEvents,
     fold_events,
+)
+from backgammon_server.application.chances import (
+    AnalysisPosition,
+    PositionAnalysis,
+    SideChances,
 )
 from backgammon_server.application.clean_up_guests import CleanUpGuests, CleanUpReport
 from backgammon_server.application.create_guest import CreateGuest, GuestSession
@@ -189,6 +199,7 @@ from backgammon_server.application.ports import (
     EventPublisher,
     IdSource,
     MatchRepository,
+    PositionAnalyser,
     RateLimiter,
     SessionHasher,
     SessionRepository,
@@ -245,6 +256,7 @@ __all__ = [
     "ActingSeat",
     "AgainstBot",
     "AgentSeat",
+    "AnalysisPosition",
     "AnswerDouble",
     "AnswerResignation",
     "ApplicationError",
@@ -322,6 +334,8 @@ __all__ = [
     "PendingDecision",
     "PermissionDeniedError",
     "Player",
+    "PositionAnalyser",
+    "PositionAnalysis",
     "Principal",
     "RateLimitedError",
     "RateLimiter",
@@ -348,6 +362,7 @@ __all__ = [
     "SessionPorts",
     "SessionRepository",
     "SetUpBotMatch",
+    "SideChances",
     "StaleTurnError",
     "StartBotMatch",
     "StartMatch",
@@ -371,12 +386,15 @@ __all__ = [
     "acting_seats",
     "acting_side",
     "agent_action",
+    "analyse_frames",
+    "analyse_state",
     "fold_events",
     "load_match",
     "load_players",
     "newest_first",
     "owed_decisions",
     "players_of",
+    "position_to_analyse",
     "record_new_match",
     "require_bot_player",
     "require_human_player",

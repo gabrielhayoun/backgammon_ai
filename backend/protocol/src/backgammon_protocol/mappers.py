@@ -36,6 +36,7 @@ from types import MappingProxyType
 from typing import Final
 
 import backgammon_engine as engine
+from backgammon_protocol.analysis import PositionAnalysis
 from backgammon_protocol.bot import BotDecision
 from backgammon_protocol.errors import NoDecisionError
 from backgammon_protocol.events import (
@@ -392,7 +393,10 @@ def event_message(
 
 
 def replay_frame(
-    seq: int, event: engine.Event, state: engine.MatchState
+    seq: int,
+    event: engine.Event,
+    state: engine.MatchState,
+    analysis: PositionAnalysis | None = None,
 ) -> ReplayFrame:
     """Return the frame of one event of the match's log, for a replay.
 
@@ -401,9 +405,13 @@ def replay_frame(
     :param seq: The event's position in the log, from 1.
     :param event: The event.
     :param state: The match after the event: the fold of the log up to ``seq``.
+    :param analysis: The network's analysis of the position the frame shows, if the
+        server has one (BG-64).
     :return: The frame.
     """
-    return ReplayFrame(seq=seq, event=match_event(event), state=match_view(state))
+    return ReplayFrame(
+        seq=seq, event=match_event(event), state=match_view(state), analysis=analysis
+    )
 
 
 # --------------------------------------------------------------------- decisions

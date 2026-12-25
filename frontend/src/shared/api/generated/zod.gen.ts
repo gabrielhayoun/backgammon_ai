@@ -16,6 +16,8 @@ export const zBotHelloMessage = z.object({
     type: z.literal('hello')
 });
 
+export const zChance = z.number().gte(0).lte(1);
+
 /**
  * A command's id: a UUIDv7 that the client creates before the first send, written in lower case with hyphens.
  */
@@ -78,6 +80,8 @@ export const zCheckerMoveView = z.object({
 });
 
 export const zDoubleResponse = z.enum(['take', 'drop']);
+
+export const zEquity = z.number().gte(-3).lte(3);
 
 export const zErrorCode = z.enum([
     'INVALID_MESSAGE',
@@ -466,6 +470,28 @@ export const zResignAcceptedEvent = z.object({
 export const zResignRejectedEvent = z.object({
     side: zSide,
     type: z.literal('resign_rejected')
+});
+
+/**
+ * SideChances
+ *
+ * One side's chances in a position, cubeless, for a single game.
+ */
+export const zSideChances = z.object({
+    backgammon: zChance,
+    equity: zEquity,
+    gammon: zChance,
+    win: zChance
+});
+
+/**
+ * PositionAnalysis
+ *
+ * The network's chances for both sides in the position of a frame.
+ */
+export const zPositionAnalysis = z.object({
+    black: zSideChances,
+    white: zSideChances
 });
 
 export const zSlotCounts = z.tuple([
@@ -911,6 +937,7 @@ export const zEventMessage = z.object({
  * One step of a replay: an event of the match's log, and the match after it.
  */
 export const zReplayFrame = z.object({
+    analysis: zPositionAnalysis.nullable(),
     event: zMatchEvent,
     seq: z.int().gte(1),
     state: zMatchView

@@ -66,10 +66,12 @@ from backgammon_server.application import (
 MODULES = [
     "access",
     "actions",
+    "analysis",
     "bot_decisions",
     "bot_matches",
     "bot_tokens",
     "catch_up",
+    "chances",
     "clean_up_guests",
     "create_guest",
     "errors",

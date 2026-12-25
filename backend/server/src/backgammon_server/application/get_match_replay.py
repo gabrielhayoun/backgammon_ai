@@ -9,20 +9,28 @@ A replay is paged, because a log has no bound (a money session goes on): a page 
 at most :data:`MAX_REPLAY_LIMIT` frames after the ``seq`` the caller names, and says
 where the next one starts. Every page folds the whole log, which costs the same as
 loading a match for a reconnect (BG-24).
+
+Each frame may carry the network's analysis of the position it shows (BG-64): the
+page's distinct positions are analysed in one batch, through the
+:class:`PositionAnalyser` port, after the unit of work has closed. A replay without an
+analyser, or whose analyser cannot answer, has the same frames and no analysis.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
 from backgammon_engine import MatchState
 from backgammon_server.application.access import require_participant
+from backgammon_server.application.analysis import analyse_frames
 from backgammon_server.application.catch_up import FoldedEvent, fold_events
+from backgammon_server.application.chances import PositionAnalysis
 from backgammon_server.application.errors import MatchNotFoundError
 from backgammon_server.application.identity import Principal
 from backgammon_server.application.ids import MatchId
 from backgammon_server.application.loading import load_players
 from backgammon_server.application.matches import Player
-from backgammon_server.application.ports import UnitOfWorkFactory
+from backgammon_server.application.ports import PositionAnalyser, UnitOfWorkFactory
 
 __all__ = [
     "DEFAULT_REPLAY_LIMIT",
@@ -51,6 +59,8 @@ class MatchReplay:
         it; none when the page starts at or beyond the end.
     :param next_after: The ``seq`` that asks for the next page, or ``None`` when this
         page reaches the last event.
+    :param analysis: The network's analysis of the frames of the page that show a
+        position, by ``seq``; empty without an analyser or when it cannot answer.
     """
 
     match_id: MatchId
@@ -60,19 +70,28 @@ class MatchReplay:
     version: int
     frames: tuple[FoldedEvent, ...]
     next_after: int | None
+    analysis: Mapping[int, PositionAnalysis]
 
 
 class GetMatchReplay:
     """Read a page of a match's replay.
 
     :param unit_of_work: Opens the unit of work.
+    :param analyser: Values the positions of the frames; none when the server has no
+        network, which leaves every frame without an analysis.
     """
 
-    __slots__ = ("_unit_of_work",)
+    __slots__ = ("_analyser", "_unit_of_work")
 
-    def __init__(self, *, unit_of_work: UnitOfWorkFactory) -> None:
-        """Keep the port."""
+    def __init__(
+        self,
+        *,
+        unit_of_work: UnitOfWorkFactory,
+        analyser: PositionAnalyser | None = None,
+    ) -> None:
+        """Keep the ports."""
         self._unit_of_work = unit_of_work
+        self._analyser = analyser
 
     async def execute(
         self,
@@ -122,4 +141,5 @@ class GetMatchReplay:
             version=last.recorded.seq,
             frames=frames,
             next_after=frames[-1].recorded.seq if more else None,
+            analysis=await analyse_frames(self._analyser, log, frames),
         )

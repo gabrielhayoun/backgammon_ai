@@ -20,6 +20,7 @@ from server_builders import (
     principal,
     run_async,
 )
+from server_fakes import RecordingAnalyser
 from server_harness import Harness
 from server_replays import play_match
 
@@ -320,3 +321,57 @@ def test_an_invalid_replay_page_is_refused(
 
 def test_a_match_id_that_is_not_an_identifier_is_refused(client: TestClient) -> None:
     assert client.get(replay_of("a b")).status_code == 422
+
+
+def read_whole_replay(client: TestClient, match: str) -> list[dict[str, Any]]:
+    """Read every page of a replay, checking each against the wire's model."""
+    frames: list[dict[str, Any]] = []
+    after = 0
+    while True:
+        response = client.get(replay_of(match), params={"after": after, "limit": 500})
+        assert response.status_code == 200
+        replay = wire.MatchReplay.model_validate_json(response.text)
+        frames += response.json()["frames"]
+        if replay.next_after is None:
+            return frames
+        after = replay.next_after
+
+
+@run_async
+async def test_a_replay_carries_the_analysis_of_each_frame_that_shows_a_position() -> (
+    None
+):
+    harness = Harness(dice=SeededDiceSource(2026), analyser=RecordingAnalyser())
+    alice = client_for(api_for(harness))
+    await sign_in_here(harness, ALICE, alice)
+    match = await finished_match_against_the_bot(harness)
+    winner = alice.get(f"/api/v1/matches/{match}").json()["state"]["winner"]
+
+    frames = read_whole_replay(alice, match)
+
+    assert frames[0]["event"]["type"] == "match_created"
+    assert [frame["analysis"] for frame in frames[:2]] == [None, None]
+    assert frames[2]["analysis"] is not None
+    assert frames[-1]["event"]["type"] == "match_won"
+    ending = frames[-1]["analysis"][winner]
+    assert (ending["win"], ending["equity"] > 0) == (1.0, True)
+    other = "black" if winner == "white" else "white"
+    assert frames[-1]["analysis"][other]["win"] == 0.0
+    starts = [frame for frame in frames if frame["event"]["type"] == "game_started"]
+    assert starts
+    assert all(frame["analysis"] is None for frame in starts)
+
+
+@run_async
+async def test_an_analyser_that_cannot_answer_leaves_the_replay_as_it_was() -> None:
+    harness = Harness(
+        dice=SeededDiceSource(2026), analyser=RecordingAnalyser(answers=False)
+    )
+    alice = client_for(api_for(harness))
+    await sign_in_here(harness, ALICE, alice)
+    match = await finished_match_against_the_bot(harness)
+
+    frames = read_whole_replay(alice, match)
+
+    assert frames[-1]["event"]["type"] == "match_won"
+    assert all(frame["analysis"] is None for frame in frames)

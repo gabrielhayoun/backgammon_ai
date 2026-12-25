@@ -4,7 +4,8 @@ A guest lists its own matches, newest first, page by page (:class:`MatchHistory`
 :class:`MatchSummary` lines), and replays any of them (:class:`MatchReplay` of
 :class:`ReplayFrame` values). A frame is an ``event`` message without its ``type``: the
 event, its ``seq`` and the match view after it, so a viewer shows any moment as it is
-and computes nothing (ADR-003, BG-19 Q006).
+and computes nothing (ADR-003, BG-19 Q006), and the network's analysis of the position,
+when the server has one (BG-64).
 
 Both bodies are bounded: a page lists at most :data:`MAX_HISTORY_PAGE` matches and a
 replay holds at most :data:`MAX_REPLAY_PAGE` frames, however long the match.
@@ -14,6 +15,7 @@ from typing import Annotated, Final
 
 from pydantic import AwareDatetime, Field
 
+from backgammon_protocol.analysis import PositionAnalysis
 from backgammon_protocol.base import WireModel
 from backgammon_protocol.events import MatchEvent
 from backgammon_protocol.rest import MatchFormat
@@ -107,6 +109,13 @@ class ReplayFrame(WireModel):
 
     state: MatchView
     """The match after the event: a viewer shows it as it is."""
+
+    analysis: PositionAnalysis | None
+    """The TD network's cubeless chances in the position this frame shows: the board of
+    the game in progress with the side on turn about to roll (spec BG-64). The ending
+    of a game carries its exact result. ``null`` when the frame has no position (before
+    a game starts, a forfeit), or when the server has no network to ask. Like every key
+    of the protocol it is always written, so a client reads one shape."""
 
 
 class MatchReplay(WireModel):

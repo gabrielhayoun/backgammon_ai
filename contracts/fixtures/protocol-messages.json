@@ -915,7 +915,8 @@
               "game": null,
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 2,
@@ -935,7 +936,8 @@
               "game": null,
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 3,
@@ -960,7 +962,8 @@
               "game": null,
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 4,
@@ -989,7 +992,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 5,
@@ -1025,7 +1029,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 6,
@@ -1054,7 +1059,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 7,
@@ -1083,7 +1089,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 8,
@@ -1112,7 +1119,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 9,
@@ -1141,7 +1149,8 @@
               },
               "resignation": "single",
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 10,
@@ -1170,7 +1179,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 11,
@@ -1206,7 +1216,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 12,
@@ -1235,7 +1246,8 @@
               },
               "resignation": "gammon",
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 13,
@@ -1264,7 +1276,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 14,
@@ -1298,7 +1311,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 15,
@@ -1323,7 +1337,8 @@
               "game": null,
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 16,
@@ -1352,7 +1367,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 17,
@@ -1388,7 +1404,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 18,
@@ -1417,7 +1434,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 19,
@@ -1453,7 +1471,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 20,
@@ -1482,7 +1501,8 @@
               },
               "resignation": "single",
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 21,
@@ -1511,7 +1531,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 22,
@@ -1545,7 +1566,8 @@
               },
               "resignation": null,
               "winner": null
-            }
+            },
+            "analysis": null
           },
           {
             "seq": 23,
@@ -1574,10 +1596,225 @@
               },
               "resignation": null,
               "winner": "black"
-            }
+            },
+            "analysis": null
           }
         ],
         "next_after": null
+      }
+    },
+    {
+      "id": "match-replay-analysed",
+      "description": "A page of the same replay with the network's analysis (BG-64), frames 11 to 15: a play and the resignation offer after it carry the same chances (illustrative numbers: this package has no network), the accepted resignation and the game it ends carry the exact result of Black's gammon, and the next game's start has no position, so its analysis is null.",
+      "schema": "MatchReplay",
+      "value": {
+        "match_id": "m-01a2a7ec",
+        "seats": {
+          "white": { "id": "u-alice", "display_name": "Alice", "kind": "guest" },
+          "black": { "id": "bot-random", "display_name": "Random", "kind": "bot" }
+        },
+        "settings": {
+          "length": 5,
+          "crawford": true,
+          "jacoby": false,
+          "max_cube": 64,
+          "variant": "standard"
+        },
+        "status": "finished",
+        "version": 23,
+        "frames": [
+          {
+            "seq": 11,
+            "event": {
+              "type": "play_made",
+              "side": "black",
+              "moves": [
+                { "from": 24, "to": 22, "die": 2, "hit": false },
+                { "from": 13, "to": 8, "die": 5, "hit": false }
+              ]
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "turn_start",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 2, "owner": "white" },
+                "dice": null,
+                "position_id": "4PPgASTg2+ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": {
+              "white": {
+                "win": 0.0625,
+                "gammon": 0.0,
+                "backgammon": 0.0,
+                "equity": -1.4375
+              },
+              "black": {
+                "win": 0.9375,
+                "gammon": 0.5,
+                "backgammon": 0.0625,
+                "equity": 1.4375
+              }
+            }
+          },
+          {
+            "seq": 12,
+            "event": { "type": "resign_offered", "side": "white", "level": "gammon" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "resign_offered",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 2, "owner": "white" },
+                "dice": null,
+                "position_id": "4PPgASTg2+ABMA"
+              },
+              "resignation": "gammon",
+              "winner": null
+            },
+            "analysis": {
+              "white": {
+                "win": 0.0625,
+                "gammon": 0.0,
+                "backgammon": 0.0,
+                "equity": -1.4375
+              },
+              "black": {
+                "win": 0.9375,
+                "gammon": 0.5,
+                "backgammon": 0.0625,
+                "equity": 1.4375
+              }
+            }
+          },
+          {
+            "seq": 13,
+            "event": { "type": "resign_accepted", "side": "black" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 2, "owner": "white" },
+                "dice": null,
+                "position_id": "4PPgASTg2+ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": {
+              "white": { "win": 0.0, "gammon": 0.0, "backgammon": 0.0, "equity": -2.0 },
+              "black": { "win": 1.0, "gammon": 1.0, "backgammon": 0.0, "equity": 2.0 }
+            }
+          },
+          {
+            "seq": 14,
+            "event": {
+              "type": "game_won",
+              "winner": "black",
+              "level": "gammon",
+              "points": 4
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 4 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 2, "owner": "white" },
+                "dice": null,
+                "position_id": "4PPgASTg2+ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": {
+              "white": { "win": 0.0, "gammon": 0.0, "backgammon": 0.0, "equity": -2.0 },
+              "black": { "win": 1.0, "gammon": 1.0, "backgammon": 0.0, "equity": 2.0 }
+            }
+          },
+          {
+            "seq": 15,
+            "event": {
+              "type": "game_started",
+              "number": 2,
+              "score": { "white": 0, "black": 4 },
+              "crawford": "crawford"
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 4 },
+              "game_number": 2,
+              "crawford": "crawford",
+              "game": null,
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": null
+          }
+        ],
+        "next_after": 15
       }
     },
     {

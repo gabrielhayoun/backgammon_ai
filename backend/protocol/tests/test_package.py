@@ -12,6 +12,7 @@ import backgammon_protocol
 from backgammon_protocol.base import WireModel
 
 MODULES: Final = [
+    "analysis",
     "base",
     "bot",
     "bot_matches",
