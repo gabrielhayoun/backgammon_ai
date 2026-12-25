@@ -316,17 +316,18 @@ a running server that serves the app, its API and its match sockets from one ori
 `playwright.stack.config.ts` starts no dev server, runs with reduced motion and keeps a
 trace of every failed test; the playground's config ignores the folder.
 
-| Spec                        | What it checks                                                                                                                                                                                                                                                                     |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `random-bot.spec.ts`        | A guest plays three turns against the Random bot, resigns a backgammon, the bot accepts, the score changes and the next game starts                                                                                                                                                |
-| `reconnect.spec.ts`         | A connection dropped after the roll, and a page reloaded, resume with the pending decision: the same dice and moves, the turn finishes                                                                                                                                             |
-| `duplicate-command.spec.ts` | A `roll` that arrives twice (its answer lost, then resent after the reconnect; or a frame doubled) is acknowledged once as a duplicate and applied once                                                                                                                            |
-| `keyboard.spec.ts`          | A turn from the play page to the bot's reply with the keyboard alone; Escape and U take a move back                                                                                                                                                                                |
-| `hot-seat.spec.ts`          | Two players take turns on one device, and a resignation the other side accepts ends a 1-point match                                                                                                                                                                                |
-| `accessibility.spec.ts`     | axe on the game room in six states, the play page with its bots listed, and (BG-46) the settings, the theme editor, the history and the replay: no violations                                                                                                                      |
-| `bot-picker.spec.ts`        | The play page lists the server's bots in its order, then hot-seat; a guest picks TD 0-ply by name, plays it and finds it chosen after a reload; the arrow keys move the choice; hot-seat starts when the list cannot load, and "Try again" brings the list back (BG-68)            |
-| `persistence.spec.ts`       | A guest keeps its match in the history and its theme on the board after a reload; a second browser starts as a new guest with an empty history and the default theme, and cannot open the first guest's replay                                                                     |
-| `replay.spec.ts`            | A finished match is replayed event by event to its final position, which is the room's board and the API's snapshot; End, Home and the arrow keys reach any event, and the address holds the moment; its win-probability chart (BG-70) is drawn and a click on it moves the replay |
+| Spec                        | What it checks                                                                                                                                                                                                                                                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `random-bot.spec.ts`        | A guest plays three turns against the Random bot, resigns a backgammon, the bot accepts, the score changes and the next game starts                                                                                                                                                                                                |
+| `reconnect.spec.ts`         | A connection dropped after the roll, and a page reloaded, resume with the pending decision: the same dice and moves, the turn finishes                                                                                                                                                                                             |
+| `duplicate-command.spec.ts` | A `roll` that arrives twice (its answer lost, then resent after the reconnect; or a frame doubled) is acknowledged once as a duplicate and applied once                                                                                                                                                                            |
+| `keyboard.spec.ts`          | A turn from the play page to the bot's reply with the keyboard alone; Escape and U take a move back                                                                                                                                                                                                                                |
+| `hot-seat.spec.ts`          | Two players take turns on one device, and a resignation the other side accepts ends a 1-point match                                                                                                                                                                                                                                |
+| `accessibility.spec.ts`     | axe on the game room in six states, the play page with its bots listed, and (BG-46) the settings, the theme editor, the history and the replay: no violations                                                                                                                                                                      |
+| `bot-picker.spec.ts`        | The play page lists the server's bots in its order, then hot-seat; a guest picks TD 0-ply by name, plays it and finds it chosen after a reload; the arrow keys move the choice; hot-seat starts when the list cannot load, and "Try again" brings the list back (BG-68)                                                            |
+| `arena.spec.ts`             | A guest starts TD 0-ply against Random in the arena and watches them play with nothing to press, finds the match on the arena's list, and a second guest watches it too; a game someone plays cannot be watched, and the guest's own opens its room; the leaderboard sorts by keyboard; both pages fit a 390 px phone; axe (BG-71) |
+| `persistence.spec.ts`       | A guest keeps its match in the history and its theme on the board after a reload; a second browser starts as a new guest with an empty history and the default theme, and cannot open the first guest's replay                                                                                                                     |
+| `replay.spec.ts`            | A finished match is replayed event by event to its final position, which is the room's board and the API's snapshot; End, Home and the arrow keys reach any event, and the address holds the moment; its win-probability chart (BG-70) is drawn and a click on it moves the replay                                                 |
 
 - **Any dice.** The server's dice are random, so no spec assumes a roll. `GameRoom`
   (`e2e/support/game-room.ts`) plays what the page offers: the first checker the board
@@ -422,15 +423,75 @@ game (95% range +0.12 to +0.26).` One caption under the list says what the ratin
   its default. A refused start remembers nothing.
 - **Structure.** The form owns what the guest chose in a reducer (`newGameReducer`, TY715)
   and derives the opponent in force from it and the catalogue at every render
-  (`chosenOpponent`, TY713). `BotPicker`, `BotOption` and `DifficultyChoice` take data and
-  callbacks and know neither the request nor hot-seat (`extra` takes it), so the arena's
-  pages can render pickers of their own.
+  (`chosenOpponent`, TY713). `BotPicker`, `BotOption`, `DifficultyChoice` and
+  `ScoringFields` take data and callbacks and know neither the request nor hot-seat
+  (`extra` takes it). Since BG-71 they live in `src/shared/match-setup`, with the words of
+  the ratings (`bot-text.ts`), `useBotCatalogue` and the length's check, because the arena
+  page uses them too and a feature cannot import another feature.
 - **Tests.** Testing Library with MSW serves the catalogue (`catalogueHandler`, with the
   builders of `src/test/bot-catalogue.ts`: the ladder, and the ladder with three Claude
   entries) and checks each state, the requests, the refusals, the memory and axe in jsdom.
   The stack spec `e2e/stack/bot-picker.spec.ts` checks it against a real server. The
   visual baselines the ticket asked for are not committed: they are made only in the Linux
   image (`make e2e-update`), which was off when this was written.
+
+### The arena and the leaderboard
+
+The arena (BG-71, FR-211, FR-312, FR-313, US-18, US-19) is where a guest makes two bots
+play each other and watches. It has three pages, all of which start a guest session on first
+use as every page does:
+
+- **`/arena`** (`ArenaPage`). **White** and **Black** are two `BotPicker`s over the same
+  catalogue (`GET /api/v1/bots`), each with its **Difficulty** where the bot has levels,
+  beside the scoring fields (a match of 1 to 64 points, 1 by default, or a money game).
+  **Start the match** posts `POST /api/v1/arena/matches` and opens the watch view. Any two
+  available bots may meet, the same one twice included; White starts as the first
+  available bot and Black as the second. Nothing is remembered. A refusal is said in an
+  alert: `LIMIT_REACHED` (the arena is full, a match with a paid model is running, or the
+  guest has one already) and `BOT_UNAVAILABLE` (which also asks for the catalogue again).
+  Under the form, **Bot matches** lists the exhibitions of `GET /api/v1/arena/matches`
+  with TanStack Query, which asks again every 5 s while the page is open and its tab is
+  shown: **Playing now**, each with **Watch**, and **Finished recently**, each with
+  **Replay**; it says so when nothing is running, and says when a paid model plays. The
+  page knows no routes: the app gives it `links`.
+- **`/arena/$matchId`** (`WatchRoom`), a game room with nothing to do. Its loader opens a
+  guest session, reads the match over REST (anyone may read an exhibition) and opens a
+  `WatchSession` on it; a match that is already over goes to its replay, and a match the
+  guest plays in goes to its game room. The view shows the title, a **Watching** banner,
+  the score with the Crawford badge, the player cards, the connection's status, the
+  board from the fixed perspective the server sends (White at the bottom), the last
+  event in words in a live region (`role="status"`, "Last move"), the **Moves** tab, and
+  the same speed and sound settings as the room. It has no decision panel, no action bar,
+  no notation field and no shortcut that acts. The animation queue is the room's, over the
+  watcher's store, and respects reduced motion. When the match ends it says who won and
+  links the replay. A match that cannot be watched (a game someone plays, from another
+  browser) is refused by the server and the page says so plainly; close codes 4403, 4404
+  and 4429 stop the connection with a message, 4426 offers a reload, and a drop reconnects
+  with `hello` and the last `seq` (4401 renews the guest session first).
+- **`/leaderboard`** (`LeaderboardPage`) ranks the bots of the catalogue by FIBS rating
+  beside their rated matches and their points per game against PubEval with the 95%
+  interval, as numbers and as a bar on one scale (`IntervalBar`, decoration for the eyes:
+  the numbers beside it say the same). Rank follows the rating whatever the sorting. The
+  columns sort by keyboard and pointer: each header is a button, the sorted column says
+  its order in `aria-sort`, and a polite status announces it. A bot without a rating is
+  listed last as "Not rated". Under the table: the report's date and how the numbers are
+  made (relative, bots only, N-point matches with the cube, a 1500 start, the run's size;
+  the PubEval column is measured in cubeless single money games with duplicated dice). On a
+  phone the matches column gives way, and the table scrolls inside a focusable region if it
+  must.
+
+The watcher cannot act, by construction (TY600): `MatchLink` (`src/shared/ws`) holds the
+socket's life (`hello` with the last `seq`, the close-code policy, the backoff), and
+`WsClient` (a player's, with `send`) and `WatchClient` (a watcher's, with no `send`) read
+its frames, the latter with `zWatcherMessage`. `WatchSession` has no `act` and no decision,
+and its tests prove at the type level (`expectTypeOf`, `@ts-expect-error`) and at run time
+that nothing is ever sent but `hello`.
+
+Tests: Testing Library with MSW and the fake socket (`arena-fixtures.ts`, `watch-sessions.ts`,
+`exhibitionsHandler`, `startExhibitionHandler`) cover the list, the form, a live match, a
+finished one, the refusals, the close codes and the leaderboard's sorting, with axe in
+jsdom; `e2e/stack/arena.spec.ts` runs it against a real server. The visual baselines the
+ticket asked for are not committed (the Linux image was off when this was written).
 
 ## App shell and routes
 
@@ -451,6 +512,9 @@ is light and Midnight when dark, until they choose), `QueryClientProvider`,
 | `/matches/$matchId`                | The game room (`features/game`), after its loader has loaded the guest and the match, and opened its session   |
 | `/history`                         | The guest's matches (`features/history`), newest first                                                         |
 | `/matches/$matchId/replay?frame=N` | A match's replay (`features/replay`), at the event numbered `N`                                                |
+| `/arena`                           | The arena (`features/arena`): two bot pickers, the format, and the live and recent matches between bots        |
+| `/arena/$matchId`                  | The watch view (`features/arena`), read-only and live, after its loader has opened a watcher session           |
+| `/leaderboard`                     | The bots ranked by rating, with their points per game against PubEval (`features/bots`)                        |
 | `/settings`                        | The settings page (`features/settings`): the theme picker, the animation speed and the sound                   |
 | `/settings/theme`                  | The theme editor (`features/settings`); `#theme=v1.…` in the address opens a shared theme                      |
 | anything else                      | "Page not found", with a link to a new game                                                                    |
@@ -494,8 +558,10 @@ Query 5.108; use `queryClient.query`.
 
 ### `WsClient`
 
-`src/shared/ws/ws-client.ts` is the transport of one match's socket (ADR-005, the
-handshake page of the protocol chapter):
+`src/shared/ws/ws-client.ts` is the transport of one match's socket for a player (ADR-005,
+the handshake page of the protocol chapter), over `MatchLink` (`match-link.ts`), which owns
+the socket's life for it and for the watcher's `WatchClient` (BG-71, a client with no
+`send`):
 
 - `connect(signal)` opens `/ws/matches/{id}` on the page's host and keeps the connection
   until the signal aborts, which closes it with 1000. On every open it sends `hello` with
@@ -511,12 +577,12 @@ handshake page of the protocol chapter):
 - The socket factory, the scheduler, the jitter's random source and the id source are
   injected, so its tests run without a network or real timers.
 
-| Close code                                   | What the client does                                                       |
-| -------------------------------------------- | -------------------------------------------------------------------------- |
-| 1013 (fell behind)                           | Reconnects at once                                                         |
-| 4401 (no valid session)                      | Renews the guest session, then reconnects after the backoff                |
-| 4403, 4404, 4426, 1009                       | Stops for good: not a player, no such match, outdated page, frame too long |
-| anything else (1000, 1001, 1006, 1011, 1012) | Reconnects after 500 ms doubling to 30 s, with equal jitter                |
+| Close code                                   | What the client does                                                                                  |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 1013 (fell behind)                           | Reconnects at once                                                                                    |
+| 4401 (no valid session)                      | Renews the guest session, then reconnects after the backoff                                           |
+| 4403, 4404, 4426, 4429, 1009                 | Stops for good: not a player, no such match, outdated page, too many watchers (BG-71), frame too long |
+| anything else (1000, 1001, 1006, 1011, 1012) | Reconnects after 500 ms doubling to 30 s, with equal jitter                                           |
 
 The backoff starts again once a connection delivers a valid frame. A browser sees a
 refused `Origin` as 1006, so a misconfigured origin shows as endless reconnections.
@@ -538,6 +604,11 @@ vanilla store, read with `useSessionState(session, selector)`:
 - **Notices.** A refused command or an `error` frame becomes a notice with the code's
   sentence, then a resync; an unreadable frame becomes a notice with its issues, without
   a resync.
+
+`WatchSession` (BG-71, `watch-session.ts`) is the watcher's: the same order rules, over a
+`WatchClient`, with the welcome (players and perspective) and no decision, no `answering` and
+no `act`; `useWatchState(session, selector)` reads it. The animation queue follows either
+(`AnimatedSession`).
 
 `GameSessions.open(snapshot)` returns the one session of a match and loads the snapshot
 into it; `useConnectedSession(session)` connects it while a component is mounted.
@@ -776,6 +847,8 @@ Tests fake only the network and the clock (TY741), with helpers in `src/test`:
   the win-probability chart's tests.
 - `axe.ts`: runs axe-core on a rendered tree, with the rules jsdom can judge (contrast and
   target size need a browser and are left to the manual run and the Playwright suite).
+- `arena-fixtures.ts` and `watch-sessions.ts` (BG-71): the exhibitions and the watcher's
+  welcome from the golden fixtures, and a `WatchSession` over the fake socket.
 - `render-app.tsx` renders a component with a fresh `QueryClient` (no retries), the API
   client and a theme; `game-sessions.ts` creates a session over the fake socket.
 - `setup.ts` also replaces jsdom's `window.scrollTo`, which logs "not implemented" when

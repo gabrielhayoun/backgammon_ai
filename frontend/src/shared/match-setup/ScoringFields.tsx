@@ -1,34 +1,41 @@
-import type { Dispatch } from "react";
+import { useId } from "react";
 
-import type { NewGameAction, NewGameChoice, Scoring } from "./new-game";
+import type { Scoring } from "./scoring";
 import { CONTROL, FIELDSET, LEGEND, NUMBER_INPUT, OPTION } from "./styles";
 
 /** Props of {@link ScoringFields}. */
 export interface ScoringFieldsProps {
-  readonly choice: NewGameChoice;
-  readonly dispatch: Dispatch<NewGameAction>;
+  readonly format: Scoring;
+  /** The text of the "Points to win" field, read only for a match. */
+  readonly length: string;
+  /** Whether a money game plays the Jacoby rule. */
+  readonly jacoby: boolean;
+  readonly onFormat: (format: Scoring) => void;
+  readonly onLength: (text: string) => void;
+  readonly onJacoby: (jacoby: boolean) => void;
   /** Whether the length is refused, and the alert that says why (`aria-describedby`). */
   readonly invalid: { readonly alertId: string } | null;
 }
 
 interface ScoringOptionProps {
+  readonly name: string;
   readonly value: Scoring;
   readonly label: string;
-  readonly choice: NewGameChoice;
-  readonly dispatch: Dispatch<NewGameAction>;
+  readonly format: Scoring;
+  readonly onFormat: (format: Scoring) => void;
 }
 
-function ScoringOption({ value, label, choice, dispatch }: ScoringOptionProps) {
+function ScoringOption({ name, value, label, format, onFormat }: ScoringOptionProps) {
   return (
     <label className={OPTION}>
       <input
         type="radio"
-        name="format"
+        name={name}
         value={value}
-        checked={choice.format === value}
+        checked={format === value}
         className={CONTROL}
         onChange={() => {
-          dispatch({ type: "choose-format", format: value });
+          onFormat(value);
         }}
       />
       {label}
@@ -37,19 +44,30 @@ function ScoringOption({ value, label, choice, dispatch }: ScoringOptionProps) {
 }
 
 /**
- * How the game is scored (BG-26): a match to 1 to 64 points, or a money game with the
- * optional Jacoby rule. The length's check and the alert that says why are the form's.
+ * How the game is scored (BG-26, shared in BG-71): a match to 1 to 64 points, or a money
+ * game with the optional Jacoby rule. The state, the length's check and the alert that
+ * says why are the form's.
  */
-export function ScoringFields({ choice, dispatch, invalid }: ScoringFieldsProps) {
+export function ScoringFields({
+  format,
+  length,
+  jacoby,
+  onFormat,
+  onLength,
+  onJacoby,
+  invalid,
+}: ScoringFieldsProps) {
+  const name = useId();
   return (
     <fieldset className={FIELDSET}>
       <legend className={LEGEND}>Scoring</legend>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <ScoringOption
+          name={name}
           value="match"
           label="A match"
-          choice={choice}
-          dispatch={dispatch}
+          format={format}
+          onFormat={onFormat}
         />
         <label className={OPTION}>
           Points to win
@@ -59,32 +77,33 @@ export function ScoringFields({ choice, dispatch, invalid }: ScoringFieldsProps)
             min={1}
             max={64}
             step={1}
-            value={choice.length}
-            disabled={choice.format !== "match"}
+            value={length}
+            disabled={format !== "match"}
             aria-invalid={invalid === null ? undefined : true}
             aria-describedby={invalid === null ? undefined : invalid.alertId}
             className={NUMBER_INPUT}
             onChange={(event) => {
-              dispatch({ type: "set-length", text: event.target.value });
+              onLength(event.target.value);
             }}
           />
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <ScoringOption
+          name={name}
           value="money"
           label="A money game"
-          choice={choice}
-          dispatch={dispatch}
+          format={format}
+          onFormat={onFormat}
         />
         <label className={OPTION}>
           <input
             type="checkbox"
-            checked={choice.jacoby}
-            disabled={choice.format !== "money"}
+            checked={jacoby}
+            disabled={format !== "money"}
             className={CONTROL}
             onChange={(event) => {
-              dispatch({ type: "set-jacoby", jacoby: event.target.checked });
+              onJacoby(event.target.checked);
             }}
           />
           Jacoby rule: gammons count only after a double

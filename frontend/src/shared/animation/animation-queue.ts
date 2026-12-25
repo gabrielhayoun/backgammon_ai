@@ -45,10 +45,13 @@ export interface AnimationTiming {
   readonly reducedMotion: boolean;
 }
 
+/** What a queue reads of a session: the match and the last event applied to it. */
+export type AnimatedState = Pick<GameSessionState, "match" | "lastEvent">;
+
 /** What an {@link AnimationQueue} needs. */
 export interface AnimationQueueOptions {
-  /** The session whose events it plays. */
-  readonly session: ReadonlyStore<GameSessionState>;
+  /** The session whose events it plays: a player's, or a watcher's (BG-71). */
+  readonly session: ReadonlyStore<AnimatedState>;
   readonly scheduler: Scheduler;
   readonly timing: () => AnimationTiming;
   readonly sounds?: SoundPlayer;
@@ -135,7 +138,7 @@ export class AnimationQueue {
     );
   }
 
-  #follow(state: GameSessionState, previous: GameSessionState): void {
+  #follow(state: AnimatedState, previous: AnimatedState): void {
     const { lastEvent } = state;
     if (lastEvent !== null && lastEvent !== previous.lastEvent) {
       this.#pending.push({
@@ -156,7 +159,7 @@ export class AnimationQueue {
     }
   }
 
-  #reset(state: GameSessionState): void {
+  #reset(state: AnimatedState): void {
     this.#stopTimer();
     this.#pending = [];
     this.#show(state.match, null);

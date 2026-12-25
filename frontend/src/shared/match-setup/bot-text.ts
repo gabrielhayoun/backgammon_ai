@@ -1,8 +1,14 @@
-import type { BotRating, Difficulty, RatingsRun } from "../../shared/match";
+import type { BotRating, Difficulty, RatingsRun } from "../match";
 
-const MINUS = "\u2212";
+const MINUS = "−";
 
-function signed(value: number): string {
+/**
+ * Writes points per game with its sign and two decimals.
+ *
+ * @param value - Points per game, or an end of its interval.
+ * @returns Such as `+0.19` or `−0.80` (with a real minus sign).
+ */
+export function signedPoints(value: number): string {
   return `${value < 0 ? MINUS : "+"}${Math.abs(value).toFixed(2)}`;
 }
 
@@ -19,7 +25,7 @@ export function ratingText(rating: BotRating): string {
   const { vsPubEval } = rating;
   return vsPubEval === null
     ? record
-    : `${record} Against PubEval: ${signed(vsPubEval.pointsPerGame)} points a game (95% range ${signed(vsPubEval.low)} to ${signed(vsPubEval.high)}).`;
+    : `${record} Against PubEval: ${signedPoints(vsPubEval.pointsPerGame)} points a game (95% range ${signedPoints(vsPubEval.low)} to ${signedPoints(vsPubEval.high)}).`;
 }
 
 /**

@@ -1,8 +1,9 @@
 /**
- * The routes (BG-26, BG-42, BG-45), code-based: the play page at `/`, the game room at
- * `/matches/$matchId`, the history at `/history`, a match's replay at
- * `/matches/$matchId/replay`, the settings at `/settings`, the theme editor at
- * `/settings/theme`, and "Page not found" for the rest. The router's context carries the
+ * The routes (BG-26, BG-42, BG-45, BG-71), code-based: the play page at `/`, the game room
+ * at `/matches/$matchId`, the history at `/history`, a match's replay at
+ * `/matches/$matchId/replay`, the arena at `/arena` and its watch view at
+ * `/arena/$matchId`, the leaderboard at `/leaderboard`, the settings at `/settings`, the
+ * theme editor at `/settings/theme`, and "Page not found" for the rest. The router's context carries the
  * page's services to the loaders and the routes; the dev playground is a page of its own
  * and is not routed here.
  *
@@ -17,17 +18,21 @@ import {
 } from "@tanstack/react-router";
 
 import type { AppContext } from "./app-context";
+import { ArenaRoute } from "./ArenaRoute";
 import { loadGameRoom } from "./game-room-loader";
 import { GameRoomRoute } from "./GameRoomRoute";
 import { HistoryRoute } from "./HistoryRoute";
+import { LeaderboardRoute } from "./LeaderboardRoute";
 import { PlayRoute } from "./PlayRoute";
 import { parseReplaySearch } from "./replay-search";
 import { ReplayRoute } from "./ReplayRoute";
 import { parseMatchIdParam } from "./room-errors";
 import { RootLayout } from "./RootLayout";
-import { GameRoomError, GameRoomPending, NotFound } from "./RouteErrors";
+import { GameRoomError, GameRoomPending, NotFound, WatchError } from "./RouteErrors";
 import { SettingsRoute } from "./SettingsRoute";
 import { ThemeEditorRoute } from "./ThemeEditorRoute";
+import { loadWatch } from "./watch-loader";
+import { WatchRoute } from "./WatchRoute";
 
 const rootRoute = createRootRouteWithContext<AppContext>()({
   component: RootLayout,
@@ -73,6 +78,33 @@ const replayRoute = createRoute({
   errorComponent: GameRoomError,
 });
 
+const arenaRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/arena",
+  component: ArenaRoute,
+});
+
+// A watched match is an exhibition: the loader opens a watcher's session on it, or sends
+// a finished one to its replay. Anything else is refused with FORBIDDEN, said plainly.
+const watchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/arena/$matchId",
+  params: {
+    parse: ({ matchId }) => ({ matchId: parseMatchIdParam(matchId) }),
+    stringify: ({ matchId }) => ({ matchId }),
+  },
+  loader: ({ context, params }) => loadWatch(context, params.matchId),
+  component: WatchRoute,
+  pendingComponent: GameRoomPending,
+  errorComponent: WatchError,
+});
+
+const leaderboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/leaderboard",
+  component: LeaderboardRoute,
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
@@ -90,6 +122,9 @@ const routeTree = rootRoute.addChildren([
   gameRoomRoute,
   historyRoute,
   replayRoute,
+  arenaRoute,
+  watchRoute,
+  leaderboardRoute,
   settingsRoute,
   themeEditorRoute,
 ]);

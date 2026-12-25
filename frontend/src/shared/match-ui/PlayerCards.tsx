@@ -7,8 +7,8 @@ import { BADGE } from "./styles";
 /** Props of {@link PlayerCards}. */
 export interface PlayerCardsProps {
   readonly seats: Seats;
-  /** The user this page plays as. */
-  readonly me: User;
+  /** The user this page plays as; `null` for a watcher, who plays no side. */
+  readonly me: User | null;
   readonly presence: Presence | null;
   /** The position shown, for the pip counts; `null` between games. */
   readonly position: BoardPosition | null;
@@ -35,7 +35,7 @@ export function PlayerCards({
           key={side}
           side={side}
           user={seats[side]}
-          you={seats[side].id === me.id}
+          you={me?.id === seats[side].id}
           presence={presence?.[side] ?? null}
           pips={position === null ? null : countPips(position, side)}
           toAct={toAct === side}

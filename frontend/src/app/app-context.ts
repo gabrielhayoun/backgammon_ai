@@ -13,12 +13,19 @@ import {
   type ApiClient,
   type CommandId,
   createApiClient,
+  type MatchId,
   renewGuest,
 } from "../shared/api";
 import { AnimationQueue } from "../shared/animation";
 import { SoundBoard } from "../shared/audio";
-import { GameSession, GameSessions } from "../shared/game-session";
+import {
+  type GameSessionState,
+  GameSession,
+  GameSessions,
+  WatchSession,
+} from "../shared/game-session";
 import type { User } from "../shared/match";
+import type { ReadonlyStore } from "../shared/store/readonly-store";
 import {
   Preferences,
   type KeyValueStorage,
@@ -31,6 +38,7 @@ import {
   type PageLocation,
   type Scheduler,
   type SocketFactory,
+  WatchClient,
   WsClient,
 } from "../shared/ws";
 
@@ -54,6 +62,13 @@ export interface AppPlatform {
   readonly createAudioContext?: () => AudioContext | null;
 }
 
+/** What an animation queue follows: a player's session or a watcher's. */
+export interface AnimatedSession {
+  readonly store: ReadonlyStore<
+    Pick<GameSessionState, "match" | "lastEvent" | "seats">
+  >;
+}
+
 /** The page's services, which the router carries to every route. */
 export interface AppContext {
   readonly queryClient: QueryClient;
@@ -64,8 +79,13 @@ export interface AppContext {
   readonly preferences: Preferences;
   /** The page's sound effects. */
   readonly sounds: SoundBoard;
-  /** Builds a room's animation queue over its session, for the user who plays. */
-  readonly animate: (session: GameSession, me: User) => AnimationQueue;
+  /** Opens a watcher's session on a match of the arena (BG-71), not yet connected. */
+  readonly watch: (matchId: MatchId) => WatchSession;
+  /**
+   * Builds a room's animation queue over its session, for the user who plays; `null` for
+   * a watcher, who plays no side, so every play is drawn.
+   */
+  readonly animate: (session: AnimatedSession, me: User | null) => AnimationQueue;
 }
 
 function localStorageOrNull(): KeyValueStorage | null {
@@ -103,8 +123,9 @@ export function browserPlatform(): AppPlatform {
  *
  * @param platform - What the page provides.
  * @returns The query client, the API client bound to the page's origin, the registry
- *   of game sessions, whose sockets renew the guest session on 4401, the preferences,
- *   the sounds, and the factory of the rooms' animation queues.
+ *   of game sessions and the factory of watcher sessions, whose sockets renew the guest
+ *   session on 4401, the preferences, the sounds, and the factory of the rooms'
+ *   animation queues.
  */
 export function createAppContext(platform: AppPlatform): AppContext {
   const queryClient = new QueryClient();
@@ -126,13 +147,26 @@ export function createAppContext(platform: AppPlatform): AppContext {
           }),
       }),
   );
+  const watch = (matchId: MatchId): WatchSession =>
+    new WatchSession({
+      matchId,
+      client: (lastSeq) =>
+        new WatchClient({
+          url: matchSocketUrl(platform.location, matchId),
+          socketFactory: platform.socketFactory,
+          scheduler: platform.scheduler,
+          lastSeq,
+          renewSession: () => renewGuest(queryClient, api),
+          ...(random === undefined ? {} : { random }),
+        }),
+    });
   const preferences = new Preferences(platform.storage ?? null);
   const sounds = new SoundBoard({
     createContext: platform.createAudioContext ?? (() => null),
     enabled: () => preferences.store.getState().sound,
   });
   const reducedMotion = platform.prefersReducedMotion ?? (() => false);
-  const animate = (session: GameSession, me: User) =>
+  const animate = (session: AnimatedSession, me: User | null) =>
     new AnimationQueue({
       session: session.store,
       scheduler: platform.scheduler,
@@ -142,7 +176,8 @@ export function createAppContext(platform: AppPlatform): AppContext {
       }),
       sounds,
       // The plays of the user's own sides are drawn by their moves already.
-      isOwnSide: (side) => session.store.getState().seats?.[side].id === me.id,
+      isOwnSide: (side) =>
+        me !== null && session.store.getState().seats?.[side].id === me.id,
     });
-  return { queryClient, api, games, preferences, sounds, animate };
+  return { queryClient, api, games, watch, preferences, sounds, animate };
 }

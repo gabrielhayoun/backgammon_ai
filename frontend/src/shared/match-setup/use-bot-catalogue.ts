@@ -5,8 +5,8 @@ import {
   describeApiError,
   toApiError,
   useApiClient,
-} from "../../shared/api";
-import type { BotCatalogue } from "../../shared/match";
+} from "../api";
+import type { BotCatalogue } from "../match";
 import type { CatalogueView } from "./BotPicker";
 
 /** The catalogue as the page uses it. */

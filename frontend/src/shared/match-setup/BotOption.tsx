@@ -1,4 +1,4 @@
-import type { BotEntry, Difficulty } from "../../shared/match";
+import type { BotEntry, Difficulty } from "../match";
 import { ratingText, UNAVAILABLE_NOTE } from "./bot-text";
 import { ChoiceRow } from "./ChoiceRow";
 import { DifficultyChoice } from "./DifficultyChoice";

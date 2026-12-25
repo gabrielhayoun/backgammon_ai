@@ -1,39 +1,16 @@
-import { createStore, type StoreApi } from "zustand/vanilla";
-
 import type { WireIssue } from "../api/wire";
 import type { CommandId, TurnId } from "../api/wire-ids";
-import { helloMessage, toClientMessage } from "../match/client-messages";
+import { toClientMessage } from "../match/client-messages";
 import type { ErrorCode, GameCommand, MatchMessage } from "../match/match-types";
 import { parseServerFrame } from "../match/server-frame";
 import type { ReadonlyStore } from "../store/readonly-store";
-import { reconnectDelay } from "./backoff";
-import { closePolicy, type RefusalReason } from "./close-codes";
 import { randomCommandId } from "./command-id";
+import { type ConnectionState, MatchLink } from "./match-link";
 import type { Scheduler } from "./scheduler";
-import type { MatchSocket, SocketFactory } from "./socket";
+import type { SocketFactory } from "./socket";
 import { type ListenerOptions, TypedEmitter } from "./typed-emitter";
 
-/** Where the connection stands. */
-export type ConnectionStatus =
-  /** Never connected. */
-  | { readonly kind: "idle" }
-  /** A socket is opening; attempt 0 is the first since `connect` or the last frame. */
-  | { readonly kind: "connecting"; readonly attempt: number }
-  /** Open, and `hello` sent. */
-  | { readonly kind: "open" }
-  /** Waiting before reconnection attempt `attempt`. */
-  | { readonly kind: "waiting"; readonly attempt: number; readonly delayMs: number }
-  /** The server did not know the session (4401): a new guest session is on its way. */
-  | { readonly kind: "renewing-session" }
-  /** Stopped by the application, whose signal aborted. */
-  | { readonly kind: "closed" }
-  /** Stopped for good by the server. */
-  | { readonly kind: "refused"; readonly reason: RefusalReason };
-
-/** The state of {@link WsClient.store}. */
-export interface ConnectionState {
-  readonly status: ConnectionStatus;
-}
+export type { ConnectionState, ConnectionStatus } from "./match-link";
 
 /** How a command ended. */
 export type CommandOutcome =
@@ -91,29 +68,14 @@ interface PendingCommand {
   readonly settle: (outcome: CommandOutcome) => void;
 }
 
-/** One `connect`: its socket, its count of failed attempts, and how to stop it. */
-interface Run {
-  readonly detach: () => void;
-  attempt: number;
-  socketId: number;
-  socket: MatchSocket | undefined;
-  open: boolean;
-  cancelTimer: (() => void) | undefined;
-  stopped: boolean;
-}
-
-const IDLE: ConnectionStatus = Object.freeze({ kind: "idle" });
-const NORMAL_CLOSURE = 1000;
-const CLOSE_REASON = "left the match";
-
 /**
- * The transport of one match (ADR-005, BG-24): it opens `/ws/matches/{id}`, says `hello`
- * with the last applied `seq` on every connection, reads every frame with the generated
- * schemas and the match's mappers, and reconnects by close code with a jittered
- * backoff. Each command gets a UUIDv7 `cmd_id` and stays pending until an `ack` or an
- * `error` carries its id; after every reconnect the pending commands are sent again,
- * after `hello`, with the same ids, which the server acknowledges as duplicates if it
- * had applied them.
+ * The transport of one match for a player (ADR-005, BG-24): over a {@link MatchLink},
+ * which opens `/ws/matches/{id}`, says `hello` with the last applied `seq` on every
+ * connection and reconnects by close code with a jittered backoff, it reads every frame
+ * with the generated schemas and the match's mappers. Each command gets a UUIDv7
+ * `cmd_id` and stays pending until an `ack` or an `error` carries its id; after every
+ * reconnect the pending commands are sent again, after `hello`, with the same ids, which
+ * the server acknowledges as duplicates if it had applied them.
  *
  * The connection's status is a Zustand vanilla store ({@link store}); frames are typed
  * events ({@link on}). Sockets, timers, randomness and ids are injected, so tests run
@@ -122,22 +84,29 @@ const CLOSE_REASON = "left the match";
 export class WsClient {
   /** The connection's status, for `useStore`. */
   readonly store: ReadonlyStore<ConnectionState>;
-  readonly #store: StoreApi<ConnectionState>;
-  readonly #options: WsClientOptions;
-  readonly #random: () => number;
+  readonly #link: MatchLink;
   readonly #createCommandId: () => CommandId;
   readonly #events = new TypedEmitter<WsClientEvents>();
   readonly #pending = new Map<CommandId, PendingCommand>();
-  #run: Run | undefined;
-  #socketCount = 0;
-  #everOpened = false;
 
   constructor(options: WsClientOptions) {
-    this.#options = options;
-    this.#random = options.random ?? Math.random;
     this.#createCommandId = options.createCommandId ?? randomCommandId;
-    this.#store = createStore<ConnectionState>()(() => ({ status: IDLE }));
-    this.store = this.#store;
+    this.#link = new MatchLink({
+      url: options.url,
+      socketFactory: options.socketFactory,
+      scheduler: options.scheduler,
+      lastSeq: options.lastSeq,
+      renewSession: options.renewSession,
+      ...(options.random === undefined ? {} : { random: options.random }),
+      onOpen: (reconnect) => {
+        this.#onOpen(reconnect);
+      },
+      onFrame: (text) => this.#onFrame(text),
+      onRefused: () => {
+        this.#dropPending();
+      },
+    });
+    this.store = this.#link.store;
   }
 
   /**
@@ -158,36 +127,14 @@ export class WsClient {
 
   /**
    * Connects, and stays connected until `signal` aborts or the server refuses for good
-   * (4403, 4404, 4426, 1009). Aborting closes the socket with 1000 and cancels any
+   * (4403, 4404, 4426, 4429, 1009). Aborting closes the socket with 1000 and cancels any
    * waiting reconnection; pending commands are kept for the next `connect`.
    *
    * @param signal - Ends the connection when it aborts; nothing happens if it already has.
    * @throws Error when the client is already connected.
    */
   connect(signal: AbortSignal): void {
-    if (this.#run !== undefined) {
-      throw new Error("This WsClient is already connected: abort its signal first.");
-    }
-    if (signal.aborted) {
-      return;
-    }
-    const onAbort = (): void => {
-      this.#stop(run, { kind: "closed" });
-    };
-    const run: Run = {
-      detach: () => {
-        signal.removeEventListener("abort", onAbort);
-      },
-      attempt: 0,
-      socketId: 0,
-      socket: undefined,
-      open: false,
-      cancelTimer: undefined,
-      stopped: false,
-    };
-    this.#run = run;
-    signal.addEventListener("abort", onAbort, { once: true });
-    this.#open(run);
+    this.#link.connect(signal);
   }
 
   /**
@@ -197,12 +144,7 @@ export class WsClient {
    * @returns `true` when a socket was open to send it.
    */
   resync(): boolean {
-    const run = this.#run;
-    if (run?.open !== true || run.socket === undefined) {
-      return false;
-    }
-    run.socket.send(JSON.stringify(helloMessage(this.#options.lastSeq())));
-    return true;
+    return this.#link.resync();
   }
 
   /**
@@ -218,65 +160,28 @@ export class WsClient {
     const frame = JSON.stringify(toClientMessage(command, cmdId, turnId));
     return new Promise<CommandOutcome>((resolve) => {
       this.#pending.set(cmdId, { frame, settle: resolve });
-      const run = this.#run;
-      if (run?.open === true) {
-        run.socket?.send(frame);
-      }
+      this.#link.send(frame);
     });
   }
 
-  #open(run: Run): void {
-    run.cancelTimer = undefined;
-    this.#socketCount += 1;
-    const socketId = this.#socketCount;
-    const current = (): boolean => !run.stopped && run.socketId === socketId;
-    this.#setStatus({ kind: "connecting", attempt: run.attempt });
-    run.socketId = socketId;
-    run.socket = this.#options.socketFactory(this.#options.url, {
-      onOpen: () => {
-        if (current()) {
-          this.#onOpen(run);
-        }
-      },
-      onMessage: (text) => {
-        if (current()) {
-          this.#onMessage(run, text);
-        }
-      },
-      onClose: (code) => {
-        if (current()) {
-          this.#onClose(run, code);
-        }
-      },
-    });
-  }
-
-  #onOpen(run: Run): void {
-    const { socket } = run;
-    run.open = true;
-    this.#setStatus({ kind: "open" });
-    socket?.send(JSON.stringify(helloMessage(this.#options.lastSeq())));
+  #onOpen(reconnect: boolean): void {
     for (const pending of this.#pending.values()) {
-      socket?.send(pending.frame);
+      this.#link.send(pending.frame);
     }
-    const reconnect = this.#everOpened;
-    this.#everOpened = true;
     this.#events.emit("opened", { reconnect });
   }
 
-  #onMessage(run: Run, text: string): void {
+  #onFrame(text: string): boolean {
     const frame = parseServerFrame(text);
     if (!frame.ok) {
       this.#events.emit("invalidFrame", { issues: frame.issues });
-      return;
+      return false;
     }
-    // The server answered: this connection works, so the backoff starts again.
-    run.attempt = 0;
     const { message } = frame;
     switch (message.type) {
       case "ack":
         this.#settle(message.cmdId, { kind: "applied", duplicate: message.duplicate });
-        return;
+        break;
       case "error":
         if (message.cmdId !== null && this.#pending.has(message.cmdId)) {
           this.#settle(message.cmdId, {
@@ -284,63 +189,22 @@ export class WsClient {
             code: message.code,
             message: message.message,
           });
-          return;
+          break;
         }
         this.#events.emit("refusal", {
           cmdId: message.cmdId,
           code: message.code,
           message: message.message,
         });
-        return;
+        break;
       case "snapshot":
       case "event":
       case "presence":
       case "decision_required":
         this.#events.emit("message", message);
-        return;
+        break;
     }
-  }
-
-  #onClose(run: Run, code: number): void {
-    run.open = false;
-    run.socket = undefined;
-    const policy = closePolicy(code);
-    switch (policy.kind) {
-      case "retry":
-        this.#retryLater(run);
-        return;
-      case "retry-now":
-        this.#open(run);
-        return;
-      case "renew-session":
-        void this.#renewThenRetry(run);
-        return;
-      case "stop":
-        this.#stop(run, { kind: "refused", reason: policy.reason });
-        return;
-    }
-  }
-
-  #retryLater(run: Run): void {
-    const delayMs = reconnectDelay(run.attempt, this.#random);
-    run.attempt += 1;
-    this.#setStatus({ kind: "waiting", attempt: run.attempt, delayMs });
-    // Stopping cancels the timer, so the task only runs for a live run.
-    run.cancelTimer = this.#options.scheduler.schedule(delayMs, () => {
-      this.#open(run);
-    });
-  }
-
-  async #renewThenRetry(run: Run): Promise<void> {
-    this.#setStatus({ kind: "renewing-session" });
-    try {
-      await this.#options.renewSession();
-    } catch {
-      // A failed renewal is a failed attempt: the backoff below covers it.
-    }
-    if (!run.stopped) {
-      this.#retryLater(run);
-    }
+    return true;
   }
 
   #settle(cmdId: CommandId, outcome: CommandOutcome): void {
@@ -352,29 +216,11 @@ export class WsClient {
     pending.settle(outcome);
   }
 
-  // Called once per run: the abort listener is removed here, and closes only reach a
-  // run that has not stopped.
-  #stop(run: Run, status: ConnectionStatus): void {
-    run.stopped = true;
-    run.detach();
-    run.cancelTimer?.();
-    const { socket } = run;
-    run.socket = undefined;
-    run.open = false;
-    this.#run = undefined;
-    if (status.kind === "closed") {
-      socket?.close(NORMAL_CLOSURE, CLOSE_REASON);
-    } else {
-      const pending = [...this.#pending.values()];
-      this.#pending.clear();
-      for (const command of pending) {
-        command.settle({ kind: "dropped" });
-      }
+  #dropPending(): void {
+    const pending = [...this.#pending.values()];
+    this.#pending.clear();
+    for (const command of pending) {
+      command.settle({ kind: "dropped" });
     }
-    this.#setStatus(status);
-  }
-
-  #setStatus(status: ConnectionStatus): void {
-    this.#store.setState({ status });
   }
 }

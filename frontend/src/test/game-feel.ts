@@ -1,7 +1,7 @@
 import type { UserId } from "../shared/api";
 import { AnimationQueue } from "../shared/animation";
 import { SoundBoard } from "../shared/audio";
-import type { GameSession } from "../shared/game-session";
+import type { AnimatedSession } from "../app/app-context";
 import {
   Preferences,
   type KeyValueStorage,
@@ -26,14 +26,15 @@ export interface TestFeel {
  *
  * @param session - The room's session.
  * @param scheduler - Its clock, which the animations wait on too.
- * @param me - The user the page plays as: their sides' plays are not animated.
+ * @param me - The user the page plays as: their sides' plays are not animated; `null`
+ *   for a watcher, whose every play is.
  * @param storage - Where the preferences are kept; nowhere when left out.
  * @returns The feel, and the fake audio context.
  */
 export function createTestFeel(
-  session: GameSession,
+  session: AnimatedSession,
   scheduler: Scheduler,
-  me: UserId,
+  me: UserId | null,
   storage: KeyValueStorage | null = null,
 ): TestFeel {
   const preferences = new Preferences(storage);
@@ -50,7 +51,8 @@ export function createTestFeel(
       reducedMotion: prefersReducedMotion(),
     }),
     sounds,
-    isOwnSide: (side) => session.store.getState().seats?.[side].id === me,
+    isOwnSide: (side) =>
+      me !== null && session.store.getState().seats?.[side].id === me,
   });
   return { animations, preferences, sounds, audio };
 }

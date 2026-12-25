@@ -1,8 +1,9 @@
 /**
  * The match socket's client (BG-26, ADR-005): `WsClient`, which connects, says `hello`,
  * reconnects by close code, numbers commands with UUIDv7 ids and resends the unanswered
- * ones, and reads every frame with the generated schemas; and the seams it is built on
- * (the socket factory and the scheduler), which tests replace.
+ * ones, and reads every frame with the generated schemas; `WatchClient` (BG-71), a
+ * watcher's transport over the same `MatchLink`, which cannot send a command; and the
+ * seams they are built on (the socket factory and the scheduler), which tests replace.
  *
  * @packageDocumentation
  */
@@ -18,6 +19,12 @@ export type {
   SocketHandlers,
 } from "./socket";
 export { createBrowserSocketFactory, matchSocketUrl } from "./socket";
+export type {
+  WatchClientEvents,
+  WatchClientOptions,
+  WatchMessage,
+} from "./watch-client";
+export { WatchClient } from "./watch-client";
 export type {
   CommandOutcome,
   ConnectionState,

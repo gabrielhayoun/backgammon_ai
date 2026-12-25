@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../shared/api";
 import {
   describeRoomError,
+  describeWatchError,
   InvalidMatchIdError,
   parseMatchIdParam,
 } from "./room-errors";
@@ -68,5 +69,29 @@ describe("describeRoomError", () => {
     },
   ])("explains $name", ({ error, text }) => {
     expect(describeRoomError(error)).toMatchObject(text);
+  });
+});
+
+describe("describeWatchError", () => {
+  it("says plainly that a match that is not an exhibition cannot be watched", () => {
+    const error = new ApiError({ kind: "refused", code: "FORBIDDEN", message: "m-42" });
+
+    expect(describeWatchError(error)).toEqual({
+      title: "This match cannot be watched",
+      text: "Only matches between two bots, started from the arena, can be watched. A game that someone plays is private to its players.",
+      retry: false,
+    });
+  });
+
+  it.each<{ readonly name: string; readonly error: unknown }>([
+    {
+      name: "an unknown match",
+      error: new ApiError({ kind: "refused", code: "NOT_FOUND", message: "m-42" }),
+    },
+    { name: "an unreachable server", error: new ApiError({ kind: "unreachable" }) },
+    { name: "an invalid id", error: new InvalidMatchIdError("has space") },
+    { name: "anything else", error: new TypeError("boom") },
+  ])("explains $name as the game room does", ({ error }) => {
+    expect(describeWatchError(error)).toEqual(describeRoomError(error));
   });
 });

@@ -1,8 +1,8 @@
 import { useId } from "react";
 
-import type { AppliedEvent } from "../../shared/game-session";
-import { describeEvent } from "../../shared/match-ui";
-import { PANEL } from "../../shared/match-ui";
+import type { AppliedEvent } from "../game-session";
+import { describeEvent } from "./match-text";
+import { PANEL } from "./styles";
 
 /** Props of {@link MovesTab}. */
 export interface MovesTabProps {

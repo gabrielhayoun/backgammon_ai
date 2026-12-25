@@ -39,7 +39,13 @@ function toSeats(seats: WireMatchSummary["seats"]): Seats {
   return { white: toUser(seats.white), black: toUser(seats.black) };
 }
 
-function toFormat(format: WireMatchSummary["format"]): MatchFormat {
+/**
+ * Maps a match's format.
+ *
+ * @param format - A `MatchFormat` from the wire.
+ * @returns The length, or the Jacoby rule of a money session.
+ */
+export function toFormat(format: WireMatchSummary["format"]): MatchFormat {
   return format.type === "match"
     ? { length: format.length, jacoby: false }
     : { length: null, jacoby: format.jacoby };

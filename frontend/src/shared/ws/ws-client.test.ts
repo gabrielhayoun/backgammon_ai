@@ -328,6 +328,7 @@ describe("WsClient's reconnections", () => {
     { code: 4403, reason: "forbidden" },
     { code: 4404, reason: "not-found" },
     { code: 4426, reason: "outdated" },
+    { code: 4429, reason: "limit-reached" },
     { code: 1009, reason: "frame-too-large" },
   ] as const)("stops for good on $code ($reason)", async ({ code, reason }) => {
     const { client, server, scheduler } = setup();

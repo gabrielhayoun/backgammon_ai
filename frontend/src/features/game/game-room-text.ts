@@ -118,6 +118,8 @@ export function connectionText(status: ConnectionStatus): string {
           return "You are not playing in this match.";
         case "not-found":
           return "This match does not exist any more: the server may have restarted.";
+        case "limit-reached":
+          return "The server has too many connections for now. Try again in a minute.";
         case "outdated":
           return "This page is out of date. Reload it to keep playing.";
         case "frame-too-large":

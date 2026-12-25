@@ -77,3 +77,26 @@ export function describeRoomError(error: unknown): RoomErrorText {
     retry: true,
   };
 }
+
+/**
+ * Explains why a watch view could not open. A match that is not an exhibition is refused
+ * with `FORBIDDEN`: the view says so plainly, and why; every other failure reads as the
+ * game room's.
+ *
+ * @param error - What the route's loader or parameters threw.
+ * @returns A title, a sentence, and whether to offer "Try again".
+ */
+export function describeWatchError(error: unknown): RoomErrorText {
+  if (
+    error instanceof ApiError &&
+    error.failure.kind === "refused" &&
+    error.failure.code === "FORBIDDEN"
+  ) {
+    return {
+      title: "This match cannot be watched",
+      text: "Only matches between two bots, started from the arena, can be watched. A game that someone plays is private to its players.",
+      retry: false,
+    };
+  }
+  return describeRoomError(error);
+}

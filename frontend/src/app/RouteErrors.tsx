@@ -1,6 +1,6 @@
 import { type ErrorComponentProps, Link, useRouter } from "@tanstack/react-router";
 
-import { describeRoomError } from "./room-errors";
+import { describeRoomError, describeWatchError } from "./room-errors";
 
 const PANEL =
   "mx-4 grid justify-items-start gap-3 rounded-2xl border border-ui-border bg-ui-surface px-6 py-4 sm:mx-0";
@@ -55,6 +55,35 @@ export function GameRoomError({ error }: ErrorComponentProps) {
       ) : null}
       <Link to="/" className={LINK}>
         Start a new game
+      </Link>
+    </section>
+  );
+}
+
+/**
+ * The watch view's error page (TY732): why the match cannot be watched, "Try again" when
+ * it may help, and a way back to the arena.
+ */
+export function WatchError({ error }: ErrorComponentProps) {
+  const router = useRouter();
+  const { title, text, retry } = describeWatchError(error);
+  return (
+    <section className={PANEL}>
+      <h1 className="text-2xl font-bold">{title}</h1>
+      <p>{text}</p>
+      {retry ? (
+        <button
+          type="button"
+          className={BUTTON}
+          onClick={() => {
+            void router.invalidate();
+          }}
+        >
+          Try again
+        </button>
+      ) : null}
+      <Link to="/arena" className={LINK}>
+        Back to the arena
       </Link>
     </section>
   );
