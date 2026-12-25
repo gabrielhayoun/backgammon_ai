@@ -15,6 +15,7 @@ from backgammon_protocol import (
     BotMatchDetail,
     BotMatches,
     BotMatchSummary,
+    MatchSnapshot,
     PlayView,
 )
 
@@ -258,3 +259,19 @@ def detail(  # noqa: PLR0913 (the knobs of a test value, all keyword-only)
         )
     frame["decision"] = None if owed is None else json.loads(owed.model_dump_json())
     return BotMatchDetail.model_validate_json(json.dumps(frame))
+
+
+def snapshot(match_id: str = MATCH, *, side: str = "white") -> MatchSnapshot:
+    """Return the match a ``POST /api/v1/bot/matches`` answers: the one just started."""
+    other = "black" if side == "white" else "white"
+    seats = {
+        side: {"id": "bot-mcp", "display_name": "MCP bot", "kind": "bot"},
+        other: {"id": "bot-random", "display_name": "Random", "kind": "bot"},
+    }
+    frame = {
+        "match_id": match_id,
+        "seq": 1,
+        "seats": seats,
+        "state": state("game_over", game=False, length=1),
+    }
+    return MatchSnapshot.model_validate_json(json.dumps(frame))

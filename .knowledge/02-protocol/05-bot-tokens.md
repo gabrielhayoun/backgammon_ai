@@ -24,10 +24,12 @@ backgammon-bots issue BOT [--label L]   issue a token for a bot: shown once
 backgammon-bots list                    the bots, and their tokens by prefix
 backgammon-bots revoke PREFIX           the server refuses the token at once
 backgammon-bots match WHITE BLACK       set up a match between two bots (BG-60)
+backgammon-bots snippets [--server-url URL]   copy-ready snippets for the Python SDK and the MCP server (BG-62)
 ```
 
 They work on the database `BG_DATABASE_URL` names (the [REST API page](04-rest-api.md) lists the settings), and refuse without it: a server that runs without a database keeps everything in memory, inside its own process, where no command can reach it. There is no other way to get a token, so development that needs one needs a database.
 
+- **`snippets` is the one command that needs no database.** It prints a Python SDK bot and the command that registers the MCP server in Claude Code (`claude mcp add --env BG_BOT_TOKEN=YOUR_BOT_TOKEN --env BG_SERVER_URL=... backgammon -- uv run backgammon-mcp`), with `YOUR_BOT_TOKEN` where the token goes and the server's address (`--server-url`, `http://localhost:8000` by default) in both. It reads no token and no database, so it can never print a secret: copy what `issue` printed in place of the placeholder yourself. Registering the MCP server is the owner's decision (`.knowledge/03-ai/13-mcp-server.md`).
 - **Exit status.** 0 when done, 1 when the command is refused (the reason is on standard error, after `backgammon-bots:`), 2 for a mistake in the arguments.
 - **`issue` writes the token alone on standard output,** and its advice on standard error, so that `TOKEN=$(backgammon-bots issue ID)` captures only the secret.
 - **Nothing echoes what you type.** A token pasted by mistake, as the bot of `issue` or the prefix of `revoke`, is refused without being repeated, so it never lands in a terminal's scrollback or a log.

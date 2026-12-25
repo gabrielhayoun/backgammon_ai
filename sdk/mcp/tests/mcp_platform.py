@@ -23,7 +23,12 @@ from backgammon_bot import (
     TokenRejectedError,
     TooManyCallsError,
 )
-from backgammon_protocol import BotDecisions, CommandMessage, WireModel
+from backgammon_protocol import (
+    BotDecisions,
+    BotMatchRequest,
+    CommandMessage,
+    WireModel,
+)
 
 TOKEN: Final = "bgb_PLANTEDsecretPLANTEDsecretPLANTEDsecret000"  # noqa: S105
 """A token in the shape of the operator's, planted so that tests can search for it."""
@@ -39,6 +44,7 @@ _STATUS: Final = {
     "INVALID_MESSAGE": 422,
     "FORBIDDEN": 403,
     "NOT_FOUND": 404,
+    "LIMIT_REACHED": 409,
 }
 _COMMANDS: Final = TypeAdapter[CommandMessage](CommandMessage)
 
@@ -74,7 +80,7 @@ class FakePlatform:
         try:
             return await self._route(request)
         except CommandRefusedError as refused:
-            return _refusal(_STATUS[refused.code], refused.code, "refused")
+            return _refusal(_STATUS[refused.code], refused.code, refused.message)
         except TooManyCallsError as limited:
             headers = {"retry-after": str(int(limited.retry_after or 1))}
             return _refusal(429, "LIMIT_REACHED", "slow down", headers)
@@ -96,6 +102,10 @@ class FakePlatform:
             case "GET", ["decisions"]:
                 wait = int(request.url.params["wait"])
                 model = BotDecisions(decisions=await self.gateway.poll(wait))
+            case "POST", ["matches"]:
+                to_start = BotMatchRequest.model_validate_json(request.content)
+                started = await self.gateway.start_match(to_start)
+                return _reply(started, 201)
             case "GET", ["matches"]:
                 params = request.url.params
                 limit, cursor = int(params["limit"]), params.get("cursor")
@@ -108,10 +118,10 @@ class FakePlatform:
         return _reply(model) if model else _refusal(404, "NOT_FOUND", "no such route")
 
 
-def _reply(model: WireModel) -> httpx2.Response:
+def _reply(model: WireModel, status: int = 200) -> httpx2.Response:
     """Write a model as the server does."""
     return httpx2.Response(
-        200,
+        status,
         content=model.model_dump_json().encode(),
         headers={"content-type": "application/json"},
     )

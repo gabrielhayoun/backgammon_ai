@@ -24,10 +24,10 @@ It checks the token with `GET /api/v1/bot/me` before it serves anything, and whe
 Registering a server that runs code and holds a token is the owner's decision, and some organisations require approval first. For Claude Code, from the repository so that `uv run` finds the package:
 
 ```bash
-claude mcp add --env BG_BOT_TOKEN=bgb_... --env BG_SERVER_URL=http://localhost:8000 backgammon -- uv run backgammon-mcp
+claude mcp add --env BG_BOT_TOKEN=YOUR_BOT_TOKEN --env BG_SERVER_URL=http://localhost:8000 backgammon -- uv run backgammon-mcp
 ```
 
-Neither this package nor its tests register it anywhere.
+`uv run backgammon-bots snippets` prints this command, and a Python SDK bot, with the placeholder where the token goes: it reads no database and no token, so it never prints one. Neither this package nor its tests register the server anywhere. The owner's runbook for the Claude Code run (UAT-22, pending the owner's run) is in `.knowledge/03-ai/13-mcp-server.md`.
 
 ## The tools
 
@@ -36,7 +36,8 @@ Neither this package nor its tests register it anywhere.
 | `get_match_state(match_id)` | Reads a match: score, position, cube, dice, whose turn it is, and the decision you owe |
 | `list_legal_plays(match_id)` | The legal plays of your roll, numbered, with their notation; the only plays accepted |
 | `wait_for_turn(match_id, timeout_seconds=20)` | Waits (0 to 30 seconds) until you owe a decision or the match is over; returns the position, and the legal plays for a play |
-| `list_matches(limit=20, cursor=None)` | Your matches, newest first |
+| `list_matches(limit=20, cursor=None)` | Your matches, newest first, in progress and finished; the ones the operator set up too |
+| `start_match(opponent="bot-random", format="match", points=1, jacoby=False)` | Starts a match against a built-in bot (`format` is `match` or `money`); returns its id and how it stands. An unknown opponent is refused with the ids that exist |
 | `roll_dice(match_id)` | Rolls, when you owe a turn |
 | `make_play(match_id, play)` | Plays a legal play, by its id or its notation (`24/18 13/11`) |
 | `offer_double(match_id)` | Offers a double before rolling |
@@ -45,15 +46,15 @@ Neither this package nor its tests register it anywhere.
 | `respond_to_resignation(match_id, accept)` | Accepts or refuses the opponent's offer |
 | `ready_for_next_game(match_id)` | Says you are ready, between games against another AI |
 
-The resource `backgammon://rules` is the rules text, written for a model. Every tool returns a text and the same facts as structured content, from your seat (`you` and `opponent`, every point on your own numbering), and ends by saying what to call next. A refused call is a tool error that says why and what is allowed. Starting a match (`start_match`) and the other game-finding tools come with BG-62.
+The resource `backgammon://rules` is the rules text, written for a model. Every tool returns a text and the same facts as structured content, from your seat (`you` and `opponent`, every point on your own numbering), and ends by saying what to call next. A refused call is a tool error that says why and what is allowed. A model finds a game with `start_match` (against a built-in bot), `list_matches` (its own matches, the operator's included) and `wait_for_turn`; there is no lobby, so there are no challenge tools. A match between two outside bots is set up by the operator with `backgammon-bots match`.
 
 The reference is the page `.knowledge/03-ai/13-mcp-server.md` of the knowledge base, and the Bot API's, `.knowledge/02-protocol/06-bot-api.md`.
 
 ## Tests
 
 ```bash
-uv run pytest sdk/mcp                 # the server's tests, the end-to-end ones included
+uv run pytest sdk/mcp                 # the server's tests, the acceptance ones included (they need Docker)
 make check                            # everything CI runs
 ```
 
-Unit tests run over in-memory fakes of the Bot API. The end-to-end tests serve the real platform inside the test, over an in-memory database, and play whole matches against the Random bot through the tools, in memory and as a stdio subprocess; they need no Docker.
+Unit tests run over in-memory fakes of the Bot API. The end-to-end tests serve the real platform inside the test, over an in-memory database, and play whole matches against the Random bot through the tools, in memory and as a stdio subprocess; they need no Docker. The acceptance tests (`test_acceptance.py`) start PostgreSQL in a testcontainer, the real server as a separate process over it, issue a token with `backgammon-bots`, and drive `backgammon-mcp` over stdio with the MCP SDK's client until a match ends. Like the server's PostgreSQL tests they are skipped without Docker, and fail in CI when Docker is missing.

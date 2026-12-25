@@ -14,6 +14,7 @@ from backgammon_mcp.views import (
     Counts,
     LegalPlays,
     MatchList,
+    MatchStarted,
     MatchState,
     Owed,
     TurnWait,
@@ -24,6 +25,7 @@ __all__ = [
     "matches_text",
     "owed_sentence",
     "plays_text",
+    "started_text",
     "state_text",
     "wait_text",
 ]
@@ -46,6 +48,11 @@ def state_text(state: MatchState) -> str:
         lines += _board(state.board, over=state.status == "finished")
     lines.append(owed_sentence(state))
     return "\n".join(lines)
+
+
+def started_text(started: MatchStarted) -> str:
+    """Write a match just started: that it began, how it stands and what to call."""
+    return f"Started a new match.\n{state_text(started.state)}"
 
 
 def owed_sentence(state: MatchState) -> str:

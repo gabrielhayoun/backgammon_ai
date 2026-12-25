@@ -115,7 +115,8 @@ class StartBotMatch:
         if opponent.bot_id not in self._built_in:
             msg = (
                 f"no built-in bot has id {opponent.bot_id}: a bot plays one of the "
-                "bots that decide in the server"
+                f"bots that decide in the server; the built-in bots are: "
+                f"{', '.join(sorted(self._built_in))}"
             )
             raise BotNotFoundError(msg)
         async with self._lock, self._unit_of_work() as uow:

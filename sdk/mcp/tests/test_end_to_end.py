@@ -9,8 +9,8 @@ model plays through the tools alone. The token is issued by the operator's use c
 as ``backgammon-bots issue`` does.
 
 Matches are to 1 point, which Random finishes in a few hundred decisions; what matters
-is that a whole match is played, not who wins it. The matches are started with the
-SDK's client, which BG-62's ``start_match`` tool will do for a model.
+is that a whole match is played, not who wins it. Most matches are started with the
+SDK's client; two are started by the model, with the ``start_match`` tool (BG-62).
 """
 
 from collections import Counter
@@ -102,6 +102,62 @@ async def test_a_model_plays_a_whole_match_through_the_tools_alone() -> None:
     assert {"wait_for_turn", "roll_dice", "list_legal_plays", "make_play"} <= set(
         t.model.called
     )
+
+
+async def test_a_model_starts_a_match_with_the_tool_and_plays_it_to_the_end() -> None:
+    with anyio.fail_after(DEADLINE):
+        async with serving(seed=7) as live:
+            issued = await live.issue()
+            async with (
+                BotClient(live.url, issued.token) as bot,
+                Client(build_server(Player(bot))) as client,
+            ):
+                model = await Model.start(client)
+                final = await model.play_out()
+                listed = await model.listing()
+                snapshot = await bot.match(model.match_id)
+
+    assert model.called[0] == "start_match"
+    assert final.status == "finished"
+    assert final.match_id == model.match_id
+    assert final.format == "match to 1 point (Crawford rule)"
+    assert snapshot.state.phase == "match_over"
+    assert [line.match_id for line in listed.matches] == [model.match_id]
+
+
+async def test_a_money_session_is_started_by_the_tool_with_the_rule_asked_for() -> None:
+    with anyio.fail_after(DEADLINE):
+        async with serving(seed=7) as live:
+            issued = await live.issue()
+            async with (
+                BotClient(live.url, issued.token) as bot,
+                Client(build_server(Player(bot))) as client,
+            ):
+                model = await Model.start(client, format="money", jacoby=True)
+                state = await model.state()
+
+    assert state.format == "money session (Jacoby rule)"
+
+
+async def test_the_platform_refuses_an_unknown_opponent_and_names_the_ones_it_has() -> (
+    None
+):
+    with anyio.fail_after(DEADLINE):
+        async with serving(seed=7) as live:
+            issued = await live.issue()
+            async with (
+                BotClient(live.url, issued.token) as bot,
+                Client(build_server(Player(bot))) as client,
+            ):
+                refused = await client.call_tool(
+                    "start_match", {"opponent": "bot-nobody"}
+                )
+                listed = await Model(client, "unused").listing()
+
+    assert refused.is_error
+    assert "no built-in bot has id bot-nobody" in str(refused.content)
+    assert "the built-in bots are: bot-random" in str(refused.content)
+    assert listed.matches == ()  # nothing was started
 
 
 async def test_a_model_that_doubles_once_still_finishes_the_match() -> None:

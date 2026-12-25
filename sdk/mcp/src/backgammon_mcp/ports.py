@@ -19,7 +19,9 @@ from backgammon_protocol import (
     BotDecision,
     BotMatchDetail,
     BotMatches,
+    BotMatchRequest,
     CommandMessage,
+    MatchSnapshot,
     UserView,
 )
 
@@ -39,6 +41,14 @@ class BotGateway(Protocol):
         self, *, limit: int = 20, cursor: str | None = None
     ) -> BotMatches:
         """List the bot's matches, newest first, a page at a time."""
+
+    async def start_match(self, request: BotMatchRequest) -> MatchSnapshot:
+        """Start a match against a built-in bot, and return it as it was created.
+
+        :raises CommandRefusedError: ``NOT_FOUND`` if the opponent is not a built-in
+            bot, whose message names the ones that are; ``LIMIT_REACHED`` if the bot
+            already plays as many matches as it may.
+        """
 
     async def match_detail(self, match_id: str) -> BotMatchDetail:
         """Read one match: its view, and the decision the bot owes in it, if any.

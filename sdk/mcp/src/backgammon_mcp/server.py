@@ -9,8 +9,11 @@ text as content and the view as structured content.
 
 Tool names are verbs, arguments are few, and descriptions are short and written for a
 model. Reading tools are annotated read-only; the others change the match, and none
-sends more than one command. A :class:`~backgammon_mcp.errors.ToolRefusal` becomes the
-tool error the model reads, never a crash of the server.
+sends more than one command. A model finds a game in two ways, with no lobby:
+``start_match`` begins one against a built-in bot, and ``list_matches`` shows the ones
+it plays, among them any the operator set up for it with another outside bot. A
+:class:`~backgammon_mcp.errors.ToolRefusal` becomes the tool error the model reads,
+never a crash of the server.
 """
 
 from collections.abc import Awaitable, Callable
@@ -27,6 +30,7 @@ from backgammon_mcp.render import (
     action_text,
     matches_text,
     plays_text,
+    started_text,
     state_text,
     wait_text,
 )
@@ -35,24 +39,35 @@ from backgammon_mcp.views import (
     ActionResult,
     LegalPlays,
     MatchList,
+    MatchStarted,
     MatchState,
     TurnWait,
     View,
 )
 from backgammon_protocol import WinLevel
 
-__all__ = ["INSTRUCTIONS", "SERVER_NAME", "build_server", "serve_stdio"]
+__all__ = [
+    "DEFAULT_OPPONENT",
+    "INSTRUCTIONS",
+    "SERVER_NAME",
+    "build_server",
+    "serve_stdio",
+]
 
 SERVER_NAME: Final = "backgammon"
 """The name the server gives itself in the MCP handshake."""
 
+DEFAULT_OPPONENT: Final = "bot-random"
+"""The built-in bot ``start_match`` plays unless the model names another."""
+
 INSTRUCTIONS: Final = (
     "Play backgammon on the platform, as an ordinary bot with its own token. Read the "
-    "resource backgammon://rules once. Then loop: wait_for_turn, do what it says you "
-    "owe (roll_dice; list_legal_plays then make_play; or answer a double), and "
-    "wait_for_turn again until the match is over. Choose only among the legal plays "
-    "the server lists: any other action is refused and changes nothing. Find your "
-    "matches with list_matches."
+    "resource backgammon://rules once. Start a match against a built-in bot with "
+    "start_match, or find the matches you already play with list_matches. Then loop: "
+    "wait_for_turn, do what it says you owe (roll_dice; list_legal_plays then "
+    "make_play; or answer a double), and wait_for_turn again until the match is over. "
+    "Choose only among the legal plays the server lists: any other action is refused "
+    "and changes nothing."
 )
 
 MatchId = Annotated[
@@ -193,6 +208,57 @@ def _add_reading_tools(server: MCPServer, player: Player) -> None:
 
 def _add_acting_tools(server: MCPServer, player: Player) -> None:
     """Register the tools that act: each sends one command to the match."""
+
+    @server.tool(
+        title="Start a match",
+        annotations=_ACT,
+        description=(
+            "Start a match against a built-in bot, to a number of points or for money. "
+            "Returns the new match's id and how it stands; the opening roll decides "
+            "who moves first. Then call wait_for_turn. To resume a match you already "
+            "play, use list_matches."
+        ),
+    )
+    async def start_match(
+        opponent: Annotated[
+            str,
+            Field(
+                min_length=1,
+                max_length=64,
+                description=(
+                    "A built-in bot's id, such as bot-random. An unknown id is "
+                    "refused with the ids that are accepted."
+                ),
+            ),
+        ] = DEFAULT_OPPONENT,
+        format: Annotated[
+            Literal["match", "money"],
+            Field(
+                description=(
+                    "match: play to points. money: a money session, scored game by "
+                    "game."
+                )
+            ),
+        ] = "match",
+        points: Annotated[
+            int,
+            Field(
+                ge=1,
+                le=64,
+                description="The points a match is played to; unused for money.",
+            ),
+        ] = 1,
+        jacoby: Annotated[
+            bool,
+            Field(
+                description="Whether a money session has the Jacoby rule; unused for "
+                "a match."
+            ),
+        ] = False,
+    ) -> Annotated[CallToolResult, MatchStarted]:
+        return await _reply(
+            player.start_match(opponent, format, points, jacoby=jacoby), started_text
+        )
 
     @server.tool(
         title="Roll the dice",

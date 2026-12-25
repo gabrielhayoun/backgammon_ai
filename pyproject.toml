@@ -88,9 +88,10 @@ plugins = ["pydantic.mypy"]
 # The protocol's tests import the engine's test helpers, as pytest's pythonpath allows.
 # The server's tests import the AI's test policies, which spawned workers can unpickle.
 # The SDK's tests import its example bot, and the MCP server's end-to-end tests the SDK's
-# real-server helper.
+# real-server helper; its acceptance tests import the server's PostgreSQL helper (BG-62).
 mypy_path = [
-    "backend/engine/tests", "backend/ai/tests", "sdk/python/examples", "sdk/python/tests",
+    "backend/engine/tests", "backend/ai/tests", "backend/server/tests",
+    "sdk/python/examples", "sdk/python/tests",
 ]
 
 [tool.pydantic-mypy]
