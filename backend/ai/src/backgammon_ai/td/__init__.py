@@ -1,0 +1,129 @@
+"""The TD network: what the bots need to use a TD-Gammon network, not to train one.
+
+A 196-80-5 network, learned by self-play (BG-54), values a position for its side on
+roll (spec BG-53; ADR-013):
+
+- :mod:`~backgammon_ai.td.encoding` turns a position into Tesauro's 196 inputs,
+  always from the side on roll, and a batch of positions into one matrix;
+- :mod:`~backgammon_ai.td.network` holds :class:`TDNetwork`, the four parameter
+  arrays and the forward pass, vectorised over a batch, in float64;
+- :mod:`~backgammon_ai.td.outputs` names the five outputs (the chances of a win, of
+  a gammon or better, of a backgammon, and the two for a loss), clamps them into a
+  consistent set and reads the cubeless equity from them;
+- :mod:`~backgammon_ai.td.model` writes and reads a model's files, ``weights.npz``
+  and a versioned ``manifest.json``, and refuses what it does not understand;
+- :mod:`~backgammon_ai.td.evaluator` holds :class:`TDEvaluator`, which implements
+  the search's :class:`~backgammon_ai.search.Evaluator`, so the search plays on the
+  network unchanged.
+
+This is the only part of the AI package that imports numpy, so neither the package
+root nor :mod:`backgammon_ai.evaluators` imports it: the bots that do not use the
+network never pay for numpy (PY614). Every public name of the modules is importable
+from here.
+
+>>> from backgammon_ai.search import Position, SearchPolicy
+>>> from backgammon_engine import STANDARD
+>>> network = random_network(seed=53)
+>>> start = Position(STANDARD.start_layout, STANDARD.start_layout)
+>>> encode(start).shape, network.forward(encode(start)).shape
+((196,), (5,))
+>>> bot = SearchPolicy(TDEvaluator(network), plies=1)
+"""
+
+from backgammon_ai.td.encoding import (
+    BAR_INPUT,
+    BAR_SCALE,
+    ENCODING_ID,
+    EXCESS_SCALE,
+    INPUTS,
+    MAX_COUNT,
+    OFF_INPUT,
+    OFF_SCALE,
+    SIDE_INPUTS,
+    UNITS_PER_POINT,
+    FloatArray,
+    encode,
+    encode_batch,
+)
+from backgammon_ai.td.errors import (
+    InvalidNetworkError,
+    ModelChecksumError,
+    ModelFileError,
+    ModelFormatError,
+    ModelShapeError,
+    ModelVersionError,
+    NetworkError,
+)
+from backgammon_ai.td.evaluator import TDEvaluator
+from backgammon_ai.td.model import (
+    ARRAY_NAMES,
+    DTYPES,
+    FORMAT,
+    FORMAT_VERSION,
+    MANIFEST_FILE,
+    WEIGHTS_FILE,
+    Dtype,
+    Hyperparameter,
+    Model,
+    Provenance,
+    load_model,
+    save_model,
+)
+from backgammon_ai.td.network import (
+    HIDDEN_UNITS,
+    INITIAL_SCALE,
+    TDNetwork,
+    random_network,
+)
+from backgammon_ai.td.outputs import (
+    OUTPUT_NAMES,
+    OUTPUTS,
+    Probabilities,
+    clamp_outputs,
+    equities,
+)
+
+__all__ = [
+    "ARRAY_NAMES",
+    "BAR_INPUT",
+    "BAR_SCALE",
+    "DTYPES",
+    "ENCODING_ID",
+    "EXCESS_SCALE",
+    "FORMAT",
+    "FORMAT_VERSION",
+    "HIDDEN_UNITS",
+    "INITIAL_SCALE",
+    "INPUTS",
+    "MANIFEST_FILE",
+    "MAX_COUNT",
+    "OFF_INPUT",
+    "OFF_SCALE",
+    "OUTPUTS",
+    "OUTPUT_NAMES",
+    "SIDE_INPUTS",
+    "UNITS_PER_POINT",
+    "WEIGHTS_FILE",
+    "Dtype",
+    "FloatArray",
+    "Hyperparameter",
+    "InvalidNetworkError",
+    "Model",
+    "ModelChecksumError",
+    "ModelFileError",
+    "ModelFormatError",
+    "ModelShapeError",
+    "ModelVersionError",
+    "NetworkError",
+    "Probabilities",
+    "Provenance",
+    "TDEvaluator",
+    "TDNetwork",
+    "clamp_outputs",
+    "encode",
+    "encode_batch",
+    "equities",
+    "load_model",
+    "random_network",
+    "save_model",
+]

@@ -214,9 +214,10 @@ bench: ## Time the move generators on a fixed, seeded workload (never part of ch
 	uv run python backend/engine/benchmarks/movegen_benchmark.py
 
 # The nightly run of .github/workflows/e2e.yml runs make bench only: adding the search
-# benchmark to it changes CI, which awaits the owner's approval (BG-48). ARGS passes
-# options, as in: make bench-search ARGS="--games 60 --every 50"
-bench-search: ## Time the 1- and 2-ply search on seeded game positions, about two minutes (never part of check)
+# benchmark to it changes CI, which awaits the owner's approval (BG-48). It ends with
+# the evaluators' speed, the TD network's among them, on batches of 300 (BG-53). ARGS
+# passes options, as in: make bench-search ARGS="--games 60 --every 50"
+bench-search: ## Time the 1- and 2-ply search and the evaluators on seeded game positions, about two minutes (never part of check)
 	uv run python backend/ai/benchmarks/search_benchmark.py $(ARGS)
 
 docs: ## Build the documentation site (warnings are errors)

@@ -11,8 +11,11 @@ classifiers = [
     "Topic :: Games/Entertainment :: Board Games",
     "Typing :: Typed",
 ]
-# The engine only, for now (ADR-002): numpy arrives with the policies that need it.
-dependencies = ["backgammon-engine"]
+# The engine (ADR-002), and numpy for the TD network (BG-53, ADR-013), which only
+# backgammon_ai.td imports, so that the other bots never pay for its import. New
+# dependencies must have been released for at least two weeks: numpy 2.5.5 was released
+# on 2026-11-15.
+dependencies = ["backgammon-engine", "numpy==2.5.5"]
 
 # The Claude opponent's Anthropic SDK (BG-34, ADR-014), which only backgammon_ai.llm
 # imports. New dependencies must have been released for at least two weeks: the upper

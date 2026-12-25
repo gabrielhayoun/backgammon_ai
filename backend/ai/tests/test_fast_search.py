@@ -490,7 +490,7 @@ def test_the_help_lists_the_2_ply_bot() -> None:
 BENCHMARK: Final = Path(__file__).parents[1] / "benchmarks" / "search_benchmark.py"
 
 
-def test_a_short_benchmark_run_checks_the_searches_agree_and_prints_its_table() -> None:
+def test_a_short_benchmark_run_checks_the_searches_and_prints_its_tables() -> None:
     finished = subprocess.run(  # noqa: S603 - this interpreter, a file of the repo
         [sys.executable, str(BENCHMARK), "--games", "1", "--every", "0"],
         capture_output=True,
@@ -503,3 +503,6 @@ def test_a_short_benchmark_run_checks_the_searches_agree_and_prints_its_table() 
     assert "reference" in finished.stdout
     assert "fast" in finished.stdout
     assert "hit rate" in finished.stdout
+    assert "positions/s" in finished.stdout
+    for evaluator, batch in (("heuristic", 300), ("td", 1), ("td", 300)):
+        assert re.search(rf"^{evaluator} +{batch} ", finished.stdout, re.M)

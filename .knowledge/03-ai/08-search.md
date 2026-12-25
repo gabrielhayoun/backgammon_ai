@@ -1,6 +1,6 @@
 # n-ply Search
 
-The search is the M3 rung of the [bot ladder](03-bot-ladder.md): instead of judging each play by the position it leaves, as the [heuristic bot](05-heuristic.md) and [PubEval](06-pubeval.md) do, it also plays out what the opponent can roll and reply. It is expectiminimax over the 21 distinct rolls, to any depth, on top of an **evaluator**: a contract that values a position for its side on roll, which the heuristic's evaluation implements now and the M4 network will implement later. This page explains the contract and its scale, how the heuristic's score became such a value and why PubEval's cannot, the search itself, the fast search the bots play with (batches, a transposition table and a time budget), its speed, and the gate it passed: 1-ply beats 0-ply. The design is settled in the BG-47 and BG-48 specs, `.knowledge/artifacts/tickets/BG-47/spec.md` and `.knowledge/artifacts/tickets/BG-48/spec.md`.
+The search is the M3 rung of the [bot ladder](03-bot-ladder.md): instead of judging each play by the position it leaves, as the [heuristic bot](05-heuristic.md) and [PubEval](06-pubeval.md) do, it also plays out what the opponent can roll and reply. It is expectiminimax over the 21 distinct rolls, to any depth, on top of an **evaluator**: a contract that values a position for its side on roll, which the heuristic's evaluation implements, and the M4 [TD network](09-td-network.md) too. This page explains the contract and its scale, how the heuristic's score became such a value and why PubEval's cannot, the search itself, the fast search the bots play with (batches, a transposition table and a time budget), its speed, and the gate it passed: 1-ply beats 0-ply. The design is settled in the BG-47 and BG-48 specs, `.knowledge/artifacts/tickets/BG-47/spec.md` and `.knowledge/artifacts/tickets/BG-48/spec.md`.
 
 ## Playing it
 
@@ -41,7 +41,7 @@ Expectiminimax compares values of different positions, reached after different r
 - **The perspective is the side on roll's.** The value of a position for the other side is its negation, since what one side wins the other loses.
 - **Positions are games in progress.** The search scores a finished game itself, exactly: +1, +2 or +3 for the side that bore off its last checker. The evaluator never sees one.
 
-Evaluators are part of a policy's configuration, so, like policies, they must be picklable and keep no state (ADR-012). The M4 network fits the contract directly: its five outputs, the chances of each result, give the cubeless equity.
+Evaluators are part of a policy's configuration, so, like policies, they must be picklable and keep no state (ADR-012). The M4 network fits the contract directly: its five outputs, the chances of each result, give the cubeless equity (see the [TD network](09-td-network.md)).
 
 ## The heuristic evaluator
 
@@ -224,6 +224,7 @@ fast           2     4        49     1603.9    7210.6    7210.6         0.5     
 - The **reference** row is BG-47's search on BG-48's cheaper score, so the gap to the **fast** row at 1 ply is the batches and the table alone: a tenth fewer positions valued, 7.5 evaluator calls instead of 137, and about the same time.
 - **evals/decision** and **calls/decision** are what a vectorised evaluator's time depends on; **hit rate** is the share of the table's lookups that found a value.
 - The times move with the machine's load, which the header prints: compare rows of one run, not runs of different days.
+- Since BG-53 the benchmark ends with a table of the evaluators alone, the TD network's among them, on batches of 300 (see the [TD network](09-td-network.md)).
 - The nightly run (`.github/workflows/e2e.yml`) runs `make bench` only. Adding `make bench-search` to it changes CI, which awaits the owner's approval.
 
 ### Fitting the deadline
@@ -304,10 +305,6 @@ The timing line, on standard error, read `1,000 games in 1506.9 s: 0.7 games per
 
 ## For the next tickets
 
-- **The M4 network** implements `Evaluator` and needs no change to the search:
-  - it returns the cubeless equity of the side on roll for each position, from its outputs, and the same value for a position whatever batch it comes in, within 1e-12, or the differential checks and the table's reuse would not hold;
-  - its batches come one per chance node, a few hundred positions at the last ply, and one at the root: a forward pass over a matrix of positions is the shape to optimise, and the benchmark's calls and positions per decision are its workload;
-  - a position is evaluated once per decision and depth: the table keeps its value, so an evaluator with a state or a random part would break the search;
-  - its cost per position decides how deep a seat can search within its budget: the benchmark prints the decision times to compare.
+- **The M4 network** (BG-53) implements `Evaluator` with no change to the search, as these notes asked: it returns the cubeless equity of the side on roll from its five outputs; a position's value moved with its batch by 1.1e-16 at worst on 21,600 measured positions, far inside the 1e-12 the differential checks allow; it keeps no state; and a forward pass values a batch of 300 positions at 0.9 µs a position, against 6.2 µs for the heuristic, so the move generator becomes a TD search's main cost (see the [TD network](09-td-network.md)). BG-56 times its decisions at 1 and 2 plies.
 - **A server seat** (M5) plays `SearchPolicy(..., plies=2, top_k=4, budget=...)` with the budget a margin below its agent's deadline, or 1 ply without one; the arena keeps fixed depths.
 - **The nightly run**: `make bench-search` is ready for `.github/workflows/e2e.yml`, which runs only `make bench` today; adding it changes CI and awaits the owner's approval.

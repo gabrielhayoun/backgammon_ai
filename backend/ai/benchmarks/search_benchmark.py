@@ -15,11 +15,18 @@ takes many seconds a decision at 2 plies). Each row gives a search's decision ti
 its decisions per second, how many positions the evaluator valued and in how many
 calls, and, for the fast search, the share of its table's lookups that found a value.
 
-Only the standard library is used. The decisions run once each, with the garbage
-collector on, as they run in a game, so the times move with the machine's load: the
-header prints the load average. The benchmark is not a test, and ``make check`` never
-runs it. How to read the table, and the recorded results, are on the knowledge base's
-"n-ply Search" page, ``.knowledge/03-ai/08-search.md``.
+A second table times the evaluators alone (spec BG-53, Q008): every unfinished
+position the workload's plays lead to, valued by the heuristic evaluator and by the
+TD network in batches of 300, about a chance node's batch at the last ply, and by the
+network one position at a time. The network is drawn from a fixed seed, untrained:
+any weights cost the same arithmetic.
+
+The standard library is used, and numpy through the TD network. The decisions run
+once each, with the garbage collector on, as they run in a game, so the times move
+with the machine's load: the header prints the load average. The benchmark is not a
+test, and ``make check`` never runs it. How to read the tables, and the recorded
+results, are on the knowledge base's "n-ply Search" and "TD Network" pages,
+``.knowledge/03-ai/08-search.md`` and ``.knowledge/03-ai/09-td-network.md``.
 """
 
 import argparse
@@ -41,7 +48,10 @@ from backgammon_ai.search import (
     FastExpectiminimax,
     Position,
     TranspositionTable,
+    child,
+    points_won,
 )
+from backgammon_ai.td import TDEvaluator, random_network
 from backgammon_engine import (
     DIE_FACES,
     OFF,
@@ -62,9 +72,18 @@ DEFAULT_EVERY: Final = 20
 TOLERANCE: Final = 1e-12
 """The largest difference allowed between the two searches' values (spec BG-48)."""
 
+EVALUATOR_BATCH: Final = 300
+"""Positions per call in the evaluator table: about a chance node's batch at the last
+ply (spec BG-48, Q001)."""
+
+TD_SEED: Final = 53
+"""The seed of the network the evaluator table times."""
+
 _MILLISECONDS: Final = 1000
+_MICROSECONDS: Final = 1_000_000
 _PERCENTILE: Final = 0.99
 _ROW: Final = "{:<10} {:>5} {:>5} {:>9} {:>10} {:>9} {:>9} {:>11} {:>12} {:>12} {:>9}"
+_EVALUATOR_ROW: Final = "{:<10} {:>5} {:>10} {:>12} {:>12}"
 
 
 class CountingEvaluator(Evaluator):
@@ -107,6 +126,22 @@ class Row:
     positions: int
     calls: int
     hit_rate: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluatorRow:
+    """One evaluator's time on the workload's positions, in batches of one size.
+
+    :param evaluator: ``heuristic`` or ``td``.
+    :param batch: The positions of each call; the last call may hold fewer.
+    :param positions: The positions valued.
+    :param seconds: The time all the calls took.
+    """
+
+    evaluator: str
+    batch: int
+    positions: int
+    seconds: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -257,6 +292,39 @@ def time_fast(
     return row, found
 
 
+def leaf_positions(workload: Sequence[Decision]) -> list[Position]:
+    """Return the unfinished positions the workload's plays lead to, in order."""
+    children = (child(position, play) for position, plays in workload for play in plays)
+    return [after for after in children if not points_won(after)]
+
+
+def time_evaluator(
+    name: str, evaluator: Evaluator, positions: Sequence[Position], batch: int
+) -> EvaluatorRow:
+    """Time ``evaluator`` on ``positions``, ``batch`` of them a call; return its row."""
+    calls = [
+        positions[start : start + batch] for start in range(0, len(positions), batch)
+    ]
+    start = time.perf_counter()
+    for call in calls:
+        evaluator.evaluate(call)
+    seconds = time.perf_counter() - start
+    return EvaluatorRow(
+        evaluator=name, batch=batch, positions=len(positions), seconds=seconds
+    )
+
+
+def evaluator_rows(workload: Sequence[Decision]) -> list[EvaluatorRow]:
+    """Time the heuristic and the network in batches, and the network one by one."""
+    positions = leaf_positions(workload)
+    network = TDEvaluator(random_network(TD_SEED))
+    return [
+        time_evaluator("heuristic", HeuristicEvaluator(), positions, EVALUATOR_BATCH),
+        time_evaluator("td", network, positions, 1),
+        time_evaluator("td", network, positions, EVALUATOR_BATCH),
+    ]
+
+
 def disagreements(found: Sequence[Values], expected: Sequence[Values]) -> int:
     """Count the decisions where two searches' choices or values differ."""
     wrong = 0
@@ -272,6 +340,31 @@ def disagreements(found: Sequence[Values], expected: Sequence[Values]) -> int:
         )
         wrong += not same_values or first_best(mine) != first_best(right)
     return wrong
+
+
+def print_evaluators(rows: Sequence[EvaluatorRow]) -> None:
+    """Print the evaluator table: positions per second, by evaluator and batch."""
+    print()
+    print(
+        "Evaluators: the unfinished positions the workload's plays lead to; the TD "
+        f"network drawn from seed {TD_SEED}, untrained"
+    )
+    print()
+    print(
+        _EVALUATOR_ROW.format(
+            "evaluator", "batch", "positions", "positions/s", "us/position"
+        )
+    )
+    for row in rows:
+        print(
+            _EVALUATOR_ROW.format(
+                row.evaluator,
+                row.batch,
+                f"{row.positions:,}",
+                f"{row.positions / row.seconds:,.0f}",
+                f"{row.seconds / row.positions * _MICROSECONDS:.1f}",
+            )
+        )
 
 
 def print_table(
@@ -351,6 +444,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         sample = workload[:: options.every]
         rows.extend(time_fast(sample, plies=2, top_k=top_k)[0] for top_k in (8, 4))
     print_table(options, workload, rows)
+    print_evaluators(evaluator_rows(workload))
     return 0
 
 

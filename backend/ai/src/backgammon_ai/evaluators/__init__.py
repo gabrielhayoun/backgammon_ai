@@ -9,8 +9,10 @@ bot ladder already has:
 - :class:`PubEvalEvaluator` keeps PubEval's choices, but its scores rank plays, not
   positions, so no search bot is built on it.
 
-The M4 TD network joins them, behind the same contract. The search itself never
-imports this package: it receives an evaluator.
+The TD network's evaluator, :class:`~backgammon_ai.td.TDEvaluator`, implements the
+same contract in :mod:`backgammon_ai.td`, which imports numpy: this package leaves it
+out, so the arena's bots never load numpy. The search itself never imports this
+package: it receives an evaluator.
 
 >>> from backgammon_ai.search import Position
 >>> from backgammon_engine import STANDARD
