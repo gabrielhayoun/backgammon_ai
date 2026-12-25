@@ -12,7 +12,8 @@
 #   db      keeps its data in memory, so every start finds an empty database;
 #   app     the same production image, tagged :e2e so that it never replaces the :local
 #           image of compose.yaml; no port on this machine, since only the runner
-#           reaches it;
+#           reaches it; the limit on new guests from one address is raised, as every
+#           test is a new guest (BG-46 spec Q007);
 #   e2e     the browser suite's Linux image (frontend/e2e/Dockerfile), which runs
 #           `playwright.stack.config.ts`. It shares the app's network, so the browsers
 #           open http://localhost:8000: a secure context in every engine, and an origin
@@ -43,6 +44,12 @@ services:
   app:
     image: *app-image
     ports: !reset []
+    # Every test is a new guest from the runner's one address, and BG-52 admits 120 new
+    # guests an hour from one address: the suite makes about 70 now, and a retry makes
+    # one more. The limit is BG-52's own tests' to prove; this keeps the suite from
+    # failing for its own growth (BG-46 spec Q007).
+    environment:
+      BG_GUEST_SESSIONS_PER_HOUR: "1000"
     # The runner waits for this: checking every 2 seconds instead of every 10 starts the
     # suite about 8 seconds earlier. The check itself is the image's.
     healthcheck:
