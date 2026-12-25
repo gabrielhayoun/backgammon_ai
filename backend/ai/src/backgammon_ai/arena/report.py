@@ -15,16 +15,24 @@ one row per bot, the points per game, and how each interval was computed.
 """
 
 import statistics
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
 from backgammon_ai.arena.errors import InvalidSampleError
 from backgammon_ai.arena.games import GameRecord, Series
 from backgammon_ai.arena.stats import Interval, mean_interval, wilson_interval
-from backgammon_engine import WinLevel
+from backgammon_engine import MatchSettings, WinLevel
 
-__all__ = ["Summary", "Tally", "format_report", "labels", "summarize"]
+__all__ = [
+    "Summary",
+    "Tally",
+    "format_report",
+    "format_table",
+    "labels",
+    "rules_text",
+    "summarize",
+]
 
 _GAMES_PER_PAIR: Final = 2
 """Duplicate dice pair the games two by two."""
@@ -164,7 +172,7 @@ def format_report(summary: Summary, series: Series, names: tuple[str, str]) -> s
     lines = [
         f"{first} against {second}: {_count(summary.games, 'game')} from seed "
         f"{series.seed}.",
-        "Single money games without the cube; the players take turns at White.",
+        f"{rules_text(series.settings)}; the players take turns at White.",
         dice,
         "",
         *_table(summary, (first, second)),
@@ -174,16 +182,67 @@ def format_report(summary: Summary, series: Series, names: tuple[str, str]) -> s
     return "\n".join(lines)
 
 
+def rules_text(settings: MatchSettings) -> str:
+    """Describe how the games or matches of a run are played, without a final stop.
+
+    :param settings: The rules of the run.
+    :return: For example ``Single money games without the cube``, or ``Matches to 5
+        points with the cube up to 64 and the Crawford rule``.
+
+    >>> rules_text(MatchSettings(length=None, crawford=False, jacoby=False, max_cube=1))
+    'Single money games without the cube'
+    >>> rules_text(MatchSettings(length=3, crawford=True, jacoby=False, max_cube=8))
+    'Matches to 3 points with the cube up to 8 and the Crawford rule'
+    """
+    cube = settings.max_cube > 1
+    if settings.length is None:
+        if not cube:
+            return "Single money games without the cube"
+        jacoby = "with" if settings.jacoby else "without"
+        return (
+            f"Money games with the cube up to {settings.max_cube}, {jacoby} the "
+            "Jacoby rule"
+        )
+    points = _count(settings.length, "point")
+    played = f"Matches to {points}"
+    if not cube:
+        return f"{played} without the cube"
+    crawford = " and the Crawford rule" if settings.length > 1 else ""
+    return f"{played} with the cube up to {settings.max_cube}{crawford}"
+
+
 def _table(summary: Summary, names: tuple[str, str]) -> list[str]:
     """Return the table: a header, then one row per bot."""
     high, low = summary.win_interval.high, summary.win_interval.low
-    rows = [
-        ("", "Wins", "Win rate", "95% interval", "Gammons", "Backgammons", "Points"),
-        _row(names[0], summary.first, summary.win_rate, low, high),
-        _row(names[1], summary.second, 1 - summary.win_rate, 1 - high, 1 - low),
-    ]
+    return format_table(
+        [
+            (
+                "",
+                "Wins",
+                "Win rate",
+                "95% interval",
+                "Gammons",
+                "Backgammons",
+                "Points",
+            ),
+            _row(names[0], summary.first, summary.win_rate, low, high),
+            _row(names[1], summary.second, 1 - summary.win_rate, 1 - high, 1 - low),
+        ],
+        left={0, 3},
+    )
+
+
+def format_table(rows: Sequence[Sequence[str]], *, left: Collection[int]) -> list[str]:
+    """Lay out rows of cells in aligned columns, two spaces apart.
+
+    :param rows: The rows, the header first; every row has the same cells.
+    :param left: The columns whose cells are left-aligned; the others are right-aligned.
+    :return: One line per row, without trailing spaces.
+
+    >>> format_table([("bot", "wins"), ("random", "2")], left={0})
+    ['bot     wins', 'random     2']
+    """
     widths = [max(len(row[column]) for row in rows) for column in range(len(rows[0]))]
-    left = {0, 3}
     return [
         "  ".join(
             cell.ljust(width) if column in left else cell.rjust(width)

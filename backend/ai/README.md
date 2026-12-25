@@ -19,7 +19,7 @@ It also provides:
 - `PolicyPool` and `PolicyAgent`, which run any policy in spawned worker processes, within a deadline, with a fallback policy, so a thinking bot never blocks the server;
 - `play_notation` and `find_play`, which write plays in backgammon notation and find the legal play a text names;
 - the Claude opponent (`backgammon_ai.llm`), behind the optional `llm` extra (`pip install "backgammon-ai[llm]"`): `ClaudeAgent` asks Claude, through the Anthropic SDK, for each play with a real choice, in one structured call with a cached system prompt, and the heuristic bot plays whenever Claude cannot; it needs `BG_ANTHROPIC_API_KEY`, and `BG_CLAUDE_KILL_SWITCH` turns it off (ADR-014);
-- the arena (`backgammon_ai.arena`) and its `backgammon-arena` command, which pit two registered bots against each other offline, with seeded dice, or let a person play one from the terminal:
+- the arena (`backgammon_ai.arena`) and its `backgammon-arena` command, which pit two registered bots against each other offline, with seeded dice, in single money games, in money games or matches to n points with the doubling cube (`--cube`, `--length`), or let a person play one from the terminal; `backgammon-arena roundrobin` plays every pair of several bots over worker processes, in a schedule fixed by the seed, and writes a versioned JSON log of every match for the ratings (BG-59):
 
   ```bash
   uv run backgammon-arena random random --games 1000 --seed 1
@@ -27,6 +27,8 @@ It also provides:
   uv run backgammon-arena pubeval heuristic --games 1000 --seed 1 --duplicate
   uv run backgammon-arena heuristic-1ply heuristic-0ply --games 1000 --seed 47 --duplicate
   uv run backgammon-arena heuristic-2ply heuristic-1ply --games 40 --seed 248 --duplicate
+  uv run backgammon-arena heuristic pubeval --length 5 --cube --games 40 --seed 1 --duplicate
+  uv run backgammon-arena roundrobin random heuristic pubeval --length 5 --cube --matches 40 --duplicate --seed 1 --json matches.json
   uv run backgammon-arena human heuristic
   BG_ANTHROPIC_API_KEY=... uv run backgammon-arena claude heuristic --games 2
   ```

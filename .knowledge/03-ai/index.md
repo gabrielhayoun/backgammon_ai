@@ -10,7 +10,7 @@ How `PolicyAgent` runs a policy in spawned worker processes within a deadline, h
 The bots to come, from the random bot to the TD-Gammon network and the Claude opponent: what each adds, how it plugs into the contracts, and how bots are measured.
 
 ## 04-arena.md - Arena
-The `backgammon-arena` command that measures every bot: single money games without the cube between two registered bots, seeded and reproducible, in duplicate pairs when asked; wins and points per game with their 95% intervals; the registry where bots are added; playing a bot yourself in the terminal; and where its time goes.
+The `backgammon-arena` command that measures every bot: single money games without the cube between two registered bots by default, or money games and matches to n points with the doubling cube, seeded and reproducible, in duplicate pairs when asked; wins and points per game or per match with their 95% intervals; the round-robin of several bots over worker processes with its JSON log; the registry where bots are added; playing a bot yourself in the terminal; and where its time goes.
 
 ## 05-heuristic.md - Heuristic Bot
 The first real bot and every agent's fallback: its hand-written evaluation in pips (race, blots and their shots, points, primes, back checkers, the bar, the bear-off), how it picks a play and breaks ties, how its weights were checked, the baseline cube rule it shares with PubEval, its speed and its strength against Random.

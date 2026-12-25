@@ -1,0 +1,11 @@
+heuristic against pubeval: 100 games from seed 3.
+Single money games without the cube; the players take turns at White.
+Each pair of games has the same dice, with the sides swapped.
+
+           Wins  Win rate  95% interval    Gammons  Backgammons  Points
+heuristic    57     57.0%  47.2% to 66.3%       14            0      71
+pubeval      43     43.0%  33.7% to 52.8%        7            2      54
+
+Points per game for heuristic: +0.170, 95% interval -0.124 to +0.464.
+Win-rate interval: Wilson score.
+Points interval: normal approximation over 50 pairs.

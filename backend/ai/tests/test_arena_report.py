@@ -10,13 +10,15 @@ from backgammon_ai.arena.report import (
     Summary,
     Tally,
     format_report,
+    format_table,
     labels,
+    rules_text,
     summarize,
 )
 from backgammon_ai.arena.seats import PolicySeat
 from backgammon_ai.arena.stats import Interval, mean_interval, wilson_interval
 from backgammon_ai.policies import RandomPolicy
-from backgammon_engine import Side, WinLevel
+from backgammon_engine import MatchSettings, Side, WinLevel
 
 WHITE, BLACK = Side.WHITE, Side.BLACK
 SINGLE, GAMMON, BACKGAMMON = WinLevel.SINGLE, WinLevel.GAMMON, WinLevel.BACKGAMMON
@@ -154,6 +156,61 @@ def test_a_report_without_a_points_interval_says_why() -> None:
     assert "1 game from seed 3." in text
     assert "Points per game for human: +2.000; an interval needs two games." in text
     assert text.endswith("needs two games.\nWin-rate interval: Wilson score.")
+
+
+@pytest.mark.parametrize(
+    ("settings", "text"),
+    [
+        (
+            MatchSettings(length=None, crawford=False, jacoby=False, max_cube=1),
+            "Single money games without the cube",
+        ),
+        (
+            MatchSettings(length=None, crawford=False, jacoby=False, max_cube=64),
+            "Money games with the cube up to 64, without the Jacoby rule",
+        ),
+        (
+            MatchSettings(length=None, crawford=False, jacoby=True, max_cube=4),
+            "Money games with the cube up to 4, with the Jacoby rule",
+        ),
+        (
+            MatchSettings(length=1, crawford=True, jacoby=False, max_cube=1),
+            "Matches to 1 point without the cube",
+        ),
+        (
+            MatchSettings(length=1, crawford=True, jacoby=False, max_cube=8),
+            "Matches to 1 point with the cube up to 8",
+        ),
+        (
+            MatchSettings(length=7, crawford=True, jacoby=False, max_cube=8),
+            "Matches to 7 points with the cube up to 8 and the Crawford rule",
+        ),
+    ],
+)
+def test_the_rules_are_described_in_words(settings: MatchSettings, text: str) -> None:
+    assert rules_text(settings) == text
+
+
+def test_a_report_of_money_games_with_the_cube_says_so() -> None:
+    cube = MatchSettings(length=None, crawford=False, jacoby=True, max_cube=8)
+    series = Series(games=2, seed=3, settings=cube)
+
+    text = format_report(summarize(RECORDS[:2], series), series, ("a", "b"))
+
+    assert text.splitlines()[1] == (
+        "Money games with the cube up to 8, with the Jacoby rule; "
+        "the players take turns at White."
+    )
+
+
+def test_a_table_aligns_its_columns_and_drops_trailing_spaces() -> None:
+    rows = [("", "Wins", "Note"), ("random", "12", "left"), ("pubeval", "3", "x")]
+
+    assert format_table(rows, left={0, 2}) == [
+        "         Wins  Note",
+        "random     12  left",
+        "pubeval     3  x",
+    ]
 
 
 def test_random_against_random_comes_out_near_even() -> None:

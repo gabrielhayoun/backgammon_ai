@@ -6,13 +6,14 @@ is a small, real implementation of a contract the arena uses.
 """
 
 import asyncio
+import random
 from collections.abc import Callable, Iterable, Sequence
 from typing import override
 
 from backgammon_ai.agent import Agent
 from backgammon_ai.arena.games import Observer
 from backgammon_ai.arena.seats import Seat
-from backgammon_ai.decisions import Decision, DecisionRequest
+from backgammon_ai.decisions import Action, Decision, DecisionRequest
 from backgammon_ai.policy import CubeAction, DoubleResponse, Policy, policy_decision
 from backgammon_engine import Dice, Event, MatchState, PlayId, Side
 
@@ -150,3 +151,37 @@ class InterruptingPolicy(CountingPolicy):
         if self.plays == self.most:
             raise KeyboardInterrupt
         return super().choose_play(request)
+
+
+class EagerPolicy(Policy):
+    """A policy that plays at random and turns the cube by chance, for cube tests.
+
+    Everything it decides comes from its source, so a seed gives the same bot.
+
+    :param source: The seeded source its choices are drawn from.
+    :param double: The chance that it doubles when it may.
+    :param take: The chance that it takes a double.
+    """
+
+    def __init__(
+        self, source: random.Random, *, double: float = 0.5, take: float = 0.75
+    ) -> None:
+        """Keep the source and the chances."""
+        self.source = source
+        self.double = double
+        self.take = take
+
+    @override
+    def choose_play(self, request: DecisionRequest) -> PlayId:
+        """Choose a legal play at random."""
+        return PlayId(self.source.randrange(len(request.plays)))
+
+    @override
+    def cube_action(self, request: DecisionRequest) -> CubeAction:
+        """Double with the given chance, else roll."""
+        return Action.DOUBLE if self.source.random() < self.double else Action.ROLL
+
+    @override
+    def respond_double(self, request: DecisionRequest) -> DoubleResponse:
+        """Take with the given chance, else drop."""
+        return Action.TAKE if self.source.random() < self.take else Action.DROP
