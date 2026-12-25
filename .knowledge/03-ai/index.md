@@ -23,3 +23,6 @@ The agent that asks Claude for each play behind the optional `llm` extra: one st
 
 ## 08-search.md - n-ply Search
 The search rung of the ladder: the evaluator contract and its scale, a cubeless equity for the side on roll; how the heuristic's one-sided score became a calibrated two-sided equity, and why PubEval's scores cannot be searched; expectiminimax over the 21 rolls with its top-k filter; the fast search the bots play with (a chance node's positions in one batch, a transposition table, a time budget) and its benchmark; the search bots, their speed, and the gate where 1-ply beats 0-ply.
+
+## 09-td-network.md - TD Network
+What the bots need to use the TD-Gammon network: Tesauro's 196 inputs from the side on roll, the 196-80-5 network and its float64 forward pass, the five outputs with their clamp and the cubeless equity they give, the model files (`weights.npz` and a versioned, strictly read `manifest.json`), the `TDEvaluator` the search plays on, its speed on batches of 300, and what the learner, the gate, the TD bots, the cube strategy and the analysis must know.

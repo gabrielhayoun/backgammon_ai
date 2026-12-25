@@ -83,8 +83,8 @@ flowchart TB
 | Server | `backend/server` (`backgammon_server`) | Use cases, one `MatchSession` actor per active match, REST and WebSocket delivery, persistence and auth adapters, the bot process pool. |
 | Engine | `backend/engine` (`backgammon_engine`) | Pure rules: board, dice, cube, legal plays and the move graph, the match decider, GNU Backgammon codecs. No dependencies, no I/O. |
 | Protocol | `backend/protocol` (`backgammon_protocol`) | Pydantic models for every REST body and WebSocket message, exported to `contracts/openapi.json`. |
-| AI | `backend/ai` (`backgammon_ai`) | Policies from random to TD-Gammon, n-ply search, cube strategy, agents, the Claude opponent, the arena. |
-| Training | `backend/training` (`backgammon_training`) | Offline TD(λ) self-play and gating, which promotes a new champion network. Never deployed. |
+| AI | `backend/ai` (`backgammon_ai`) | Policies from random to TD-Gammon, n-ply search, the TD network's inference (encoding, forward pass, model files and evaluator, in numpy: [ADR-013](ADR-013-numpy-td-training.md)), cube strategy, agents, the Claude opponent, the arena. |
+| Training | `backend/training` (`backgammon_training`) | Offline TD(λ) self-play and gating, in numpy, which promotes a new champion network. Never deployed. |
 | Bot SDK | `sdk/python` (`backgammon_bot`) | `BotClient`, a `Bot` protocol and `BotRunner`, which handles reconnects and command ids for external bots. |
 | MCP server | `sdk/mcp` (`backgammon_mcp`) | MCP tools that let an LLM client find a game, read it and act, with an ordinary bot token. |
 | Database | PostgreSQL 17 or later (from M3) | Guests and their sessions, bots and their tokens, the append-only `match_events` log, match snapshots, bots' ratings. |
@@ -135,7 +135,7 @@ A command sent again with the same `cmd_id` gets the same `ack` again, and one w
 
 - **Reconnect.** A client sends `hello` with the last `seq` it applied. The server replays up to 200 missed events or sends a snapshot, then re-sends the pending decision.
 - **Bots and LLMs.** An external bot or the MCP server polls `GET /api/v1/bot/decisions?wait=30`, which returns as soon as one of its seats must act, and answers with `POST /api/v1/bot/matches/{id}/commands`; or it holds one socket, `/ws/bot`, which pushes each decision of all its matches and takes its commands (BG-50). Either way it authenticates with the Bearer token the operator issued, and sends the browser's commands through the same match sessions. Built-in bots answer from a process pool through the match's queue, with a deadline and a heuristic fallback.
-- **Training.** `backgammon_training` trains the network by self-play, offline. A new model is promoted only if it beats the champion with 95% confidence over 10,000 duplicate-dice games, and the champion's weights are committed for `backgammon_ai` to load. Recorded matches can feed analysis and training too.
+- **Training.** `backgammon_training` trains the network by self-play, offline. A new model is promoted only if it beats the champion with 95% confidence over 10,000 duplicate-dice games, and the champion's weights are committed for `backgammon_ai` to load: `weights.npz` and a versioned `manifest.json`, which `backgammon_ai.td` reads strictly, checking its encoding, shapes and hash ([ADR-013](ADR-013-numpy-td-training.md)). Recorded matches can feed analysis and training too.
 - **Contracts.** The Pydantic models are exported to `contracts/openapi.json`, from which the TypeScript client and its Zod validators are generated. CI fails if they drift ([ADR-006](ADR-006-contract-codegen.md)).
 
 ## The server's application layer
@@ -404,12 +404,12 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 - [ADR-009: Persistence and repository contract tests](ADR-009-persistence-and-contract-tests.md)
 - [ADR-010: Guest-only identity](ADR-010-guest-only-identity.md)
 - [ADR-012: Policy/Agent split and the process pool](ADR-012-policy-agent-split-and-process-pool.md)
+- [ADR-013: numpy TD training](ADR-013-numpy-td-training.md)
 - [ADR-014: Claude opponent and cost controls](ADR-014-claude-opponent-and-cost-controls.md)
 
 ### Planned
 
 - ADR-011: FIBS rating for bots (M4)
-- ADR-013: numpy TD training (built-in AI lane, M4)
 - ADR-015: Docs stack (M6)
 - ADR-016: Deployment (M6)
 - ADR-017: Live arena and watch-only connections (M5)

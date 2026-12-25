@@ -47,11 +47,12 @@ def test_ships_the_py_typed_marker_so_type_checkers_trust_it() -> None:
     assert files("backgammon_ai").joinpath("py.typed").is_file()
 
 
-def test_the_only_runtime_dependency_is_the_engine() -> None:
-    # The Anthropic SDK is optional: the llm extra's (BG-34).
+def test_the_runtime_dependencies_are_the_engine_and_numpy() -> None:
+    # numpy serves the TD network (BG-53); the Anthropic SDK is optional: the llm
+    # extra's (BG-34).
     required = [line for line in requires("backgammon-ai") or [] if "extra" not in line]
 
-    assert required == ["backgammon-engine"]
+    assert required == ["backgammon-engine", "numpy==2.5.5"]
 
 
 @pytest.mark.parametrize(

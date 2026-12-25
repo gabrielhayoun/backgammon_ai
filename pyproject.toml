@@ -195,9 +195,9 @@ source_modules = ["backgammon_server.application"]
 forbidden_modules = ["random", "secrets", "time", "uuid"]
 allow_indirect_imports = true
 
-# The AI package depends on the engine (and numpy, with BG-33), never on the server's
-# stack (ADR-002, ADR-012). The Anthropic SDK arrives through the llm extra (BG-34): the
-# two protected contracts below keep it inside backgammon_ai.llm (ADR-014).
+# The AI package depends on the engine (and numpy, for the TD network: BG-53), never on
+# the server's stack (ADR-002, ADR-012). The Anthropic SDK arrives through the llm extra
+# (BG-34): the two protected contracts below keep it inside backgammon_ai.llm (ADR-014).
 [[tool.importlinter.contracts]]
 name = "The AI package stays off the server: no protocol, server, web or database stack"
 type = "forbidden"
@@ -214,6 +214,16 @@ name = "Only the Claude agent's SDK adapter imports the Anthropic SDK"
 type = "protected"
 protected_modules = ["anthropic"]
 allowed_importers = ["backgammon_ai.llm.anthropic_client"]
+
+# numpy serves the TD network only (BG-53, ADR-013): importing the package root, the
+# search, the evaluators or the arena never imports it, so the bots that do not use the
+# network never pay for it (PY614). The training package (BG-54) will join the allowed
+# importers.
+[[tool.importlinter.contracts]]
+name = "Only the TD network's package imports numpy"
+type = "protected"
+protected_modules = ["numpy"]
+allowed_importers = ["backgammon_ai.td"]
 
 # The arena's registry builds the claude bot when the extra is installed (BG-34); the
 # server's composition root joins it when the product seats Claude (M5).
@@ -232,6 +242,7 @@ source_modules = [
     "backgammon_ai.agent", "backgammon_ai.decisions", "backgammon_ai.errors",
     "backgammon_ai.policies", "backgammon_ai.policy", "backgammon_ai.resignation",
     "backgammon_ai.notation", "backgammon_ai.search", "backgammon_ai.evaluators",
+    "backgammon_ai.td",
 ]
 forbidden_modules = [
     "asyncio", "backgammon_ai.policy_agent", "backgammon_ai.pool", "concurrent",
@@ -239,7 +250,7 @@ forbidden_modules = [
 ]
 
 # The search reaches evaluators through the contract it defines (BG-47): it imports no
-# concrete evaluator, so the M4 network plugs in without changing it, and of the
+# concrete evaluator, so the M4 network plugs in without changing it (BG-53), and of the
 # policies only the shared cube rule. Nor does it reach out to the arena.
 [[tool.importlinter.contracts]]
 name = "The search knows evaluators by their contract: no concrete evaluator or policy"
@@ -248,6 +259,7 @@ source_modules = ["backgammon_ai.search"]
 forbidden_modules = [
     "backgammon_ai.arena", "backgammon_ai.evaluators", "backgammon_ai.policies.heuristic",
     "backgammon_ai.policies.pubeval", "backgammon_ai.policies.random_policy",
+    "backgammon_ai.td",
 ]
 
 # Only the composition root builds the delivery layer, over the use cases it wires.
