@@ -12,17 +12,23 @@ from backgammon_ai.arena import (
     REGISTRY,
     GameRecord,
     Interval,
+    MatchRecord,
+    MatchSeries,
+    Pairing,
     PolicyBot,
+    RoundRobin,
     Series,
     Summary,
     Tally,
     main,
 )
 from backgammon_ai.policies import RandomPolicy
-from backgammon_engine import Side, WinLevel
+from backgammon_engine import MatchSettings, Side, WinLevel
 
-MODULES = ["cli", "errors", "games", "registry", "report", "seats", "stats"]
-MODULES += ["terminal"]
+MODULES = ["cli", "errors", "games", "match_report", "matches", "registry"]
+MODULES += ["report", "roundrobin", "seats", "stats", "terminal"]
+
+THREE_POINTS = MatchSettings(length=3, crawford=True, jacoby=False)
 
 TALLY = Tally(wins=1, gammons=0, backgammons=0, points=1)
 
@@ -53,6 +59,25 @@ VALUE_OBJECTS = [
         id="Summary",
     ),
     pytest.param(Interval(low=0.0, high=1.0), id="Interval"),
+    pytest.param(
+        MatchSeries(matches=2, seed=1, settings=THREE_POINTS), id="MatchSeries"
+    ),
+    pytest.param(
+        MatchRecord(
+            index=0,
+            first=Side.WHITE,
+            winner=Side.WHITE,
+            first_score=3,
+            second_score=0,
+            games=(),
+        ),
+        id="MatchRecord",
+    ),
+    pytest.param(Pairing(first="a", second="b", seed=1), id="Pairing"),
+    pytest.param(
+        RoundRobin(names=("a", "b"), matches=2, seed=1, settings=THREE_POINTS),
+        id="RoundRobin",
+    ),
     pytest.param(
         PolicyBot(name="random", summary="At random.", build=RandomPolicy),
         id="PolicyBot",

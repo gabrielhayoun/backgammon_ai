@@ -1,0 +1,182 @@
+"""The ``backgammon-arena roundrobin`` command: every pair of several bots plays.
+
+.. code-block:: text
+
+    backgammon-arena roundrobin BOT BOT... [--matches N] [--length L] [--cube]
+        [--max-cube M] [--seed S] [--duplicate] [--workers K] [--json PATH]
+
+Each pair of the listed bots plays N matches (20 by default) to L points (5 by
+default), over K worker processes (one per processor by default). The report goes to
+standard output, and the same arguments and seed always print the same text, and
+write the same JSON, whatever the number of workers. The timing goes to standard
+error.
+
+Ctrl-C stops the run and reports the matches finished, a prefix of the schedule,
+with status 130. The exit status is 0 when the run ends and 2 for a usage error.
+"""
+
+import argparse
+import time
+from collections.abc import Sequence
+from contextlib import redirect_stderr, redirect_stdout
+from typing import Final, TextIO
+
+from backgammon_ai.arena.match_report import matches_json
+from backgammon_ai.arena.options import (
+    MATCHES,
+    Arguments,
+    add_options,
+    draw_seed,
+    positive,
+    rules_from,
+    save_json,
+)
+from backgammon_ai.arena.registry import REGISTRY, ROUND_ROBIN, Registry
+from backgammon_ai.arena.roundrobin import (
+    RoundRobin,
+    format_round_robin,
+    play_round_robin,
+)
+from backgammon_ai.errors import InvalidConfigurationError
+
+__all__ = ["main"]
+
+LENGTH: Final = 5
+"""The length of a round-robin's matches unless told."""
+
+_INTERRUPTED: Final = 130
+"""The exit status after Ctrl-C, as shells report a process stopped by SIGINT."""
+
+_USAGE_ERROR: Final = 2
+"""The exit status of a usage error, as argparse's."""
+
+_PROGRAM: Final = f"backgammon-arena {ROUND_ROBIN}"
+"""How the command names itself in its errors."""
+
+
+class _Arguments(Arguments):
+    """The command's arguments, typed."""
+
+    bots: list[str]
+    workers: int | None
+
+
+def main(
+    argv: Sequence[str],
+    *,
+    registry: Registry,
+    stdout: TextIO,
+    stderr: TextIO,
+) -> int:
+    """Run the command, and return its exit status.
+
+    :param argv: The arguments after ``roundrobin``.
+    :param registry: The bots the contenders are chosen from. Worker processes know
+        only the built-in ones, so any other registry plays with one worker.
+    :param stdout: Where the report is written.
+    :param stderr: Where usage errors and the timing are written.
+    :return: 0 when the run ends, 2 for a usage error or a bot that cannot play, 130
+        after Ctrl-C.
+    """
+    parser = _parser(registry)
+    try:
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            arguments = parser.parse_args(argv, namespace=_Arguments())
+            plan = _plan(arguments, parser)
+    except SystemExit as stop:
+        return int(stop.code or 0)
+    workers = arguments.workers
+    if workers is None and registry is not REGISTRY:
+        workers = 1
+    started = time.perf_counter()
+    try:
+        result = play_round_robin(plan, registry=registry, workers=workers)
+    except InvalidConfigurationError as error:
+        stderr.write(f"{_PROGRAM}: error: {error}\n")
+        return _USAGE_ERROR
+    elapsed = time.perf_counter() - started
+    total = len(plan.pairs) * plan.matches
+    played = len(result.log.played)
+    if result.interrupted:
+        stdout.write(f"Stopped after {played:,} of {total:,} matches.\n")
+    stdout.write(f"{format_round_robin(plan, result.log)}\n")
+    status = _INTERRUPTED if result.interrupted else 0
+    if arguments.json is not None:
+        saved = save_json(arguments.json, matches_json(result.log), stderr, _PROGRAM)
+        status = saved or status
+    if played:
+        stdout.flush()
+        games = sum(len(match.record.games) for match in result.log.played)
+        stderr.write(_timing(played, games, elapsed, result.workers))
+    return status
+
+
+def _parser(registry: Registry) -> argparse.ArgumentParser:
+    """Return the command's argument parser, whose help lists ``registry``'s bots."""
+    parser = argparse.ArgumentParser(
+        prog=_PROGRAM,
+        description=(
+            "Play every pair of the listed bots in matches to N points, over\n"
+            "worker processes, and report each pair's results and a ranking, with\n"
+            "their 95% intervals. The same seed gives the same report."
+        ),
+        epilog=_epilog(registry),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "bots",
+        nargs="+",
+        choices=registry.names,
+        metavar="BOT",
+        help="the bots to play: at least two, each listed once",
+    )
+    add_options(
+        parser,
+        games_help=f"how many matches each pair plays (default: {MATCHES}; even with "
+        "--duplicate)",
+    )
+    parser.add_argument(
+        "--workers",
+        type=positive,
+        metavar="K",
+        help="how many processes play (default: one per processor, at most one per "
+        "unit of the schedule); never changes the report",
+    )
+    return parser
+
+
+def _epilog(registry: Registry) -> str:
+    """List the bots to choose from, each with its summary."""
+    width = max((len(bot.name) for bot in registry.bots), default=0)
+    lines = [f"  {bot.name.ljust(width)}  {bot.summary}" for bot in registry.bots]
+    return "\n".join(["bots:", *lines])
+
+
+def _plan(arguments: _Arguments, parser: argparse.ArgumentParser) -> RoundRobin:
+    """Return the round-robin the arguments ask for, with their defaults filled in.
+
+    It exits through ``parser.error`` when the options do not go together.
+    """
+    length = LENGTH if arguments.length is None else arguments.length
+    settings = rules_from(arguments, parser, length=length)
+    try:
+        return RoundRobin(
+            names=tuple(arguments.bots),
+            matches=MATCHES if arguments.games is None else arguments.games,
+            seed=draw_seed(arguments.seed),
+            settings=settings,
+            duplicate=arguments.duplicate,
+        )
+    except InvalidConfigurationError as error:
+        return parser.error(str(error))
+
+
+def _timing(matches: int, games: int, seconds: float, workers: int) -> str:
+    """Return the timing line: the matches, the seconds, the workers and the rate."""
+    noun = "match" if matches == 1 else "matches"
+    games_noun = "game" if games == 1 else "games"
+    worker_noun = "worker" if workers == 1 else "workers"
+    return (
+        f"{matches:,} {noun} ({games:,} {games_noun}) in {seconds:.1f} s with "
+        f"{workers} {worker_noun}: {matches / seconds:,.1f} matches per second.\n"
+    )

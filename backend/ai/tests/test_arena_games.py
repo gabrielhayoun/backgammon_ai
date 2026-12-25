@@ -3,7 +3,7 @@
 import random
 
 import pytest
-from ai_test_arena import RecordingSeat, SpyObserver, scripted_roll
+from ai_test_arena import EagerPolicy, RecordingSeat, SpyObserver, scripted_roll
 from ai_test_matches import DECIDER, new_match
 from ai_test_policies import ScriptedPolicy
 
@@ -27,6 +27,7 @@ from backgammon_engine import (
     Dice,
     DiceRolled,
     Event,
+    MatchSettings,
     OpeningRolled,
     Phase,
     Side,
@@ -259,3 +260,36 @@ def test_each_source_is_reproducible_and_distinct() -> None:
         bot_source(1, 2).random(),
     }
     assert len(draws) == 5
+
+
+def test_a_series_refuses_the_settings_of_a_match() -> None:
+    match = MatchSettings(length=5, crawford=True, jacoby=False)
+
+    with pytest.raises(InvalidConfigurationError, match="MatchSeries"):
+        Series(games=2, seed=1, settings=match)
+
+
+def test_a_series_with_the_cube_plays_money_games_that_the_cube_scores() -> None:
+    cube = MatchSettings(length=None, crawford=False, jacoby=False, max_cube=8)
+    eager = PolicySeat(EagerPolicy(random.Random(1), double=1.0))  # noqa: S311
+    other = PolicySeat(EagerPolicy(random.Random(2), double=1.0))  # noqa: S311
+
+    records = list(play_series(eager, other, Series(games=6, seed=2, settings=cube)))
+
+    assert {record.points % record.level.multiplier for record in records} == {0}
+    assert max(record.points for record in records) > 3
+
+
+def test_play_game_takes_the_rules_of_a_money_game() -> None:
+    cube = MatchSettings(length=None, crawford=False, jacoby=True, max_cube=4)
+    spy = SpyObserver()
+
+    play_game(
+        PolicySeat(EagerPolicy(random.Random(1), double=1.0)),  # noqa: S311
+        PolicySeat(EagerPolicy(random.Random(2), double=1.0)),  # noqa: S311
+        roll=dice_roller(seeded_dice(3)),
+        observer=spy,
+        settings=cube,
+    )
+
+    assert any(isinstance(event, CubeOffered) for event in spy.events)

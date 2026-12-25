@@ -1,4 +1,4 @@
-"""The arena's games: single money games without the cube, between two seats.
+"""The arena's games: money games and matches between two seats.
 
 A game is played through the same loop as the server's matches (ADR-004, ADR-012):
 
@@ -15,7 +15,13 @@ who won, at what level and for how many points.
 
 The settings, :data:`ARENA_SETTINGS`, make every game a money game without the cube:
 gammons count double and backgammons triple, and nobody can double, so the arena
-measures how bots play their checkers.
+measures how bots play their checkers. Other settings turn the cube on, with a
+maximum, and with the Jacoby rule in money games; the decider applies every rule.
+
+:func:`play_session` is the loop of every kind of play: it creates a match with the
+settings and plays it from its first game until the first game is won, for a money
+session, or until a side reaches the match's length (:mod:`~backgammon_ai.arena.matches`
+builds series of matches on it).
 
 A :class:`Series` plays games one after the other (:func:`play_series`). The first
 seat plays White in even games and Black in odd ones. One integer seed gives every
@@ -33,7 +39,8 @@ and the bots swap colours: each bot gets the rolls the other had.
 
 import random
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import cache
 from typing import Final, Protocol
 
 from backgammon_ai.arena.errors import EndlessGameError
@@ -50,6 +57,7 @@ from backgammon_engine import (
     MatchDecider,
     MatchSettings,
     MatchState,
+    Phase,
     SeatId,
     Side,
     StartGame,
@@ -67,6 +75,7 @@ __all__ = [
     "dice_source",
     "play_game",
     "play_series",
+    "play_session",
 ]
 
 ARENA_SETTINGS: Final = MatchSettings(
@@ -82,18 +91,18 @@ _DECIDER: Final = MatchDecider()
 """The match decider; it holds no state, so one serves every game."""
 
 
-def _new_session() -> MatchState:
-    """Return a money session that has just been created: no game started yet."""
+@cache
+def _new_session(settings: MatchSettings) -> MatchState:
+    """Return a session that has just been created: no game started yet.
+
+    Every session of the same settings starts from this one state, so no game's score
+    or number leaks into another's.
+    """
     create = CreateMatch(
-        settings=ARENA_SETTINGS, white=SeatId("white"), black=SeatId("black")
+        settings=settings, white=SeatId("white"), black=SeatId("black")
     )
     (created,) = _DECIDER.decide(None, create)
     return _DECIDER.evolve(None, created)
-
-
-_SESSION: Final = _new_session()
-"""Where every game starts: each game is a session of its own, so no game's score or
-number leaks into another's."""
 
 
 class Observer(Protocol):
@@ -135,28 +144,44 @@ def dice_roller(source: random.Random) -> Callable[[], Dice]:
     return roll
 
 
-def play_game(
+def play_session(  # noqa: PLR0913 (a session's parts, all keyword-only)
     white: Seat,
     black: Seat,
     *,
-    roll: Callable[[], Dice],
+    settings: MatchSettings,
+    rolls: Callable[[int], Callable[[], Dice]],
     observer: Observer | None = None,
     most_steps: int = MOST_STEPS,
-) -> GameWon:
-    """Play one money game between two seats, and return how it was won.
+) -> tuple[GameWon, ...]:
+    """Play a session between two seats, and return how each of its games was won.
+
+    The session is a match that has just been created with ``settings``. A money
+    session ends with its first game; a match, when a side reaches its length.
 
     :param white: The seat that plays White.
     :param black: The seat that plays Black.
-    :param roll: Draws the dice of every roll, openings included.
-    :param observer: Hears every step's events, if given.
-    :param most_steps: How many steps the game may take; each is an opening roll or
-        a decision.
-    :return: The decider's event for the win: the winner, the level and the points.
-    :raises EndlessGameError: If the game has not ended after ``most_steps`` steps.
+    :param settings: How the session is played: its length, the cube and the rules.
+    :param rolls: Gives the dice function of the game numbered from 0, which draws
+        the dice of every roll of that game, openings included.
+    :param observer: Hears every step's events, if given; the games' starts are not
+        announced (:func:`play_series` does that).
+    :param most_steps: How many steps one game may take; each is an opening roll or a
+        decision.
+    :return: The decider's event for each game won, in order: the winner, the level
+        and the points.
+    :raises EndlessGameError: If a game has not ended after ``most_steps`` steps.
     """
     seats = {Side.WHITE: white, Side.BLACK: black}
-    state = _SESSION
-    for _ in range(most_steps):
+    state = _new_session(settings)
+    money = settings.length is None
+    won: list[GameWon] = []
+    roll = rolls(0)
+    steps = 0
+    while state.phase is not Phase.MATCH_OVER and not (money and won):
+        if steps == most_steps:
+            msg = f"the game did not end within {most_steps} steps"
+            raise EndlessGameError(msg)
+        steps += 1
         request = pending_decision(state)
         command: Command
         if request is None:
@@ -172,9 +197,43 @@ def play_game(
             observer.events_recorded(events, state)
         for event in events:
             if isinstance(event, GameWon):
-                return event
-    msg = f"the game did not end within {most_steps} steps"
-    raise EndlessGameError(msg)
+                won.append(event)
+                steps = 0
+                roll = rolls(len(won))
+    return tuple(won)
+
+
+def play_game(  # noqa: PLR0913 (a game's parts, all keyword-only)
+    white: Seat,
+    black: Seat,
+    *,
+    roll: Callable[[], Dice],
+    observer: Observer | None = None,
+    most_steps: int = MOST_STEPS,
+    settings: MatchSettings = ARENA_SETTINGS,
+) -> GameWon:
+    """Play one money game between two seats, and return how it was won.
+
+    :param white: The seat that plays White.
+    :param black: The seat that plays Black.
+    :param roll: Draws the dice of every roll, openings included.
+    :param observer: Hears every step's events, if given.
+    :param most_steps: How many steps the game may take; each is an opening roll or
+        a decision.
+    :param settings: The rules of the money game; no cube by default. They must
+        describe a money session: a match is played by :func:`play_session`.
+    :return: The decider's event for the win: the winner, the level and the points.
+    :raises EndlessGameError: If the game has not ended after ``most_steps`` steps.
+    """
+    (won,) = play_session(
+        white,
+        black,
+        settings=settings,
+        rolls=lambda _game: roll,
+        observer=observer,
+        most_steps=most_steps,
+    )
+    return won
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -185,16 +244,25 @@ class Series:
     :param seed: The seed every random source of the run comes from.
     :param duplicate: Whether the games are played in pairs with the same dice and
         the sides swapped.
+    :param settings: The rules of every game, a money session: without the cube by
+        default (:data:`ARENA_SETTINGS`).
     :raises InvalidConfigurationError: If there is no game, or an odd number of games
-        with duplicate dice.
+        with duplicate dice, or the settings are a match's.
     """
 
     games: int
     seed: int
     duplicate: bool = False
+    settings: MatchSettings = field(default=ARENA_SETTINGS)
 
     def __post_init__(self) -> None:
-        """Refuse a series of no game, and a duplicate series with an unpaired game."""
+        """Refuse a series of no game, an unpaired game and settings of a match."""
+        if self.settings.length is not None:
+            msg = (
+                f"a series plays money games, not a match to {self.settings.length} "
+                "points: matches are played by a MatchSeries"
+            )
+            raise InvalidConfigurationError(msg)
         if self.games < 1:
             msg = f"a series plays at least one game, not {self.games}"
             raise InvalidConfigurationError(msg)
@@ -219,7 +287,8 @@ class GameRecord:
     :param first: The colour the first seat played.
     :param winner: The colour that won.
     :param level: How much it won by.
-    :param points: The points it won: 1, 2 or 3 without the cube.
+    :param points: The points it won: 1, 2 or 3 without the cube, times the cube's
+        value with it.
     """
 
     index: int
@@ -278,7 +347,9 @@ def play_series(
         if observer is not None:
             observer.game_started(index, first_side)
         roll = dice_roller(dice_source(series.seed, unit))
-        won = play_game(white, black, roll=roll, observer=observer)
+        won = play_game(
+            white, black, roll=roll, observer=observer, settings=series.settings
+        )
         yield GameRecord(
             index=index,
             first=first_side,

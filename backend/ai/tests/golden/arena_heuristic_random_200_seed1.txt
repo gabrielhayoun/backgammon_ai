@@ -1,0 +1,11 @@
+heuristic against random: 200 games from seed 1.
+Single money games without the cube; the players take turns at White.
+Each game has its own dice.
+
+           Wins  Win rate  95% interval     Gammons  Backgammons  Points
+heuristic   200    100.0%  98.1% to 100.0%       72          104     480
+random        0      0.0%  0.0% to 1.9%           0            0       0
+
+Points per game for heuristic: +2.400, 95% interval +2.304 to +2.496.
+Win-rate interval: Wilson score.
+Points interval: normal approximation over 200 games.

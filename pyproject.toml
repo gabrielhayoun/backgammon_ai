@@ -319,13 +319,23 @@ forbidden_modules = [
 ]
 
 # The arena plays its bots in-process, on the engine and the decider (BG-31): no
-# process pool, no policy agent, no worker process. Agents run on an event loop.
+# policy agent and no decision pool. Agents run on an event loop.
 [[tool.importlinter.contracts]]
 name = "The arena plays bots in-process: no process pool or policy agent"
 type = "forbidden"
 source_modules = ["backgammon_ai.arena"]
-forbidden_modules = [
-    "backgammon_ai.policy_agent", "backgammon_ai.pool", "concurrent", "multiprocessing",
+forbidden_modules = ["backgammon_ai.policy_agent", "backgammon_ai.pool"]
+
+# Only the round-robin (BG-57) starts worker processes, one task per match unit, for
+# ADR-012's spawn start method; every other arena module stays in one process.
+[[tool.importlinter.contracts]]
+name = "Only the arena's round-robin starts worker processes"
+type = "forbidden"
+source_modules = ["backgammon_ai.arena"]
+forbidden_modules = ["concurrent", "multiprocessing"]
+ignored_imports = [
+    "backgammon_ai.arena.roundrobin -> concurrent",
+    "backgammon_ai.arena.roundrobin -> multiprocessing",
 ]
 
 # The arena is the AI package's outer layer, a command line built on it, so nothing
