@@ -29,3 +29,6 @@ What the bots need to use the TD-Gammon network: Tesauro's 196 inputs from the s
 
 ## 10-python-bot-sdk.md - Python Bot SDK
 The `backgammon_bot` package that lets a Python program play on the platform: a bot in twenty lines, the `Bot` protocol with its defaults, the REST client and its errors, the two transports and the close codes they map, the runner and the rules it keeps (each decision once, one command id for every resend, waiting as the server says, the end of a match), the limits it meets, how the token is kept secret, its tests, and what the MCP server builds on.
+
+## 11-td-training.md - TD Training
+The offline learner of the TD rung: the `backgammon-train` command with its run folder, checkpoints that resume exactly and learning curve against PubEval; the TD(λ) update with eligibility traces, the perspective flip and the hand-written backward pass, and the three proofs of them (finite differences, a worked game, an independent learner); greedy self-play on the engine; rounds of games and worker processes; the speed in games per second and what a campaign will cost; a 2,000-game run; and what the gate and the campaign (BG-55) must know.

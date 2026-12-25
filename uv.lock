@@ -13,6 +13,7 @@ members = [
     "backgammon-engine",
     "backgammon-protocol",
     "backgammon-server",
+    "backgammon-training",
 ]
 constraints = [
     { name = "jiter", specifier = "<0.20" },
@@ -304,6 +305,23 @@ requires-dist = [
     { name = "starlette", specifier = ">=1.10.0,<1.11" },
     { name = "uvicorn", specifier = ">=0.56.0,<0.57" },
     { name = "websockets", specifier = ">=17.4,<18" },
+]
+
+[[package]]
+name = "backgammon-training"
+version = "0.1.0"
+source = { editable = "backend/training" }
+dependencies = [
+    { name = "backgammon-ai" },
+    { name = "backgammon-engine" },
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "backgammon-ai", editable = "backend/ai" },
+    { name = "backgammon-engine", editable = "backend/engine" },
+    { name = "numpy", specifier = "==2.5.5" },
 ]
 
 [[package]]

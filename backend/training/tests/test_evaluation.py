@@ -1,0 +1,37 @@
+"""The learning curve's measure: the network against PubEval in duplicate-dice games."""
+
+import pytest
+
+from backgammon_ai.errors import InvalidConfigurationError
+from backgammon_ai.td import random_network
+from backgammon_training.evaluation import evaluate_against_pubeval
+
+NETWORK = random_network(1, hidden_units=8)
+
+
+def test_the_network_plays_pairs_of_games_against_pubeval() -> None:
+    summary = evaluate_against_pubeval(NETWORK, games=6, seed=1)
+
+    assert (summary.games, summary.units) == (6, 3)
+    assert summary.first.wins + summary.second.wins == 6
+    assert summary.points_interval is not None
+    interval = summary.points_interval
+    assert interval.low <= summary.points_per_game <= interval.high
+
+
+def test_the_same_seed_measures_the_same_games() -> None:
+    first = evaluate_against_pubeval(NETWORK, games=6, seed=2)
+    second = evaluate_against_pubeval(NETWORK, games=6, seed=2)
+
+    assert first == second
+
+
+def test_an_untrained_network_loses_to_pubeval() -> None:
+    summary = evaluate_against_pubeval(random_network(1), games=10, seed=1)
+
+    assert summary.points_per_game < 0
+
+
+def test_duplicate_dice_need_an_even_number_of_games() -> None:
+    with pytest.raises(InvalidConfigurationError, match="even"):
+        evaluate_against_pubeval(NETWORK, games=5, seed=1)

@@ -1,0 +1,30 @@
+[project]
+name = "backgammon-training"
+version = "0.1.0"
+description = "Offline training of the TD-Gammon network: TD(lambda) self-play, checkpoints and a learning curve against PubEval."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Gabriel Hayoun" }]
+requires-python = ">=3.13"
+classifiers = [
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment :: Board Games",
+    "Typing :: Typed",
+]
+# The learner runs on the engine and on the AI package's network and arena, and does its
+# arithmetic in numpy, which it declares itself (BG-54, ADR-013): the version is the AI
+# package's, released on 2026-11-15, more than two weeks ago. Nothing depends on this
+# package, and the server's image never installs it (ADR-002).
+dependencies = ["backgammon-ai", "backgammon-engine", "numpy==2.5.5"]
+
+# The offline learner (BG-54): `backgammon-train` starts or resumes a run.
+[project.scripts]
+backgammon-train = "backgammon_training.cli:main"
+
+[tool.uv.sources]
+backgammon-ai = { workspace = true }
+backgammon-engine = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"

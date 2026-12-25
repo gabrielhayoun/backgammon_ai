@@ -1,6 +1,6 @@
 # TD Network
 
-The TD-Gammon network is the M4 rung of the [bot ladder](03-bot-ladder.md): a neural network that learns to value positions by playing against itself, and plays through the [n-ply search](08-search.md). This page describes what the bots need to use it, which BG-53 built in `backgammon_ai.td`: how a position becomes the network's 196 inputs, what the network computes, what its five outputs mean and how they become the search's equity, how a model travels in two files, and the evaluator the search plays on. Training it is BG-54's, in a package of its own that the server never installs. The decisions are recorded in ADR-013, `.knowledge/artifacts/architecture/ADR-013-numpy-td-training.md`, and the design in the BG-53 spec, `.knowledge/artifacts/tickets/BG-53/spec.md`.
+The TD-Gammon network is the M4 rung of the [bot ladder](03-bot-ladder.md): a neural network that learns to value positions by playing against itself, and plays through the [n-ply search](08-search.md). This page describes what the bots need to use it, which BG-53 built in `backgammon_ai.td`: how a position becomes the network's 196 inputs, what the network computes, what its five outputs mean and how they become the search's equity, how a model travels in two files, and the evaluator the search plays on. Training it is the [TD training](11-td-training.md)'s, BG-54's, in a package of its own that the server never installs. The decisions are recorded in ADR-013, `.knowledge/artifacts/architecture/ADR-013-numpy-td-training.md`, and the design in the BG-53 spec, `.knowledge/artifacts/tickets/BG-53/spec.md`.
 
 ## Using it
 
@@ -229,7 +229,7 @@ td           300     40,314    1,124,826          0.9
 
 ## For the next tickets
 
-- **The learner (BG-54)** trains this network in this format:
+- **The learner (BG-54, built: see [TD training](11-td-training.md))** trains this network in this format:
   - inputs and outputs are the side on roll's, so after a move the next position's outputs are the opponent's; the mover's target is their flip: `1 − win` for the win, the gammons lost for the gammons won and the other way round;
   - the forward pass's raw outputs are what it differentiates, with `logistic'(z) = s (1 − s)`; `hidden_layer` and `output_layer` give the activations its backward pass needs;
   - `TDNetwork` is read-only: the learner keeps its own float64 arrays, and builds a `TDNetwork` to evaluate or save; `random_network(seed)` gives its starting weights;

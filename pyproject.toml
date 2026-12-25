@@ -49,6 +49,7 @@ line-length = 88 # PY406
 target-version = "py313"
 src = [
     "backend/engine/src", "backend/ai/src", "backend/protocol/src", "backend/server/src",
+    "backend/training/src",
     "sdk/python/src",
 ]
 extend-exclude = [".agents", ".claude", "docs/_build", "docs/knowledge", "frontend"]
@@ -105,7 +106,8 @@ addopts = [
 # The SDK's helpers are named sdk_*, and its example bot is imported by its tests (BG-51).
 pythonpath = [
     "backend/engine/tests", "backend/ai/tests", "backend/protocol/tests",
-    "backend/server/tests", "sdk/python/tests", "sdk/python/examples",
+    "backend/server/tests", "backend/training/tests", "sdk/python/tests",
+    "sdk/python/examples",
 ]
 xfail_strict = true
 filterwarnings = ["error"]
@@ -115,6 +117,7 @@ branch = true
 source_pkgs = [
     "backgammon_engine", "backgammon_ai", "backgammon_protocol", "backgammon_server",
     "backgammon_bot",
+    "backgammon_training",
 ]
 
 [tool.coverage.report]
@@ -129,6 +132,7 @@ exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError"]
 root_packages = [
     "backgammon_engine", "backgammon_ai", "backgammon_protocol", "backgammon_server",
     "backgammon_bot",
+    "backgammon_training",
 ]
 include_external_packages = true
 
@@ -222,13 +226,13 @@ allowed_importers = ["backgammon_ai.llm.anthropic_client"]
 
 # numpy serves the TD network only (BG-53, ADR-013): importing the package root, the
 # search, the evaluators or the arena never imports it, so the bots that do not use the
-# network never pay for it (PY614). The training package (BG-54) will join the allowed
-# importers.
+# network never pay for it (PY614). The training package (BG-54) does its learning
+# arithmetic in numpy too, and declares it itself.
 [[tool.importlinter.contracts]]
 name = "Only the TD network's package imports numpy"
 type = "protected"
 protected_modules = ["numpy"]
-allowed_importers = ["backgammon_ai.td"]
+allowed_importers = ["backgammon_ai.td", "backgammon_training"]
 
 # The arena's registry builds the claude bot when the extra is installed (BG-34); the
 # server's composition root joins it when the product seats Claude (M5).
@@ -338,14 +342,14 @@ ignored_imports = [
     "backgammon_ai.arena.roundrobin -> multiprocessing",
 ]
 
-# The arena is the AI package's outer layer, a command line built on it, so nothing
-# imports it. The training package will be its first importer, when the M4 gating
-# reuses its duplicate-dice series.
+# The arena is the AI package's outer layer, a command line built on it, so only the
+# offline training imports it: its learning curve (BG-54) and, with BG-55, its gate play
+# the duplicate-dice series of the arena against PubEval.
 [[tool.importlinter.contracts]]
-name = "Nothing imports the arena: it is the AI package's outer layer"
+name = "Only the offline training imports the arena: it is the AI package's outer layer"
 type = "protected"
 protected_modules = ["backgammon_ai.arena"]
-allowed_importers = []
+allowed_importers = ["backgammon_training"]
 
 # uvicorn serves the match channel's sockets with the websockets library (BG-24); the
 # server itself speaks ASGI through Starlette's WebSocket, so it never imports a WebSocket
@@ -405,4 +409,22 @@ containers = ["backgammon_bot"]
 layers = [
     "runner", "client", "long_poll | socket_transport", "ports | bot", "backoff | ids",
     "errors",
+]
+
+# The offline learner (BG-54) is a tool of its own, never part of the server (ADR-002,
+# ADR-013, PRD section 6.2): nothing imports it, the server's image never installs it,
+# and it knows neither the wire protocol nor the web and database stacks.
+[[tool.importlinter.contracts]]
+name = "Nothing imports the training package: it is an offline tool"
+type = "protected"
+protected_modules = ["backgammon_training"]
+allowed_importers = []
+
+[[tool.importlinter.contracts]]
+name = "The training package stays off the server: no protocol, server, web or database stack"
+type = "forbidden"
+source_modules = ["backgammon_training"]
+forbidden_modules = [
+    "backgammon_protocol", "backgammon_server", "fastapi", "httpx", "pydantic",
+    "sqlalchemy", "starlette",
 ]
