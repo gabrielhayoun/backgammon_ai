@@ -13,7 +13,7 @@ frame through the protocol's parser, with a bounded wait.
 """
 
 import random
-from collections.abc import AsyncIterator, Callable, Iterator, Mapping
+from collections.abc import AsyncIterator, Callable, Collection, Iterator, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -25,6 +25,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from server_api import PLAIN_BASE_URL, store_session
 from server_builders import FIVE_POINTS, RANDOM, a_user
+from server_fakes import FakeCatalogue
 from server_harness import Harness
 from server_sessions import InstantAgent
 from server_sockets import BROWSER, WAIT, SocketClosedError, command_id, in_app
@@ -60,6 +61,7 @@ from backgammon_server.api.connection import SEND_QUEUE_LIMIT
 from backgammon_server.api.paths import BOT_CHANNEL_PATH
 from backgammon_server.api.sessions import SessionCookie
 from backgammon_server.application.bot_decisions import ListBotDecisions
+from backgammon_server.application.catalogue import ListBotCatalogue
 from backgammon_server.application.catch_up import CatchUp
 from backgammon_server.application.get_bot_match import GetBotMatch
 from backgammon_server.application.handle_turn_command import HandleTurnCommand
@@ -156,6 +158,7 @@ class BotApiRig:
         default.
     :param calls_per_minute: Each token's rate.
     :param most_in_progress: How many matches a bot may play at once.
+    :param unavailable: The built-in bots that cannot play now.
     :param token_check_interval: Seconds between two checks of a socket's token.
     :param queue_limit: How many items each socket's queue holds.
     :param wrap: Wraps the unit-of-work factory of the use cases and the sessions.
@@ -168,6 +171,7 @@ class BotApiRig:
         agents: Mapping[UserId, Agent] | None = None,
         calls_per_minute: int = CALLS_PER_MINUTE,
         most_in_progress: int = MAX_MATCHES_IN_PROGRESS,
+        unavailable: Collection[UserId] = (),
         token_check_interval: float = TOKEN_CHECK_INTERVAL,
         queue_limit: int = SEND_QUEUE_LIMIT,
         wrap: Callable[[UnitOfWorkFactory], UnitOfWorkFactory] | None = None,
@@ -186,8 +190,14 @@ class BotApiRig:
         self.session_calls = harness.session_calls
         self.match_starts = harness.match_starts
         unit_of_work, clock, ids = harness.unit_of_work, harness.clock, harness.ids
+        self.catalogue = FakeCatalogue(*self.agents, unavailable=unavailable)
+        self.list_bot_catalogue = ListBotCatalogue(catalogue=self.catalogue)
         self.start_match = StartMatch(
-            unit_of_work=unit_of_work, publisher=self.events, clock=clock, ids=ids
+            unit_of_work=unit_of_work,
+            publisher=self.events,
+            clock=clock,
+            ids=ids,
+            catalogue=self.catalogue,
         )
         self.handle_turn_command = HandleTurnCommand(
             unit_of_work=unit_of_work,
@@ -233,7 +243,7 @@ class BotApiRig:
             clock=clock,
             ids=ids,
             sessions=self.match_sessions,
-            built_in=self.agents.keys(),
+            catalogue=self.catalogue,
             most_in_progress=most_in_progress,
         )
         self.register_bot = RegisterBot(unit_of_work=unit_of_work, clock=clock, ids=ids)

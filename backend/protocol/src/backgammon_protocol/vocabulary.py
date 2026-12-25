@@ -79,9 +79,11 @@ accounts (ADR-010), so no message ever carried another kind."""
 type PresenceStatus = Literal["online", "offline"]
 """Whether a seat's player is connected to the match."""
 
-type Opponent = Literal["random", "hot_seat"]
-"""Who plays against the user who starts a match: the Random bot, or the same user on
-the same device (hot-seat)."""
+type Opponent = Identifier
+"""Who plays against the user who starts a match: ``hot_seat``, the same user on the
+same device, or a bot of the catalogue by its id, such as ``bot-td-1ply``
+(``GET /api/v1/bots``). ``random`` still names ``bot-random``, for clients that predate
+the catalogue (spec BG-63, Q007)."""
 
 type MatchStatus = Literal["in_progress", "finished"]
 """Whether a match is still being played, or a side has won it."""
@@ -120,11 +122,13 @@ type ErrorCode = Literal[
     "FORBIDDEN",
     "NOT_FOUND",
     "LIMIT_REACHED",
+    "BOT_UNAVAILABLE",
     "INTERNAL_ERROR",
 ]
 """Why the server refused a command or a request; stable, so clients can map each code
 to a message for the user. ``LIMIT_REACHED`` arrived with the Bot API's abuse limits
-(protocol version 2)."""
+(protocol version 2); ``BOT_UNAVAILABLE`` with the bot catalogue (BG-63): only REST
+routes send it, so the sockets' protocol version stays 2."""
 
 COMMAND_TYPES: Final[tuple[CommandType, ...]] = get_args(CommandType.__value__)
 """Every command type, in the canonical order in which a decision lists its actions."""

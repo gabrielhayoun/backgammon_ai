@@ -6,20 +6,33 @@ are committed together, then published. The match starts between games: its firs
 starts with a turn command, ``StartNextGame``, like every later one.
 
 Bots are users. Starting a match against a bot only seats the bot's user; deciding for
-it is the match session's job (BG-22), which acts with the bot's own principal.
+it is the match session's job (BG-22), which acts with the bot's own principal. The
+bot must be one of the catalogue's, and available (:func:`~backgammon_server.
+application.catalogue.seat_of`, BG-63): people are never matched with outside bots
+(ADR-010).
+
+A guest plays at most :data:`MAX_BOT_MATCHES_IN_PROGRESS` matches against bots at once
+(an abuse limit, FR-608, spec BG-63, Q008). A match counts while it is unfinished and
+was written within :data:`ACTIVE_WITHIN`: a guest who closes the tab leaves a match
+that nothing ends, and it must not lock the guest out for good. Hot-seat matches never
+count. Bot starts are checked and recorded one at a time, so that concurrent requests
+cannot pass the limit together.
 
 :func:`players_of` and :func:`record_new_match` are the steps a start takes in its unit
 of work; :class:`~backgammon_server.application.start_bot_match.StartBotMatch`, an
 outside bot's start, takes them too (BG-50).
 """
 
+import asyncio
+from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Final
 
 from backgammon_engine import CreateMatch, MatchDecider, MatchSettings, SeatId, Side
 from backgammon_server.application.access import require_human_player
-from backgammon_server.application.errors import BotNotFoundError
+from backgammon_server.application.catalogue import Catalogue, seat_of
+from backgammon_server.application.errors import BotNotFoundError, TooManyMatchesError
 from backgammon_server.application.identity import Principal, UserKind
 from backgammon_server.application.ids import MatchId, UserId
 from backgammon_server.application.matches import (
@@ -38,6 +51,8 @@ from backgammon_server.application.ports import (
 )
 
 __all__ = [
+    "ACTIVE_WITHIN",
+    "MAX_BOT_MATCHES_IN_PROGRESS",
     "AgainstBot",
     "HotSeat",
     "NewMatch",
@@ -49,6 +64,17 @@ __all__ = [
 
 _DECIDER: Final = MatchDecider()
 """The engine's decider; it holds no state, so one serves every match."""
+
+MAX_BOT_MATCHES_IN_PROGRESS: Final = 5
+"""How many matches against bots a guest may have in progress at once (spec BG-63,
+Q008)."""
+
+ACTIVE_WITHIN: Final = timedelta(hours=1)
+"""How recently an unfinished match must have been written to count as in progress:
+a match nobody has touched for longer is abandoned."""
+
+_SCANNED: Final = 50
+"""How many of a guest's newest matches are looked at to count those in progress."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -93,23 +119,52 @@ class StartMatch:
     :param publisher: Publishes ``MatchCreated`` after the commit.
     :param clock: Gives the creation time.
     :param ids: Gives the match's id.
+    :param catalogue: The built-in bots a guest may play against.
+    :param most_bot_matches: How many matches against bots a guest may have in
+        progress.
+    :param active_within: How recently an unfinished match must have been written to
+        count as in progress.
+    :raises ValueError: If ``most_bot_matches`` is below 1 or ``active_within`` is not
+        positive.
     """
 
-    __slots__ = ("_clock", "_ids", "_publisher", "_unit_of_work")
+    __slots__ = (
+        "_active_within",
+        "_catalogue",
+        "_clock",
+        "_ids",
+        "_lock",
+        "_most",
+        "_publisher",
+        "_unit_of_work",
+    )
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 (the ports and the limits, all keyword-only)
         self,
         *,
         unit_of_work: UnitOfWorkFactory,
         publisher: EventPublisher,
         clock: Clock,
         ids: IdSource,
+        catalogue: Catalogue,
+        most_bot_matches: int = MAX_BOT_MATCHES_IN_PROGRESS,
+        active_within: timedelta = ACTIVE_WITHIN,
     ) -> None:
-        """Keep the ports."""
+        """Keep the ports and the limits."""
+        if most_bot_matches < 1:
+            msg = f"a guest may play at least one match at once, not {most_bot_matches}"
+            raise ValueError(msg)
+        if active_within <= timedelta(0):
+            msg = f"a match stays in progress for a positive time, not {active_within}"
+            raise ValueError(msg)
         self._unit_of_work = unit_of_work
         self._publisher = publisher
         self._clock = clock
         self._ids = ids
+        self._catalogue = catalogue
+        self._most = most_bot_matches
+        self._active_within = active_within
+        self._lock = asyncio.Lock()
 
     async def execute(self, principal: Principal, request: NewMatch) -> MatchSnapshot:
         """Start the match, and return it as its readers see it.
@@ -118,11 +173,21 @@ class StartMatch:
         :param request: The settings and the opponent.
         :return: The new match: version 1, between games, with both players.
         :raises RoleRequiredError: If the principal is a bot, or may not play.
-        :raises BotNotFoundError: If the opponent is not a bot user.
+        :raises BotNotFoundError: If the opponent is not a bot of the catalogue.
+        :raises BotUnavailableError: If the bot cannot play now.
+        :raises TooManyMatchesError: If the principal already has
+            :data:`MAX_BOT_MATCHES_IN_PROGRESS` matches against bots in progress.
         """
         require_human_player(principal)
-        async with self._unit_of_work() as uow:
-            white, black = await players_of(uow, principal, request.opponent)
+        opponent = request.opponent
+        guard: AbstractAsyncContextManager[object] = nullcontext()
+        if isinstance(opponent, AgainstBot):
+            await seat_of(self._catalogue, opponent.bot_id)
+            guard = self._lock
+        async with guard, self._unit_of_work() as uow:
+            if isinstance(opponent, AgainstBot):
+                await self._check_limit(uow, principal)
+            white, black = await players_of(uow, principal, opponent)
             snapshot, recorded = await record_new_match(
                 uow,
                 match_id=self._ids.new_match_id(),
@@ -134,6 +199,24 @@ class StartMatch:
             await uow.commit()
         await self._publisher.publish(snapshot.match_id, recorded)
         return snapshot
+
+    async def _check_limit(self, uow: UnitOfWork, principal: Principal) -> None:
+        """Refuse a principal that plays as many matches against bots as it may."""
+        cutoff = self._clock.now() - self._active_within
+        newest = await uow.matches.history(principal.user_id, limit=_SCANNED)
+        playing = [
+            entry
+            for entry in newest
+            if not entry.finished
+            and entry.seats.white != entry.seats.black
+            and entry.updated_at > cutoff
+        ]
+        if len(playing) >= self._most:
+            msg = (
+                f"{principal.display_name} already plays {len(playing)} matches "
+                "against bots, the most a guest may play at once: finish one first"
+            )
+            raise TooManyMatchesError(msg)
 
 
 async def players_of(

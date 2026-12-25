@@ -14,7 +14,9 @@ The use cases, one class each:
   operator's own use cases, wired into the server's command line and no route:
   :class:`RegisterBot`, :class:`IssueBotToken`, :class:`ListBots` and
   :class:`RevokeBotToken` (BG-49);
-- :class:`StartMatch`: a match against a bot, or in hot-seat;
+- :class:`StartMatch`: a match against a bot of the catalogue, or in hot-seat, with a
+  limit on a guest's matches against bots in progress; :class:`ListBotCatalogue`, the
+  built-in bots in order of strength (BG-63);
 - :class:`StartBotMatch` and :class:`ListBotDecisions`: the Bot API's own, an outside
   bot's match against a built-in bot, and the decisions a bot owes across its matches
   (BG-50); :class:`ListBotMatches` and :class:`GetBotMatch`, a bot's list of its matches
@@ -74,6 +76,18 @@ from backgammon_server.application.bot_tokens import (
     IssuedToken,
     NewToken,
 )
+from backgammon_server.application.catalogue import (
+    BotRating,
+    Catalogue,
+    CatalogueBot,
+    CatalogueListing,
+    Difficulty,
+    ListBotCatalogue,
+    PubEvalRecord,
+    RatingsRun,
+    SeatOptions,
+    seat_of,
+)
 from backgammon_server.application.catch_up import (
     CatchUp,
     FoldedEvent,
@@ -93,6 +107,7 @@ from backgammon_server.application.errors import (
     BotNotFoundError,
     BotRetiredError,
     BotTokenNotFoundError,
+    BotUnavailableError,
     ConflictError,
     DuplicateCommandError,
     DuplicateIdError,
@@ -229,6 +244,8 @@ from backgammon_server.application.start_bot_match import (
     StartBotMatch,
 )
 from backgammon_server.application.start_match import (
+    ACTIVE_WITHIN,
+    MAX_BOT_MATCHES_IN_PROGRESS,
     AgainstBot,
     HotSeat,
     NewMatch,
@@ -241,12 +258,14 @@ from backgammon_server.application.summaries import summarise
 from backgammon_server.application.verify_bot_token import VerifyBotToken
 
 __all__ = [
+    "ACTIVE_WITHIN",
     "DEFAULT_IDLE_TIMEOUT",
     "DEFAULT_PAGE_SIZE",
     "DEFAULT_REPLAY_LIMIT",
     "DEFAULT_SESSION_LIFETIME",
     "DEFAULT_SESSION_RENEWAL",
     "LAST_USED_GRANULARITY",
+    "MAX_BOT_MATCHES_IN_PROGRESS",
     "MAX_MATCHES_IN_PROGRESS",
     "MAX_MATCH_LENGTH",
     "MAX_NAME_LENGTH",
@@ -267,11 +286,16 @@ __all__ = [
     "BotMatchPage",
     "BotMatchReport",
     "BotNotFoundError",
+    "BotRating",
     "BotRetiredError",
     "BotToken",
     "BotTokenId",
     "BotTokenNotFoundError",
     "BotTokenRepository",
+    "BotUnavailableError",
+    "Catalogue",
+    "CatalogueBot",
+    "CatalogueListing",
     "CatchUp",
     "ChoosePlay",
     "CleanUpGuests",
@@ -283,6 +307,7 @@ __all__ = [
     "CreateGuest",
     "DecisionNotifier",
     "DiceSource",
+    "Difficulty",
     "Double",
     "DuplicateCommandError",
     "DuplicateIdError",
@@ -305,6 +330,7 @@ __all__ = [
     "IssueBotToken",
     "IssuedToken",
     "LimitReachedError",
+    "ListBotCatalogue",
     "ListBotDecisions",
     "ListBotMatches",
     "ListBots",
@@ -337,8 +363,10 @@ __all__ = [
     "PositionAnalyser",
     "PositionAnalysis",
     "Principal",
+    "PubEvalRecord",
     "RateLimitedError",
     "RateLimiter",
+    "RatingsRun",
     "RecordedEvent",
     "RegisterBot",
     "RemovedGuests",
@@ -351,6 +379,7 @@ __all__ = [
     "RoleRequiredError",
     "RollDice",
     "Seat",
+    "SeatOptions",
     "Seats",
     "Session",
     "SessionExpiredError",
@@ -401,6 +430,7 @@ __all__ = [
     "require_participant",
     "require_player",
     "require_reader",
+    "seat_of",
     "side_for",
     "summarise",
 ]

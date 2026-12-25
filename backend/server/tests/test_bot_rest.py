@@ -20,12 +20,14 @@ from server_bot_api import (
     TO_THREE,
     BotApiRig,
     IssuedBot,
+    a_random_bot,
+    add_users,
     an_answer,
     bearer,
     bot_match,
     issued,
 )
-from server_builders import ALICE, RANDOM, run_async
+from server_builders import ALICE, RANDOM, a_user, run_async
 from server_fakes import ScriptedDice
 from server_sessions import GatedAgent, eventually
 from server_sockets import command_id, in_app, roll
@@ -45,7 +47,7 @@ from backgammon_protocol import (
 from backgammon_server.api.errors import BEARER_CHALLENGE
 from backgammon_server.api.paths import BOT_PREFIX
 from backgammon_server.api.sessions import SESSION_COOKIE_NAME
-from backgammon_server.application import MatchId
+from backgammon_server.application import MatchId, UserKind
 
 BLACK_OPENS: Final = (1, 3)
 """An opening roll that Black, the Random bot, wins."""
@@ -244,6 +246,39 @@ def test_a_bot_starts_a_match_against_the_random_bot_and_reads_it(
     assert (
         MatchSnapshot.model_validate_json(loaded.content).match_id == started.match_id
     )
+
+
+def test_a_bot_plays_any_bot_of_the_catalogue() -> None:
+    heuristic = a_user("bot-heuristic", kind=UserKind.BOT)
+    rig = BotApiRig(agents={RANDOM.id: a_random_bot(), heuristic.id: a_random_bot(2)})
+    asyncio.run(add_users(rig.harness, heuristic))
+    with rig.client() as client:
+        bot = issued(client, rig)
+
+        response = client.post(
+            f"{BOT_PREFIX}/matches",
+            json={"opponent": heuristic.id, "format": TO_THREE},
+            headers=bearer(bot.token),
+        )
+
+    assert response.status_code == 201
+    assert MatchSnapshot.model_validate_json(response.content).seats.black.id == (
+        heuristic.id
+    )
+
+
+def test_a_bot_that_cannot_play_is_refused_with_its_own_code() -> None:
+    rig = BotApiRig(unavailable={RANDOM.id})
+    with rig.client() as client:
+        bot = issued(client, rig)
+
+        response = client.post(
+            f"{BOT_PREFIX}/matches",
+            json={"opponent": RANDOM.id, "format": TO_THREE},
+            headers=bearer(bot.token),
+        )
+
+    assert "is not available" in refusal(response, 409, "BOT_UNAVAILABLE").message
 
 
 @pytest.mark.parametrize(

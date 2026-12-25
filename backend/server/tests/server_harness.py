@@ -14,6 +14,7 @@ from datetime import timedelta
 from server_builders import ALICE, FIVE_POINTS, NOW, RANDOM, USERS, principal
 from server_fakes import (
     CountingIds,
+    FakeCatalogue,
     Journal,
     ManualClock,
     RecordingPublisher,
@@ -26,6 +27,7 @@ from backgammon_server.application.actions import (
     TurnCommand,
     TurnOutcome,
 )
+from backgammon_server.application.catalogue import ListBotCatalogue
 from backgammon_server.application.create_guest import CreateGuest
 from backgammon_server.application.get_match_replay import GetMatchReplay
 from backgammon_server.application.get_match_snapshot import GetMatchSnapshot
@@ -71,6 +73,9 @@ class Harness:
     :param match_starts: How many matches a guest may start in an hour.
     :param analyser: The port to the network that analyses replays; none by default,
         so a replay carries no analysis.
+    :param most_bot_matches: How many matches against bots a guest may have in
+        progress; so many by default that a test never meets the limit by accident.
+    :param catalogue: The built-in bots; the Random bot alone by default.
     """
 
     def __init__(  # noqa: PLR0913 (the harness's knobs, all keyword-only)
@@ -84,6 +89,8 @@ class Harness:
         session_calls: int = GENEROUS,
         match_starts: int = GENEROUS,
         analyser: PositionAnalyser | None = None,
+        most_bot_matches: int = GENEROUS,
+        catalogue: FakeCatalogue | None = None,
     ) -> None:
         self.database = InMemoryDatabase(users=USERS)
         self.clock = ManualClock(NOW)
@@ -117,11 +124,15 @@ class Harness:
         self.match_starts = InMemoryRateLimiter(
             limit=match_starts, window=timedelta(hours=1), clock=self.clock
         )
+        self.catalogue = FakeCatalogue(RANDOM.id) if catalogue is None else catalogue
+        self.list_bot_catalogue = ListBotCatalogue(catalogue=self.catalogue)
         self.start_match = StartMatch(
             unit_of_work=self.unit_of_work,
             publisher=self.publisher,
             clock=self.clock,
             ids=self.ids,
+            catalogue=self.catalogue,
+            most_bot_matches=most_bot_matches,
         )
         self.handle_turn_command = HandleTurnCommand(
             unit_of_work=self.unit_of_work,

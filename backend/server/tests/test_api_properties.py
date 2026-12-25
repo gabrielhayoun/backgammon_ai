@@ -5,8 +5,9 @@ Two properties of ``POST /api/v1/matches``:
 - any valid ``CreateMatchRequest`` starts the match it asks for: its settings and its
   seats;
 - any JSON body starts a match exactly when the protocol's own validation accepts it,
-  and is refused with 422 ``INVALID_MESSAGE`` otherwise: FastAPI validates bodies in
-  Python mode, the protocol in JSON mode, and the two must agree.
+  and is refused with 422 ``INVALID_MESSAGE`` otherwise, or with 422 ``NOT_FOUND`` when
+  it names an opponent that is no bot of the catalogue (BG-63): FastAPI validates bodies
+  in Python mode, the protocol in JSON mode, and the two must agree.
 
 Each example is a full request through the app, so the budget is a twentieth of the
 active profile's examples, at least 25 (spec Q021); one client, signed in as a guest,
@@ -15,7 +16,7 @@ serves every example of the module.
 
 import json
 from collections.abc import Iterator
-from typing import Final, get_args
+from typing import Final
 
 import pytest
 from fastapi.testclient import TestClient
@@ -41,7 +42,7 @@ MATCH_FORMATS: Final = st.one_of(
 )
 REQUESTS: Final = st.builds(
     wire.CreateMatchRequest,
-    opponent=st.sampled_from(get_args(wire.Opponent.__value__)),
+    opponent=st.sampled_from(["random", "hot_seat", "bot-random"]),
     format=MATCH_FORMATS,
 )
 
@@ -138,5 +139,11 @@ def test_any_json_body_starts_a_match_or_is_refused_as_invalid(
         assert response.status_code == 422
         assert response.json()["code"] == "INVALID_MESSAGE"
     else:
-        event("accepted")
-        assert response.status_code == 201
+        asked = wire.CreateMatchRequest.model_validate_json(text).opponent
+        if asked in {"random", "hot_seat", "bot-random"}:
+            event("accepted")
+            assert response.status_code == 201
+        else:
+            event("not a bot")
+            assert response.status_code == 422
+            assert response.json()["code"] == "NOT_FOUND"

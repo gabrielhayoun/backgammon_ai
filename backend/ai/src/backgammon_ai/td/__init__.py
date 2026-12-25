@@ -36,7 +36,13 @@ from here.
 >>> bot = SearchPolicy(TDEvaluator(network), plies=1)
 """
 
-from backgammon_ai.td.bots import DEADLINE_BUDGET, champion_evaluator, td_policy
+from backgammon_ai.td.bots import (
+    DEADLINE_BUDGET,
+    ChampionPolicy,
+    champion_evaluator,
+    td_policy,
+    warm_champion,
+)
 from backgammon_ai.td.champion import (
     CHAMPION_FOLDER,
     REPORT_FILE,
@@ -128,6 +134,7 @@ __all__ = [
     "SIDE_INPUTS",
     "UNITS_PER_POINT",
     "WEIGHTS_FILE",
+    "ChampionPolicy",
     "Dtype",
     "FloatArray",
     "GatingSummary",
@@ -157,5 +164,6 @@ __all__ = [
     "save_model",
     "stored_network",
     "td_policy",
+    "warm_champion",
     "weights_digest",
 ]

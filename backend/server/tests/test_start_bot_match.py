@@ -19,7 +19,7 @@ from server_builders import (
     principal,
     run_async,
 )
-from server_fakes import ScriptedDice
+from server_fakes import FakeCatalogue, ScriptedDice
 from server_sessions import InstantAgent, OverlapMeter, SessionRig, eventually
 
 from backgammon_ai.policies import RandomPolicy
@@ -31,8 +31,10 @@ from backgammon_engine import (
     Phase,
     Side,
 )
+from backgammon_server.application.catalogue import Catalogue
 from backgammon_server.application.errors import (
     BotNotFoundError,
+    BotUnavailableError,
     MatchSessionClosedError,
     RoleRequiredError,
     TooManyMatchesError,
@@ -59,8 +61,14 @@ def a_rig(*, meter: OverlapMeter | None = None, rolls: int = 0) -> SessionRig:
     )
 
 
-def starts(rig: SessionRig, *, most: int = MAX_MATCHES_IN_PROGRESS) -> StartBotMatch:
-    """The use case over the rig, with the Random bot as the only built-in bot."""
+def starts(
+    rig: SessionRig,
+    *,
+    most: int = MAX_MATCHES_IN_PROGRESS,
+    catalogue: Catalogue | None = None,
+) -> StartBotMatch:
+    """The use case over the rig, with the Random bot as the only built-in bot unless
+    another catalogue is given."""
     harness = rig.harness
     return StartBotMatch(
         unit_of_work=harness.unit_of_work,
@@ -68,7 +76,7 @@ def starts(rig: SessionRig, *, most: int = MAX_MATCHES_IN_PROGRESS) -> StartBotM
         clock=harness.clock,
         ids=harness.ids,
         sessions=rig.sessions,
-        built_in={RANDOM.id},
+        catalogue=FakeCatalogue(RANDOM.id) if catalogue is None else catalogue,
         most_in_progress=most,
     )
 
@@ -155,6 +163,19 @@ async def test_a_bot_plays_only_a_built_in_bot(opponent: AgainstBot) -> None:
         await starts(rig).execute(
             SPARRING_PLAYS, NewMatch(settings=FIVE_POINTS, opponent=opponent)
         )
+
+    async with rig.harness.database.unit_of_work() as uow:
+        assert await uow.matches.unfinished() == ()
+
+
+@run_async
+async def test_a_bot_that_cannot_play_is_refused_and_nothing_is_stored() -> None:
+    rig = a_rig()
+    await add_users(rig.harness, SPARRING)
+    ladder = FakeCatalogue(RANDOM.id, UserId("bot-td-1ply"), unavailable={RANDOM.id})
+
+    with pytest.raises(BotUnavailableError, match=rf"\({RANDOM.id}\) is not available"):
+        await starts(rig, catalogue=ladder).execute(SPARRING_PLAYS, bot_match())
 
     async with rig.harness.database.unit_of_work() as uow:
         assert await uow.matches.unfinished() == ()

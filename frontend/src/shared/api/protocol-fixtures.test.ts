@@ -7,6 +7,7 @@ import {
 } from "../../fixtures/protocol-fixtures";
 import { readAt, removeAt, replaceAt } from "../../test/json";
 import {
+  zBotCatalogue,
   zBotClientMessage,
   zBotDecisions,
   zBotMatchDetail,
@@ -54,6 +55,8 @@ const SCHEMAS: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>([
   ["BotMatchRequest", zBotMatchRequest],
   ["BotMatches", zBotMatches],
   ["BotMatchDetail", zBotMatchDetail],
+  // The built-in bot catalogue (BG-63), which the bot picker reads (BG-68).
+  ["BotCatalogue", zBotCatalogue],
 ]);
 
 const FIXTURES = PROTOCOL_FIXTURES.fixtures;

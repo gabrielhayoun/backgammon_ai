@@ -14,7 +14,7 @@ A token looks like `bgb_` followed by 43 URL-safe characters: 256 random bits fr
 
 The token itself is shown once, when it is issued, and kept nowhere: a leaked database opens no bot. A fast hash is enough for a secret with this much randomness, so the server does not use a password hash, which would cost every request for nothing (ADR-010). A token never appears in a log, an error message, a URL or a `repr`.
 
-A bot is a user of kind `bot`, with the player role, owned by nobody. The built-in bots (the Random bot) are users too, but they play inside the server and hold no token: the command refuses to issue them one.
+A bot is a user of kind `bot`, with the player role, owned by nobody. The built-in bots (the whole ladder, from the Random bot to the TD network at two plies, BG-63) are users too, seeded when the server starts, but they play inside the server and hold no token: the command refuses to issue them one.
 
 ## The commands
 

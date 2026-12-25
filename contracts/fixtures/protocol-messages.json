@@ -2028,6 +2028,65 @@
       "value": { "opponent": "random", "format": { "type": "match", "length": 5 } }
     },
     {
+      "id": "create-match-against-a-catalogue-bot",
+      "description": "Start a 3-point match against the TD bot that looks one roll ahead, named by its catalogue id.",
+      "schema": "CreateMatchRequest",
+      "value": {
+        "opponent": "bot-td-1ply",
+        "format": { "type": "match", "length": 3 }
+      }
+    },
+    {
+      "id": "bot-catalogue",
+      "description": "The ladder as the server lists it, weakest first: Random with no rating, a rated TD bot, and a TD bot whose champion could not be loaded; and the run the ratings come from.",
+      "schema": "BotCatalogue",
+      "value": {
+        "bots": [
+          {
+            "id": "bot-random",
+            "display_name": "Random",
+            "summary": "Plays a random legal play. Never doubles.",
+            "rung": 1,
+            "available": true,
+            "rating": null
+          },
+          {
+            "id": "bot-td-1ply",
+            "display_name": "TD 1-ply",
+            "summary": "The TD-Gammon network, looking one roll ahead.",
+            "rung": 2,
+            "available": true,
+            "rating": {
+              "fibs_rating": 2067.81,
+              "matches_played": 500,
+              "matches_won": 412,
+              "vs_pubeval": {
+                "games": 1000,
+                "points_per_game": 0.512,
+                "low": 0.431,
+                "high": 0.593
+              }
+            }
+          },
+          {
+            "id": "bot-td-2ply",
+            "display_name": "TD 2-ply",
+            "summary": "The TD-Gammon network, looking two rolls ahead.",
+            "rung": 3,
+            "available": false,
+            "rating": null
+          }
+        ],
+        "ratings_run": {
+          "as_of": "2026-12-25",
+          "match_length": 5,
+          "matches": 1500,
+          "matches_per_pair": 100,
+          "cube": true
+        }
+      }
+    },
+    {
       "id": "create-money-session-in-hot-seat",
       "description": "Start a money session in hot-seat, with the Jacoby rule.",
       "schema": "CreateMatchRequest",

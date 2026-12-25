@@ -41,6 +41,19 @@ def test_a_request_to_start_a_match_reads_and_writes_the_same_json(
     assert json.loads(request.model_dump_json()) == body
 
 
+@pytest.mark.parametrize(
+    "opponent", ["random", "hot_seat", "bot-td-1ply", "bot-heuristic-1ply", "b" * 64]
+)
+def test_the_opponent_is_hot_seat_random_or_the_id_of_a_catalogue_bot(
+    opponent: str,
+) -> None:
+    body = changed(AGAINST_RANDOM, "opponent", opponent)
+
+    request = CreateMatchRequest.model_validate_json(json.dumps(body))
+
+    assert request.opponent == opponent
+
+
 def test_a_request_body_also_validates_as_fastapi_reads_it() -> None:
     decoded = json.loads(json.dumps(AGAINST_RANDOM))
 
@@ -60,7 +73,9 @@ def test_a_match_is_at_most_as_long_as_the_default_maximum_cube() -> None:
         changed(AGAINST_RANDOM, "format.length", MAX_MATCH_LENGTH + 1),
         changed(AGAINST_RANDOM, "format.jacoby", True),
         changed(AGAINST_RANDOM, "format.type", "tournament"),
-        changed(AGAINST_RANDOM, "opponent", "gnubg"),
+        changed(AGAINST_RANDOM, "opponent", "not a bot!"),
+        changed(AGAINST_RANDOM, "opponent", ""),
+        changed(AGAINST_RANDOM, "opponent", "b" * 65),
         changed(HOT_SEAT_MONEY, "format.length", 5),
         {"opponent": "random", "format": {"length": 5}},
         {"opponent": "random", "format": {"type": "money"}},
@@ -71,7 +86,9 @@ def test_a_match_is_at_most_as_long_as_the_default_maximum_cube() -> None:
         "length-65",
         "jacoby-in-a-match",
         "unknown-format",
-        "unknown-opponent",
+        "opponent-with-bad-characters",
+        "empty-opponent",
+        "opponent-too-long",
         "length-in-money",
         "format-without-type",
         "money-without-jacoby",

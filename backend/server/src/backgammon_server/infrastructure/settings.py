@@ -35,6 +35,13 @@ settings are:
   never started a match is removed by ``backgammon-guests clean-up``, 30 by default.
 - ``BG_GUEST_SESSIONS_PER_HOUR``: how many guests one client address may create in an
   hour, 120 by default; more get 429.
+- ``BG_BOT_DEADLINE``: the seconds a built-in bot may think in the process pool before
+  the heuristic bot decides instead, 5 by default (ADR-012, BG-63).
+- ``BG_BOT_BUDGET``: the seconds the budgeted search of the TD 2-ply bot may think, 4 by
+  default: it must be under the deadline, which a slower host lowers together with it.
+- ``BG_POOL_WORKERS``: how many worker processes the bots think in; by default as many
+  as the processors the server may use. A host with one processor should set 2, so that
+  a quick bot is never queued behind a slow one.
 
 Unset and empty variables take the defaults, and unknown ``BG_`` variables are ignored,
 so the ones later tickets read (``BG_ANTHROPIC_API_KEY``) may be set already. The server
@@ -59,6 +66,7 @@ from urllib.parse import urlsplit
 from pydantic import (
     BaseModel,
     ConfigDict,
+    PositiveFloat,
     PositiveInt,
     SecretStr,
     ValidationError,
@@ -139,6 +147,18 @@ class Settings(BaseModel):
     """``BG_GUEST_SESSIONS_PER_HOUR``: how many guests a client address may create in an
     hour; 120 by default."""
 
+    bot_deadline: PositiveFloat = 5.0
+    """``BG_BOT_DEADLINE``: the seconds a built-in bot may think in the pool before its
+    fallback decides; 5 by default."""
+
+    bot_budget: PositiveFloat = 4.0
+    """``BG_BOT_BUDGET``: the seconds the TD 2-ply bot's search may think, under the
+    deadline; 4 by default."""
+
+    pool_workers: PositiveInt | None = None
+    """``BG_POOL_WORKERS``: the worker processes the bots think in; by default one for
+    each processor this process may use."""
+
     @model_validator(mode="before")
     @classmethod
     def _default_origins_by_environment(cls, data: object) -> object:
@@ -182,6 +202,17 @@ class Settings(BaseModel):
                 "BG_SESSION_RENEWAL_HOURS must be shorter than "
                 f"BG_SESSION_LIFETIME_DAYS: {self.session_renewal_hours} hours is not "
                 f"under {self.session_lifetime_days} days"
+            )
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def _budget_within_deadline(self) -> Self:
+        """Refuse a search budget that the deadline would cut off."""
+        if self.bot_budget >= self.bot_deadline:
+            msg = (
+                "BG_BOT_BUDGET must be shorter than BG_BOT_DEADLINE: "
+                f"{self.bot_budget} s is not under {self.bot_deadline} s"
             )
             raise ValueError(msg)
         return self

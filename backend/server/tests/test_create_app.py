@@ -91,6 +91,9 @@ def test_a_guest_starts_a_match_against_the_built_in_random_bot() -> None:
     assert uuid.UUID(loaded.json()["match_id"]).version == 4
 
 
+MAIN_LOGGER = "backgammon_server.main"
+
+
 def test_without_a_database_the_app_warns_at_startup_that_nothing_survives(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -100,7 +103,7 @@ def test_without_a_database_the_app_warns_at_startup_that_nothing_survives(
     ):
         assert client.get("/api/v1/health").json() == {"status": "ok"}
 
-    assert [r.getMessage() for r in caplog.records] == [
+    assert [r.getMessage() for r in caplog.records if r.name == MAIN_LOGGER] == [
         "BG_DATABASE_URL is not set: the server keeps its matches, guests and "
         "sessions in memory, and nothing survives a restart"
     ]

@@ -200,8 +200,9 @@ def bot_router(channels: BotChannels) -> APIRouter:
         summary="Start a match against a built-in bot",
         description=(
             "Starts a match between the bot (White) and a built-in bot, such as "
-            "`bot-random`, to a number of points or for money. The first game starts "
-            "at once; `Location` names the match."
+            "`bot-random` or `bot-td-1ply`: any id that `GET /api/v1/bots` lists as "
+            "available. The match is to a number of points or for money. The first "
+            "game starts at once; `Location` names the match."
         ),
         responses={
             HTTPStatus.CREATED: {
@@ -217,11 +218,12 @@ def bot_router(channels: BotChannels) -> APIRouter:
                 "`FORBIDDEN`: the token's bot may not play."
             ),
             HTTPStatus.CONFLICT: documented_refusal(
-                "`LIMIT_REACHED`: the bot already plays as many matches as it may."
+                "`LIMIT_REACHED`: the bot already plays as many matches as it may; or "
+                "`BOT_UNAVAILABLE`: the built-in bot exists but cannot play now."
             ),
             HTTPStatus.UNPROCESSABLE_CONTENT: documented_refusal(
                 "`INVALID_MESSAGE`: the body is not a valid `BotMatchRequest`; or "
-                "`NOT_FOUND`: the opponent is not a built-in bot."
+                "`NOT_FOUND`: the opponent is not a built-in bot of the catalogue."
             ),
             HTTPStatus.TOO_MANY_REQUESTS: documented_refusal(_TOO_MANY),
         },

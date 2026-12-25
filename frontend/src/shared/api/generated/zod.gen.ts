@@ -95,6 +95,7 @@ export const zErrorCode = z.enum([
     'FORBIDDEN',
     'NOT_FOUND',
     'LIMIT_REACHED',
+    'BOT_UNAVAILABLE',
     'INTERNAL_ERROR'
 ]);
 
@@ -228,7 +229,7 @@ export const zGraphEdgeView = z.object({
     to: z.int().gte(0).lte(24)
 });
 
-export const zOpponent = z.enum(['random', 'hot_seat']);
+export const zOpponent = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
 
 /**
  * CreateMatchRequest
@@ -298,6 +299,69 @@ export const zPresenceMessage = z.object({
     black: zPresenceStatus,
     type: z.literal('presence'),
     white: zPresenceStatus
+});
+
+/**
+ * PubEvalRecord
+ *
+ * A bot's results against PubEval in single money games without the cube.
+ */
+export const zPubEvalRecord = z.object({
+    games: z.int().gte(1),
+    high: z.number(),
+    low: z.number(),
+    points_per_game: z.number()
+});
+
+/**
+ * BotRating
+ *
+ * A bot's entry in the offline ratings report: its rating and its record.
+ */
+export const zBotRating = z.object({
+    fibs_rating: z.number(),
+    matches_played: z.int().gte(0),
+    matches_won: z.int().gte(0),
+    vs_pubeval: zPubEvalRecord.nullable()
+});
+
+/**
+ * CatalogueBot
+ *
+ * A built-in bot, as a client shows it before a match.
+ */
+export const zCatalogueBot = z.object({
+    available: z.boolean(),
+    display_name: z.string().min(1).max(64),
+    id: zIdentifier,
+    rating: zBotRating.nullable(),
+    rung: z.int().gte(1),
+    summary: z.string().min(1).max(300)
+});
+
+/**
+ * RatingsRun
+ *
+ * The rating run behind the ratings: its date and its size.
+ *
+ * A page says how much the ratings rest on with it.
+ */
+export const zRatingsRun = z.object({
+    as_of: z.iso.date(),
+    cube: z.boolean(),
+    match_length: z.int().gte(1),
+    matches: z.int().gte(1),
+    matches_per_pair: z.int().gte(1)
+});
+
+/**
+ * BotCatalogue
+ *
+ * The built-in bots, in order of strength: what ``GET /api/v1/bots`` answers.
+ */
+export const zBotCatalogue = z.object({
+    bots: z.array(zCatalogueBot),
+    ratings_run: zRatingsRun.nullable()
 });
 
 /**
@@ -1039,6 +1103,11 @@ export const zReadBotMatchResponse = zBotMatchDetail;
  * The bot behind the token.
  */
 export const zReadBotResponse = zUserView;
+
+/**
+ * The built-in bots, weakest first.
+ */
+export const zListBotsResponse = zBotCatalogue;
 
 /**
  * The cookie already names a valid session: its user.

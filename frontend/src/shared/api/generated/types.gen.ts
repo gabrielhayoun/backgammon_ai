@@ -56,6 +56,25 @@ export type BotAckMessage = {
     type: 'ack';
 };
 
+/**
+ * BotCatalogue
+ *
+ * The built-in bots, in order of strength: what ``GET /api/v1/bots`` answers.
+ */
+export type BotCatalogue = {
+    /**
+     * Bots
+     *
+     * The bots, weakest first; ``rung`` numbers them 1, 2, 3 and so on.
+     */
+    bots: Array<CatalogueBot>;
+    /**
+     * The run the ratings come from; ``null`` when no report could be read, and then
+     * every ``rating`` is ``null`` too.
+     */
+    ratings_run: RatingsRun | null;
+};
+
 export type BotClientMessage = ({
     type: 'hello';
 } & BotHelloMessage) | ({
@@ -379,6 +398,38 @@ export type BotMatches = {
     next_cursor: PageCursor | null;
 };
 
+/**
+ * BotRating
+ *
+ * A bot's entry in the offline ratings report: its rating and its record.
+ */
+export type BotRating = {
+    /**
+     * Fibs Rating
+     *
+     * The bot's FIBS rating, relative to the other bots of the report, which start
+     * at 1500.
+     */
+    fibs_rating: number;
+    /**
+     * Matches Played
+     *
+     * The rated matches behind the rating, in every run.
+     */
+    matches_played: number;
+    /**
+     * Matches Won
+     *
+     * The matches among them the bot won.
+     */
+    matches_won: number;
+    /**
+     * The bot's results against PubEval; ``null`` for PubEval itself, which is the
+     * yardstick, and for a bot never measured against it.
+     */
+    vs_pubeval: PubEvalRecord | null;
+};
+
 export type BotServerMessage = ({
     type: 'decision';
 } & BotDecision) | ({
@@ -386,6 +437,49 @@ export type BotServerMessage = ({
 } & BotAckMessage) | ({
     type: 'error';
 } & BotErrorMessage);
+
+/**
+ * CatalogueBot
+ *
+ * A built-in bot, as a client shows it before a match.
+ */
+export type CatalogueBot = {
+    /**
+     * Available
+     *
+     * Whether a match can be started against the bot now; a request for a bot that is
+     * not available is refused with ``BOT_UNAVAILABLE``.
+     */
+    available: boolean;
+    /**
+     * Display Name
+     *
+     * The name players see, which also names the bot's seat in its matches.
+     */
+    display_name: string;
+    /**
+     * The bot's user id, such as ``bot-td-1ply``: what a request names as its
+     * opponent.
+     */
+    id: Identifier;
+    /**
+     * The bot's entry in the ratings report; ``null`` when the report has none, or no
+     * report could be read. A bot with no rating keeps its place on the ladder.
+     */
+    rating: BotRating | null;
+    /**
+     * Rung
+     *
+     * The bot's place on the ladder, from 1, the weakest; the list is in this order.
+     */
+    rung: number;
+    /**
+     * Summary
+     *
+     * One line about how the bot plays.
+     */
+    summary: string;
+};
 
 export type Chance = number;
 
@@ -643,7 +737,7 @@ export type DoubleResponse = 'take' | 'drop';
 
 export type Equity = number;
 
-export type ErrorCode = 'INVALID_MESSAGE' | 'UNSUPPORTED_PROTOCOL_VERSION' | 'STALE_TURN' | 'WRONG_PHASE' | 'WRONG_SIDE' | 'UNKNOWN_PLAY' | 'CUBE_UNAVAILABLE' | 'NOT_AUTHENTICATED' | 'FORBIDDEN' | 'NOT_FOUND' | 'LIMIT_REACHED' | 'INTERNAL_ERROR';
+export type ErrorCode = 'INVALID_MESSAGE' | 'UNSUPPORTED_PROTOCOL_VERSION' | 'STALE_TURN' | 'WRONG_PHASE' | 'WRONG_SIDE' | 'UNKNOWN_PLAY' | 'CUBE_UNAVAILABLE' | 'NOT_AUTHENTICATED' | 'FORBIDDEN' | 'NOT_FOUND' | 'LIMIT_REACHED' | 'BOT_UNAVAILABLE' | 'INTERNAL_ERROR';
 
 /**
  * ErrorMessage
@@ -1310,7 +1404,7 @@ export type OpeningRolledEvent = {
     type: 'opening_rolled';
 };
 
-export type Opponent = 'random' | 'hot_seat';
+export type Opponent = string;
 
 export type PageCursor = string;
 
@@ -1419,6 +1513,78 @@ export type PresenceMessage = {
 };
 
 export type PresenceStatus = 'online' | 'offline';
+
+/**
+ * PubEvalRecord
+ *
+ * A bot's results against PubEval in single money games without the cube.
+ */
+export type PubEvalRecord = {
+    /**
+     * Games
+     *
+     * The duplicate-dice games the figures come from.
+     */
+    games: number;
+    /**
+     * High
+     *
+     * The upper end of the 95% interval of ``points_per_game``.
+     */
+    high: number;
+    /**
+     * Low
+     *
+     * The lower end of the 95% interval of ``points_per_game``.
+     */
+    low: number;
+    /**
+     * Points Per Game
+     *
+     * The bot's points per game against PubEval.
+     */
+    points_per_game: number;
+};
+
+/**
+ * RatingsRun
+ *
+ * The rating run behind the ratings: its date and its size.
+ *
+ * A page says how much the ratings rest on with it.
+ */
+export type RatingsRun = {
+    /**
+     * As Of
+     *
+     * The date of the report's last rating run.
+     */
+    as_of: string;
+    /**
+     * Cube
+     *
+     * Whether the rated matches were played with the doubling cube.
+     */
+    cube: boolean;
+    /**
+     * Match Length
+     *
+     * The points each rated match was played to.
+     */
+    match_length: number;
+    /**
+     * Matches
+     *
+     * The matches the run rated, over all pairs of bots.
+     */
+    matches: number;
+    /**
+     * Matches Per Pair
+     *
+     * The matches each pair of bots was to play.
+     */
+    matches_per_pair: number;
+};
 
 /**
  * ReadyMessage
@@ -1929,11 +2095,11 @@ export type StartBotMatchErrors = {
      */
     403: ErrorResponse;
     /**
-     * `LIMIT_REACHED`: the bot already plays as many matches as it may.
+     * `LIMIT_REACHED`: the bot already plays as many matches as it may; or `BOT_UNAVAILABLE`: the built-in bot exists but cannot play now.
      */
     409: ErrorResponse;
     /**
-     * `INVALID_MESSAGE`: the body is not a valid `BotMatchRequest`; or `NOT_FOUND`: the opponent is not a built-in bot.
+     * `INVALID_MESSAGE`: the body is not a valid `BotMatchRequest`; or `NOT_FOUND`: the opponent is not a built-in bot of the catalogue.
      */
     422: ErrorResponse;
     /**
@@ -2130,6 +2296,22 @@ export type ReadBotResponses = {
 
 export type ReadBotResponse = ReadBotResponses[keyof ReadBotResponses];
 
+export type ListBotsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bots';
+};
+
+export type ListBotsResponses = {
+    /**
+     * The built-in bots, weakest first.
+     */
+    200: BotCatalogue;
+};
+
+export type ListBotsResponse = ListBotsResponses[keyof ListBotsResponses];
+
 export type CreateGuestSessionData = {
     body?: never;
     path?: never;
@@ -2205,7 +2387,11 @@ export type StartMatchErrors = {
      */
     403: ErrorResponse;
     /**
-     * `INVALID_MESSAGE`: the body is not a valid `CreateMatchRequest`; or `NOT_FOUND`: the opponent names no bot.
+     * `BOT_UNAVAILABLE`: the bot exists but cannot play now; or `LIMIT_REACHED`: the guest already has as many matches against bots in progress as it may.
+     */
+    409: ErrorResponse;
+    /**
+     * `INVALID_MESSAGE`: the body is not a valid `CreateMatchRequest`; or `NOT_FOUND`: the opponent is no bot of the catalogue.
      */
     422: ErrorResponse;
     /**

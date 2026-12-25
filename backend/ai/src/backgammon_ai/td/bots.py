@@ -12,22 +12,41 @@ the position (spec BG-58); a bot without one follows the baseline rule.
 A model that cannot be read is refused when the bot is built, never at its first
 decision. A pickled bot carries its network's arrays, about 130 KB, which a worker
 unpickles for every decision it makes; measured through a real pool, that adds about
-24 microseconds to a round trip of 270 (spec BG-56, Q003), so the bot stays a plain
-search policy that decides, pickled, exactly as the original (ADR-012).
+24 microseconds to a round trip of 270 (spec BG-56, Q003), so the arena's bot stays a
+plain search policy that decides, pickled, exactly as the original (ADR-012).
+
+The server's seat differs (spec BG-63, Q004): :class:`ChampionPolicy` is only its
+settings, and finds the champion through the process's cache, so a decision pickles a
+few dozen bytes and no worker reads or unpickles the network per decision. A pool
+whose workers start with :func:`warm_champion` load it once each, at their start.
 """
 
 import functools
+import logging
 from pathlib import Path
-from typing import Final
+from typing import Final, override
 
 from backgammon_ai.cube import STANDARD_STRATEGY, CubeStrategy
+from backgammon_ai.decisions import DecisionRequest
+from backgammon_ai.policy import CubeAction, DoubleResponse, Policy
 from backgammon_ai.search.cube_play import CubePlayer
-from backgammon_ai.search.expectiminimax import DEFAULT_TOP_K
+from backgammon_ai.search.expectiminimax import DEFAULT_TOP_K, check_settings
+from backgammon_ai.search.fast import check_budget, check_depth
 from backgammon_ai.search.policy import SearchPolicy
 from backgammon_ai.td.champion import CHAMPION_FOLDER, load_champion
+from backgammon_ai.td.errors import ModelFileError
 from backgammon_ai.td.evaluator import TDEvaluator
+from backgammon_engine import PlayId
 
-__all__ = ["DEADLINE_BUDGET", "champion_evaluator", "td_policy"]
+__all__ = [
+    "DEADLINE_BUDGET",
+    "ChampionPolicy",
+    "champion_evaluator",
+    "td_policy",
+    "warm_champion",
+]
+
+_LOGGER: Final = logging.getLogger(__name__)
 
 DEADLINE_BUDGET: Final = 4.0
 """Seconds: the budget of a server seat's search, a second below the 5 s deadline of
@@ -94,3 +113,80 @@ def td_policy(
         budget=budget,
         cube=None if cube_strategy is None else CubePlayer(cube_strategy, evaluator),
     )
+
+
+class ChampionPolicy(Policy):
+    """The TD bot of a server seat: its settings, and the champion found where it runs.
+
+    It plays exactly as ``td_policy(plies, top_k=top_k, budget=budget)`` does, but keeps
+    no network: a copy sent to a pool worker is three numbers, and the worker builds the
+    bot once, from the champion that :func:`champion_evaluator` loads once per process.
+    A worker that started with :func:`warm_champion` has loaded it already.
+
+    :param plies: How many plies to look past each play.
+    :param top_k: How many plays to search at each node searched 1 ply or more.
+    :param budget: The seconds a decision may take, or ``None`` for a fixed depth.
+    :raises ~backgammon_ai.errors.InvalidConfigurationError: If a setting is out of
+        range; the champion is not read until a decision needs it.
+
+    >>> import pickle
+    >>> seat = ChampionPolicy(2, top_k=4, budget=DEADLINE_BUDGET)
+    >>> len(pickle.dumps(seat)) < 200
+    True
+    """
+
+    __slots__ = ("budget", "plies", "top_k")
+
+    def __init__(
+        self, plies: int, *, top_k: int = DEFAULT_TOP_K, budget: float | None = None
+    ) -> None:
+        """Check the settings and keep them."""
+        check_settings(plies, top_k)
+        check_depth(plies)
+        if budget is not None:
+            check_budget(budget)
+        self.plies = plies
+        self.top_k = top_k
+        self.budget = budget
+
+    @override
+    def choose_play(self, request: DecisionRequest) -> PlayId:
+        """Return the play the champion's search chooses."""
+        return self._bot().choose_play(request)
+
+    @override
+    def cube_action(self, request: DecisionRequest) -> CubeAction:
+        """Double or roll, by the cube strategy over the champion's chances."""
+        return self._bot().cube_action(request)
+
+    @override
+    def respond_double(self, request: DecisionRequest) -> DoubleResponse:
+        """Take or drop, by the cube strategy over the champion's chances."""
+        return self._bot().respond_double(request)
+
+    def _bot(self) -> SearchPolicy:
+        """Return the search bot of these settings, built once per process."""
+        return _seat_bot(self.plies, self.top_k, self.budget)
+
+
+@functools.cache
+def _seat_bot(plies: int, top_k: int, budget: float | None) -> SearchPolicy:
+    """Build the TD bot of these settings on the champion; kept per process."""
+    return td_policy(plies, top_k=top_k, budget=budget)
+
+
+def warm_champion() -> None:
+    """Load the champion in this process, so the first decision does not.
+
+    It is a pool's worker initializer (``PolicyPool(initializer=warm_champion)``). It
+    never raises: a champion that cannot be loaded is logged, and a decision that needs
+    it fails in the worker, which the agent answers with its fallback.
+    """
+    try:
+        champion_evaluator()
+    except ModelFileError as error:
+        _LOGGER.warning(
+            "a pool worker cannot load the TD champion in %s: %s",
+            CHAMPION_FOLDER,
+            error,
+        )

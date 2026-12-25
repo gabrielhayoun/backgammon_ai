@@ -118,6 +118,7 @@ make api     # backend API on http://localhost:8000, with reload and development
 - `BG_SESSION_LIFETIME_DAYS`: how long a guest's session lasts from its creation or last extension, `30` by default; it is also the cookie's `Max-Age`;
 - `BG_SESSION_RENEWAL_HOURS`: how soon after its last extension a session in use is extended again, `24` by default, at least 1 and shorter than the lifetime;
 - `BG_GUEST_RETENTION_DAYS`: how long after its last session expired a guest that never started a match is removed by `uv run backgammon-guests clean-up` (the operator's command, on `BG_DATABASE_URL`), `30` by default; a guest with a match is never removed;
+- `BG_BOT_DEADLINE`, `BG_BOT_BUDGET` and `BG_POOL_WORKERS`: how the built-in bots think in the process pool (BG-63): the seconds a decision may take before the heuristic bot decides instead, `5` by default; the seconds the TD 2-ply bot's search may take, `4` by default and under the deadline; and the worker processes, one for each processor by default (`2` on a one-core host);
 - `BG_GUEST_SESSIONS_PER_HOUR`: how many guests one client address may create an hour, `120` by default; behind a reverse proxy, uvicorn's own `FORWARDED_ALLOW_IPS` makes the address the visitor's.
 
 The bot SDK's example and the MCP server (`backgammon-mcp`, BG-61) are clients of the Bot API, not of the server's settings: they read `BG_BOT_TOKEN` (required: the token the operator issued with `backgammon-bots issue`) and `BG_SERVER_URL` (`http://localhost:8000` by default).

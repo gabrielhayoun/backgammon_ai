@@ -1,6 +1,6 @@
 # REST API
 
-Everything that is not live play goes through a REST API under `/api/v1` (ADR-005, in `.knowledge/artifacts/architecture/`): a browser becomes a guest, reads who it is, starts a match, loads it, lists its own matches and replays them. Live play goes through the match's WebSocket, as the [handshake and reconnect](02-handshake-and-reconnect.md) page describes. Outside bots play through the Bot API under `/api/v1/bot`, with a Bearer token, which the [Bot API](06-bot-api.md) page describes. Every body is one of the protocol's models, listed in the [message reference](03-message-reference.md); the server's `backgammon_server.api` package serves them, as a thin layer over the use cases (ADR-002).
+Everything that is not live play goes through a REST API under `/api/v1` (ADR-005, in `.knowledge/artifacts/architecture/`): a browser becomes a guest, reads who it is, lists the built-in bots, starts a match against one, loads it, lists its own matches and replays them. Live play goes through the match's WebSocket, as the [handshake and reconnect](02-handshake-and-reconnect.md) page describes. Outside bots play through the Bot API under `/api/v1/bot`, with a Bearer token, which the [Bot API](06-bot-api.md) page describes. Every body is one of the protocol's models, listed in the [message reference](03-message-reference.md); the server's `backgammon_server.api` package serves them, as a thin layer over the use cases (ADR-002).
 
 ## Endpoints
 
@@ -9,7 +9,8 @@ Everything that is not live play goes through a REST API under `/api/v1` (ADR-00
 | `GET /api/v1/health` | None | None | 200 `HealthResponse`; 503 when the database does not answer |
 | `POST /api/v1/guest-sessions` | Optional | None | 201 `UserView` and the session cookie; 200 `UserView` when the cookie already names a valid session; 403, 429 |
 | `GET /api/v1/me` | Required | None | 200 `UserView`; 401, 429 |
-| `POST /api/v1/matches` | Required | `CreateMatchRequest` | 201 `MatchSnapshot` and `Location`; 401, 403, 422, 429 |
+| `GET /api/v1/bots` | None | None | 200 `BotCatalogue` |
+| `POST /api/v1/matches` | Required | `CreateMatchRequest` | 201 `MatchSnapshot` and `Location`; 401, 403, 409, 422, 429 |
 | `GET /api/v1/matches/{match_id}` | Required | None | 200 `MatchSnapshot`; 401, 403, 404, 422, 429 |
 | `GET /api/v1/me/matches` | Required | None; query `limit`, `cursor` | 200 `MatchHistory`; 401, 422, 429 |
 | `GET /api/v1/matches/{match_id}/replay` | Required | None; query `after`, `limit` | 200 `MatchReplay`; 401, 403, 404, 422, 429 |
@@ -99,15 +100,43 @@ Every protected endpoint turns the cookie into the user behind it, the request's
 
 Outside bots do not use the cookie: they present a Bearer token that the operator issued from the server's command line, and no route of this API registers a bot or issues a token. See [bot tokens](05-bot-tokens.md). The two credentials never mix: the cookie routes ignore an `Authorization` header, and the bot routes ignore cookies, so a browser's session can never act as a bot; the bot's principal then meets the same checks inside the use cases (a seat to act in a match, a bot to use the Bot API).
 
-## Starting and loading a match
+## The built-in bots
 
-`POST /api/v1/matches` starts a match against the Random bot, where the user plays White, or in hot-seat, where the user plays both sides on one device. A match to points plays the Crawford rule; a money session plays the Jacoby rule if it asks for it.
+`GET /api/v1/bots` lists the bots that play inside the server, weakest first (BG-63). It needs no cookie and answers only 200: it holds nothing private, so the page that shows it may load before its guest has a session. The answer is a `BotCatalogue`:
 
 ```json
-{ "opponent": "random", "format": { "type": "match", "length": 5 } }
+{
+  "bots": [
+    { "id": "bot-random", "display_name": "Random", "summary": "Plays a random legal play. Never doubles, always takes.", "rung": 1, "available": true,
+      "rating": { "fibs_rating": 559.14, "matches_played": 500, "matches_won": 0,
+                  "vs_pubeval": { "games": 1000, "points_per_game": -2.503, "low": -2.547, "high": -2.459 } } },
+    { "id": "bot-td-1ply", "display_name": "TD 1-ply", "summary": "The same network, looking one roll ahead.", "rung": 6, "available": true,
+      "rating": { "fibs_rating": 2067.81, "matches_played": 500, "matches_won": 412,
+                  "vs_pubeval": { "games": 1000, "points_per_game": 0.512, "low": 0.431, "high": 0.593 } } },
+    { "id": "bot-td-2ply", "display_name": "TD 2-ply", "summary": "The same network, looking two rolls ahead; it may take a few seconds a move.", "rung": 7, "available": true, "rating": null }
+  ],
+  "ratings_run": { "as_of": "2026-12-25", "match_length": 5, "matches": 1500, "matches_per_pair": 100, "cube": true }
+}
 ```
 
-The answer is 201 with the new match's `MatchSnapshot` and `Location: /api/v1/matches/{match_id}`. The match starts between games, at `seq` 1: `phase` is `game_over`, `game_number` 0 and `game` `null`, and its first game starts on the match's socket: against the Random bot when the player's first `hello` arrives, in hot-seat with a `ready` command.
+(Three of the seven bots, to show the shapes.)
+
+- **The ladder.** Seven bots, from the weakest: `bot-random`, `bot-heuristic`, `bot-pubeval`, `bot-heuristic-1ply`, `bot-td-0ply`, `bot-td-1ply` and `bot-td-2ply`. The bot ladder page, `.knowledge/03-ai/03-bot-ladder.md`, says how each plays and how they were measured. `rung` is the place in the list, from 1; the order is the one the server gives, and a client keeps it.
+- **Ratings.** `rating` is the bot's entry in the offline ratings report (BG-59): its FIBS rating, the matches it was rated on and won and, in `vs_pubeval`, its points per game against PubEval over duplicate-dice money games with the 95% interval (`null` for PubEval itself, the yardstick). It is `null` when the report has no entry for the bot (the TD 2-ply bot has none yet), and for every bot, with `ratings_run` `null` too, when the report is missing, damaged or of another version, which the server logs and goes on. The ratings are relative, and bots-only: every bot started at 1500 and the ratings say how the bots compare, not how strong any of them is. `ratings_run` says what they rest on, so a page can show it: the date of the last run, the length of the rated matches in points (`match_length`), how many matches the run rated and how many each pair played, and whether they were played with the cube.
+- **The order.** The list is in the ladder's fixed order, the order the bots were measured in; ratings are shown, not sorted by. The report agrees with that order for every bot it rates but two: Heuristic and PubEval are level on the ladder (the interval of Heuristic against PubEval holds zero), and the report's own check finds their order swapping between seeds, so they keep the ladder's order. A bot with no rating keeps its place.
+- **Availability.** `available` is false for a bot that cannot play now: the TD bots when the committed champion cannot be loaded. The list still names it, so a page can show it disabled, and a request for it is refused with 409 `BOT_UNAVAILABLE`.
+
+## Starting and loading a match
+
+`POST /api/v1/matches` starts a match against a bot of the catalogue, where the user plays White, or in hot-seat, where the user plays both sides on one device. A match to points plays the Crawford rule; a money session plays the Jacoby rule if it asks for it. The `opponent` is `hot_seat` or the `id` of a bot that `GET /api/v1/bots` lists; `random` still names `bot-random`, for clients generated before the catalogue.
+
+```json
+{ "opponent": "bot-td-1ply", "format": { "type": "match", "length": 5 } }
+```
+
+A guest may have at most 5 matches against bots in progress, where a match is in progress while it is unfinished and its last event is less than an hour old: a guest who closes the tab leaves a match that nothing ends, and it must not lock the guest out. Hot-seat matches never count. The sixth is refused with 409 `LIMIT_REACHED`. Only the catalogue's bots can be asked for: the id of a registered outside bot is refused as unknown, since people are never matched with outside bots.
+
+The answer is 201 with the new match's `MatchSnapshot` and `Location: /api/v1/matches/{match_id}`. The match starts between games, at `seq` 1: `phase` is `game_over`, `game_number` 0 and `game` `null`, and its first game starts on the match's socket: against a bot when the player's first `hello` arrives, in hot-seat with a `ready` command.
 
 ```json
 {
@@ -222,9 +251,10 @@ The browser's history page (`/history`) asks for 20 matches at a time and follow
 | 404 | `NOT_FOUND` | No match has this id, or no endpoint is served at the path |
 | 405 | `INVALID_MESSAGE` | The endpoint does not accept this method; `Allow` lists the ones it does |
 | 409 | `STALE_TURN`, `WRONG_PHASE`, `WRONG_SIDE`, `CUBE_UNAVAILABLE` | A bot's command answers a decision that has passed, or the rules refuse it |
-| 409 | `LIMIT_REACHED` | A bot already plays as many matches as it may at once |
+| 409 | `LIMIT_REACHED` | A bot already plays as many matches as it may at once, or a guest already has as many matches against bots in progress as it may |
+| 409 | `BOT_UNAVAILABLE` | The bot the request names is in the catalogue but cannot play now (BG-63) |
 | 422 | `INVALID_MESSAGE` | The body, the match id or a query parameter is not valid: malformed JSON, a missing or unknown field, a wrong type (the models are strict: `"5"` is not a length), a value out of range, a `cursor` this API did not write |
-| 422 | `NOT_FOUND` | The opponent names no bot, or, for a bot, no built-in bot |
+| 422 | `NOT_FOUND` | The opponent is no bot of the catalogue; the message lists the ids that are |
 | 422 | `UNKNOWN_PLAY` | A bot's `submit_play` names no legal play |
 | 429 | `LIMIT_REACHED` | A bot token made all the calls its rate allows lately, or already has a poll waiting; or, on a cookie route, an address created too many guests, a guest made too many calls, or started too many matches; `Retry-After` gives the seconds to wait |
 | 500 | `INTERNAL_ERROR` | The server failed; the message reveals nothing, and the failure is logged |
@@ -272,8 +302,9 @@ Some browsers refuse a Secure cookie over `http://localhost`: Chromium and recen
 ```bash
 curl -i -c cookies.txt -X POST http://localhost:8000/api/v1/guest-sessions
 curl -b cookies.txt http://localhost:8000/api/v1/me
+curl http://localhost:8000/api/v1/bots
 curl -i -b cookies.txt -H 'content-type: application/json' \
-  -d '{"opponent": "random", "format": {"type": "match", "length": 5}}' \
+  -d '{"opponent": "bot-td-1ply", "format": {"type": "match", "length": 5}}' \
   http://localhost:8000/api/v1/matches
 ```
 

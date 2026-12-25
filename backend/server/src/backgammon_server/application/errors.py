@@ -16,6 +16,8 @@ to statuses and error codes (BG-23, BG-24), coarsely by group or one by one:
   them itself;
 - :class:`MatchSessionClosedError`: the match's session stopped before it could answer,
   because the server is shutting down;
+- :class:`BotUnavailableError`: a built-in bot of the catalogue cannot play now (its
+  model cannot be loaded, BG-63);
 - :class:`InvalidBotMatchError` and :class:`BotRetiredError`: the operator asked for a
   match that cannot be set up between those bots (BG-60);
 - :class:`LimitReachedError`: an abuse limit refused the call (``LIMIT_REACHED``,
@@ -37,6 +39,7 @@ __all__ = [
     "BotNotFoundError",
     "BotRetiredError",
     "BotTokenNotFoundError",
+    "BotUnavailableError",
     "ConflictError",
     "DuplicateCommandError",
     "DuplicateIdError",
@@ -130,6 +133,10 @@ class UserNotFoundError(NotFoundError):
 
 class BotTokenNotFoundError(NotFoundError):
     """No bot token has this id or display prefix."""
+
+
+class BotUnavailableError(ApplicationError):
+    """A built-in bot of the catalogue cannot play now: the match is not started."""
 
 
 class InvalidBotNameError(ApplicationError):

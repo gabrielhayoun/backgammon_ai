@@ -288,6 +288,7 @@ A play decision lists at least one play, and only a play decision lists plays; i
 | `FORBIDDEN` | The principal may not act on this match (HTTP 403) |
 | `NOT_FOUND` | No such match (HTTP 404) |
 | `LIMIT_REACHED` | An abuse limit refused the call: too many calls (HTTP 429, with `Retry-After`), a second waiting poll (429), or too many matches in progress (409); added in version 2 |
+| `BOT_UNAVAILABLE` | A built-in bot of the catalogue cannot play now (HTTP 409, on the routes that start a match); sent by REST only, so the sockets' protocol version stays 2 (BG-63) |
 | `INTERNAL_ERROR` | A failure the client cannot fix |
 
 ## REST bodies
@@ -296,8 +297,13 @@ The routes, their statuses and the session cookie are on the [REST API](04-rest-
 
 | Body | Fields | Used by |
 |---|---|---|
-| `CreateMatchRequest` | `opponent` (`random` or `hot_seat`); `format`: `{ "type": "match", "length": 1 to 64 }` or `{ "type": "money", "jacoby": boolean }` | `POST /api/v1/matches` |
-| `BotMatchRequest` | `opponent`: the user id of a built-in bot, such as `bot-random`; `format`, as in `CreateMatchRequest` | `POST /api/v1/bot/matches` |
+| `BotCatalogue` | `bots`: the `CatalogueBot` values, weakest first; `ratings_run`: the `RatingsRun` they rest on, or `null` | `GET /api/v1/bots` |
+| `CatalogueBot` | `id`, `display_name` (1 to 64 characters), `summary` (1 to 300), `rung` (from 1), `available`, `rating`: a `BotRating` or `null` | The bots of a `BotCatalogue` |
+| `BotRating` | `fibs_rating`, `matches_played`, `matches_won`, and `vs_pubeval`: a `PubEvalRecord` or `null` | `CatalogueBot.rating` |
+| `PubEvalRecord` | `games`, `points_per_game` against PubEval, and its 95% interval `low` to `high` | `BotRating.vs_pubeval` |
+| `RatingsRun` | `as_of`, the date of the last rating run; `match_length` in points; `matches`, over all pairs; `matches_per_pair`; `cube` | `BotCatalogue.ratings_run` |
+| `CreateMatchRequest` | `opponent` (`hot_seat`, or the id of a catalogue bot such as `bot-td-1ply`; `random` is the legacy name of `bot-random`); `format`: `{ "type": "match", "length": 1 to 64 }` or `{ "type": "money", "jacoby": boolean }` | `POST /api/v1/matches` |
+| `BotMatchRequest` | `opponent`: the user id of a built-in bot of the catalogue, such as `bot-random` or `bot-td-1ply`; `format`, as in `CreateMatchRequest` | `POST /api/v1/bot/matches` |
 | `BotDecisions` | `decisions`: the `BotDecision` values the bot owes, oldest match first, possibly none | `GET /api/v1/bot/decisions` |
 | `BotMatches` | `matches`: `BotMatchSummary` lines, newest first, at most 100; `next_cursor`, an opaque text to send back as `cursor`, or `null` | `GET /api/v1/bot/matches` |
 | `BotMatchSummary` | `match_id`, `side` (the bot's), `opponent` (`UserView`), `format`, `score`, `status` (`in_progress` or `finished`), `owes_decision`, `winner`, `result` (`won` or `lost` from the bot's side), `started_at`, `finished_at`; the last three are `null` while the match is played | A line of `BotMatches`, and the head of `BotMatchDetail` |
@@ -318,7 +324,7 @@ The routes, their statuses and the session cookie are on the [REST API](04-rest-
 A match always uses the Crawford rule; a money session chooses the Jacoby rule.
 
 ```json
-{ "opponent": "random", "format": { "type": "match", "length": 5 } }
+{ "opponent": "bot-td-1ply", "format": { "type": "match", "length": 5 } }
 ```
 
 ## The closed sets
@@ -337,7 +343,7 @@ Each is a named type of the JSON Schema, and of the generated TypeScript.
 | `DoubleResponse` | `take`, `drop` |
 | `PresenceStatus` | `online`, `offline` |
 | `UserKind` | `guest`, `bot` |
-| `Opponent` | `random`, `hot_seat` |
+| `Opponent` | an identifier: `hot_seat`, `random` (the legacy name of `bot-random`), or the id of a catalogue bot |
 | `MatchStatus` | `in_progress`, `finished` |
 | `MatchResult` | `won`, `lost` |
 | `ErrorCode` | The codes of [error codes](#error-codes) |

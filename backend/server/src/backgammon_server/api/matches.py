@@ -1,9 +1,10 @@
-"""Matches: start one against the Random bot or in hot-seat, and load it (FR-110).
+"""Matches: start one against a built-in bot or in hot-seat, and load it (FR-110).
 
 - ``POST /api/v1/matches`` takes a ``CreateMatchRequest`` and answers 201 with the new
   match's ``MatchSnapshot``, whose ``Location`` names it. The match starts between
   games, at ``seq`` 1: its first game starts with a ``ready`` command on the match's
-  socket (BG-24).
+  socket (BG-24). The opponent is ``hot_seat`` or the id of a bot of the catalogue
+  (``GET /api/v1/bots``, BG-63); ``random`` still names the Random bot.
 - ``GET /api/v1/matches/{match_id}`` answers the match's ``MatchSnapshot`` as it stands.
 
 The use cases decide who may do this: a person with the player role starts a match, and
@@ -58,7 +59,7 @@ def matches_router(  # noqa: PLR0913 (the parts the app wires in, mostly keyword
 
     :param start_match: Starts a match.
     :param get_match_snapshot: Reads a match.
-    :param random_bot_id: The user of the bot that ``random`` names.
+    :param random_bot_id: The user of the bot that the legacy ``random`` names.
     :param match_starts: Counts the matches each guest starts.
     :param current_principal: The dependency that resolves the session cookie.
     :param origin_check: The dependency that refuses unsafe requests from other pages.
@@ -78,10 +79,13 @@ def matches_router(  # noqa: PLR0913 (the parts the app wires in, mostly keyword
         response_description="The new match, between games, at `seq` 1.",
         summary="Start a match",
         description=(
-            "Starts a match against the Random bot (the user plays White) or in "
+            "Starts a match against a built-in bot (the user plays White) or in "
             "hot-seat (the user plays both sides), to a number of points with the "
-            "Crawford rule, or for money with or without the Jacoby rule. The match "
-            "starts between games; `Location` names it."
+            "Crawford rule, or for money with or without the Jacoby rule. The "
+            "`opponent` is `hot_seat` or the `id` of a bot that `GET /api/v1/bots` "
+            "lists; `random` still names `bot-random`. A guest may have only a few "
+            "matches against bots in progress. The match starts between games; "
+            "`Location` names it."
         ),
         responses={
             HTTPStatus.CREATED: {
@@ -98,9 +102,14 @@ def matches_router(  # noqa: PLR0913 (the parts the app wires in, mostly keyword
                 "the player role; or the request comes from a page whose `Origin` is "
                 "not on the server's allowed origins (`BG_ALLOWED_ORIGINS`)."
             ),
+            HTTPStatus.CONFLICT: documented_refusal(
+                "`BOT_UNAVAILABLE`: the bot exists but cannot play now; or "
+                "`LIMIT_REACHED`: the guest already has as many matches against bots "
+                "in progress as it may."
+            ),
             HTTPStatus.UNPROCESSABLE_CONTENT: documented_refusal(
                 "`INVALID_MESSAGE`: the body is not a valid `CreateMatchRequest`; or "
-                "`NOT_FOUND`: the opponent names no bot."
+                "`NOT_FOUND`: the opponent is no bot of the catalogue."
             ),
         },
     )

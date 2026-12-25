@@ -31,6 +31,7 @@ OPERATIONS = {
     ("/api/v1/health", "get"): "check_health",
     ("/api/v1/guest-sessions", "post"): "create_guest_session",
     ("/api/v1/me", "get"): "read_me",
+    ("/api/v1/bots", "get"): "list_bots",
     ("/api/v1/matches", "post"): "start_match",
     ("/api/v1/matches/{match_id}", "get"): "load_match",
     ("/api/v1/me/matches", "get"): "list_my_matches",
@@ -50,10 +51,12 @@ RESPONSES = {
         "401": "ErrorResponse",
         "429": "ErrorResponse",
     },
+    ("/api/v1/bots", "get"): {"200": "BotCatalogue"},
     ("/api/v1/matches", "post"): {
         "201": "MatchSnapshot",
         "401": "ErrorResponse",
         "403": "ErrorResponse",
+        "409": "ErrorResponse",
         "422": "ErrorResponse",
         "429": "ErrorResponse",
     },
@@ -115,7 +118,7 @@ def test_the_document_is_openapi_3_1_with_the_server_s_title_and_version(
     assert document["info"]["version"] == backgammon_server.__version__
 
 
-def test_the_document_has_the_seven_operations_with_stable_ids(
+def test_the_document_has_its_operations_with_stable_ids(
     document: Document,
 ) -> None:
     found = {
@@ -137,13 +140,14 @@ def test_each_operation_has_the_tag_of_its_resource(document: Document) -> None:
         "check_health": ["health"],
         "create_guest_session": ["sessions"],
         "read_me": ["sessions"],
+        "list_bots": ["catalogue"],
         "start_match": ["matches"],
         "load_match": ["matches"],
         "list_my_matches": ["history"],
         "replay_match": ["history"],
     }
     names = [tag["name"] for tag in document["tags"]]
-    assert names == ["health", "sessions", "matches", "history"]
+    assert names == ["health", "sessions", "catalogue", "matches", "history"]
 
 
 @pytest.mark.parametrize(("key", "statuses"), RESPONSES.items(), ids=str)
@@ -236,6 +240,7 @@ def test_each_operation_asks_for_the_session_it_needs(document: Document) -> Non
         "check_health": None,
         "create_guest_session": [*SESSION, {}],
         "read_me": SESSION,
+        "list_bots": None,
         "start_match": SESSION,
         "load_match": SESSION,
         "list_my_matches": SESSION,
@@ -320,7 +325,7 @@ def test_the_bot_api_has_its_seven_operations_under_the_bots_tag(
         (path, method): details["operationId"]
         for path, methods in bot_document["paths"].items()
         for method, details in methods.items()
-        if path.startswith("/api/v1/bot")
+        if path.startswith("/api/v1/bot/")
     }
 
     assert found == BOT_OPERATIONS

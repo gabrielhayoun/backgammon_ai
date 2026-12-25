@@ -2,7 +2,8 @@
 
 The API is built by hand from what the composition root gives it (Y103): the use cases
 it calls, the limits on the cookie routes, the origins whose pages may change something,
-how to write the session cookie, the bot that ``random`` names, the live channels of the
+how to write the session cookie, the bot that ``random`` names, the catalogue of
+built-in bots, the live channels of the
 matches, whose WebSocket route it serves when it is given them, the Bot API's channels,
 whose routes and socket it serves when it is given them (BG-50), and the probe of the
 database that the health check asks, when there is a database.
@@ -19,6 +20,7 @@ from fastapi import FastAPI
 from backgammon_server import __version__
 from backgammon_server.api.bot_channels import BotChannels
 from backgammon_server.api.bots import bot_router
+from backgammon_server.api.catalogue import catalogue_router
 from backgammon_server.api.channels import MatchChannels, match_channel_router
 from backgammon_server.api.errors import add_error_handlers
 from backgammon_server.api.health import DatabaseProbe, health_router
@@ -37,6 +39,7 @@ from backgammon_server.application import (
     CreateGuest,
     GetMatchReplay,
     GetMatchSnapshot,
+    ListBotCatalogue,
     ListMyMatches,
     RateLimiter,
     ResolvePrincipal,
@@ -62,6 +65,10 @@ _DESCRIPTION: Final = (
 _TAGS: Final = (
     {"name": "health", "description": "Whether the server is up."},
     {"name": "sessions", "description": "Guest sessions and the current user."},
+    {
+        "name": "catalogue",
+        "description": "The built-in bots a match can be played against.",
+    },
     {"name": "matches", "description": "Starting a match, and loading it."},
     {
         "name": "history",
@@ -104,6 +111,10 @@ class RestUseCases(Protocol):
     @property
     def match_starts(self) -> RateLimiter:
         """Counts the matches each guest starts."""
+
+    @property
+    def list_bot_catalogue(self) -> ListBotCatalogue:
+        """Lists the built-in bots in order of strength."""
 
     @property
     def start_match(self) -> StartMatch:
@@ -189,6 +200,7 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
             origin_check=origin_check,
         )
     )
+    app.include_router(catalogue_router(use_cases.list_bot_catalogue))
     app.include_router(
         matches_router(
             use_cases.start_match,

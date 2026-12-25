@@ -119,7 +119,7 @@ def asking(opponent: str = "random", **match_format: object) -> dict[str, object
         (asking(type="match", length=0), "length"),
         (asking(type="match", length=65), "length"),
         (asking(type="money", jacoby=1), "jacoby"),
-        (asking("nobody", type="money", jacoby=True), "opponent"),
+        (asking("not a bot!", type="money", jacoby=True), "opponent"),
         (asking(type="both", length=5), "format"),
         (asking(type="match"), "length"),
         ({"format": {"type": "match", "length": 5}}, "opponent"),
@@ -173,7 +173,8 @@ def test_a_random_opponent_that_names_no_bot_is_refused(harness: Harness) -> Non
     response = client.post(MATCHES, json=TO_FIVE)
 
     assert response.status_code == 422
-    assert response.json() == {"code": "NOT_FOUND", "message": "no bot has id alice"}
+    assert response.json()["code"] == "NOT_FOUND"
+    assert response.json()["message"].startswith("no built-in bot has id alice")
 
 
 # --------------------------------------------------------------------- load a match

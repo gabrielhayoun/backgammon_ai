@@ -31,13 +31,14 @@ The app's lifespan starts the server before it takes requests
 (:func:`start_application`): it seeds the built-in bots, then resumes the matches that
 wait on a bot, whose decisions a restart interrupted (BG-36). Every command of a match
 goes through its match session (BG-22), which asks the built-in bots' agents for their
-decisions: one process pool runs their policies. When the server stops,
+decisions: one process pool runs their policies. The built-in bots are the catalogue's
+(BG-63): the whole ladder, from Random to the TD network at two plies, each a user the
+server seeds and an agent in the pool. When the server stops,
 :func:`shutdown_application` closes the sessions, the pool, then the database.
 """
 
 import logging
 import os
-import random
 from collections.abc import AsyncIterator, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -47,9 +48,8 @@ from typing import Final
 from fastapi import FastAPI
 
 from backgammon_ai.agent import Agent
-from backgammon_ai.policies import HeuristicPolicy, RandomPolicy
-from backgammon_ai.policy_agent import PolicyAgent
 from backgammon_ai.pool import PolicyPool
+from backgammon_ai.td import warm_champion
 from backgammon_server.api import (
     BotChannels,
     DatabaseProbe,
@@ -59,6 +59,7 @@ from backgammon_server.api import (
     mount_single_page_app,
 )
 from backgammon_server.application import (
+    Catalogue,
     CatchUp,
     CleanUpGuests,
     Clock,
@@ -71,6 +72,7 @@ from backgammon_server.application import (
     HandleTurnCommand,
     IdSource,
     IssueBotToken,
+    ListBotCatalogue,
     ListBotDecisions,
     ListBotMatches,
     ListBots,
@@ -81,7 +83,6 @@ from backgammon_server.application import (
     RegisterBot,
     ResolvePrincipal,
     RevokeBotToken,
-    Role,
     SessionPolicy,
     SessionPorts,
     SetUpBotMatch,
@@ -91,10 +92,17 @@ from backgammon_server.application import (
     UnitOfWorkFactory,
     User,
     UserId,
-    UserKind,
     VerifyBotToken,
 )
 from backgammon_server.infrastructure.analysis import champion_analyser
+from backgammon_server.infrastructure.catalogue import (
+    BOT_DEADLINE,
+    RANDOM_BOT_ID,
+    BotTuning,
+    BuiltInCatalogue,
+    ladder_entries,
+    users_of,
+)
 from backgammon_server.infrastructure.clock import SystemClock
 from backgammon_server.infrastructure.decisions import LocalDecisionBus
 from backgammon_server.infrastructure.dice import SecureDiceSource
@@ -107,6 +115,7 @@ from backgammon_server.infrastructure.postgres import (
     PostgresDatabase,
     StorageError,
 )
+from backgammon_server.infrastructure.ratings import Ratings, read_ratings
 from backgammon_server.infrastructure.settings import Settings, SettingsError
 from backgammon_server.infrastructure.tokens import (
     RandomTokenSource,
@@ -122,6 +131,7 @@ __all__ = [
     "Application",
     "Database",
     "Operator",
+    "Ratings",
     "Settings",
     "SettingsError",
     "StorageError",
@@ -140,15 +150,6 @@ __all__ = [
 ]
 
 _LOGGER: Final = logging.getLogger(__name__)
-
-RANDOM_BOT_ID: Final = UserId("bot-random")
-"""The user id of the built-in Random bot, which the playable slice plays against."""
-
-BOT_DEADLINE: Final = 5.0
-"""Seconds a built-in bot may think in the process pool before its fallback decides.
-
-A decision takes milliseconds once a worker runs; the first one also pays for a
-worker's start, about 0.2 s and more under load (ADR-012)."""
 
 BOT_CALLS_PER_MINUTE: Final = 1200
 """How many calls each bot token may make in any minute: REST requests, socket
@@ -170,21 +171,16 @@ def built_in_bots(created_at: datetime) -> tuple[User, ...]:
     """Return the users of the built-in bots, which the server seeds when it starts.
 
     Bots are users, so seats, history and ratings work the same way for them. The
-    built-in ones belong to nobody.
+    built-in ones belong to nobody: the whole ladder, weakest first (BG-63).
 
     :param created_at: When they are created: when the server first starts.
     """
-    random_bot = User(
-        id=RANDOM_BOT_ID,
-        kind=UserKind.BOT,
-        display_name="Random",
-        roles=frozenset({Role.PLAYER}),
-        created_at=created_at,
-    )
-    return (random_bot,)
+    return users_of(ladder_entries(), created_at)
 
 
-def built_in_agents(pool: PolicyPool) -> Mapping[UserId, Agent]:
+def built_in_agents(
+    pool: PolicyPool, tuning: BotTuning | None = None
+) -> Mapping[UserId, Agent]:
     """Return the agents that decide for the built-in bots, thinking in ``pool``.
 
     When the pool cannot decide in time, the heuristic bot decides instead (BG-32):
@@ -192,15 +188,10 @@ def built_in_agents(pool: PolicyPool) -> Mapping[UserId, Agent]:
     about a twentieth of a second in the worst position measured.
 
     :param pool: The process pool every bot shares.
+    :param tuning: The deadline and the budget; the benchmarks' defaults unless given.
     """
-    # The bots' choices are game play, not secrets: Python's generator is enough.
-    random_bot = PolicyAgent(
-        RandomPolicy(random.Random()),  # noqa: S311
-        pool=pool,
-        fallback=HeuristicPolicy(),
-        deadline=BOT_DEADLINE,
-    )
-    return {RANDOM_BOT_ID: random_bot}
+    catalogue = BuiltInCatalogue(ladder_entries())
+    return catalogue.agents(pool, BotTuning() if tuning is None else tuning)
 
 
 def database_for(settings: Settings) -> Database:
@@ -271,6 +262,9 @@ class Application:
     :param get_bot_match: Reads one of a bot's matches in detail, with the decision it
         owes (BG-60).
     :param start_bot_match: Starts a match between a bot and a built-in bot (BG-50).
+    :param list_bot_catalogue: Lists the built-in bots in order of strength, with their
+        ratings (BG-63).
+    :param catalogue: The built-in bots, which the match starts check.
     :param bot_calls: Counts each bot token's calls, at most
         :data:`BOT_CALLS_PER_MINUTE` a minute (BG-50).
     :param guest_creations: Counts the guests each client address creates, at most
@@ -305,6 +299,8 @@ class Application:
     list_bot_matches: ListBotMatches
     get_bot_match: GetBotMatch
     start_bot_match: StartBotMatch
+    list_bot_catalogue: ListBotCatalogue
+    catalogue: Catalogue
     bot_calls: RateLimiter
     guest_creations: RateLimiter
     session_calls: RateLimiter
@@ -335,6 +331,7 @@ def build_application(  # noqa: PLR0913
     tokens: TokenSource | None = None,
     settings: Settings | None = None,
     analyser: PositionAnalyser | None = None,
+    ratings: Ratings | None = None,
 ) -> Application:
     """Build the server over a store: the adapters, then the use cases.
 
@@ -358,8 +355,11 @@ def build_application(  # noqa: PLR0913
         the committed champion's unless given, loaded once for the process: if it
         cannot be loaded the server has no analyser, says so in its log, and goes on
         (BG-64).
+    :param ratings: The ratings of the catalogue's bots and the run behind them; the
+        committed report's unless given, which is left out, and logged, when it cannot
+        be read (BG-63).
     :return: Every use case, wired to the same database and buses. The built-in bots a
-        bot may start a match against are the bots that decide through ``agents``.
+        match may be started against are the catalogue's: the whole ladder.
     """
     the_settings = Settings() if settings is None else settings
     policy = session_policy(the_settings)
@@ -376,8 +376,14 @@ def build_application(  # noqa: PLR0913
         unit_of_work=unit_of_work, publisher=events, dice=the_dice, clock=the_clock
     )
     decisions = LocalDecisionBus()
-    pool = PolicyPool()
-    the_agents = built_in_agents(pool) if agents is None else agents
+    pool = PolicyPool(workers=the_settings.pool_workers, initializer=warm_champion)
+    catalogue = BuiltInCatalogue(
+        ladder_entries(), read_ratings() if ratings is None else ratings
+    )
+    tuning = BotTuning(
+        deadline=the_settings.bot_deadline, budget=the_settings.bot_budget
+    )
+    the_agents = catalogue.agents(pool, tuning) if agents is None else agents
     match_sessions = MatchSessions(
         ports=SessionPorts(
             handle_turn_command=handle_turn_command,
@@ -414,8 +420,10 @@ def build_application(  # noqa: PLR0913
             clock=the_clock,
             ids=the_ids,
             sessions=match_sessions,
-            built_in=frozenset(the_agents),
+            catalogue=catalogue,
         ),
+        list_bot_catalogue=ListBotCatalogue(catalogue=catalogue),
+        catalogue=catalogue,
         bot_calls=InMemoryRateLimiter(
             limit=BOT_CALLS_PER_MINUTE, window=timedelta(minutes=1), clock=the_clock
         ),
@@ -431,7 +439,11 @@ def build_application(  # noqa: PLR0913
             limit=MATCH_STARTS_PER_HOUR, window=timedelta(hours=1), clock=the_clock
         ),
         start_match=StartMatch(
-            unit_of_work=unit_of_work, publisher=events, clock=the_clock, ids=the_ids
+            unit_of_work=unit_of_work,
+            publisher=events,
+            clock=the_clock,
+            ids=the_ids,
+            catalogue=catalogue,
         ),
         handle_turn_command=handle_turn_command,
         get_match_snapshot=GetMatchSnapshot(unit_of_work=unit_of_work),
@@ -447,7 +459,7 @@ def build_application(  # noqa: PLR0913
         analyser=the_analyser,
         pool=pool,
         database=the_database,
-        bots=built_in_bots(the_clock.now()),
+        bots=users_of(catalogue.entries, the_clock.now()),
     )
 
 
@@ -595,9 +607,13 @@ async def start_application(application: Application) -> None:
         )
     added = await seed_users(database.unit_of_work, application.bots)
     resumed = await application.match_sessions.sweep()
+    listed = await application.catalogue.bots()
     _LOGGER.info(
-        "the server is ready: %d built-in bots added, %d matches resumed",
+        "the server is ready: %d built-in bots added, %d of %d available, "
+        "%d matches resumed",
         len(added),
+        sum(bot.available for bot in listed),
+        len(listed),
         len(resumed),
     )
 

@@ -11,7 +11,7 @@ from importlib.metadata import entry_points
 
 import pytest
 from server_builders import FIVE_POINTS, NOW, RANDOM, run_async
-from server_fakes import CountingIds, ManualClock
+from server_fakes import CountingIds, FakeCatalogue, ManualClock
 
 from backgammon_server.application import (
     AgainstBot,
@@ -259,6 +259,7 @@ async def make_guests(url: str, *, played: bool) -> None:
                 publisher=LocalEventBus(),
                 clock=clock,
                 ids=ids,
+                catalogue=FakeCatalogue(RANDOM.id),
             )
             await start.execute(
                 first.principal,

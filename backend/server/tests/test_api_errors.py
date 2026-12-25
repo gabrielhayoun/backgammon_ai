@@ -20,6 +20,7 @@ from backgammon_server.application import (
     ApplicationError,
     AuthenticationError,
     BotNotFoundError,
+    BotUnavailableError,
     ConflictError,
     DuplicateCommandError,
     DuplicateIdError,
@@ -60,6 +61,7 @@ REFUSALS: list[tuple[Exception, int, ErrorCode]] = [
     (engine.CubeLimitError("the cube is at 64"), 409, "CUBE_UNAVAILABLE"),
     (engine.UnknownPlayError("no play 99"), 422, "UNKNOWN_PLAY"),
     (TooManyMatchesError("already plays 10 matches"), 409, "LIMIT_REACHED"),
+    (BotUnavailableError("TD 2-ply is not available now"), 409, "BOT_UNAVAILABLE"),
     (MatchSessionClosedError("the server is shutting down"), 503, "INTERNAL_ERROR"),
 ]
 

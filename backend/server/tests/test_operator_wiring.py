@@ -58,6 +58,10 @@ BOT_API_PATHS = {
 }
 """Every route of the Bot API (BG-50): none registers a bot or issues a token."""
 
+CATALOGUE_PATH = "/api/v1/bots"
+"""The one route outside the Bot API with ``bot`` in its path: the read-only list of the
+built-in bots (BG-63)."""
+
 
 @run_async
 async def test_the_applications_verifier_and_the_operator_share_one_store() -> None:
@@ -181,7 +185,10 @@ def test_the_only_routes_about_bots_are_the_bot_api_s_and_none_issues_a_token() 
         if path.startswith("/api/v1/bot")
     }
 
-    assert {path for path in paths if "bot" in path.lower()} == BOT_API_PATHS
+    assert {path for path in paths if "bot" in path.lower()} == {
+        *BOT_API_PATHS,
+        CATALOGUE_PATH,
+    }
     assert not [path for path in paths if "token" in path.lower()]
     # The one creating request makes a match, never a bot or a token (spec BG-50).
     assert {(path, method) for path, method in methods if method != "get"} == {
@@ -190,11 +197,20 @@ def test_the_only_routes_about_bots_are_the_bot_api_s_and_none_issues_a_token() 
     }
 
 
+def test_the_list_of_built_in_bots_is_read_only() -> None:
+    app = create_app({}, application=build_application())
+    with TestClient(app, base_url=SECURE_BASE_URL) as client:
+        assert client.get(CATALOGUE_PATH).status_code == 200
+        assert {
+            client.request(method, CATALOGUE_PATH, json={}).status_code
+            for method in ("POST", "PUT", "PATCH", "DELETE")
+        } == {405}
+
+
 @pytest.mark.parametrize(
     ("method", "path"),
     [
         ("POST", "/api/v1/bots"),
-        ("GET", "/api/v1/bots"),
         ("POST", "/api/v1/bots/user-1/tokens"),
         ("DELETE", "/api/v1/bots/user-1/tokens/bgb_abcdefgh"),
         ("POST", "/api/v1/bot-tokens"),
@@ -215,7 +231,8 @@ def test_no_request_of_a_guest_can_register_a_bot_or_issue_a_token(
     assert response.status_code in {404, 405}
     operator = build_operator(database=application.database)
     entries = asyncio.run(operator.list_bots.execute())
-    assert [entry.bot.id for entry in entries] == [RANDOM_BOT_ID]
+    assert {entry.bot.id for entry in entries} == {bot.id for bot in application.bots}
+    assert RANDOM_BOT_ID in {entry.bot.id for entry in entries}
     assert all(entry.tokens == () for entry in entries)
 
 

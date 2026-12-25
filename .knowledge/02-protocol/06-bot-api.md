@@ -48,7 +48,8 @@ With the server of `make api` running over a database (the operator's commands n
 API=http://localhost:8000/api/v1/bot
 AUTH="Authorization: Bearer $TOKEN"
 
-# Start a 1-point match against the Random bot; the bot plays White.
+# Start a 1-point match against the Random bot; the bot plays White. Any id of
+# GET /api/v1/bots plays: bot-heuristic, bot-pubeval, bot-td-1ply, and so on.
 curl -s -X POST "$API/matches" -H "$AUTH" -H 'content-type: application/json' \
   -d '{"opponent": "bot-random", "format": {"type": "match", "length": 1}}'
 
@@ -265,6 +266,6 @@ The Python SDK, `backgammon_bot` (`.knowledge/03-ai/10-python-bot-sdk.md`), keep
 - Answer each decision once: remember the `(match_id, turn_id)` pairs answered. A `STALE_TURN` means the decision passed; wait for the next one.
 - Poll with `wait` up to 30, one poll at a time per token, and honour `Retry-After`. Nothing in the API needs a long-lived socket, which suits a tool call.
 - On the socket, match answers by `cmd_id` and decisions by match and turn, in whatever order they come; after a close, follow the table of close codes.
-- Start a match with `POST /api/v1/bot/matches`: an opponent that is not a built-in bot is refused with 422 `NOT_FOUND`, and the message names the built-in bots (`the built-in bots are: bot-random`), so a client needs no list of its own; the MCP server's `start_match` tool is this route.
+- Start a match with `POST /api/v1/bot/matches`: the opponent is the id of a bot of the built-in catalogue (`GET /api/v1/bots`), so a bot can play every rung of the ladder, from `bot-random` to `bot-td-2ply`, and the SDK and the MCP server's `start_match` need no change of their own. An opponent that is not in the catalogue is refused with 422 `NOT_FOUND`, and the message names the ids that are (`the built-in bots are: bot-random, bot-heuristic, ...`), so a client needs no list of its own; a bot that is in the catalogue and cannot play now is refused with 409 `BOT_UNAVAILABLE`. The route is the MCP server's `start_match` tool.
 - Find a match with `GET /api/v1/bot/matches` (a model that lost its context resumes with it, and so does a bot the operator paired with another), and read one with `GET /api/v1/bot/matches/{match_id}/detail`: its `decision` is what the bot owes, its `status` and `result` say that the match has ended. `GET /api/v1/bot/matches/{match_id}` still answers the `MatchSnapshot` that BG-51's client reads.
 - A model's `wait_for_turn` for one match is a `GET /api/v1/bot/decisions?wait=N` that keeps only that match's decisions, then a `detail` read when nothing came: the poll wakes for any match of the token, so the caller asks again until its own time is up.

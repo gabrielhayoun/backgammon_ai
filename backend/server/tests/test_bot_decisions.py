@@ -11,7 +11,7 @@ import random
 import pytest
 from server_bot_api import SPARRING, add_users, bot_match
 from server_builders import ALICE, FIVE_POINTS, NOW, RANDOM, principal, run_async
-from server_fakes import ScriptedDice
+from server_fakes import FakeCatalogue, ScriptedDice
 from server_sessions import (
     GatedAgent,
     InstantAgent,
@@ -51,7 +51,7 @@ async def a_started_match(rig: SessionRig) -> MatchId:
         clock=harness.clock,
         ids=harness.ids,
         sessions=rig.sessions,
-        built_in={RANDOM.id},
+        catalogue=FakeCatalogue(RANDOM.id),
     )
     return (await use_case.execute(SPARRING_PLAYS, bot_match())).match_id
 

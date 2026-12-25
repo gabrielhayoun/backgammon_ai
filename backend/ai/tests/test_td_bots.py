@@ -23,11 +23,13 @@ import pytest
 from ai_test_matches import (
     MONEY,
     board,
+    cube_offered,
     game_on,
     hand_built,
     new_match,
     resign_offered,
     run,
+    turn_start,
 )
 from ai_test_search import first_best, position_of, small_positions
 from ai_test_td import SEEDED_GATING, TOLERANCE, tamper, write_seeded_model
@@ -45,7 +47,7 @@ from backgammon_ai.policies.cube_baseline import (
     baseline_cube_action,
     baseline_double_response,
 )
-from backgammon_ai.policy import policy_decision
+from backgammon_ai.policy import Policy, policy_decision
 from backgammon_ai.policy_agent import PolicyAgent
 from backgammon_ai.pool import PolicyPool
 from backgammon_ai.resignation import answer_resignation
@@ -60,10 +62,12 @@ from backgammon_ai.search import (
 )
 from backgammon_ai.td import (
     DEADLINE_BUDGET,
+    ChampionPolicy,
     TDEvaluator,
     champion_evaluator,
     load_champion,
     td_policy,
+    warm_champion,
 )
 from backgammon_engine import (
     STANDARD,
@@ -369,7 +373,7 @@ def pool() -> Iterator[PolicyPool]:
         yield one
 
 
-def agent_for(policy: SearchPolicy, pool: PolicyPool) -> PolicyAgent:
+def agent_for(policy: Policy, pool: PolicyPool) -> PolicyAgent:
     """Return an agent for ``policy`` in ``pool``, with the server's deadline."""
     fallback = RandomPolicy(random.Random(56))  # noqa: S311 - not a secret
     return PolicyAgent(policy, pool=pool, fallback=fallback, deadline=DEADLINE)
@@ -408,6 +412,98 @@ def test_a_budgeted_2_ply_seat_meets_the_deadline_without_the_fallback(
         request.allows(decision)
         for request, decision in zip(POSITIONS, decisions, strict=True)
     )
+
+
+# ------------------------------------------------------ the server's seat (BG-63)
+
+
+@pytest.mark.parametrize(
+    ("plies", "top_k", "budget"), [(0, DEFAULT_TOP_K, None), (1, DEFAULT_TOP_K, None)]
+)
+def test_a_champion_seat_decides_as_the_td_bot_of_its_settings(
+    plies: int, top_k: int, budget: float | None
+) -> None:
+    seat = ChampionPolicy(plies, top_k=top_k, budget=budget)
+    bot = td_policy(plies, top_k=top_k, budget=budget)
+
+    for request in POSITIONS:
+        assert policy_decision(seat, request) == policy_decision(bot, request)
+
+
+def test_a_champion_seat_answers_the_cube_as_the_td_bot_of_its_settings() -> None:
+    seat = ChampionPolicy(1)
+    bot = td_policy(1)
+
+    for state in (turn_start(), cube_offered()):
+        request = request_for(state)
+        assert policy_decision(seat, request) == policy_decision(bot, request)
+
+
+def test_a_champion_seat_pickles_as_its_settings_without_the_network() -> None:
+    seat = ChampionPolicy(2, top_k=4, budget=DEADLINE_BUDGET)
+
+    copy = pickle.loads(pickle.dumps(seat))  # noqa: S301 - our own bytes
+
+    assert len(pickle.dumps(seat)) < 200 < len(pickle.dumps(td_policy(2, top_k=4)))
+    assert (copy.plies, copy.top_k, copy.budget) == (2, 4, DEADLINE_BUDGET)
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [{"plies": -1}, {"plies": 1, "top_k": 0}, {"plies": 1, "budget": 0.0}],
+)
+def test_a_champion_seat_checks_its_settings_before_it_reads_the_champion(
+    settings: dict[str, float],
+) -> None:
+    with pytest.raises(InvalidConfigurationError):
+        ChampionPolicy(**settings)  # type: ignore[arg-type]
+
+
+def test_a_champion_seat_builds_its_bot_once_per_process() -> None:
+    seat = ChampionPolicy(0)
+    backgammon_ai.td.bots._seat_bot.cache_clear()
+
+    for _ in range(3):
+        policy_decision(seat, POSITIONS[0])
+
+    info = backgammon_ai.td.bots._seat_bot.cache_info()
+    assert (info.misses, info.hits) == (1, 2)
+
+
+def test_warming_the_champion_loads_it_and_does_not_load_it_again() -> None:
+    backgammon_ai.td.bots._evaluator.cache_clear()
+
+    warm_champion()
+    warm_champion()
+
+    info = backgammon_ai.td.bots._evaluator.cache_info()
+    assert (info.misses, info.hits, info.currsize) == (1, 1, 1)
+
+
+def test_warming_a_champion_that_cannot_be_loaded_logs_and_does_not_raise(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(backgammon_ai.td.bots, "CHAMPION_FOLDER", tmp_path / "gone")
+
+    with caplog.at_level(logging.WARNING, logger="backgammon_ai.td.bots"):
+        warm_champion()
+
+    assert "cannot load the TD champion" in caplog.text
+
+
+def test_champion_seats_decide_in_a_pool_whose_workers_warm_the_champion() -> None:
+    seat = ChampionPolicy(1)
+    with PolicyPool(workers=1, initializer=warm_champion) as one:
+        agent = agent_for(seat, one)
+
+        async def decide_all() -> list[Decision]:
+            return [await agent.decide(request) for request in POSITIONS]
+
+        decisions = asyncio.run(decide_all())
+
+    assert decisions == [
+        policy_decision(td_policy(1), request) for request in POSITIONS
+    ]
 
 
 # ------------------------------------------------------------------- the arena
