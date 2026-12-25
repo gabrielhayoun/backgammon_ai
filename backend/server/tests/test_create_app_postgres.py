@@ -27,7 +27,11 @@ from backgammon_server.infrastructure.settings import Settings
 from backgammon_server.main import build_application, create_app
 
 DEVELOPMENT: Final = {"BG_ENV": "development", "BG_COOKIE_SECURE": "false"}
-TO_THREE: Final = {"opponent": "random", "format": {"type": "match", "length": 3}}
+TO_THREE: Final = {
+    "opponent": "random",
+    "format": {"type": "match", "length": 3},
+    "difficulty": None,
+}
 HIDDEN: Final = "s3cret-pw"
 """A password that no message may show."""
 
@@ -89,8 +93,14 @@ def test_a_restarted_app_knows_its_guest_and_its_bot_starts_their_match(
     assert (
         logged.count("the server keeps its data in PostgreSQL (BG_DATABASE_URL)") == 2
     )
-    assert "the server is ready: 1 built-in bots added, 0 matches resumed" in logged
-    assert "the server is ready: 0 built-in bots added, 1 matches resumed" in logged
+    assert (
+        "the server is ready: 10 built-in bots added, 7 of 7 available, "
+        "0 matches resumed"
+    ) in logged
+    assert (
+        "the server is ready: 0 built-in bots added, 7 of 7 available, "
+        "1 matches resumed"
+    ) in logged
     assert not [message for message in logged if ":backgammon@" in message]
 
 

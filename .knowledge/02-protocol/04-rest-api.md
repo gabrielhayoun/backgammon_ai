@@ -113,28 +113,33 @@ Outside bots do not use the cookie: they present a Bearer token that the operato
     { "id": "bot-td-1ply", "display_name": "TD 1-ply", "summary": "The same network, looking one roll ahead.", "rung": 6, "available": true,
       "rating": { "fibs_rating": 2067.81, "matches_played": 500, "matches_won": 412,
                   "vs_pubeval": { "games": 1000, "points_per_game": 0.512, "low": 0.431, "high": 0.593 } } },
-    { "id": "bot-td-2ply", "display_name": "TD 2-ply", "summary": "The same network, looking two rolls ahead; it may take a few seconds a move.", "rung": 7, "available": true, "rating": null }
+    { "id": "bot-td-2ply", "display_name": "TD 2-ply", "summary": "The same network, looking two rolls ahead; it may take a few seconds a move.", "rung": 7, "available": true, "rating": null,
+      "difficulties": [], "default_difficulty": null },
+    { "id": "bot-claude-opus-5-5", "display_name": "Claude Opus 5.5", "summary": "Anthropic's strongest Claude here chooses each play and says why in one line; ...", "rung": 10, "available": true, "rating": null,
+      "difficulties": ["easy", "medium", "hard"], "default_difficulty": "medium" }
   ],
   "ratings_run": { "as_of": "2026-12-25", "match_length": 5, "matches": 1500, "matches_per_pair": 100, "cube": true }
 }
 ```
 
-(Three of the seven bots, to show the shapes.)
+(Four of the bots, to show the shapes; every bot has `difficulties` and `default_difficulty`, left out of the first two lines here.)
 
 - **The ladder.** Seven bots, from the weakest: `bot-random`, `bot-heuristic`, `bot-pubeval`, `bot-heuristic-1ply`, `bot-td-0ply`, `bot-td-1ply` and `bot-td-2ply`. The bot ladder page, `.knowledge/03-ai/03-bot-ladder.md`, says how each plays and how they were measured. `rung` is the place in the list, from 1; the order is the one the server gives, and a client keeps it.
 - **Ratings.** `rating` is the bot's entry in the offline ratings report (BG-59): its FIBS rating, the matches it was rated on and won and, in `vs_pubeval`, its points per game against PubEval over duplicate-dice money games with the 95% interval (`null` for PubEval itself, the yardstick). It is `null` when the report has no entry for the bot (the TD 2-ply bot has none yet), and for every bot, with `ratings_run` `null` too, when the report is missing, damaged or of another version, which the server logs and goes on. The ratings are relative, and bots-only: every bot started at 1500 and the ratings say how the bots compare, not how strong any of them is. `ratings_run` says what they rest on, so a page can show it: the date of the last run, the length of the rated matches in points (`match_length`), how many matches the run rated and how many each pair played, and whether they were played with the cube.
 - **The order.** The list is in the ladder's fixed order, the order the bots were measured in; ratings are shown, not sorted by. The report agrees with that order for every bot it rates but two: Heuristic and PubEval are level on the ladder (the interval of Heuristic against PubEval holds zero), and the report's own check finds their order swapping between seeds, so they keep the ladder's order. A bot with no rating keeps its place.
 - **Availability.** `available` is false for a bot that cannot play now: the TD bots when the committed champion cannot be loaded. The list still names it, so a page can show it disabled, and a request for it is refused with 409 `BOT_UNAVAILABLE`.
+- **Claude** (BG-65). After the ladder come the three Claude bots, one per model: `bot-claude-haiku-5-5`, `bot-claude-sonnet-5-5` and `bot-claude-opus-5-5`, with no rating. They are listed only while the server can call Claude: an API key is set, the operator's kill switch is off and the day's budget allows a call; otherwise they are absent, and the others keep their rungs. A Claude bot that has become unavailable (the switch, the budget) is refused with 409 `BOT_UNAVAILABLE`; on a server without a key it does not exist, and is refused as unknown. The Claude page, `.knowledge/03-ai/07-claude.md`, describes the guards.
+- **Levels.** `difficulties` lists what a match may choose for a bot with levels (the Claude bots: `easy`, `medium` and `hard`, which set the effort of each call), and `default_difficulty` what it plays at when the request chooses none; a ladder bot has `[]` and `null`.
 
 ## Starting and loading a match
 
-`POST /api/v1/matches` starts a match against a bot of the catalogue, where the user plays White, or in hot-seat, where the user plays both sides on one device. A match to points plays the Crawford rule; a money session plays the Jacoby rule if it asks for it. The `opponent` is `hot_seat` or the `id` of a bot that `GET /api/v1/bots` lists; `random` still names `bot-random`, for clients generated before the catalogue.
+`POST /api/v1/matches` starts a match against a bot of the catalogue, where the user plays White, or in hot-seat, where the user plays both sides on one device. A match to points plays the Crawford rule; a money session plays the Jacoby rule if it asks for it. The `opponent` is `hot_seat` or the `id` of a bot that `GET /api/v1/bots` lists; `random` still names `bot-random`, for clients generated before the catalogue. `difficulty` is how hard a bot with levels plays, one of its `difficulties`, or `null` for its `default_difficulty`; it is always sent, like every key of the protocol, and ignored for any other opponent (BG-65). The match keeps it with its seats, across restarts.
 
 ```json
-{ "opponent": "bot-td-1ply", "format": { "type": "match", "length": 5 } }
+{ "opponent": "bot-claude-opus-5-5", "format": { "type": "match", "length": 5 }, "difficulty": "hard" }
 ```
 
-A guest may have at most 5 matches against bots in progress, where a match is in progress while it is unfinished and its last event is less than an hour old: a guest who closes the tab leaves a match that nothing ends, and it must not lock the guest out. Hot-seat matches never count. The sixth is refused with 409 `LIMIT_REACHED`. Only the catalogue's bots can be asked for: the id of a registered outside bot is refused as unknown, since people are never matched with outside bots.
+A guest may have at most 5 matches against bots in progress, where a match is in progress while it is unfinished and its last event is less than an hour old: a guest who closes the tab leaves a match that nothing ends, and it must not lock the guest out. Hot-seat matches never count. The sixth is refused with 409 `LIMIT_REACHED`, and so is a second match against a Claude bot, any model, while one is in progress. Only the catalogue's bots can be asked for: the id of a registered outside bot is refused as unknown, since people are never matched with outside bots.
 
 The answer is 201 with the new match's `MatchSnapshot` and `Location: /api/v1/matches/{match_id}`. The match starts between games, at `seq` 1: `phase` is `game_over`, `game_number` 0 and `game` `null`, and its first game starts on the match's socket: against a bot when the player's first `hello` arrives, in hot-seat with a `ready` command.
 
@@ -251,8 +256,8 @@ The browser's history page (`/history`) asks for 20 matches at a time and follow
 | 404 | `NOT_FOUND` | No match has this id, or no endpoint is served at the path |
 | 405 | `INVALID_MESSAGE` | The endpoint does not accept this method; `Allow` lists the ones it does |
 | 409 | `STALE_TURN`, `WRONG_PHASE`, `WRONG_SIDE`, `CUBE_UNAVAILABLE` | A bot's command answers a decision that has passed, or the rules refuse it |
-| 409 | `LIMIT_REACHED` | A bot already plays as many matches as it may at once, or a guest already has as many matches against bots in progress as it may |
-| 409 | `BOT_UNAVAILABLE` | The bot the request names is in the catalogue but cannot play now (BG-63) |
+| 409 | `LIMIT_REACHED` | A bot already plays as many matches as it may at once, or a guest already has as many matches against bots in progress as it may; or the player already has a match against a Claude bot in progress (BG-65) |
+| 409 | `BOT_UNAVAILABLE` | The bot the request names is in the catalogue but cannot play now (BG-63): a TD bot without its champion, or Claude while the kill switch is on or the day's budget is spent (BG-65) |
 | 422 | `INVALID_MESSAGE` | The body, the match id or a query parameter is not valid: malformed JSON, a missing or unknown field, a wrong type (the models are strict: `"5"` is not a length), a value out of range, a `cursor` this API did not write |
 | 422 | `NOT_FOUND` | The opponent is no bot of the catalogue; the message lists the ids that are |
 | 422 | `UNKNOWN_PLAY` | A bot's `submit_play` names no legal play |
@@ -292,6 +297,13 @@ The server reads its settings from environment variables with the `BG_` prefix. 
 | `BG_SESSION_RENEWAL_HOURS` | A whole number of hours, at least 1 and shorter than the lifetime | 24 | How soon after its last extension a session in use is extended again |
 | `BG_GUEST_RETENTION_DAYS` | A whole number of days, at least 1 | 30 | How long after its last session expired a guest without a match is removed by `backgammon-guests clean-up` |
 | `BG_GUEST_SESSIONS_PER_HOUR` | A whole number, at least 1 | 120 | How many guests one client address may create in an hour |
+| `BG_CLAUDE_KILL_SWITCH` | `true` or `false` | `false` | The kill switch of every paid model until the operator sets it with `backgammon-bots llm` (BG-65) |
+| `BG_CLAUDE_DIFFICULTY` | `easy`, `medium`, `hard` | `medium` | A Claude match's difficulty when the request chooses none |
+| `BG_LLM_DAILY_BUDGET_USD` | A number of US dollars, 0 or more | 100 | The most the paid calls of a UTC day may cost; 0 turns the paid models off |
+| `BG_LLM_DEADLINE` | A number of seconds, above 0 | 45 | How long a paid call may take before the heuristic bot plays instead |
+| `BG_LLM_USAGE_RETENTION_DAYS` | A whole number of days, at least 1 | 90 | How long the record of a paid call is kept before `backgammon-bots llm clean-up` removes it |
+
+`BG_ANTHROPIC_API_KEY` is not a setting: only the code that builds the Claude client reads it, and it never appears in a log, an error or a response.
 
 Some browsers refuse a Secure cookie over `http://localhost`: Chromium and recent Firefox accept one, while WebKit has historically refused it, and BG-30's end-to-end run in WebKit confirms which. Local development therefore runs with `BG_ENV=development` and `BG_COOKIE_SECURE=false`; production cannot.
 
@@ -304,7 +316,7 @@ curl -i -c cookies.txt -X POST http://localhost:8000/api/v1/guest-sessions
 curl -b cookies.txt http://localhost:8000/api/v1/me
 curl http://localhost:8000/api/v1/bots
 curl -i -b cookies.txt -H 'content-type: application/json' \
-  -d '{"opponent": "bot-td-1ply", "format": {"type": "match", "length": 5}}' \
+  -d '{"opponent": "bot-td-1ply", "format": {"type": "match", "length": 5}, "difficulty": null}' \
   http://localhost:8000/api/v1/matches
 ```
 

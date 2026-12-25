@@ -4,7 +4,8 @@
   match's ``MatchSnapshot``, whose ``Location`` names it. The match starts between
   games, at ``seq`` 1: its first game starts with a ``ready`` command on the match's
   socket (BG-24). The opponent is ``hot_seat`` or the id of a bot of the catalogue
-  (``GET /api/v1/bots``, BG-63); ``random`` still names the Random bot.
+  (``GET /api/v1/bots``, BG-63); ``random`` still names the Random bot. A bot with
+  levels, such as Claude, plays at the request's ``difficulty`` (BG-65).
 - ``GET /api/v1/matches/{match_id}`` answers the match's ``MatchSnapshot`` as it stands.
 
 The use cases decide who may do this: a person with the player role starts a match, and
@@ -83,9 +84,11 @@ def matches_router(  # noqa: PLR0913 (the parts the app wires in, mostly keyword
             "hot-seat (the user plays both sides), to a number of points with the "
             "Crawford rule, or for money with or without the Jacoby rule. The "
             "`opponent` is `hot_seat` or the `id` of a bot that `GET /api/v1/bots` "
-            "lists; `random` still names `bot-random`. A guest may have only a few "
-            "matches against bots in progress. The match starts between games; "
-            "`Location` names it."
+            "lists; `random` still names `bot-random`. A bot with levels, such as "
+            "Claude, plays at the `difficulty` the request chooses, or at its "
+            "default; the match keeps it. A guest may have only a few matches against "
+            "bots in progress, and one against Claude. The match starts between "
+            "games; `Location` names it."
         ),
         responses={
             HTTPStatus.CREATED: {
@@ -103,9 +106,10 @@ def matches_router(  # noqa: PLR0913 (the parts the app wires in, mostly keyword
                 "not on the server's allowed origins (`BG_ALLOWED_ORIGINS`)."
             ),
             HTTPStatus.CONFLICT: documented_refusal(
-                "`BOT_UNAVAILABLE`: the bot exists but cannot play now; or "
+                "`BOT_UNAVAILABLE`: the bot exists but cannot play now, such as Claude "
+                "while the kill switch is on or the day's budget is spent; or "
                 "`LIMIT_REACHED`: the guest already has as many matches against bots "
-                "in progress as it may."
+                "in progress as it may, or a match against Claude."
             ),
             HTTPStatus.UNPROCESSABLE_CONTENT: documented_refusal(
                 "`INVALID_MESSAGE`: the body is not a valid `CreateMatchRequest`; or "

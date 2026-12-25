@@ -24,6 +24,16 @@ checks that both agree.
 - ``match_commands``: one row per command that recorded events, keyed by
   ``(match_id, cmd_id)``, so that a command id is recorded once per match even when its
   command appends several events.
+- ``operator_settings``: the operator's live settings by key, such as the kill switch
+  of the paid models (BG-65).
+- ``llm_usage``: one row per paid model call (BG-65): when it ended, the match, the
+  provider, the model, the effort, the tokens, the cost in US dollars, the outcome and
+  the latency;
+  the index ``ix_llm_usage_recorded_at`` serves the day's sum and the clean-up. A row
+  has no foreign key: it outlives a deleted match.
+
+A ``matches`` row also holds the difficulty of each seat of a bot with levels, Claude's,
+null for every other seat (BG-65).
 
 Constraints are named by :data:`NAMING_CONVENTION`, so that the store can tell which
 key refused a write.
@@ -34,14 +44,17 @@ from types import MappingProxyType
 from typing import Final
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     MetaData,
+    Numeric,
     Table,
     Text,
     UniqueConstraint,
@@ -52,11 +65,13 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 __all__ = [
     "NAMING_CONVENTION",
     "bot_tokens",
+    "llm_usage",
     "match_commands",
     "match_events",
     "match_history",
     "matches",
     "metadata",
+    "operator_settings",
     "sessions",
     "users",
 ]
@@ -129,7 +144,15 @@ matches: Final = Table(
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("updated_at", DateTime(timezone=True), nullable=False),
     Column("finished", Boolean, nullable=False),
+    Column("white_difficulty", Text, nullable=True),
+    Column("black_difficulty", Text, nullable=True),
     CheckConstraint("version >= 1", name="version"),
+    CheckConstraint(
+        "white_difficulty IN ('easy', 'medium', 'hard')", name="white_difficulty"
+    ),
+    CheckConstraint(
+        "black_difficulty IN ('easy', 'medium', 'hard')", name="black_difficulty"
+    ),
     Index(
         "ix_matches_unfinished",
         "created_at",
@@ -137,7 +160,8 @@ matches: Final = Table(
         postgresql_where=text("NOT finished"),
     ),
 )
-"""Each match's row: its seats, its latest snapshot, and whether the match is over."""
+"""Each match's row: its seats and their difficulties, its latest snapshot, and whether
+the match is over."""
 
 match_history: Final = Table(
     "match_history",
@@ -182,3 +206,33 @@ match_commands: Final = Table(
     CheckConstraint("first_seq >= 1 AND last_seq >= first_seq", name="seqs"),
 )
 """The commands each match recorded, with the range of the log they wrote."""
+
+operator_settings: Final = Table(
+    "operator_settings",
+    metadata,
+    Column("key", Text, primary_key=True),
+    Column("value", Text, nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+)
+"""The operator's live settings, by key."""
+
+llm_usage: Final = Table(
+    "llm_usage",
+    metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("recorded_at", DateTime(timezone=True), nullable=False),
+    Column("match_id", Text, nullable=True),
+    Column("provider", Text, nullable=False),
+    Column("model", Text, nullable=False),
+    Column("effort", Text, nullable=True),
+    Column("input_tokens", Integer, nullable=True),
+    Column("output_tokens", Integer, nullable=True),
+    Column("cache_write_tokens", Integer, nullable=True),
+    Column("cache_read_tokens", Integer, nullable=True),
+    Column("cost_usd", Numeric(12, 6, asdecimal=False), nullable=False),
+    Column("outcome", Text, nullable=False),
+    Column("latency_ms", Integer, nullable=True),
+    CheckConstraint("cost_usd >= 0", name="cost_usd"),
+    Index("ix_llm_usage_recorded_at", "recorded_at"),
+)
+"""One row per paid model call, with what it cost."""

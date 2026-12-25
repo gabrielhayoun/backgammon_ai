@@ -34,6 +34,11 @@ dependencies = [
     "websockets>=17.4,<18",
 ]
 
+# The Claude bots (BG-65): the AI package's llm extra, with the providers' SDKs. The image
+# installs it; without BG_ANTHROPIC_API_KEY nothing about Claude changes.
+[project.optional-dependencies]
+llm = ["backgammon-ai[llm]"]
+
 [tool.uv.sources]
 backgammon-ai = { workspace = true }
 backgammon-engine = { workspace = true }

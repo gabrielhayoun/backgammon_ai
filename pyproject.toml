@@ -254,13 +254,14 @@ protected_modules = ["numpy"]
 allowed_importers = ["backgammon_ai.td", "backgammon_training"]
 
 # The arena's LLM bots build the Claude and ChatGPT agents when the extra is installed
-# (BG-34, BG-82; the registry only lists them); the server's composition root joins them
-# when the product seats Claude (M5).
+# (BG-34, BG-82; the registry only lists them); the server's composition root seats the
+# Claude bots, and prices their calls, when the extra and a key let it (BG-65). Nothing
+# else in the server imports the package.
 [[tool.importlinter.contracts]]
-name = "Only the arena's LLM bots import the LLM agents' package"
+name = "Only the arena's LLM bots and the server's composition root import the LLM agents' package"
 type = "protected"
 protected_modules = ["backgammon_ai.llm"]
-allowed_importers = ["backgammon_ai.arena.llm_bots"]
+allowed_importers = ["backgammon_ai.arena.llm_bots", "backgammon_server.main"]
 
 # The server's application imports the agent contract, and workers run policies: both
 # stay free of the process machinery, and policies never reach back into the pool.

@@ -7,17 +7,29 @@ describe("toCreateMatchRequest", () => {
     {
       name: "a 5-point match against Random",
       choice: DEFAULT_CHOICE,
-      request: { opponent: "random", format: { type: "match", length: 5 } },
+      request: {
+        opponent: "random",
+        format: { type: "match", length: 5 },
+        difficulty: null,
+      },
     },
     {
       name: "a 1-point match in hot-seat",
       choice: { ...DEFAULT_CHOICE, opponent: "hot_seat", length: "1" },
-      request: { opponent: "hot_seat", format: { type: "match", length: 1 } },
+      request: {
+        opponent: "hot_seat",
+        format: { type: "match", length: 1 },
+        difficulty: null,
+      },
     },
     {
       name: "a money game against Random, without Jacoby",
       choice: { ...DEFAULT_CHOICE, format: "money", length: "not used" },
-      request: { opponent: "random", format: { type: "money", jacoby: false } },
+      request: {
+        opponent: "random",
+        format: { type: "money", jacoby: false },
+        difficulty: null,
+      },
     },
     {
       name: "a money game in hot-seat, with Jacoby",
@@ -27,7 +39,11 @@ describe("toCreateMatchRequest", () => {
         format: "money",
         jacoby: true,
       },
-      request: { opponent: "hot_seat", format: { type: "money", jacoby: true } },
+      request: {
+        opponent: "hot_seat",
+        format: { type: "money", jacoby: true },
+        difficulty: null,
+      },
     },
   ] as const)("asks for $name", ({ choice, request }) => {
     expect(toCreateMatchRequest(choice)).toEqual({ ok: true, request });

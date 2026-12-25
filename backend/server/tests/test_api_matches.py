@@ -13,8 +13,16 @@ import backgammon_protocol as wire
 from backgammon_server.application import MatchId, StartNextGame, User
 
 MATCHES = "/api/v1/matches"
-TO_FIVE = {"opponent": "random", "format": {"type": "match", "length": 5}}
-HOT_SEAT_MONEY = {"opponent": "hot_seat", "format": {"type": "money", "jacoby": True}}
+TO_FIVE = {
+    "opponent": "random",
+    "format": {"type": "match", "length": 5},
+    "difficulty": None,
+}
+HOT_SEAT_MONEY = {
+    "opponent": "hot_seat",
+    "format": {"type": "money", "jacoby": True},
+    "difficulty": None,
+}
 
 
 @pytest.fixture
@@ -108,7 +116,7 @@ def test_only_a_person_who_plays_may_start_a_match(
 
 def asking(opponent: str = "random", **match_format: object) -> dict[str, object]:
     """Return a request body for ``opponent`` and a format with the given fields."""
-    return {"opponent": opponent, "format": match_format}
+    return {"opponent": opponent, "format": match_format, "difficulty": None}
 
 
 @pytest.mark.parametrize(

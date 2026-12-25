@@ -75,6 +75,7 @@ describe("PlayPage", () => {
     expect(await api.requests[1]?.json()).toEqual({
       opponent: "random",
       format: { type: "match", length: 5 },
+      difficulty: null,
     });
   });
 
@@ -95,6 +96,7 @@ describe("PlayPage", () => {
     expect(await api.requests[1]?.json()).toEqual({
       opponent: "hot_seat",
       format: { type: "money", jacoby: true },
+      difficulty: null,
     });
   });
 

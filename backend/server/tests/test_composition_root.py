@@ -45,6 +45,7 @@ from backgammon_server.application import (
     RatingsRun,
     RecordedEvent,
     Role,
+    SeatOptions,
     SessionPolicy,
     StartNextGame,
     TurnCommand,
@@ -103,11 +104,14 @@ LADDER_IDS = (
 )
 """The built-in bots, weakest first (spec BG-63, Q001)."""
 
+CLAUDE_IDS = ("bot-claude-haiku-5-5", "bot-claude-sonnet-5-5", "bot-claude-opus-5-5")
+"""The Claude bots, one per model, seeded with or without a key (spec BG-65, Q001)."""
 
-def test_the_built_in_bots_are_the_ladder_as_users_of_kind_bot() -> None:
+
+def test_the_built_in_bots_are_the_ladder_then_claude_as_users_of_kind_bot() -> None:
     bots = built_in_bots(NOW)
 
-    assert [bot.id for bot in bots] == list(LADDER_IDS)
+    assert [bot.id for bot in bots] == [*LADDER_IDS, *CLAUDE_IDS]
     assert bots[0] == User(
         id=RANDOM_BOT_ID,
         kind=UserKind.BOT,
@@ -530,7 +534,7 @@ async def test_starting_in_memory_warns_that_nothing_survives_a_restart(
         "sessions in memory, and nothing survives a restart"
     ]
     assert (
-        "the server is ready: 7 built-in bots added, 7 of 7 available, "
+        "the server is ready: 10 built-in bots added, 7 of 7 available, "
         "0 matches resumed" in messages
     )
     async with app.database.unit_of_work() as uow:
@@ -645,7 +649,7 @@ async def test_the_application_lists_the_ladder_with_the_ratings_it_is_given() -
     assert next(bot for bot in bots if bot.id == "bot-td-1ply").rating == rating
     assert await app.catalogue.bots() == bots
     assert listing.ratings_run == run
-    assert tuple(user.id for user in app.bots) == tuple(bot.id for bot in bots)
+    assert tuple(user.id for user in app.bots) == (*LADDER_IDS, *CLAUDE_IDS)
     await shutdown_application(app)
 
 
@@ -673,7 +677,7 @@ def test_the_settings_reach_the_pool_and_the_seats() -> None:
     )
 
     assert app.pool.workers == 2
-    seat = app.match_sessions._agents[UserId("bot-td-2ply")]
+    seat = app.match_sessions._seating.agent(UserId("bot-td-2ply"), SeatOptions())
     assert isinstance(seat, PolicyAgent)
     assert seat.deadline == 3.0
     assert isinstance(seat.policy, ChampionPolicy)
@@ -695,7 +699,7 @@ async def test_the_start_up_says_how_many_bots_cannot_play(
         await start_application(app)
 
     assert (
-        "the server is ready: 7 built-in bots added, 4 of 7 available, "
+        "the server is ready: 10 built-in bots added, 4 of 7 available, "
         "0 matches resumed"
     ) in [r.getMessage() for r in caplog.records]
     await shutdown_application(app)

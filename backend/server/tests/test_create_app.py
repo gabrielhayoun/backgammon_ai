@@ -24,7 +24,11 @@ from backgammon_server.infrastructure.settings import Settings, SettingsError
 from backgammon_server.main import RANDOM_BOT_ID, build_application, create_app
 
 DEVELOPMENT = {"BG_ENV": "development", "BG_COOKIE_SECURE": "false"}
-TO_THREE = {"opponent": "random", "format": {"type": "match", "length": 3}}
+TO_THREE = {
+    "opponent": "random",
+    "format": {"type": "match", "length": 3},
+    "difficulty": None,
+}
 
 
 def cookie_attributes(client: TestClient) -> set[str]:
@@ -137,7 +141,11 @@ def a_match_of_a_new_guest(client: TestClient, length: int = 3) -> str:
     assert client.post("/api/v1/guest-sessions").status_code == 201
     started = client.post(
         "/api/v1/matches",
-        json={"opponent": "random", "format": {"type": "match", "length": length}},
+        json={
+            "opponent": "random",
+            "format": {"type": "match", "length": length},
+            "difficulty": None,
+        },
     )
     assert started.status_code == 201
     match_id: str = started.json()["match_id"]

@@ -34,12 +34,25 @@ goes through its match session (BG-22), which asks the built-in bots' agents for
 decisions: one process pool runs their policies. The built-in bots are the catalogue's
 (BG-63): the whole ladder, from Random to the TD network at two plies, each a user the
 server seeds and an agent in the pool. When the server stops,
-:func:`shutdown_application` closes the sessions, the pool, then the database.
+:func:`shutdown_application` closes the sessions, waits for the usage records, closes
+the pool, then the database.
+
+Claude joins the catalogue as three bots, one per model (BG-65, ADR-014), only when the
+``llm`` extra is installed and ``BG_ANTHROPIC_API_KEY`` is set
+(:func:`claude_client_from`). This is the only module of the server that imports
+:mod:`backgammon_ai.llm`, whose agent, settings and prices need no SDK; the Anthropic
+SDK is imported only to build the client, with a key. Each Claude seat is a
+:class:`~backgammon_server.infrastructure.llm.MeteredSeat` around BG-34's agent, built
+per match with the match's difficulty; the operator's kill switch and daily budget
+guard every call (:class:`~backgammon_server.application.LlmGuard`), and each call's
+cost, at the list price of :mod:`backgammon_ai.llm.pricing`, is recorded
+(:func:`usage_of`). Without the extra or the key, nothing about Claude is listed; its
+users are seeded all the same, and the heuristic bot plays the stored Claude matches.
 """
 
 import logging
 import os
-from collections.abc import AsyncIterator, Iterable, Mapping
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -48,6 +61,11 @@ from typing import Final
 from fastapi import FastAPI
 
 from backgammon_ai.agent import Agent
+from backgammon_ai.llm.agent import ClaudeAgent, LlmCall
+from backgammon_ai.llm.client import LlmClient
+from backgammon_ai.llm.pricing import TokenUsage, cost_usd
+from backgammon_ai.llm.settings import MAX_TOKENS, ClaudeSettings, Difficulty
+from backgammon_ai.policies import HeuristicPolicy
 from backgammon_ai.pool import PolicyPool
 from backgammon_ai.td import warm_champion
 from backgammon_server.api import (
@@ -59,12 +77,18 @@ from backgammon_server.api import (
     mount_single_page_app,
 )
 from backgammon_server.application import (
+    CALL_OUTCOMES,
+    DIFFICULTIES,
+    CallOutcome,
     Catalogue,
     CatchUp,
     CleanUpGuests,
+    CleanUpLlmUsage,
     Clock,
     CreateGuest,
+    DailyBudget,
     DiceSource,
+    FallbackNotice,
     GetBotMatch,
     GetMatchReplay,
     GetMatchSnapshot,
@@ -72,24 +96,34 @@ from backgammon_server.application import (
     HandleTurnCommand,
     IdSource,
     IssueBotToken,
+    KillSwitch,
     ListBotCatalogue,
     ListBotDecisions,
     ListBotMatches,
     ListBots,
     ListMyMatches,
+    LlmGuard,
+    LlmUsage,
+    MatchId,
     MatchSessions,
+    NoticeSink,
     PositionAnalyser,
     RateLimiter,
+    ReadLlmStatus,
     RegisterBot,
     ResolvePrincipal,
     RevokeBotToken,
+    SeatOptions,
     SessionPolicy,
     SessionPorts,
+    SetLlmSwitch,
     SetUpBotMatch,
     StartBotMatch,
     StartMatch,
+    TokenCounts,
     TokenSource,
     UnitOfWorkFactory,
+    UsageRecorder,
     User,
     UserId,
     VerifyBotToken,
@@ -100,6 +134,8 @@ from backgammon_server.infrastructure.catalogue import (
     RANDOM_BOT_ID,
     BotTuning,
     BuiltInCatalogue,
+    CatalogueEntry,
+    CatalogueSeating,
     ladder_entries,
     users_of,
 )
@@ -109,6 +145,13 @@ from backgammon_server.infrastructure.dice import SecureDiceSource
 from backgammon_server.infrastructure.events import LocalEventBus
 from backgammon_server.infrastructure.ids import RandomIdSource
 from backgammon_server.infrastructure.limits import InMemoryRateLimiter
+from backgammon_server.infrastructure.llm import (
+    ANTHROPIC,
+    CLAUDE_MODELS,
+    LlmModel,
+    MeteredSeat,
+    StandbySeat,
+)
 from backgammon_server.infrastructure.memory import InMemoryDatabase
 from backgammon_server.infrastructure.postgres import (
     InvalidDatabaseUrlError,
@@ -125,6 +168,8 @@ from backgammon_server.infrastructure.tokens import (
 __all__ = [
     "BOT_CALLS_PER_MINUTE",
     "BOT_DEADLINE",
+    "CALL_ATTEMPTS",
+    "CALL_INPUT_BOUND",
     "COOKIE_CALLS_PER_MINUTE",
     "MATCH_STARTS_PER_HOUR",
     "RANDOM_BOT_ID",
@@ -139,14 +184,20 @@ __all__ = [
     "build_operator",
     "built_in_agents",
     "built_in_bots",
+    "call_bound",
+    "claude_client_from",
+    "claude_entries",
     "close_operator",
     "create_app",
     "database_for",
     "database_probe",
+    "log_notice",
     "seed_users",
     "session_policy",
     "shutdown_application",
+    "standby_entries",
     "start_application",
+    "usage_of",
 ]
 
 _LOGGER: Final = logging.getLogger(__name__)
@@ -163,6 +214,17 @@ MATCH_STARTS_PER_HOUR: Final = 60
 """How many matches each guest may start in any hour: a match against the Random bot
 lasts minutes (BG-52, Q008)."""
 
+CALL_INPUT_BOUND: Final = 10_000
+"""The input tokens a paid call's bound allows for: the cached instructions and the
+longest decision, with room to spare (spec BG-65, Q003)."""
+
+CALL_ATTEMPTS: Final = 2
+"""The attempts a paid call's bound allows for: the call, and the server-side fallback
+that answers a refusal within it."""
+
+_API_KEY_VARIABLE: Final = "BG_ANTHROPIC_API_KEY"
+"""The variable of the Anthropic API key, which only the llm extra reads."""
+
 type Database = InMemoryDatabase | PostgresDatabase
 """Where the server keeps its data: PostgreSQL, or memory when no database is set."""
 
@@ -171,11 +233,250 @@ def built_in_bots(created_at: datetime) -> tuple[User, ...]:
     """Return the users of the built-in bots, which the server seeds when it starts.
 
     Bots are users, so seats, history and ratings work the same way for them. The
-    built-in ones belong to nobody: the whole ladder, weakest first (BG-63).
+    built-in ones belong to nobody: the whole ladder, weakest first (BG-63), then the
+    Claude bots, which are seeded whether or not this server can call Claude (BG-65).
 
     :param created_at: When they are created: when the server first starts.
     """
-    return users_of(ladder_entries(), created_at)
+    return users_of((*ladder_entries(), *standby_entries(log_notice)), created_at)
+
+
+def log_notice(notice: FallbackNotice) -> None:
+    """Log a seat's notice that its paid model stops playing for now (BG-65).
+
+    BG-66 shows the notice in the match; until then the log says it.
+
+    :param notice: The notice.
+    """
+    _LOGGER.info(
+        "match %s: %s falls back to the heuristic bot (%s)",
+        notice.match_id,
+        notice.bot_id,
+        notice.reason,
+    )
+
+
+def standby_entries(notices: NoticeSink) -> tuple[CatalogueEntry, ...]:
+    """Return the Claude bots' stand-ins, for a server that cannot call Claude.
+
+    They are not the catalogue's: they seed the Claude users and play the stored Claude
+    matches with the heuristic bot, so that none waits on a bot that cannot play.
+
+    :param notices: Takes each seat's notice.
+    """
+
+    def entry(model: LlmModel) -> CatalogueEntry:
+        """Return the stand-in of one Claude bot."""
+
+        def seat(pool: PolicyPool, tuning: BotTuning, options: SeatOptions) -> Agent:
+            """Build the stand-in's seat; it needs neither the pool nor the tuning."""
+            del pool, tuning
+            return StandbySeat(
+                bot_id=model.bot_id, match_id=options.match_id, notices=notices
+            )
+
+        return CatalogueEntry(
+            id=model.bot_id,
+            display_name=model.display_name,
+            summary=model.summary,
+            rating_key=None,
+            seat=seat,
+            available=_never,
+            metered=True,
+            hidden_when_unavailable=True,
+        )
+
+    return tuple(entry(model) for model in CLAUDE_MODELS)
+
+
+async def _never() -> bool:
+    """Say that a bot this server cannot call never plays."""
+    return False
+
+
+def claude_client_from(environ: Mapping[str, str]) -> LlmClient | None:
+    """Return the Claude client, when the ``llm`` extra is installed and a key is set.
+
+    Only :func:`backgammon_ai.llm.environment.client_from_environ` reads the key; this
+    function only tells whether ``BG_ANTHROPIC_API_KEY`` holds anything, and never logs
+    it. A key without the extra is logged, since Claude is then not offered.
+
+    :param environ: The environment, such as :data:`os.environ`.
+    :return: The client on the Anthropic SDK; ``None`` without the extra or the key.
+    """
+    if not environ.get(_API_KEY_VARIABLE, "").strip():
+        return None
+    try:
+        from backgammon_ai.llm.environment import (  # noqa: PLC0415 - the llm extra's SDK
+            client_from_environ,
+        )
+    except ImportError:
+        _LOGGER.warning(
+            "%s is set, but the llm extra is not installed: Claude is not offered; "
+            "install backgammon-server[llm]",
+            _API_KEY_VARIABLE,
+        )
+        return None
+    return client_from_environ(environ)
+
+
+def call_bound(model: str) -> float:
+    """Return the most one call to ``model`` can cost, in US dollars.
+
+    The bound is :data:`CALL_ATTEMPTS` attempts, each reading :data:`CALL_INPUT_BOUND`
+    input tokens at the dearest input price (a cache write) and writing the output cap
+    of BG-34's agent. A call holds it against the day's budget while it runs, and a
+    call whose tokens are unknown is recorded at it.
+
+    :param model: A model with a price in :data:`backgammon_ai.llm.pricing.PRICES`.
+    :raises UnknownPriceError: If it has none.
+    """
+    attempt = TokenUsage(cache_write_tokens=CALL_INPUT_BOUND, output_tokens=MAX_TOKENS)
+    return CALL_ATTEMPTS * cost_usd(model, attempt)
+
+
+def usage_of(
+    call: LlmCall,
+    *,
+    asked: str,
+    match_id: MatchId | None,
+    at: datetime,
+) -> LlmUsage:
+    """Return the usage record of one call to Claude, with its cost.
+
+    The agent prices the call (BG-82's :func:`~backgammon_ai.llm.pricing.call_cost`): as
+    the model that answered, or as the model asked when the one that answered, a
+    server-side fallback's, has no price. A call that brought nothing back costs its
+    bound if it timed out, since the API may have billed it, and nothing if the API
+    answered an error.
+
+    :param call: The agent's record of the call.
+    :param asked: The model the seat asked, which has a price.
+    :param match_id: The match the call decided for.
+    :param at: When the call ended.
+    """
+    outcome = "played" if call.fallback is None else _outcome(call.fallback.value)
+    usage = call.usage
+    cost = call.cost_usd
+    if cost is None:
+        cost = call_bound(asked) if outcome == "timeout" else 0.0
+    return LlmUsage(
+        recorded_at=at,
+        provider=ANTHROPIC,
+        model=call.model,
+        cost_usd=cost,
+        outcome=outcome,
+        match_id=match_id,
+        effort=call.effort,
+        tokens=(
+            None
+            if usage is None
+            else TokenCounts(
+                input=usage.input_tokens,
+                output=usage.output_tokens,
+                cache_write=usage.cache_write_tokens,
+                cache_read=usage.cache_read_tokens,
+            )
+        ),
+        latency_ms=None if call.latency is None else round(call.latency * 1000),
+    )
+
+
+def _outcome(reason: str) -> CallOutcome:
+    """Return the outcome a fallback reason names; an unknown one is an API error."""
+    for outcome in CALL_OUTCOMES:
+        if outcome == reason:
+            return outcome
+    return "api_error"
+
+
+def claude_entries(  # noqa: PLR0913 (the guards and the settings, all keyword-only)
+    client: LlmClient,
+    *,
+    guard: LlmGuard,
+    recorder: UsageRecorder,
+    settings: Settings,
+    clock: Clock,
+    notices: NoticeSink,
+) -> tuple[CatalogueEntry, ...]:
+    """Return the catalogue entries of the three Claude bots, one per model.
+
+    Each seat is built per match, at the match's difficulty (the settings' default when
+    it has none): a :class:`~backgammon_server.infrastructure.llm.MeteredSeat` whose
+    agent, built for each decision, is BG-34's Claude agent with the heuristic bot as
+    its fallback and the seat's gate before its call; the guard, the deadline and the
+    recorder watch it. The three are listed while the guard would let the dearest
+    model's call start, so that they appear and disappear together.
+
+    :param client: The client every Claude call goes through.
+    :param guard: The operator's kill switch and daily budget.
+    :param recorder: Records each call.
+    :param settings: The default difficulty and the deadline.
+    :param clock: Tells when each call ended.
+    :param notices: Takes each seat's notice.
+    """
+    dearest = max(call_bound(model.model) for model in CLAUDE_MODELS)
+
+    async def available() -> bool:
+        """Say whether the guard lets the dearest Claude call start now."""
+        return await guard.refusal(dearest) is None
+
+    def entry(model: LlmModel) -> CatalogueEntry:
+        """Return one Claude bot's entry."""
+        bound = call_bound(model.model)
+
+        def seat(pool: PolicyPool, tuning: BotTuning, options: SeatOptions) -> Agent:
+            """Build the seat of one match: the agent at its difficulty, watched."""
+            del pool, tuning
+            difficulty = Difficulty(options.difficulty or settings.claude_difficulty)
+            claude = ClaudeSettings(model=model.model, difficulty=difficulty)
+            match_id = options.match_id
+
+            def on_call(call: LlmCall) -> None:
+                """Record the call, with its cost."""
+                recorder.record(
+                    usage_of(call, asked=model.model, match_id=match_id, at=clock.now())
+                )
+
+            def agent_for(gate: Callable[[], None]) -> Agent:
+                """Build the agent of one decision, with the seat's gate."""
+                return ClaudeAgent(
+                    client,
+                    settings=claude,
+                    fallback=HeuristicPolicy(),
+                    on_call=on_call,
+                    before_call=gate,
+                )
+
+            return MeteredSeat(
+                agent_for,
+                bot_id=model.bot_id,
+                match_id=match_id,
+                provider=model.provider,
+                model=model.model,
+                effort=claude.effort,
+                bound_usd=bound,
+                guard=guard,
+                recorder=recorder,
+                deadline=settings.llm_deadline,
+                notices=notices,
+                clock=clock,
+            )
+
+        return CatalogueEntry(
+            id=model.bot_id,
+            display_name=model.display_name,
+            summary=model.summary,
+            rating_key=None,
+            seat=seat,
+            available=available,
+            difficulties=DIFFICULTIES,
+            default_difficulty=settings.claude_difficulty,
+            metered=True,
+            hidden_when_unavailable=True,
+        )
+
+    return tuple(entry(model) for model in CLAUDE_MODELS)
 
 
 def built_in_agents(
@@ -287,6 +588,9 @@ class Application:
         every turn command through it, rather than to ``handle_turn_command``.
     :param analyser: The port to the TD network, or ``None`` when the server has no
         champion: replays then carry no analysis (BG-64).
+    :param llm_guard: The operator's kill switch and daily budget, which guard every
+        paid model call (BG-65).
+    :param usage_recorder: Records each paid call, off the decision's path.
     :param pool: The process pool the built-in bots think in.
     :param database: Where the server keeps its data.
     :param bots: The built-in bots, which :func:`start_application` seeds.
@@ -316,6 +620,8 @@ class Application:
     decisions: LocalDecisionBus
     match_sessions: MatchSessions
     analyser: PositionAnalyser | None
+    llm_guard: LlmGuard
+    usage_recorder: UsageRecorder
     pool: PolicyPool
     database: Database
     bots: tuple[User, ...]
@@ -332,6 +638,8 @@ def build_application(  # noqa: PLR0913
     settings: Settings | None = None,
     analyser: PositionAnalyser | None = None,
     ratings: Ratings | None = None,
+    claude_client: LlmClient | None = None,
+    notices: NoticeSink | None = None,
 ) -> Application:
     """Build the server over a store: the adapters, then the use cases.
 
@@ -358,8 +666,14 @@ def build_application(  # noqa: PLR0913
     :param ratings: The ratings of the catalogue's bots and the run behind them; the
         committed report's unless given, which is left out, and logged, when it cannot
         be read (BG-63).
+    :param claude_client: The client the Claude bots call through
+        (:func:`claude_client_from`, or a fake in tests); without one, the catalogue has
+        no Claude bot and stand-ins play the stored Claude matches (BG-65).
+    :param notices: Takes the notice of a paid model's seat that falls back for a whole
+        match; logged unless given (:func:`log_notice`).
     :return: Every use case, wired to the same database and buses. The built-in bots a
-        match may be started against are the catalogue's: the whole ladder.
+        match may be started against are the catalogue's: the whole ladder, and the
+        Claude bots when a client is given.
     """
     the_settings = Settings() if settings is None else settings
     policy = session_policy(the_settings)
@@ -377,13 +691,44 @@ def build_application(  # noqa: PLR0913
     )
     decisions = LocalDecisionBus()
     pool = PolicyPool(workers=the_settings.pool_workers, initializer=warm_champion)
+    the_notices = log_notice if notices is None else notices
+    budget = DailyBudget(
+        usage=the_database.llm_usage,
+        clock=the_clock,
+        limit_usd=the_settings.llm_daily_budget_usd,
+    )
+    llm_guard = LlmGuard(
+        switch=KillSwitch(
+            settings=the_database.operator_settings,
+            clock=the_clock,
+            initial=the_settings.claude_kill_switch,
+        ),
+        budget=budget,
+    )
+    recorder = UsageRecorder(usage=the_database.llm_usage, budget=budget)
+    claude = (
+        ()
+        if claude_client is None
+        else claude_entries(
+            claude_client,
+            guard=llm_guard,
+            recorder=recorder,
+            settings=the_settings,
+            clock=the_clock,
+            notices=the_notices,
+        )
+    )
+    standby = standby_entries(the_notices) if claude_client is None else ()
     catalogue = BuiltInCatalogue(
-        ladder_entries(), read_ratings() if ratings is None else ratings
+        (*ladder_entries(), *claude), read_ratings() if ratings is None else ratings
     )
     tuning = BotTuning(
         deadline=the_settings.bot_deadline, budget=the_settings.bot_budget
     )
-    the_agents = catalogue.agents(pool, tuning) if agents is None else agents
+    seated = (*catalogue.entries, *standby)
+    the_agents = (
+        CatalogueSeating(seated, pool=pool, tuning=tuning) if agents is None else agents
+    )
     match_sessions = MatchSessions(
         ports=SessionPorts(
             handle_turn_command=handle_turn_command,
@@ -457,9 +802,11 @@ def build_application(  # noqa: PLR0913
         decisions=decisions,
         match_sessions=match_sessions,
         analyser=the_analyser,
+        llm_guard=llm_guard,
+        usage_recorder=recorder,
         pool=pool,
         database=the_database,
-        bots=users_of(catalogue.entries, the_clock.now()),
+        bots=users_of(seated, the_clock.now()),
     )
 
 
@@ -489,6 +836,10 @@ class Operator:
         built-in one or two outside bots (BG-60).
     :param clean_up_guests: Removes the guests that never played and whose sessions
         are long gone (BG-52).
+    :param set_llm_switch: Turns every paid model off, or on again (BG-65).
+    :param read_llm_status: Reads the kill switch and the day's spend per model.
+    :param clean_up_llm_usage: Removes the records of the paid calls older than the
+        retention.
     :param database: Where the server keeps its data.
     """
 
@@ -498,6 +849,9 @@ class Operator:
     revoke_bot_token: RevokeBotToken
     set_up_bot_match: SetUpBotMatch
     clean_up_guests: CleanUpGuests
+    set_llm_switch: SetLlmSwitch
+    read_llm_status: ReadLlmStatus
+    clean_up_llm_usage: CleanUpLlmUsage
     database: Database
 
 
@@ -519,8 +873,8 @@ def build_operator(
     :param ids: The id source; random ids unless given.
     :param tokens: The bot token source; the real one unless given.
     :param settings: The settings the use cases read: how long a guest's last session
-        must have been expired for the clean-up to remove it; those of an empty
-        environment unless given.
+        must have been expired for the clean-up to remove it, and how long a paid
+        call's record is kept; those of an empty environment unless given.
     :return: The use cases, all over ``database``.
     """
     the_clock = SystemClock() if clock is None else clock
@@ -549,6 +903,19 @@ def build_operator(
             unit_of_work=unit_of_work,
             clock=the_clock,
             retention=timedelta(days=the_settings.guest_retention_days),
+        ),
+        set_llm_switch=SetLlmSwitch(
+            settings=database.operator_settings, clock=the_clock
+        ),
+        read_llm_status=ReadLlmStatus(
+            settings=database.operator_settings,
+            usage=database.llm_usage,
+            clock=the_clock,
+        ),
+        clean_up_llm_usage=CleanUpLlmUsage(
+            usage=database.llm_usage,
+            clock=the_clock,
+            retention=timedelta(days=the_settings.llm_usage_retention_days),
         ),
         database=database,
     )
@@ -622,13 +989,15 @@ async def shutdown_application(application: Application) -> None:
     """Stop the server's match sessions, then its pool's workers, then its database.
 
     Senders still waiting get ``MatchSessionClosedError``, and bots still thinking are
-    cancelled; a worker stuck in a policy is killed. The database's connections close
-    last, once no session uses them. Call it once the server stops taking requests,
-    for example at the end of the web app's lifespan; calling it again does nothing.
+    cancelled; a worker stuck in a policy is killed. The records of the paid calls are
+    written before the database's connections close, last, once no session uses them.
+    Call it once the server stops taking requests, for example at the end of the web
+    app's lifespan; calling it again does nothing.
 
     :param application: The application :func:`build_application` built.
     """
     await application.match_sessions.close()
+    await application.usage_recorder.close()
     application.pool.close()
     if isinstance(application.database, PostgresDatabase):
         await application.database.dispose()
@@ -640,13 +1009,14 @@ def create_app(
     """Build the web app that uvicorn serves, with ``--factory``.
 
     It reads the settings, builds the server over the store they name
-    (:func:`database_for`, :func:`build_application`), and puts the REST API over its
-    use cases, with the matches' live channels, which listen to the application's event
-    and decision buses and admit the pages of the settings' allowed origins, the Bot
-    API's channels, which listen to the decision bus (BG-50), and a health check that
-    asks the database (:func:`database_probe`). The same allowed origins guard the
-    cookie routes' unsafe requests (BG-52). The session cookie
-    is Secure unless the settings turn that off for local development; ``random``
+    (:func:`database_for`, :func:`build_application`), with the Claude bots when the
+    ``llm`` extra and an API key let it (:func:`claude_client_from`), and puts the REST
+    API over its use cases, with the matches' live channels, which listen to the
+    application's event and decision buses and admit the pages of the settings' allowed
+    origins, the Bot API's channels, which listen to the decision bus (BG-50), and a
+    health check that asks the database (:func:`database_probe`). The same allowed
+    origins guard the cookie routes' unsafe requests (BG-52). The session cookie is
+    Secure unless the settings turn that off for local development; ``random``
     names the built-in Random bot. When ``BG_STATIC_DIR`` names a build of the
     frontend, the same app serves it too, with the fallback its routes need
     (:func:`~backgammon_server.api.mount_single_page_app`).
@@ -668,9 +1038,14 @@ def create_app(
         development may keep its data in memory), ``BG_DATABASE_URL`` names no
         PostgreSQL database, or ``BG_STATIC_DIR`` holds no build.
     """
-    settings = Settings.from_environ(os.environ if environ is None else environ)
+    the_environ = os.environ if environ is None else environ
+    settings = Settings.from_environ(the_environ)
     served = (
-        build_application(database=database_for(settings), settings=settings)
+        build_application(
+            database=database_for(settings),
+            settings=settings,
+            claude_client=claude_client_from(the_environ),
+        )
         if application is None
         else application
     )

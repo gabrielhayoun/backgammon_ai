@@ -16,6 +16,7 @@ from datetime import datetime
 from typing import Self
 
 from backgammon_engine import Event, MatchState, Side
+from backgammon_server.application.catalogue import Difficulty
 from backgammon_server.application.identity import User, UserKind
 from backgammon_server.application.ids import CmdId, MatchId, TurnId, UserId
 
@@ -24,13 +25,16 @@ __all__ = ["MatchRecord", "MatchSnapshot", "Player", "RecordedEvent", "Seats"]
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Seats:
-    """Who sits on each side: the users who play White and Black.
+    """Who sits on each side: the users who play White and Black, and how hard.
 
     The same user on both sides is a hot-seat match: one person plays both sides on one
-    device.
+    device. A bot with levels, such as Claude, plays its side at the difficulty the
+    match was started with (BG-65); every other seat has none.
 
     :param white: The user who plays White.
     :param black: The user who plays Black.
+    :param white_difficulty: How hard White plays, if White is a bot with levels.
+    :param black_difficulty: How hard Black plays, if Black is a bot with levels.
 
     >>> seats = Seats(white=UserId("alice"), black=UserId("bot-random"))
     >>> sorted(side.value for side in seats.sides_of(UserId("alice")))
@@ -39,6 +43,8 @@ class Seats:
 
     white: UserId
     black: UserId
+    white_difficulty: Difficulty | None = None
+    black_difficulty: Difficulty | None = None
 
     def holder(self, side: Side) -> UserId:
         """Return the user who plays ``side``.
@@ -46,6 +52,13 @@ class Seats:
         :param side: The side.
         """
         return self.white if side is Side.WHITE else self.black
+
+    def difficulty(self, side: Side) -> Difficulty | None:
+        """Return how hard ``side`` plays, if its seat has a difficulty.
+
+        :param side: The side.
+        """
+        return self.white_difficulty if side is Side.WHITE else self.black_difficulty
 
     def sides_of(self, user_id: UserId) -> frozenset[Side]:
         """Return the sides ``user_id`` plays: none, one, or both in hot-seat.

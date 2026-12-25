@@ -25,7 +25,11 @@ GUEST_SESSIONS = "/api/v1/guest-sessions"
 ME = "/api/v1/me"
 MATCHES = "/api/v1/matches"
 HISTORY = "/api/v1/me/matches"
-TO_FIVE = {"opponent": "random", "format": {"type": "match", "length": 5}}
+TO_FIVE = {
+    "opponent": "random",
+    "format": {"type": "match", "length": 5},
+    "difficulty": None,
+}
 
 PAGE = "https://play.example.com"
 """The page the server allows."""

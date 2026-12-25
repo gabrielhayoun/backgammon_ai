@@ -25,6 +25,7 @@ backgammon-bots list                    the bots, and their tokens by prefix
 backgammon-bots revoke PREFIX           the server refuses the token at once
 backgammon-bots match WHITE BLACK       set up a match between two bots (BG-60)
 backgammon-bots snippets [--server-url URL]   copy-ready snippets for the Python SDK and the MCP server (BG-62)
+backgammon-bots llm off|on|status|clean-up    the paid models' kill switch, spend and records (BG-65)
 ```
 
 They work on the database `BG_DATABASE_URL` names (the [REST API page](04-rest-api.md) lists the settings), and refuse without it: a server that runs without a database keeps everything in memory, inside its own process, where no command can reach it. There is no other way to get a token, so development that needs one needs a database.
@@ -55,6 +56,33 @@ Set up match 8d9ee65b-5676-4102-b4bc-f3613fe03b28: Sparring Partner (6c0f6f3e-0f
 Nothing starts until the bots connect: each finds the match in GET /api/v1/bot/matches and in its decisions. The opening roll decides who moves first.
 Sparring Partner (6c0f6f3e-0f2b-4a41-9d2c-7a1b2f9e8c11): start the bot with its own token; it reads 8d9ee65b-5676-4102-b4bc-f3613fe03b28 with GET /api/v1/bot/matches/8d9ee65b-5676-4102-b4bc-f3613fe03b28/detail.
 Random (bot-random): a built-in bot; it plays inside the server, and nothing is run for it.
+```
+
+### The paid models: the kill switch and the spend
+
+The Claude bots' every play is a paid call, billed to the operator's key, whichever guest caused it (BG-65; the Claude page, `.knowledge/03-ai/07-claude.md`, has the whole picture). `llm` is the operator's hand on them, for every paid model at once:
+
+```text
+backgammon-bots llm off        the kill switch on: no paid model plays
+backgammon-bots llm on         the kill switch off: they play again, within the budget
+backgammon-bots llm status     the switch, and what the UTC day's calls cost, per model
+backgammon-bots llm clean-up   remove the call records older than BG_LLM_USAGE_RETENTION_DAYS
+```
+
+- **The switch is live.** The server reads it from the database's `operator_settings` at most five seconds after it was set: the Claude bots leave `GET /api/v1/bots`, a start is refused with `BOT_UNAVAILABLE`, and a running match's next play is the heuristic bot's. Until the operator sets it, the server goes by `BG_CLAUDE_KILL_SWITCH`.
+- **The budget** is `BG_LLM_DAILY_BUDGET_USD` in the server's environment, US dollars a UTC day (100 by default). `status` shows the cap of the environment it runs in, which should be the server's; the spend comes from the `llm_usage` table, where the server records every call.
+- **Like the other commands**, `llm` works on the database `BG_DATABASE_URL` names and refuses without it: a server that keeps everything in memory reads the switch from its environment only.
+
+```text
+$ backgammon-bots llm off
+The paid models are off: the kill switch is on. Within a few seconds the server stops offering Claude, and running matches fall back to the heuristic bot at their next move.
+Turn them back on with: backgammon-bots llm on
+$ backgammon-bots llm status
+Kill switch: on (set 2026-12-25 20:31 UTC).
+Spent on 2026-12-25 (UTC): $0.0145 of $100.00 (BG_LLM_DAILY_BUDGET_USD here).
+    anthropic claude-haiku-5-5: 1 calls, $0.0002
+    anthropic claude-opus-5-5: 1 calls, $0.0086
+    anthropic claude-sonnet-5-5: 1 calls, $0.0057
 ```
 
 ### A session
@@ -102,6 +130,7 @@ The app's container has `BG_DATABASE_URL` and the command, so run it there:
 docker compose exec app backgammon-bots create "Sparring Partner"
 docker compose exec app backgammon-bots issue <id> --label ci
 docker compose exec app backgammon-bots list
+docker compose exec app backgammon-bots llm status
 ```
 
 Running it with `docker compose exec` is the operator's credential in a deployment: whoever may do that may issue tokens. Pass `-T` when a script captures the token, as in `TOKEN=$(docker compose exec -T app backgammon-bots issue <id>)`.

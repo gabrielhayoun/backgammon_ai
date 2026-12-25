@@ -4,6 +4,8 @@ Revision ``0002`` adds the flag of the unfinished matches (spec BG-36, U007, I00
 Revision ``0003`` adds the history read model and backfills it (spec BG-44, U007, I002).
 Revision ``0004`` adds the bot tokens (spec BG-49, U009, I003).
 Revision ``0005`` hashes the session ids in place (spec BG-52, Q003, I002).
+Revision ``0006`` adds the guards of the paid models: the operator's settings, the usage
+records and the seats' difficulties (spec BG-65, U005).
 
 The first tests need no database: Alembic writes the migrations' SQL instead of running
 it (``--sql``), and the command refuses what it cannot run. The others migrate real
@@ -50,11 +52,17 @@ from backgammon_server.infrastructure.tokens import Sha256SessionHasher
 TABLES: Final = ("users", "sessions", "matches", "match_events", "match_commands")
 """The tables of the baseline revision, in the order it creates them."""
 
-TABLES_AT_HEAD: Final = (*TABLES, "match_history", "bot_tokens")
-"""The tables of the latest revision: the baseline's, the history read model and the
-bot tokens."""
+TABLES_AT_HEAD: Final = (
+    *TABLES,
+    "match_history",
+    "bot_tokens",
+    "operator_settings",
+    "llm_usage",
+)
+"""The tables of the latest revision: the baseline's, the history read model, the bot
+tokens, the operator's settings and the usage of the paid models."""
 
-HEAD: Final = "0005"
+HEAD: Final = "0006"
 """The latest revision."""
 
 INSERT_MATCH: Final = (
@@ -224,6 +232,42 @@ def test_revision_0004_downgrades_to_the_history_read_model(
     assert "SET version_num='0003' WHERE alembic_version.version_num = '0004'" in sql
 
 
+def test_revision_0006_adds_the_settings_the_usage_and_the_difficulties(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["upgrade", "0005:0006", "--sql"], environ={})
+
+    sql = " ".join(capsys.readouterr().out.split())
+    assert "CREATE TABLE operator_settings (" in sql
+    assert "CONSTRAINT pk_operator_settings PRIMARY KEY (key)" in sql
+    assert "CREATE TABLE llm_usage (" in sql
+    assert "id BIGINT GENERATED ALWAYS AS IDENTITY" in sql
+    assert "cost_usd NUMERIC(12, 6) NOT NULL" in sql
+    assert "CONSTRAINT ck_llm_usage_cost_usd CHECK (cost_usd >= 0)" in sql
+    assert "CREATE INDEX ix_llm_usage_recorded_at ON llm_usage (recorded_at);" in sql
+    assert "FOREIGN KEY" not in sql
+    for side in ("white", "black"):
+        assert f"ALTER TABLE matches ADD COLUMN {side}_difficulty TEXT;" in sql
+        assert (
+            f"ADD CONSTRAINT ck_matches_{side}_difficulty CHECK "
+            f"({side}_difficulty IN ('easy', 'medium', 'hard'))"
+        ) in sql
+    assert "SET version_num='0006' WHERE alembic_version.version_num = '0005'" in sql
+
+
+def test_revision_0006_downgrades_to_the_hashed_sessions(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["downgrade", "0006:0005", "--sql"], environ={})
+
+    sql = " ".join(capsys.readouterr().out.split())
+    assert "ALTER TABLE matches DROP COLUMN white_difficulty;" in sql
+    assert "ALTER TABLE matches DROP COLUMN black_difficulty;" in sql
+    assert "DROP TABLE llm_usage;" in sql
+    assert "DROP TABLE operator_settings;" in sql
+    assert "SET version_num='0005' WHERE alembic_version.version_num = '0006'" in sql
+
+
 def test_migrating_without_a_database_url_is_refused_naming_the_variable(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -277,6 +321,7 @@ def test_the_migrations_ship_inside_the_package() -> None:
     assert (migrations / "versions" / "0003_match_history.py").is_file()
     assert (migrations / "versions" / "0004_bot_tokens.py").is_file()
     assert (migrations / "versions" / "0005_hashed_sessions.py").is_file()
+    assert (migrations / "versions" / "0006_llm_guards.py").is_file()
 
 
 def test_a_revision_from_the_template_follows_the_head(tmp_path: Path) -> None:
@@ -290,14 +335,14 @@ def test_a_revision_from_the_template_follows_the_head(tmp_path: Path) -> None:
     config = Config()
     config.set_main_option("script_location", str(scripts))
 
-    command.revision(config, message="add the history", rev_id="0006")
+    command.revision(config, message="add the history", rev_id="0007")
 
-    revision = ScriptDirectory.from_config(config).get_revision("0006")
+    revision = ScriptDirectory.from_config(config).get_revision("0007")
     assert revision is not None
     assert revision.down_revision == HEAD
-    source = (scripts / "versions" / "0006_add_the_history.py").read_text()
-    compile(source, "0006_add_the_history.py", "exec")
-    assert "revision: str = '0006'" in source
+    source = (scripts / "versions" / "0007_add_the_history.py").read_text()
+    compile(source, "0007_add_the_history.py", "exec")
+    assert "revision: str = '0007'" in source
     assert f"down_revision: str | None = '{HEAD}'" in source
 
 
@@ -668,3 +713,48 @@ def session_columns(url: str) -> set[str]:
         }
     finally:
         engine.dispose()
+
+
+# ------------------------------------------------------------- revision 0006 (BG-65)
+
+
+def test_revision_0006_keeps_the_matches_and_downgrades_without_the_guards(
+    empty_database_url: str,
+) -> None:
+    config = alembic_config(postgres_url(empty_database_url))
+    command.upgrade(config, "0005")
+    with psycopg.connect(empty_database_url, autocommit=True) as connection:
+        connection.execute(
+            "INSERT INTO matches (id, white_user_id, black_user_id, version, "
+            "snapshot, snapshot_schema_version, finished, created_at, updated_at) "
+            "VALUES ('m-1', 'alice', 'bot-claude-opus-5-5', 3, '{}', 1, false, now(), "
+            "now())"
+        )
+
+    command.upgrade(config, "0006")
+
+    with psycopg.connect(empty_database_url, autocommit=True) as connection:
+        row = connection.execute(
+            "SELECT white_difficulty, black_difficulty FROM matches"
+        ).fetchone()
+        assert row == (None, None)
+        connection.execute("UPDATE matches SET black_difficulty = 'hard'")
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute("UPDATE matches SET black_difficulty = 'brutal'")
+        connection.execute(
+            "INSERT INTO llm_usage (recorded_at, provider, model, cost_usd, outcome) "
+            "VALUES (now(), 'anthropic', 'claude-opus-5-5', 0.01, 'played')"
+        )
+        connection.execute(
+            "INSERT INTO operator_settings (key, value, updated_at) "
+            "VALUES ('llm_kill_switch', 'true', now())"
+        )
+
+    command.downgrade(config, "0005")
+
+    assert {"llm_usage", "operator_settings"}.isdisjoint(
+        table_names(empty_database_url)
+    )
+    assert revision_of(empty_database_url) == "0005"
+    with psycopg.connect(empty_database_url) as connection:
+        assert connection.execute("SELECT count(*) FROM matches").fetchone() == (1,)

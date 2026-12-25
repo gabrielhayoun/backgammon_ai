@@ -55,6 +55,8 @@ RATED: Final[dict[str, object]] = {
     "rung": 6,
     "available": True,
     "rating": RATING,
+    "difficulties": [],
+    "default_difficulty": None,
 }
 UNRATED: Final[dict[str, object]] = {
     "id": "bot-random",
@@ -63,16 +65,46 @@ UNRATED: Final[dict[str, object]] = {
     "rung": 1,
     "available": True,
     "rating": None,
+    "difficulties": [],
+    "default_difficulty": None,
 }
+WITH_LEVELS: Final[dict[str, object]] = {
+    "id": "bot-claude-opus-5-5",
+    "display_name": "Claude Opus 5.5",
+    "summary": "Claude chooses each play and says why in one line.",
+    "rung": 10,
+    "available": True,
+    "rating": None,
+    "difficulties": ["easy", "medium", "hard"],
+    "default_difficulty": "medium",
+}
+"""A bot with levels, such as a Claude bot (spec BG-65)."""
 
 
-@pytest.mark.parametrize("body", [RATED, UNRATED], ids=["rated", "unrated"])
+@pytest.mark.parametrize(
+    "body", [RATED, UNRATED, WITH_LEVELS], ids=["rated", "unrated", "with-levels"]
+)
 def test_a_catalogue_bot_reads_and_writes_the_same_json(
     body: dict[str, object],
 ) -> None:
     bot = CatalogueBot.model_validate_json(json.dumps(body))
 
     assert json.loads(bot.model_dump_json()) == body
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        changed(WITH_LEVELS, "difficulties", ["brutal"]),
+        changed(WITH_LEVELS, "default_difficulty", "Hard"),
+        without(UNRATED, "difficulties"),
+        without(UNRATED, "default_difficulty"),
+    ],
+    ids=["unknown-level", "unknown-default", "no-levels-key", "no-default-key"],
+)
+def test_a_difficulty_is_easy_medium_or_hard(body: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        CatalogueBot.model_validate_json(json.dumps(body))
 
 
 def test_a_catalogue_holds_its_bots_in_order_and_the_run_behind_their_ratings() -> None:

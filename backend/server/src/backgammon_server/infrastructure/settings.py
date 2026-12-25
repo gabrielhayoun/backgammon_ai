@@ -42,10 +42,22 @@ settings are:
 - ``BG_POOL_WORKERS``: how many worker processes the bots think in; by default as many
   as the processors the server may use. A host with one processor should set 2, so that
   a quick bot is never queued behind a slow one.
+- ``BG_CLAUDE_KILL_SWITCH``: the initial value of the kill switch of every paid model,
+  ``false`` by default; the operator's ``backgammon-bots llm off`` and ``llm on`` set it
+  live in the database (BG-65).
+- ``BG_CLAUDE_DIFFICULTY``: the difficulty of a Claude match that chooses none,
+  ``easy``, ``medium`` (the default) or ``hard``, in any case.
+- ``BG_LLM_DAILY_BUDGET_USD``: the most the paid model calls of a UTC day may cost, in
+  US dollars, 100 by default (the owner's €100 a day); 0 turns the paid models off.
+- ``BG_LLM_DEADLINE``: the seconds a paid model's call may take before the heuristic bot
+  plays instead, 45 by default.
+- ``BG_LLM_USAGE_RETENTION_DAYS``: how long the record of a paid call is kept before
+  ``backgammon-bots llm clean-up`` removes it, 90 by default.
 
-Unset and empty variables take the defaults, and unknown ``BG_`` variables are ignored,
-so the ones later tickets read (``BG_ANTHROPIC_API_KEY``) may be set already. The server
-reads no ``.env`` file: Docker Compose does, for the containers.
+Unset and empty variables take the defaults, and unknown ``BG_`` variables are ignored.
+The API key, ``BG_ANTHROPIC_API_KEY``, is not a setting: only the code that builds the
+Claude client reads it (ADR-014), so it never appears in a setting, a ``repr`` or an
+error. The server reads no ``.env`` file: Docker Compose does, for the containers.
 
 >>> environ = {"BG_ENV": "development", "BG_COOKIE_SECURE": "false"}
 >>> settings = Settings.from_environ(environ)
@@ -66,6 +78,7 @@ from urllib.parse import urlsplit
 from pydantic import (
     BaseModel,
     ConfigDict,
+    Field,
     PositiveFloat,
     PositiveInt,
     SecretStr,
@@ -159,6 +172,26 @@ class Settings(BaseModel):
     """``BG_POOL_WORKERS``: the worker processes the bots think in; by default one for
     each processor this process may use."""
 
+    claude_kill_switch: bool = False
+    """``BG_CLAUDE_KILL_SWITCH``: whether every paid model is off until the operator
+    says otherwise; ``false`` by default."""
+
+    claude_difficulty: Literal["easy", "medium", "hard"] = "medium"
+    """``BG_CLAUDE_DIFFICULTY``: the difficulty of a Claude match that chooses none;
+    ``medium`` by default."""
+
+    llm_daily_budget_usd: float = Field(default=100.0, ge=0, allow_inf_nan=False)
+    """``BG_LLM_DAILY_BUDGET_USD``: the most the paid calls of a UTC day may cost, in US
+    dollars; 100 by default."""
+
+    llm_deadline: float = Field(default=45.0, gt=0, allow_inf_nan=False)
+    """``BG_LLM_DEADLINE``: the seconds a paid model's call may take before the
+    heuristic bot plays instead; 45 by default."""
+
+    llm_usage_retention_days: PositiveInt = 90
+    """``BG_LLM_USAGE_RETENTION_DAYS``: how long the record of a paid call is kept, in
+    whole days; 90 by default."""
+
     @model_validator(mode="before")
     @classmethod
     def _default_origins_by_environment(cls, data: object) -> object:
@@ -168,6 +201,12 @@ class Settings(BaseModel):
             origins = DEVELOPMENT_ORIGINS if development else ()
             return {**data, "allowed_origins": origins}
         return data
+
+    @field_validator("claude_difficulty", mode="before")
+    @classmethod
+    def _difficulty_in_any_case(cls, value: object) -> object:
+        """Read a difficulty in any case, as ``BG_CLAUDE_DIFFICULTY`` allows."""
+        return value.lower() if isinstance(value, str) else value
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

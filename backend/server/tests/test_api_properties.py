@@ -44,6 +44,7 @@ REQUESTS: Final = st.builds(
     wire.CreateMatchRequest,
     opponent=st.sampled_from(["random", "hot_seat", "bot-random"]),
     format=MATCH_FORMATS,
+    difficulty=st.sampled_from([None, "easy", "medium", "hard"]),
 )
 
 SCALARS: Final = (
@@ -54,7 +55,9 @@ SCALARS: Final = (
     | st.text(max_size=8)
     | st.sampled_from(["random", "hot_seat", "nobody", "match", "money", "both"])
 )
-KEYS: Final = st.sampled_from(["opponent", "format", "type", "length", "jacoby", "x"])
+KEYS: Final = st.sampled_from(
+    ["opponent", "format", "difficulty", "type", "length", "jacoby", "x"]
+)
 JSON_VALUES: Final = st.recursive(
     SCALARS,
     lambda children: (
@@ -66,6 +69,7 @@ JSON_VALUES: Final = st.recursive(
 NEARLY_VALID: Final = st.fixed_dictionaries(
     {
         "opponent": st.sampled_from(["random", "hot_seat"]) | SCALARS,
+        "difficulty": st.sampled_from(["easy", "medium", "hard"]) | SCALARS,
         "format": st.one_of(
             st.fixed_dictionaries(
                 {"type": st.just("match"), "length": st.integers(0, 65) | SCALARS},

@@ -57,6 +57,9 @@ export type NewGameRequest =
 /**
  * Turns the form into the body of `POST /api/v1/matches`.
  *
+ * No difficulty is chosen yet: the bot plays at its default, which only a bot with
+ * levels, such as Claude, has (BG-65; the picker of BG-68 lets the guest choose).
+ *
  * @param choice - The form's state.
  * @returns The request, or the sentence that says what to fix.
  */
@@ -67,6 +70,7 @@ export function toCreateMatchRequest(choice: NewGameChoice): NewGameRequest {
       request: {
         opponent: choice.opponent,
         format: { type: "money", jacoby: choice.jacoby },
+        difficulty: null,
       },
     };
   }
@@ -77,6 +81,7 @@ export function toCreateMatchRequest(choice: NewGameChoice): NewGameRequest {
         request: {
           opponent: choice.opponent,
           format: { type: "match", length: length.length },
+          difficulty: null,
         },
       }
     : length;

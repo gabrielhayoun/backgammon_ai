@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 
 from backgammon_engine import MatchState, Phase, Score, Side
 from backgammon_server.application.bot_tokens import BotToken
+from backgammon_server.application.catalogue import DIFFICULTIES, Difficulty
 from backgammon_server.application.history import HistoryEntry
 from backgammon_server.application.identity import Role, Session, User, UserKind
 from backgammon_server.application.ids import (
@@ -199,6 +200,8 @@ def match_row(record: MatchRecord) -> dict[str, object]:
         "finished": record.state.phase is Phase.MATCH_OVER,
         "created_at": record.created_at,
         "updated_at": record.updated_at,
+        "white_difficulty": record.seats.white_difficulty,
+        "black_difficulty": record.seats.black_difficulty,
     }
 
 
@@ -241,12 +244,26 @@ def record_of(row: Row, state: MatchState, version: int) -> MatchRecord:
             black=UserId(
                 as_text(field(row, "black_user_id", where), f"{where}.black_user_id")
             ),
+            white_difficulty=_difficulty_of(row, "white_difficulty", where),
+            black_difficulty=_difficulty_of(row, "black_difficulty", where),
         ),
         state=state,
         version=version,
         created_at=as_moment(field(row, "created_at", where), f"{where}.created_at"),
         updated_at=as_moment(field(row, "updated_at", where), f"{where}.updated_at"),
     )
+
+
+def _difficulty_of(row: Row, column: str, where: str) -> Difficulty | None:
+    """Return a seat's difficulty from its column: one of the three, or null."""
+    value = as_optional_text(field(row, column, where), f"{where}.{column}")
+    for difficulty in DIFFICULTIES:
+        if difficulty == value:
+            return difficulty
+    if value is None:
+        return None
+    msg = f"{where}.{column}: expected easy, medium, hard or null, not {value!r}"
+    raise CodecError(msg)
 
 
 def history_rows(record: MatchRecord) -> list[dict[str, object]]:

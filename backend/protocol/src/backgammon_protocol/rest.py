@@ -22,7 +22,7 @@ from typing import Annotated, Final, Literal
 from pydantic import Field
 
 from backgammon_protocol.base import WireModel
-from backgammon_protocol.vocabulary import ErrorCode, Opponent
+from backgammon_protocol.vocabulary import Difficulty, ErrorCode, Opponent
 
 __all__ = [
     "MAX_MATCH_LENGTH",
@@ -64,10 +64,15 @@ class CreateMatchRequest(WireModel):
     """Start a match: against whom, and how it is scored."""
 
     opponent: Opponent
-    """Who plays against the user: the Random bot, or the user on the same device."""
+    """Who plays against the user: a bot of the catalogue by its id, or the user on the
+    same device."""
 
     format: MatchFormat
     """How the match is scored."""
+
+    difficulty: Difficulty | None
+    """How hard the bot plays, for a bot that has levels (its catalogue entry lists
+    them); ``null`` for its default, and ignored for any other opponent."""
 
 
 class HealthResponse(WireModel):

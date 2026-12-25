@@ -15,7 +15,11 @@ constructor (Y103):
 - abuse limits: a :class:`RateLimiter`, which counts the calls made under a key
   (BG-50);
 - analysis: a :class:`PositionAnalyser`, which asks the TD network what it thinks of
-  positions (BG-64). Its work may be slow, so its method is async.
+  positions (BG-64). Its work may be slow, so its method is async;
+- paid model calls (BG-65): an :class:`LlmUsageStore`, the record of every call, and an
+  :class:`OperatorSettingsStore`, the operator's live settings such as the kill switch.
+  Each of their methods is a transaction of its own, never part of a unit of work: a
+  record is written off the decision's path, after the call it records.
 
 Storage and delivery do I/O (async SQLAlchemy in M3, WebSockets in M2), so their
 methods are all async. Rolling dice, reading the clock, making ids and counting calls in
@@ -46,6 +50,11 @@ from backgammon_server.application.ids import (
     TokenHash,
     UserId,
 )
+from backgammon_server.application.llm_usage import (
+    LlmUsage,
+    OperatorSetting,
+    UsageTotal,
+)
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
 from backgammon_server.application.seats import PendingDecision
 
@@ -56,7 +65,9 @@ __all__ = [
     "DiceSource",
     "EventPublisher",
     "IdSource",
+    "LlmUsageStore",
     "MatchRepository",
+    "OperatorSettingsStore",
     "PositionAnalyser",
     "RateLimiter",
     "SessionHasher",
@@ -503,3 +514,68 @@ class PositionAnalyser(Protocol):
         :return: As many analyses as positions, or ``None`` when the model cannot
             answer.
         """
+
+
+class LlmUsageStore(Protocol):
+    """The record of every paid model call: added once, summed, cleaned up (BG-65).
+
+    Each method is its own transaction. Times are compared as instants, whatever their
+    time zone.
+    """
+
+    async def add(self, usage: LlmUsage) -> None:
+        """Store one call's record.
+
+        :param usage: The record.
+        """
+        ...
+
+    async def spent(self, *, since: datetime, until: datetime) -> float:
+        """Return what the calls recorded from ``since`` to just before ``until`` cost.
+
+        :param since: The first instant counted.
+        :param until: The first instant not counted.
+        :return: The sum of their costs, in US dollars; 0 when there is none.
+        """
+        ...
+
+    async def totals(
+        self, *, since: datetime, until: datetime
+    ) -> tuple[UsageTotal, ...]:
+        """Return the calls recorded from ``since`` to just before ``until``, per model.
+
+        :param since: The first instant counted.
+        :param until: The first instant not counted.
+        :return: One total per provider and model that has a call, ordered by provider,
+            then model.
+        """
+        ...
+
+    async def remove_before(self, cutoff: datetime) -> int:
+        """Remove the records of the calls that ended before ``cutoff``.
+
+        :param cutoff: The first instant kept.
+        :return: How many records were removed.
+        """
+        ...
+
+
+class OperatorSettingsStore(Protocol):
+    """The operator's live settings, by key, such as the kill switch (BG-65).
+
+    Each method is its own transaction.
+    """
+
+    async def get(self, key: str) -> OperatorSetting | None:
+        """Return the setting stored under ``key``, or ``None`` if it was never set.
+
+        :param key: Its name.
+        """
+        ...
+
+    async def put(self, setting: OperatorSetting) -> None:
+        """Store the setting under its key, replacing any value stored before.
+
+        :param setting: The setting, with when it was set.
+        """
+        ...

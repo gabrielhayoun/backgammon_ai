@@ -65,7 +65,9 @@ export type BotCatalogue = {
     /**
      * Bots
      *
-     * The bots, weakest first; ``rung`` numbers them 1, 2, 3 and so on.
+     * The bots, weakest first, in the order of their ``rung``. A bot listed only while
+     * it can play, such as a Claude bot, is absent while it cannot, and the others keep
+     * their rungs.
      */
     bots: Array<CatalogueBot>;
     /**
@@ -452,6 +454,18 @@ export type CatalogueBot = {
      */
     available: boolean;
     /**
+     * The difficulty the bot plays at when the request chooses none; ``null`` for a bot
+     * without levels.
+     */
+    default_difficulty: Difficulty | null;
+    /**
+     * Difficulties
+     *
+     * The difficulties a match may choose for the bot, the easiest first, sent as the
+     * request's ``difficulty``; empty for a bot without levels.
+     */
+    difficulties: Array<Difficulty>;
+    /**
      * Display Name
      *
      * The name players see, which also names the bot's seat in its matches.
@@ -582,11 +596,17 @@ export type CrawfordStatus = 'none' | 'crawford' | 'post_crawford';
  */
 export type CreateMatchRequest = {
     /**
+     * How hard the bot plays, for a bot that has levels (its catalogue entry lists
+     * them); ``null`` for its default, and ignored for any other opponent.
+     */
+    difficulty: Difficulty | null;
+    /**
      * How the match is scored.
      */
     format: MatchFormat;
     /**
-     * Who plays against the user: the Random bot, or the user on the same device.
+     * Who plays against the user: a bot of the catalogue by its id, or the user on the
+     * same device.
      */
     opponent: Opponent;
 };
@@ -732,6 +752,8 @@ export type DiceRolledEvent = {
 };
 
 export type DieFace = 1 | 2 | 3 | 4 | 5 | 6;
+
+export type Difficulty = 'easy' | 'medium' | 'hard';
 
 export type DoubleResponse = 'take' | 'drop';
 
@@ -2387,7 +2409,7 @@ export type StartMatchErrors = {
      */
     403: ErrorResponse;
     /**
-     * `BOT_UNAVAILABLE`: the bot exists but cannot play now; or `LIMIT_REACHED`: the guest already has as many matches against bots in progress as it may.
+     * `BOT_UNAVAILABLE`: the bot exists but cannot play now, such as Claude while the kill switch is on or the day's budget is spent; or `LIMIT_REACHED`: the guest already has as many matches against bots in progress as it may, or a match against Claude.
      */
     409: ErrorResponse;
     /**

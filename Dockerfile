@@ -55,8 +55,10 @@ CMD ["npx", "vite", "--host", "0.0.0.0"]
 
 # --------------------------------------------------------------------------- python
 # uv installs from the lockfile only (--frozen) and only the server's dependency
-# closure (--package): the dev tools, the Anthropic SDK and every workspace package
-# outside the closure, such as the training package of M4, never reach the image. The environment is built at the path it
+# closure (--package), with its llm extra (--extra llm): the providers' SDKs that the
+# Claude bots call through when BG_ANTHROPIC_API_KEY is set (BG-65). The dev tools and
+# every workspace package outside the closure, such as the training package of M4,
+# never reach the image. The environment is built at the path it
 # runs from, and the server stages use the same Python as this one, so it moves as it is.
 FROM ${PYTHON_IMAGE} AS uv
 ARG UV_VERSION
@@ -74,7 +76,7 @@ FROM uv AS venv-release
 RUN --mount=type=secret,id=ca,required=false \
     --mount=type=cache,target=/root/.cache/uv \
     if [ -s /run/secrets/ca ]; then export SSL_CERT_FILE=/run/secrets/ca; fi; \
-    uv sync --frozen --no-dev --no-editable --package backgammon-server
+    uv sync --frozen --no-dev --no-editable --package backgammon-server --extra llm
 
 # Editable: the environment points at /app/backend, where compose.override.yaml mounts
 # the working tree, so uvicorn's reload sees every edit.
@@ -82,7 +84,7 @@ FROM uv AS venv-dev
 RUN --mount=type=secret,id=ca,required=false \
     --mount=type=cache,target=/root/.cache/uv \
     if [ -s /run/secrets/ca ]; then export SSL_CERT_FILE=/run/secrets/ca; fi; \
-    uv sync --frozen --no-dev --package backgammon-server
+    uv sync --frozen --no-dev --package backgammon-server --extra llm
 
 # --------------------------------------------------------------------------- runtime
 # The user has a fixed numeric id, so that an orchestrator can check that it is not
