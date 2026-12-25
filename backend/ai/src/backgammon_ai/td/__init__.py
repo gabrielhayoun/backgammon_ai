@@ -17,7 +17,10 @@ roll (spec BG-53; ADR-013):
   it;
 - :mod:`~backgammon_ai.td.evaluator` holds :class:`TDEvaluator`, which implements
   the search's :class:`~backgammon_ai.search.Evaluator`, so the search plays on the
-  network unchanged.
+  network unchanged;
+- :mod:`~backgammon_ai.td.bots` builds the TD bots of the ladder (BG-56):
+  :func:`td_policy` is the search over the champion, whose model
+  :func:`champion_evaluator` loads once per process.
 
 This is the only part of the AI package that imports numpy, so neither the package
 root nor :mod:`backgammon_ai.evaluators` imports it: the bots that do not use the
@@ -33,6 +36,7 @@ from here.
 >>> bot = SearchPolicy(TDEvaluator(network), plies=1)
 """
 
+from backgammon_ai.td.bots import DEADLINE_BUDGET, champion_evaluator, td_policy
 from backgammon_ai.td.champion import (
     CHAMPION_FOLDER,
     REPORT_FILE,
@@ -103,6 +107,7 @@ __all__ = [
     "BAR_INPUT",
     "BAR_SCALE",
     "CHAMPION_FOLDER",
+    "DEADLINE_BUDGET",
     "DTYPES",
     "ENCODING_ID",
     "EXCESS_SCALE",
@@ -140,6 +145,7 @@ __all__ = [
     "Provenance",
     "TDEvaluator",
     "TDNetwork",
+    "champion_evaluator",
     "clamp_outputs",
     "encode",
     "encode_batch",
@@ -150,5 +156,6 @@ __all__ = [
     "random_network",
     "save_model",
     "stored_network",
+    "td_policy",
     "weights_digest",
 ]

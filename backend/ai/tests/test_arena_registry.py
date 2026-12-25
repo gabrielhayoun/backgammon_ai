@@ -77,7 +77,17 @@ def test_the_built_in_bots_are_registered_with_a_summary(
 
 
 def test_the_built_in_bots_come_in_ladder_order() -> None:
-    assert REGISTRY.names[:3] == ("random", "heuristic", "pubeval")
+    assert REGISTRY.names[:9] == (
+        "random",
+        "heuristic",
+        "pubeval",
+        "heuristic-0ply",
+        "heuristic-1ply",
+        "heuristic-2ply",
+        "td-0ply",
+        "td-1ply",
+        "td-2ply",
+    )
 
 
 def test_a_registry_keeps_its_bots_in_order() -> None:

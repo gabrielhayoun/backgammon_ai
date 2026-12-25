@@ -11,7 +11,14 @@ play. It values each of them at 1 ply with the reference search and with the fas
 search, and checks that both choose the same play with the same values before it
 prints anything; it then values every ``--every``-th decision at 2 plies with the fast
 search, with the top-8 and the top-4 filters (``--every 0`` skips them: the reference
-takes many seconds a decision at 2 plies). Each row gives a search's decision times,
+takes many seconds a decision at 2 plies).
+
+The same searches are timed on the committed TD champion (spec BG-56): the reference
+and the fast search at 1 ply, checked against each other like the heuristic's, the fast
+search at 2 plies with both filters, and, as ``td-single``, the fast search with the
+champion valuing one position a call, which is how a position-at-a-time evaluation
+would run: the ratio of its time to the batched search's is the batching gain, which
+the benchmark prints. Each row gives a search's decision times,
 its decisions per second, how many positions the evaluator valued and in how many
 calls, and, for the fast search, the share of its table's lookups that found a value.
 
@@ -43,6 +50,7 @@ from typing import Final, override
 
 from backgammon_ai.evaluators import HeuristicEvaluator
 from backgammon_ai.search import (
+    DEFAULT_TOP_K,
     Evaluator,
     Expectiminimax,
     FastExpectiminimax,
@@ -51,7 +59,7 @@ from backgammon_ai.search import (
     child,
     points_won,
 )
-from backgammon_ai.td import TDEvaluator, random_network
+from backgammon_ai.td import TDEvaluator, champion_evaluator, random_network
 from backgammon_engine import (
     DIE_FACES,
     OFF,
@@ -82,33 +90,64 @@ TD_SEED: Final = 53
 _MILLISECONDS: Final = 1000
 _MICROSECONDS: Final = 1_000_000
 _PERCENTILE: Final = 0.99
-_ROW: Final = "{:<10} {:>5} {:>5} {:>9} {:>10} {:>9} {:>9} {:>11} {:>12} {:>12} {:>9}"
+_ROW: Final = (
+    "{:<10} {:<9} {:>5} {:>5} {:>9} {:>10} {:>9} {:>9} {:>11} {:>14} {:>14} {:>9}"
+)
 _EVALUATOR_ROW: Final = "{:<10} {:>5} {:>10} {:>12} {:>12}"
 
 
 class CountingEvaluator(Evaluator):
-    """The heuristic evaluator, counting its calls and the positions it values."""
+    """An evaluator, counting its calls and the positions it values.
 
-    __slots__ = ("calls", "inner", "positions")
+    :param inner: The evaluator that values the positions.
+    :param unbatched: Whether to value one position a call, as a position-at-a-time
+        evaluation would, which counts one call a position.
+    """
 
-    def __init__(self) -> None:
+    __slots__ = ("calls", "inner", "positions", "unbatched")
+
+    def __init__(self, inner: Evaluator, *, unbatched: bool = False) -> None:
         """Start the counts at zero."""
-        self.inner = HeuristicEvaluator()
+        self.inner = inner
+        self.unbatched = unbatched
         self.calls = 0
         self.positions = 0
 
     @override
-    def evaluate(self, positions: Sequence[Position]) -> list[float]:
-        """Count the call and its positions, and value them."""
-        self.calls += 1
+    def evaluate(self, positions: Sequence[Position]) -> Sequence[float]:
+        """Count the calls and the positions, and value them."""
         self.positions += len(positions)
+        if self.unbatched:
+            self.calls += len(positions)
+            return [self.inner.evaluate([position])[0] for position in positions]
+        self.calls += 1
         return self.inner.evaluate(positions)
+
+
+@dataclass(frozen=True, slots=True)
+class Contender:
+    """An evaluator to time a search with, and the name its rows go by.
+
+    :param name: ``heuristic``, ``td`` or ``td-single``.
+    :param evaluator: The evaluator that values the positions.
+    :param unbatched: Whether it values one position a call.
+    """
+
+    name: str
+    evaluator: Evaluator
+    unbatched: bool = False
+
+    def counting(self) -> CountingEvaluator:
+        """Return a counting evaluator over it, its counts at zero."""
+        return CountingEvaluator(self.evaluator, unbatched=self.unbatched)
 
 
 @dataclass(frozen=True, slots=True)
 class Row:
     """One search's results on its share of the workload.
 
+    :param evaluator: ``heuristic``, ``td`` (the champion) or ``td-single`` (the
+        champion, valuing one position a call).
     :param search: ``reference`` or ``fast``.
     :param plies: The depth searched.
     :param top_k: The filter.
@@ -119,6 +158,7 @@ class Row:
         reference, which has no table.
     """
 
+    evaluator: str
     search: str
     plies: int
     top_k: int
@@ -241,10 +281,10 @@ def decisions(games: int, seed: int) -> list[Decision]:
 
 
 def time_reference(
-    workload: Sequence[Decision], plies: int
+    workload: Sequence[Decision], plies: int, contender: Contender
 ) -> tuple[Row, list[Values]]:
     """Time the reference search on every decision; return its row and its values."""
-    evaluator = CountingEvaluator()
+    evaluator = contender.counting()
     search = Expectiminimax(evaluator)
     seconds: list[float] = []
     found: list[Values] = []
@@ -253,6 +293,7 @@ def time_reference(
         found.append(search.play_values(position, plays, plies=plies))
         seconds.append(time.perf_counter() - start)
     row = Row(
+        evaluator=contender.name,
         search="reference",
         plies=plies,
         top_k=search.top_k,
@@ -265,10 +306,10 @@ def time_reference(
 
 
 def time_fast(
-    workload: Sequence[Decision], plies: int, top_k: int
+    workload: Sequence[Decision], plies: int, top_k: int, contender: Contender
 ) -> tuple[Row, list[Values]]:
     """Time the fast search on every decision, a new table each; return its row."""
-    evaluator = CountingEvaluator()
+    evaluator = contender.counting()
     search = FastExpectiminimax(evaluator, top_k=top_k)
     seconds: list[float] = []
     found: list[Values] = []
@@ -281,6 +322,7 @@ def time_fast(
         lookups += table.lookups
         hits += table.hits
     row = Row(
+        evaluator=contender.name,
         search="fast",
         plies=plies,
         top_k=top_k,
@@ -380,12 +422,16 @@ def print_table(
     sampled = f"every {options.every}th at 2 plies" if options.every else "no 2 plies"
     print(
         f"Workload: {len(workload):,} decisions with a choice from {options.games} "
-        f"games of the 0-ply bot (seed {options.seed}), {sampled}; the heuristic "
-        "evaluator"
+        f"games of the 0-ply bot (seed {options.seed}), {sampled}"
+    )
+    print(
+        "Evaluators: heuristic; td, the committed champion; td-single, the committed "
+        "champion valuing one position a call"
     )
     print()
     print(
         _ROW.format(
+            "evaluator",
             "search",
             "plies",
             "top-k",
@@ -405,6 +451,7 @@ def print_table(
         p99 = ordered[min(count - 1, int(_PERCENTILE * count))]
         print(
             _ROW.format(
+                row.evaluator,
                 row.search,
                 row.plies,
                 row.top_k,
@@ -420,30 +467,89 @@ def print_table(
         )
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the benchmark and print its table.
+def time_searches(
+    workload: Sequence[Decision], options: Options, contender: Contender
+) -> list[Row] | None:
+    """Time the fast search at 0 plies, both searches at 1 ply and the fast one at 2.
 
-    :param argv: The command-line arguments, without the program's name.
-    :return: The exit status: 0, or 1 when the fast search disagrees with the
-        reference at 1 ply.
+    The 2-ply rows come only when ``options`` ask for a sample, top 8 then top 4.
+
+    :return: The rows, in that order; ``None``, after saying so on standard error,
+        when the two searches disagree on a decision at 1 ply.
     """
-    options = parse_options(argv)
-    workload = decisions(options.games, options.seed)
-    reference, expected = time_reference(workload, plies=1)
-    fast, found = time_fast(workload, plies=1, top_k=reference.top_k)
+    zero, _ = time_fast(workload, 0, DEFAULT_TOP_K, contender)
+    reference, expected = time_reference(workload, 1, contender)
+    fast, found = time_fast(workload, 1, reference.top_k, contender)
     wrong = disagreements(found, expected)
     if wrong:
         print(
             f"the fast search disagrees with the reference on {wrong} of "
-            f"{len(workload)} decisions: run the differential tests before timing it",
+            f"{len(workload)} decisions with the {contender.name} evaluator: run the "
+            "differential tests before timing it",
             file=sys.stderr,
         )
-        return 1
-    rows = [reference, fast]
+        return None
+    rows = [zero, reference, fast]
     if options.every:
         sample = workload[:: options.every]
-        rows.extend(time_fast(sample, plies=2, top_k=top_k)[0] for top_k in (8, 4))
-    print_table(options, workload, rows)
+        rows.extend(time_fast(sample, 2, top_k, contender)[0] for top_k in (8, 4))
+    return rows
+
+
+def time_single(
+    workload: Sequence[Decision], options: Options, champion: Evaluator
+) -> list[Row]:
+    """Time the fast search with ``evaluator`` valuing one position a call.
+
+    At 1 ply on the whole workload, and with the top-4 filter at 2 plies on the sample
+    when ``options`` ask for one.
+    """
+    single = Contender("td-single", champion, unbatched=True)
+    rows = [time_fast(workload, 1, 8, single)[0]]
+    if options.every:
+        sample = workload[:: options.every]
+        rows.append(time_fast(sample, 2, 4, single)[0])
+    return rows
+
+
+def batching_gain(single: Row, batched: Row) -> float:
+    """Return how many times faster the batched search was than the single one."""
+    return sum(single.seconds) / sum(batched.seconds)
+
+
+def print_batching_gain(champion: Sequence[Row], single: Sequence[Row]) -> None:
+    """Print how much batching saves the champion's search, at 1 ply and at 2 plies.
+
+    :param champion: The champion's rows from :func:`time_searches`.
+    :param single: The one-position-a-call rows from :func:`time_single`.
+    """
+    fast = [row for row in champion if row.search == "fast"]
+    stated = f"{batching_gain(single[0], fast[1]):.1f} times at 1 ply"
+    if len(single) > 1:
+        stated += f", {batching_gain(single[1], fast[3]):.1f} times at 2 plies"
+    print()
+    print(f"Batching gain of the champion's search: {stated}")
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the benchmark and print its tables.
+
+    :param argv: The command-line arguments, without the program's name.
+    :return: The exit status: 0, or 1 when the fast search disagrees with the
+        reference at 1 ply, with either evaluator.
+    """
+    options = parse_options(argv)
+    workload = decisions(options.games, options.seed)
+    champion = champion_evaluator()
+    heuristic_rows = time_searches(
+        workload, options, Contender("heuristic", HeuristicEvaluator())
+    )
+    champion_rows = time_searches(workload, options, Contender("td", champion))
+    if heuristic_rows is None or champion_rows is None:
+        return 1
+    single_rows = time_single(workload, options, champion)
+    print_table(options, workload, [*heuristic_rows, *champion_rows, *single_rows])
+    print_batching_gain(champion_rows, single_rows)
     print_evaluators(evaluator_rows(workload))
     return 0
 

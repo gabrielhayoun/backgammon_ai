@@ -21,6 +21,11 @@ round-robin command.
 The Claude bot, ``claude``, is registered only when the ``llm`` extra is installed
 (BG-34): its package, :mod:`backgammon_ai.llm`, is imported when the bot is built, so
 the arena runs without the Anthropic SDK, and loads it only when ``claude`` plays.
+
+The TD bots, ``td-0ply``, ``td-1ply`` and ``td-2ply`` (BG-56), play the n-ply search on
+the committed champion. Their package, :mod:`backgammon_ai.td`, imports numpy, so it is
+imported when one is built, and the arena's other bots never pay for it (PY614); the
+champion is loaded once per process, however many times a bot is built.
 """
 
 import asyncio
@@ -40,7 +45,7 @@ from backgammon_ai.errors import InvalidConfigurationError
 from backgammon_ai.evaluators import HeuristicEvaluator
 from backgammon_ai.policies import HeuristicPolicy, PubEvalPolicy, RandomPolicy
 from backgammon_ai.policy import Policy
-from backgammon_ai.search import SearchPolicy
+from backgammon_ai.search import DEFAULT_TOP_K, SearchPolicy
 
 __all__ = [
     "HUMAN",
@@ -226,6 +231,26 @@ def _build_claude(_source: random.Random) -> Agent:
             return agent
 
 
+def _build_td(plies: int, top_k: int) -> Policy:
+    """Build the TD bot that searches ``plies`` plies, or say why it cannot play.
+
+    :raises InvalidConfigurationError: If the committed champion cannot be loaded;
+        the message names the file that is wrong.
+    """
+    from backgammon_ai.td import (  # noqa: PLC0415 - numpy, for the TD bots only
+        ModelFileError,
+        td_policy,
+    )
+
+    try:
+        return td_policy(plies, top_k=top_k)
+    except ModelFileError as error:
+        msg = (
+            f"the td bots need the committed champion, which cannot be loaded: {error}"
+        )
+        raise InvalidConfigurationError(msg) from error
+
+
 REGISTRY: Final = Registry(
     (
         PolicyBot(
@@ -273,10 +298,35 @@ REGISTRY: Final = Registry(
             ),
             build=lambda _source: SearchPolicy(HeuristicEvaluator(), plies=2, top_k=4),
         ),
+        PolicyBot(
+            name="td-0ply",
+            summary=(
+                "Plays the play the champion TD-Gammon network values best: the "
+                "search at 0 plies; doubles only in races."
+            ),
+            build=lambda _source: _build_td(0, DEFAULT_TOP_K),
+        ),
+        PolicyBot(
+            name="td-1ply",
+            summary=(
+                "Looks one roll ahead on the champion TD-Gammon network, with a top-8 "
+                "filter; doubles only in races."
+            ),
+            build=lambda _source: _build_td(1, DEFAULT_TOP_K),
+        ),
+        PolicyBot(
+            name="td-2ply",
+            summary=(
+                "Looks two rolls ahead on the champion TD-Gammon network, with a "
+                "top-4 filter; about a second a decision; doubles only in races."
+            ),
+            build=lambda _source: _build_td(2, 4),
+        ),
         *_claude_bots(),
     )
 )
 """The built-in bots: the random bot, the heuristic bot (BG-32), PubEval (BG-33), the
 search bots on the heuristic evaluator at 0 and 1 ply (BG-47) and at 2 plies with a
-top-4 filter (BG-48), and the Claude bot (BG-34) when the ``llm`` extra is installed.
-The search bots search a fixed depth, so a seed always gives the same games."""
+top-4 filter (BG-48), the same search on the committed TD champion at 0, 1 and 2 plies
+(BG-56), and the Claude bot (BG-34) when the ``llm`` extra is installed. The search
+bots search a fixed depth, so a seed always gives the same games."""

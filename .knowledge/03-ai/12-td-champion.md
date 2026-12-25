@@ -83,7 +83,25 @@ summary = summarize(
 )
 ```
 
-This was run on 2026-12-25 (109.7 seconds) and gave exactly the report's numbers: 0.3866 points a game, the interval 0.3609415063630809 to 0.4122584936369191, 6,237 wins, 1,932 gammons and 200 backgammons. Once BG-56 registers the champion in the arena as `td-0ply`, the command line does it too: `uv run backgammon-arena td-0ply pubeval --games 10000 --duplicate --seed 0`, which BG-56's acceptance criteria re-run.
+This was run on 2026-12-25 (109.7 seconds) and gave exactly the report's numbers: 0.3866 points a game, the interval 0.3609415063630809 to 0.4122584936369191, 6,237 wins, 1,932 gammons and 200 backgammons. BG-56 registered the champion in the arena as `td-0ply`, so the command line does it too, and gave the same numbers to the last digit (107.9 seconds, on 2026-12-25, with the champion loaded by the registry):
+
+```bash
+uv run backgammon-arena td-0ply pubeval --games 10000 --duplicate --seed 0
+```
+
+```text
+td-0ply against pubeval: 10,000 games from seed 0.
+Single money games without the cube; the players take turns at White.
+Each pair of games has the same dice, with the sides swapped.
+
+          Wins  Win rate  95% interval    Gammons  Backgammons  Points
+td-0ply  6,237     62.4%  61.4% to 63.3%    1,932          200   8,569
+pubeval  3,763     37.6%  36.7% to 38.6%      858           41   4,703
+
+Points per game for td-0ply: +0.387, 95% interval +0.361 to +0.412.
+Win-rate interval: Wilson score.
+Points interval: normal approximation over 5,000 pairs.
+```
 
 ## The rule
 
@@ -164,10 +182,10 @@ No test trains or gates a full run: the gate's 10,000 games take two minutes, an
 - **The promotion** (`test_promotion.py`): promotion on reports written by hand, first and later champions, the files written, each refusal with its message and nothing written, the order of the refusals, a write that fails.
 - **The commands** (`test_gating_cli.py`): a pass, a failed gate (exit 1), a game that never ends, usage errors, the refusals, and the two together.
 
-## For BG-56
+## What BG-56 did with it
 
-- **Load the champion with `load_champion()`** (`backgammon_ai.td`): it reads the committed folder, applies every check of the loader and refuses a model with no gating summary. `SearchPolicy(TDEvaluator(load_champion().network), plies=...)` is the bot; load it once, when the bot is built.
+- **Load the champion with `load_champion()`** (`backgammon_ai.td`): it reads the committed folder, applies every check of the loader and refuses a model with no gating summary. `td_policy(plies)` is the bot, `SearchPolicy(TDEvaluator(load_champion().network), plies=...)`, and `champion_evaluator()` loads the champion once per process, when the first bot is built, however many times the arena builds one.
 - **The champion is stored in float32, and the gate played it rounded**: the bots play the same network the gate measured, with the loader's float64 arithmetic.
-- **`td-0ply` against `pubeval`**, `--games 10000 --duplicate --seed 0`, must give the report's numbers to the last digit (above): the gate used the arena's series and `SearchPolicy(TDEvaluator(network), plies=0)`.
-- **The pickled bot carries 130 KB** of float64 arrays to a worker with each decision, unless the workers load the champion at their start-up (BG-56's measurement).
+- **`td-0ply` against `pubeval`**, `--games 10000 --duplicate --seed 0`, gives the report's numbers to the last digit (above): the gate used the arena's series and `SearchPolicy(TDEvaluator(network), plies=0)`.
+- **The pickled bot carries 130 KB** of float64 arrays to a worker with each decision, which costs 24 µs a decision through a real pool: the bots keep it (BG-56, Q003).
 - **The report's summary is in the manifest**: `load_champion().gating` has the opponent, games, seed, points and interval, win rate, gammons, backgammons and commit, for any page that wants to show where the network comes from.

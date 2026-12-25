@@ -15,7 +15,7 @@ It also provides:
 - `PubEvalPolicy`, which plays by PubEval, the benchmark evaluation that Gerald Tesauro published in 1993; its weights ship verbatim in `policies/pubeval_weights.py`, and `policies/pubeval.py` follows the reference step by step;
 - `baseline_cube_action` and `baseline_double_response`, the cube rule the M2 policy bots share until the TD network's cube strategy;
 - the n-ply search (`backgammon_ai.search`): the `Evaluator` contract, which values positions for their side on roll as a cubeless equity, `Expectiminimax` over the 21 distinct rolls with a top-k filter, the reference; `FastExpectiminimax`, which gives its values sooner, with a chance node's positions in one evaluator call, a bounded `TranspositionTable` and iterative deepening within a time budget; and `SearchPolicy`, the search as a bot; the evaluators (`backgammon_ai.evaluators`) adapt the heuristic's evaluation (`HeuristicEvaluator`, calibrated on self-play games) and PubEval's (`PubEvalEvaluator`);
-- the TD network (`backgammon_ai.td`, ADR-013): Tesauro's 196 inputs from the side on roll (`encode`, `encode_batch`), a 196-80-5 `TDNetwork` with a forward pass vectorised over a batch in float64, its five outputs (`Probabilities`, the clamp and the cubeless equity), its model files (`save_model` and `load_model`: `weights.npz` and a versioned `manifest.json`, written deterministically and read strictly), and `TDEvaluator`, which the search plays on unchanged; it is the only part of the package that imports numpy, and training it is the `backgammon_training` package's (`backend/training`, BG-54);
+- the TD network (`backgammon_ai.td`, ADR-013): Tesauro's 196 inputs from the side on roll (`encode`, `encode_batch`), a 196-80-5 `TDNetwork` with a forward pass vectorised over a batch in float64, its five outputs (`Probabilities`, the clamp and the cubeless equity), its model files (`save_model` and `load_model`: `weights.npz` and a versioned `manifest.json`, written deterministically and read strictly), `TDEvaluator`, which the search plays on unchanged, and `td_policy`, the TD bot of the ladder: the search over the committed champion, whose model `champion_evaluator()` loads once per process (BG-56); it is the only part of the package that imports numpy, and training it is the `backgammon_training` package's (`backend/training`, BG-54);
 - `PolicyPool` and `PolicyAgent`, which run any policy in spawned worker processes, within a deadline, with a fallback policy, so a thinking bot never blocks the server;
 - `play_notation` and `find_play`, which write plays in backgammon notation and find the legal play a text names;
 - the Claude opponent (`backgammon_ai.llm`), behind the optional `llm` extra (`pip install "backgammon-ai[llm]"`): `ClaudeAgent` asks Claude, through the Anthropic SDK, for each play with a real choice, in one structured call with a cached system prompt, and the heuristic bot plays whenever Claude cannot; it needs `BG_ANTHROPIC_API_KEY`, and `BG_CLAUDE_KILL_SWITCH` turns it off (ADR-014);
@@ -27,14 +27,16 @@ It also provides:
   uv run backgammon-arena pubeval heuristic --games 1000 --seed 1 --duplicate
   uv run backgammon-arena heuristic-1ply heuristic-0ply --games 1000 --seed 47 --duplicate
   uv run backgammon-arena heuristic-2ply heuristic-1ply --games 40 --seed 248 --duplicate
+  uv run backgammon-arena td-0ply pubeval --games 10000 --duplicate --seed 0
+  uv run backgammon-arena td-1ply td-0ply --games 3000 --duplicate --seed 56
   uv run backgammon-arena heuristic pubeval --length 5 --cube --games 40 --seed 1 --duplicate
   uv run backgammon-arena roundrobin random heuristic pubeval --length 5 --cube --matches 40 --duplicate --seed 1 --json matches.json
   uv run backgammon-arena human heuristic
   BG_ANTHROPIC_API_KEY=... uv run backgammon-arena claude heuristic --games 2
   ```
 
-`make bench-search` times the search on seeded game positions, then the evaluators, the TD network's among them, on batches of 300 (`backend/ai/benchmarks/search_benchmark.py`).
+`make bench-search` times the search on seeded game positions, with the heuristic evaluator and with the committed champion (the batching gain among its results), then the evaluators on batches of 300 (`backend/ai/benchmarks/search_benchmark.py`).
 
-The TD network's first champion is committed in `src/backgammon_ai/models/champion/` (BG-55): 65 KB of float32 weights, a format 2 manifest with the summary of the gate it passed (+0.387 points a game against PubEval, over 10,000 duplicate-dice games) and the gating report. `backgammon_ai.td.load_champion()` loads it. More arrives with milestone M4 and later: the TD bots and their cube strategy (M4); the search bots and the Claude opponent in the product, with their budgets (M5).
+The TD network's first champion is committed in `src/backgammon_ai/models/champion/` (BG-55): 65 KB of float32 weights, a format 2 manifest with the summary of the gate it passed (+0.387 points a game against PubEval, over 10,000 duplicate-dice games) and the gating report. `backgammon_ai.td.load_champion()` loads it, and the arena's `td-0ply`, `td-1ply` and `td-2ply` (BG-56) play it at 0, 1 and 2 plies. More arrives with milestone M4 and later: the cube strategy (M4); the search bots, the TD bots and the Claude opponent in the product, with their budgets (M5).
 
 See ADR-012, ADR-013 and ADR-014 in `.knowledge/artifacts/architecture/` and the `.knowledge/03-ai/` chapter for the design.

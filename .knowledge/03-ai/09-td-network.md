@@ -17,16 +17,18 @@ from backgammon_ai.td import (
     load_champion,
     random_network,
     save_model,
+    td_policy,
 )
 
 champion = load_champion()  # the committed one, with the summary of the gate it passed
 greedy = SearchPolicy(TDEvaluator(champion.network), plies=0)
+bot = td_policy(1)  # the same search, on the champion loaded once per process (BG-56)
 
 network = random_network(seed=53)  # untrained: every weight drawn in [-0.1, 0.1]
 save_model(Model(network, Provenance("seeded", games=0, seed=53)), Path("model"))
 
 evaluator = TDEvaluator.from_folder(Path("model"))  # loads and checks it, once
-bot = SearchPolicy(evaluator, plies=1)  # the search takes it unchanged
+own = SearchPolicy(evaluator, plies=1)  # the search takes it unchanged
 
 values = evaluator.evaluate(positions)  # the side on roll's cubeless equity, -3..+3
 chances = evaluator.probabilities(positions)  # win, gammons and backgammons
@@ -242,9 +244,9 @@ td           300     40,314    1,124,826          0.9
 (The search table, printed between the header and the evaluators, is the [n-ply search](08-search.md)'s.)
 
 - **Batches pay.** In batches of 300 the network values 1.1 million positions a second, 25 times as many as one at a time, where numpy's fixed cost per call dominates (22 µs a position, slower than the heuristic), and 7 times as many as the heuristic evaluator.
-- **The network is not a search's cost.** A 1-ply decision values about 2,250 positions in 7.5 calls: about 2 ms of the network, where the heuristic's evaluation takes about 14 ms of a 17 ms decision. With the network, the move generator and the search's own bookkeeping become most of a decision; BG-56 measures it.
+- **The network is not a search's cost.** A 1-ply decision values about 2,250 positions in 7.5 calls: about 2 ms of the network, where the heuristic's evaluation takes about 14 ms of a 17 ms decision. With the network, the move generator and the search's own bookkeeping become most of a decision, as BG-56's benchmark shows: the champion's 1-ply decision takes 8 ms, and the search page has its rows (see the [n-ply search](08-search.md)).
 - **Importing** `backgammon_ai.td`, numpy included, takes about 70 ms, which the bots that do not use the network never pay.
-- **Pickling.** A `SearchPolicy` on the network pickles into 129,823 bytes, and a round trip takes about 30 µs in-process, against milliseconds for a decision.
+- **Pickling.** A `SearchPolicy` on the network pickles into 129,823 bytes, and a round trip takes about 30 µs in-process, against milliseconds for a decision. Through a real one-worker pool the arrays add 24 µs to a round trip of 0.27 ms at 0 plies, which is why the TD bots stay plain search policies (BG-56, Q003).
 
 ## How it is tested
 
@@ -266,6 +268,6 @@ td           300     40,314    1,124,826          0.9
   - `Provenance` takes plain Python values: a numpy integer for the games is refused, since JSON cannot write it;
   - the training package declares numpy itself, and joins the import contract that names numpy's allowed importers.
 - **The gate and the champion (BG-55, built: see the [champion](12-td-champion.md))**: the same weights always give the same SHA-256, so a gating report names its candidate by the hash of its `weights.npz`; the gate's summary is in the manifest, which is of format version 2, and the loader reads 1 and 2.
-- **The TD bots (BG-56)**: `SearchPolicy(TDEvaluator(load_champion().network), plies=...)`; a pickled evaluator carries its arrays to the worker with each decision; whether workers should rather load the network at their start-up is BG-56's measurement. On Linux, numpy's OpenBLAS may use several threads for a batch, and a pool of one process per core would then oversubscribe the machine: limit BLAS to one thread in the workers if the benchmark shows it.
+- **The TD bots (BG-56, built: see the [bot ladder](03-bot-ladder.md))**: `td_policy(plies, top_k=..., budget=...)` is `SearchPolicy(TDEvaluator(load_champion().network), ...)` with the champion loaded once per process by `champion_evaluator()`, which the arena's per-unit builds share. A pickled bot carries its arrays to the worker with each decision, measured at 24 µs a decision, and stays so. On Linux, numpy's OpenBLAS may use several threads for a batch, and a pool of one process per core would then oversubscribe the machine: limit BLAS to one thread in the workers if the benchmark shows it.
 - **The cube strategy (BG-58)** reads `TDEvaluator.probabilities`, and takes `Probabilities`, which it can build by hand in its tests; the doubled side's chances are `flipped()`.
 - **Position analysis (BG-64)** evaluates a page of replay frames in one `probabilities` call, and shows White's chances, flipping them when Black is on roll.

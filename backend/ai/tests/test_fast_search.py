@@ -506,3 +506,37 @@ def test_a_short_benchmark_run_checks_the_searches_and_prints_its_tables() -> No
     assert "positions/s" in finished.stdout
     for evaluator, batch in (("heuristic", 300), ("td", 1), ("td", 300)):
         assert re.search(rf"^{evaluator} +{batch} ", finished.stdout, re.M)
+
+
+def test_the_benchmark_times_the_champions_search_beside_the_heuristics() -> None:
+    finished = subprocess.run(  # noqa: S603 - this interpreter, a file of the repo
+        [sys.executable, str(BENCHMARK), "--games", "1", "--every", "1000"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=300,
+    )
+
+    assert finished.returncode == 0, finished.stderr
+    assert "committed champion" in finished.stdout
+    for evaluator, search, plies, top_k in (
+        ("heuristic", "fast", 0, 8),
+        ("heuristic", "reference", 1, 8),
+        ("heuristic", "fast", 1, 8),
+        ("heuristic", "fast", 2, 4),
+        ("td", "fast", 0, 8),
+        ("td", "reference", 1, 8),
+        ("td", "fast", 1, 8),
+        ("td", "fast", 2, 8),
+        ("td", "fast", 2, 4),
+        ("td-single", "fast", 1, 8),
+        ("td-single", "fast", 2, 4),
+    ):
+        row = rf"^{evaluator} +{search} +{plies} +{top_k} "
+        assert re.search(row, finished.stdout, re.M), row
+    assert re.search(
+        r"^Batching gain of the champion's search: \d+\.\d+ times at 1 ply, "
+        r"\d+\.\d+ times at 2 plies",
+        finished.stdout,
+        re.M,
+    )

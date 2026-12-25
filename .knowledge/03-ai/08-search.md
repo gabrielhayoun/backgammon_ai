@@ -1,6 +1,6 @@
 # n-ply Search
 
-The search is the M3 rung of the [bot ladder](03-bot-ladder.md): instead of judging each play by the position it leaves, as the [heuristic bot](05-heuristic.md) and [PubEval](06-pubeval.md) do, it also plays out what the opponent can roll and reply. It is expectiminimax over the 21 distinct rolls, to any depth, on top of an **evaluator**: a contract that values a position for its side on roll, which the heuristic's evaluation implements, and the M4 [TD network](09-td-network.md) too. This page explains the contract and its scale, how the heuristic's score became such a value and why PubEval's cannot, the search itself, the fast search the bots play with (batches, a transposition table and a time budget), its speed, and the gate it passed: 1-ply beats 0-ply. The design is settled in the BG-47 and BG-48 specs, `.knowledge/artifacts/tickets/BG-47/spec.md` and `.knowledge/artifacts/tickets/BG-48/spec.md`.
+The search is the M3 rung of the [bot ladder](03-bot-ladder.md): instead of judging each play by the position it leaves, as the [heuristic bot](05-heuristic.md) and [PubEval](06-pubeval.md) do, it also plays out what the opponent can roll and reply. It is expectiminimax over the 21 distinct rolls, to any depth, on top of an **evaluator**: a contract that values a position for its side on roll, which the heuristic's evaluation implements, and the M4 [TD network](09-td-network.md) too. This page explains the contract and its scale, how the heuristic's score became such a value and why PubEval's cannot, the search itself, the fast search the bots play with (batches, a transposition table and a time budget), its speed, the gate it passed (1-ply beats 0-ply) and the same search on the TD champion (BG-56). The design is settled in the BG-47 and BG-48 specs, `.knowledge/artifacts/tickets/BG-47/spec.md` and `.knowledge/artifacts/tickets/BG-48/spec.md`.
 
 ## Playing it
 
@@ -9,13 +9,16 @@ uv run backgammon-arena heuristic-1ply heuristic-0ply --games 1000 --seed 47 --d
 uv run backgammon-arena human heuristic-1ply
 ```
 
-The first command is the gate; the second lets you play the 1-ply bot from the terminal (see the [arena](04-arena.md)). Three search bots are registered, all on the heuristic evaluator, each at a fixed depth so that a seed always gives the same games:
+The first command is the gate; the second lets you play the 1-ply bot from the terminal (see the [arena](04-arena.md)). Six search bots are registered: three on the heuristic evaluator and, since BG-56, three on the committed TD champion, each at a fixed depth so that a seed always gives the same games. The times of the TD bots are the benchmark's below (a median, and the slowest of the benchmark's decisions):
 
 | Bot | Search | Typical decision |
 |---|---|---|
 | `heuristic-0ply` | the evaluator's greedy choice: the play whose position it values best | well under a millisecond |
 | `heuristic-1ply` | one roll of the opponent ahead, with the top-8 filter | tens of milliseconds |
 | `heuristic-2ply` | two rolls ahead, the opponent's and its own, with the top-4 filter (BG-48) | about a second; several in the slowest positions |
+| `td-0ply` | the champion's greedy choice: the play whose position the network values best | well under a millisecond; 0.5 ms at most |
+| `td-1ply` | one roll of the opponent ahead, with the top-8 filter | about 8 ms; 59 ms at most |
+| `td-2ply` | two rolls ahead with the top-4 filter | about 0.4 to 0.7 s; 1.9 s at most, and 0.7 to 1.4 s on five fixed positions |
 
 In code, the search lives in `backgammon_ai.search` and the evaluators in `backgammon_ai.evaluators`; the package root leaves them to their packages, as it does the arena:
 
@@ -29,6 +32,12 @@ decision = policy_decision(bot, request)
 
 # A server seat: 2 plies when they complete in 4 s, else the deepest search completed
 seat = SearchPolicy(HeuristicEvaluator(), plies=2, top_k=4, budget=4.0)
+
+# The same on the committed champion: the bots `td-1ply` and, for a server seat, `td-2ply`
+from backgammon_ai.td import DEADLINE_BUDGET, td_policy
+
+bot = td_policy(1)
+seat = td_policy(2, top_k=4, budget=DEADLINE_BUDGET)
 ```
 
 ## The evaluator contract
@@ -203,7 +212,7 @@ BG-47's search and BG-48's were timed on the same decisions, taking turns on eac
 
 ### The benchmark
 
-`make bench-search` times the searches on decisions of seeded games of the 0-ply bot, as `make bench` does the move generators, and never runs in `make check`. It values every decision at 1 ply with both searches and stops, before printing anything, if they disagree; then it times the fast search at 2 plies, with the top-8 and the top-4 filters, on every 20th decision. By default it plays 10 games, about two minutes; `ARGS` passes options:
+`make bench-search` times the searches on decisions of seeded games of the 0-ply bot, as `make bench` does the move generators, and never runs in `make check`. For each of two evaluators, the heuristic's and (since BG-56) the committed champion's, it times the fast search at 0 plies, values every decision at 1 ply with both searches and stops, before printing anything, if they disagree, then times the fast search at 2 plies, with the top-8 and the top-4 filters, on every 20th decision. It then times the champion's fast search again with the champion valuing one position a call (`td-single`), and prints the batching gain. By default it plays 10 games, a few minutes; `ARGS` passes options:
 
 ```bash
 make bench-search
@@ -224,8 +233,41 @@ fast           2     4        49     1603.9    7210.6    7210.6         0.5     
 - The **reference** row is BG-47's search on BG-48's cheaper score, so the gap to the **fast** row at 1 ply is the batches and the table alone: a tenth fewer positions valued, 7.5 evaluator calls instead of 137, and about the same time.
 - **evals/decision** and **calls/decision** are what a vectorised evaluator's time depends on; **hit rate** is the share of the table's lookups that found a value.
 - The times move with the machine's load, which the header prints: compare rows of one run, not runs of different days.
-- Since BG-53 the benchmark ends with a table of the evaluators alone, the TD network's among them, on batches of 300 (see the [TD network](09-td-network.md)).
+- Since BG-53 the benchmark ends with a table of the evaluators alone, the TD network's among them, on batches of 300 (see the [TD network](09-td-network.md)). Since BG-56 its search table holds the champion's rows too, which the next section reads.
 - The nightly run (`.github/workflows/e2e.yml`) runs `make bench` only. Adding `make bench-search` to it changes CI, which awaits the owner's approval.
+
+### The search on the champion
+
+BG-56 times the same searches on the committed champion, which is the first evaluator that vectorises: its rows sit under the heuristic's in the benchmark's table. Recorded on 2026-12-25 on the same laptop, with `make bench-search ARGS="--games 60 --every 50"`, at the second of two runs:
+
+```text
+Search benchmark: CPython 3.13.15, macOS-27.2.1 on arm64; load average 4.6
+Workload: 2,442 decisions with a choice from 60 games of the 0-ply bot (seed 2026), every 50th at 2 plies
+Evaluators: heuristic; td, the committed champion; td-single, the committed champion valuing one position a call
+
+evaluator  search    plies top-k decisions  median ms    p99 ms    max ms decisions/s evals/decision calls/decision  hit rate
+heuristic  fast          0     8     2,442        0.1       0.8       1.7      8670.3             17            1.0      0.0%
+heuristic  reference     1     8     2,442       16.3      80.0     119.3        47.1          2,506          137.0         -
+heuristic  fast          1     8     2,442       16.0      80.6     118.6        47.6          2,245            7.5      0.0%
+heuristic  fast          2     8        49     2968.1   11431.8   11431.8         0.3        318,235          796.7     12.4%
+heuristic  fast          2     4        49      881.5    3492.6    3492.6         1.1         93,276          238.1     12.9%
+td         fast          0     8     2,442        0.0       0.3       0.5     16734.1             17            1.0      0.0%
+td         reference     1     8     2,442       10.9      34.3      49.7        82.3          2,510          137.0         -
+td         fast          1     8     2,442        8.2      36.8      59.1        98.8          2,250            7.5      0.0%
+td         fast          2     8        49     1929.1   14276.2   14276.2         0.3        301,530          791.2     14.0%
+td         fast          2     4        49      651.7    1915.3    1915.3         1.4         86,950          236.2     13.0%
+td-single  fast          1     8     2,442       78.4     401.2     753.5         9.9          2,250        2,250.4      0.0%
+td-single  fast          2     4        49     2997.1   14815.1   14815.1         0.3         86,950       86,949.8     13.0%
+
+Batching gain of the champion's search: 10.0 times at 1 ply, 5.0 times at 2 plies
+```
+
+A run of the same workload a few minutes before, on a quieter machine, gave the champion 8 ms at 1 ply (59 ms at most), 0.38 s at 2 plies with the top-4 filter (1.5 s at most) and 1.4 s with the top-8 filter (3.9 s at most): the second run's machine was busier, and the benchmark's timings can double between runs, which is why the server's defaults below leave a margin. Compare the rows of one run.
+
+- **The network is no longer most of a decision.** At 1 ply the champion's search decides in 8 ms against the heuristic's 16 ms, and at 2 plies with the top-4 filter in 0.65 s against 0.88 s (0.38 s against 0.87 s in the quieter run): about 2,250 positions valued at 1 ply and 87,000 with the filter at 2 plies, in 7.5 and 236 calls. A position costs the network 0.8 to 1.2 µs in a batch of 300, so its arithmetic is about 2 ms of an 8 ms decision at 1 ply; the rest is the move generator, the encoding and the search's own bookkeeping, as BG-53 predicted (not profiled here).
+- **Batching pays 5 to 10 times.** Valued one position a call, as a position-at-a-time evaluation would, the same search makes 2,250 calls instead of 7.5 at 1 ply and takes 5.9 times as long in the quieter run, 10 times in the recorded one; at 2 plies, 5.4 and 5.0 times. The reference search, which batches one roll's plays (137 calls a decision), sits between them at 1 ply: 10.9 ms against 8.2 ms.
+- **The table finds about the same share as the heuristic's**: 13 to 14% of the 2-ply lookups, and nothing at 1 ply, as in "The transposition table".
+- **The top-8 filter at 2 plies is out of reach.** It makes about 300,000 evaluations a decision, 3.5 times the top-4 filter's, and takes 3.7 to 7.5 s on five fixed positions and up to 14.3 s in the benchmark, where the top-4 filter takes 0.7 to 1.4 s and at most 1.9 s.
 
 ### Fitting the deadline
 
@@ -235,6 +277,7 @@ In the pool a bot's deadline is 5 s (ADR-012).
 - **2 plies at a fixed depth does not fit reliably.** With the top-8 filter, a typical decision under load takes longer than the deadline. With the top-4 filter, nine decisions in ten took less than 4.6 s at a load average of 10, but the slowest took 9 s.
 - **2 plies with a budget does.** `SearchPolicy(HeuristicEvaluator(), plies=2, top_k=4, budget=4.0)` answers every decision within the deadline: at 2 plies when they complete within 4 s, else at 1 ply, a second ahead of the deadline for the pool. That is the seat for the server (M5). The arena registers the same bot at a fixed depth, `heuristic-2ply`, so that a seed always gives the same games.
 - **In the arena** a game of `heuristic-2ply` against `heuristic-1ply` takes about 40 s, against a second and a half for the 1-ply bot against the 0-ply one.
+- **The TD bots, for a server seat (BG-56).** `td_policy(1)` needs no budget: 59 ms at most in the benchmark. `td_policy(2, top_k=4, budget=DEADLINE_BUDGET)`, with a budget of 4.0 s, answers at 2 plies in every position measured (1.9 s at most, 3 times inside the deadline) and falls back to the deepest search it completed only on a machine busy enough to take 4 s over it; the top-8 filter at 2 plies does not fit. A test seats `td-1ply` through a real pool with the 5 s deadline on five fixed positions, and the budgeted 2-ply seat the same, and neither falls back.
 
 ### 2 plies against 1 ply
 
@@ -305,6 +348,6 @@ The timing line, on standard error, read `1,000 games in 1506.9 s: 0.7 games per
 
 ## For the next tickets
 
-- **The M4 network** (BG-53) implements `Evaluator` with no change to the search, as these notes asked: it returns the cubeless equity of the side on roll from its five outputs; a position's value moved with its batch by 1.1e-16 at worst on 21,600 measured positions, far inside the 1e-12 the differential checks allow; it keeps no state; and a forward pass values a batch of 300 positions at 0.9 µs a position, against 6.2 µs for the heuristic, so the move generator becomes a TD search's main cost (see the [TD network](09-td-network.md)). BG-56 times its decisions at 1 and 2 plies.
-- **A server seat** (M5) plays `SearchPolicy(..., plies=2, top_k=4, budget=...)` with the budget a margin below its agent's deadline, or 1 ply without one; the arena keeps fixed depths.
+- **The M4 network** (BG-53) implements `Evaluator` with no change to the search, as these notes asked: it returns the cubeless equity of the side on roll from its five outputs; a position's value moved with its batch by 1.1e-16 at worst on 21,600 measured positions, far inside the 1e-12 the differential checks allow; it keeps no state; and a forward pass values a batch of 300 positions at 0.9 µs a position, against 6.2 µs for the heuristic, so the move generator becomes a TD search's main cost (see the [TD network](09-td-network.md)). BG-56 timed its decisions at 1 and 2 plies (see "The search on the champion").
+- **A server seat** (M5) plays `SearchPolicy(..., plies=2, top_k=4, budget=...)` with the budget a margin below its agent's deadline, or 1 ply without one; the arena keeps fixed depths. On the champion that is `td_policy(2, top_k=4, budget=DEADLINE_BUDGET)`, or `td_policy(1)`.
 - **The nightly run**: `make bench-search` is ready for `.github/workflows/e2e.yml`, which runs only `make bench` today; adding it changes CI and awaits the owner's approval.
