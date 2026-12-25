@@ -151,7 +151,7 @@ include_external_packages = true
 name = "The engine stays pure: no frameworks, I/O stacks or third-party libraries"
 type = "forbidden"
 source_modules = ["backgammon_engine"]
-forbidden_modules = ["anthropic", "fastapi", "httpx", "numpy", "pydantic", "sqlalchemy", "starlette"]
+forbidden_modules = ["anthropic", "fastapi", "httpx", "numpy", "openai", "pydantic", "sqlalchemy", "starlette"]
 
 # Dice reach the match decider in commands, drawn by the application (ADR-004), so the
 # rules never draw a random number nor read a clock.
@@ -176,7 +176,7 @@ name = "The protocol stays a thin contract over the engine"
 type = "forbidden"
 source_modules = ["backgammon_protocol"]
 forbidden_modules = [
-    "anthropic", "fastapi", "httpx", "numpy", "sqlalchemy", "starlette",
+    "anthropic", "fastapi", "httpx", "numpy", "openai", "sqlalchemy", "starlette",
     "backgammon_ai", "backgammon_bot", "backgammon_mcp", "backgammon_server",
     "backgammon_training",
 ]
@@ -187,7 +187,7 @@ forbidden_modules = [
 name = "The server's application layer imports no framework, database or protocol model"
 type = "forbidden"
 source_modules = ["backgammon_server.application"]
-forbidden_modules = ["anthropic", "backgammon_protocol", "fastapi", "httpx", "pydantic", "sqlalchemy", "starlette", "uvicorn"]
+forbidden_modules = ["anthropic", "backgammon_protocol", "fastapi", "httpx", "openai", "pydantic", "sqlalchemy", "starlette", "uvicorn"]
 
 # The server's layers (ADR-002): the composition root on top, under the contract export
 # that reads the app it builds (BG-25); the delivery layer and the adapters, which never
@@ -216,8 +216,9 @@ forbidden_modules = ["random", "secrets", "time", "uuid"]
 allow_indirect_imports = true
 
 # The AI package depends on the engine (and numpy, for the TD network: BG-53), never on
-# the server's stack (ADR-002, ADR-012). The Anthropic SDK arrives through the llm extra
-# (BG-34): the two protected contracts below keep it inside backgammon_ai.llm (ADR-014).
+# the server's stack (ADR-002, ADR-012). The Anthropic and OpenAI SDKs arrive through the
+# llm extra (BG-34, BG-82): the protected contracts below keep each inside its own adapter
+# in backgammon_ai.llm (ADR-014).
 [[tool.importlinter.contracts]]
 name = "The AI package stays off the server: no protocol, server, web or database stack"
 type = "forbidden"
@@ -235,6 +236,13 @@ type = "protected"
 protected_modules = ["anthropic"]
 allowed_importers = ["backgammon_ai.llm.anthropic_client"]
 
+# The same for the ChatGPT agent's adapter and the OpenAI SDK (BG-82).
+[[tool.importlinter.contracts]]
+name = "Only the ChatGPT agent's SDK adapter imports the OpenAI SDK"
+type = "protected"
+protected_modules = ["openai"]
+allowed_importers = ["backgammon_ai.llm.openai_client"]
+
 # numpy serves the TD network only (BG-53, ADR-013): importing the package root, the
 # search, the evaluators or the arena never imports it, so the bots that do not use the
 # network never pay for it (PY614). The training package (BG-54) does its learning
@@ -245,13 +253,14 @@ type = "protected"
 protected_modules = ["numpy"]
 allowed_importers = ["backgammon_ai.td", "backgammon_training"]
 
-# The arena's registry builds the claude bot when the extra is installed (BG-34); the
-# server's composition root joins it when the product seats Claude (M5).
+# The arena's LLM bots build the Claude and ChatGPT agents when the extra is installed
+# (BG-34, BG-82; the registry only lists them); the server's composition root joins them
+# when the product seats Claude (M5).
 [[tool.importlinter.contracts]]
-name = "Only the arena's registry imports the Claude agent's package"
+name = "Only the arena's LLM bots import the LLM agents' package"
 type = "protected"
 protected_modules = ["backgammon_ai.llm"]
-allowed_importers = ["backgammon_ai.arena.registry"]
+allowed_importers = ["backgammon_ai.arena.llm_bots"]
 
 # The server's application imports the agent contract, and workers run policies: both
 # stay free of the process machinery, and policies never reach back into the pool.
@@ -382,8 +391,8 @@ type = "forbidden"
 source_modules = ["backgammon_bot"]
 forbidden_modules = [
     "anthropic", "backgammon_ai", "backgammon_engine", "backgammon_mcp",
-    "backgammon_server", "backgammon_training", "fastapi", "sqlalchemy", "starlette",
-    "uvicorn",
+    "backgammon_server", "backgammon_training", "fastapi", "openai", "sqlalchemy",
+    "starlette", "uvicorn",
 ]
 allow_indirect_imports = true
 
@@ -407,7 +416,7 @@ type = "forbidden"
 source_modules = ["backgammon_mcp"]
 forbidden_modules = [
     "anthropic", "backgammon_ai", "backgammon_engine", "backgammon_server",
-    "backgammon_training", "fastapi", "sqlalchemy", "uvicorn",
+    "backgammon_training", "fastapi", "openai", "sqlalchemy", "uvicorn",
 ]
 allow_indirect_imports = true
 

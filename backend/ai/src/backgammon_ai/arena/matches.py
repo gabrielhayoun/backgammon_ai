@@ -20,11 +20,17 @@ let it.
 """
 
 import random
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Final, Protocol
 
-from backgammon_ai.arena.games import GameRecord, dice_roller, play_session
+from backgammon_ai.arena.games import (
+    GameRecord,
+    Tapes,
+    dice_roller,
+    play_session,
+    taped,
+)
 from backgammon_ai.arena.seats import Seat
 from backgammon_ai.errors import InvalidConfigurationError
 from backgammon_engine import GameWon, MatchSettings, Side
@@ -157,13 +163,18 @@ def unit_bot_source(seed: int, unit: int, position: int) -> random.Random:
 
 
 def play_unit(
-    make_seats: MakeSeats, series: MatchSeries, unit: int
+    make_seats: MakeSeats,
+    series: MatchSeries,
+    unit: int,
+    *,
+    tapes: Tapes | None = None,
 ) -> tuple[MatchRecord, ...]:
     """Play one unit of ``series``: a match, or a pair of matches with duplicate dice.
 
     :param make_seats: Builds the unit's seats; called once, with ``unit``.
     :param series: How the matches are played.
     :param unit: The unit's number, from 0.
+    :param tapes: Gives the tape of each match by its index in the series, if given.
     :return: The records of its matches, in order: one, or two with duplicate dice.
     :raises EndlessGameError: If a game does not end within the bound of its steps.
     """
@@ -173,21 +184,30 @@ def play_unit(
         if series.duplicate
         else range(unit, unit + 1)
     )
-    return tuple(_play_match(first, second, series, unit, index) for index in indices)
+    return tuple(
+        _play_match(first, second, series, unit, index, tapes) for index in indices
+    )
 
 
-def _play_match(
-    first: Seat, second: Seat, series: MatchSeries, unit: int, index: int
+def _play_match(  # noqa: PLR0913, PLR0917 (a match's parts, all needed to play it)
+    first: Seat,
+    second: Seat,
+    series: MatchSeries,
+    unit: int,
+    index: int,
+    tapes: Tapes | None,
 ) -> MatchRecord:
     """Play match ``index`` of ``unit``, the first seat White in even matches."""
     first_side = Side.WHITE if index % 2 == 0 else Side.BLACK
     white, black = (first, second) if first_side is Side.WHITE else (second, first)
-    won = play_session(
-        white,
-        black,
-        settings=series.settings,
-        rolls=lambda game: dice_roller(match_dice_source(series.seed, unit, game)),
-    )
+    with taped(tapes, index) as tape:
+        won = play_session(
+            white,
+            black,
+            settings=series.settings,
+            rolls=lambda game: dice_roller(match_dice_source(series.seed, unit, game)),
+            tape=tape,
+        )
     return _record(index, first_side, won)
 
 
@@ -213,7 +233,13 @@ def _record(index: int, first: Side, won: tuple[GameWon, ...]) -> MatchRecord:
     )
 
 
-def play_matches(make_seats: MakeSeats, series: MatchSeries) -> Iterator[MatchRecord]:
+def play_matches(
+    make_seats: MakeSeats,
+    series: MatchSeries,
+    *,
+    tapes: Tapes | None = None,
+    more: Callable[[], bool] | None = None,
+) -> Iterator[MatchRecord]:
     """Play the units of ``series`` one after the other, and yield each match's record.
 
     The records of a unit come when the whole unit has been played, so a caller that
@@ -221,7 +247,11 @@ def play_matches(make_seats: MakeSeats, series: MatchSeries) -> Iterator[MatchRe
 
     :param make_seats: Builds the seats of each unit, from its number.
     :param series: How many matches, from which seed, with which rules.
+    :param tapes: Gives the tape of each match by its index, if given.
+    :param more: Asked before each unit: when it says no, the series ends there.
     :return: The records, in the order of the matches.
     """
     for unit in range(series.units):
-        yield from play_unit(make_seats, series, unit)
+        if more is not None and not more():
+            return
+        yield from play_unit(make_seats, series, unit, tapes=tapes)

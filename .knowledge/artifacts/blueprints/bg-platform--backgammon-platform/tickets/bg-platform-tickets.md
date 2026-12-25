@@ -2,7 +2,7 @@
 generated: 2026-12-23
 source_blueprint: .knowledge/artifacts/blueprints/bg-platform--backgammon-platform/blueprint.md
 blueprint_id: bg-platform
-total_tickets: 81
+total_tickets: 83
 dropped_tickets: 4
 epics_count: 7
 ---
@@ -60,13 +60,13 @@ has a command line and no page; clocks and an admin console are not built.
   beyond the approved plan and starting nightly runs.
 
 **Quick Stats:**
-- Total Tickets: 81 (plus 7 epic tickets), of which 4 were dropped on 2026-12-24 (BG-38 to
-  BG-41), leaving 77 live tickets
+- Total Tickets: 83 (plus 7 epic tickets), of which 4 were dropped on 2026-12-24 (BG-38 to
+  BG-41), leaving 79 live tickets
 - Total Epics: 7
 - Epic Effort Breakdown: 4 High, 3 Medium, 0 Low
-- Ticket Types (live): 72 Tasks, 5 Subtasks
-- Ticket Effort Breakdown (live): 26 High, 47 Medium, 4 Low
-- Lanes (live): 56 platform, 13 built-in AI, 8 external AI
+- Ticket Types (live): 74 Tasks, 5 Subtasks
+- Ticket Effort Breakdown (live): 27 High, 48 Medium, 4 Low
+- Lanes (live): 56 platform, 15 built-in AI, 8 external AI
 
 **Epics Overview:**
 - EPIC-00-FOUNDATIONS: M0 Foundations (6 tickets, Effort: Medium)
@@ -75,7 +75,7 @@ has a command line and no page; clocks and an admin console are not built.
 - EPIC-03-ACCOUNTS-PERSISTENCE: M3 Persistence and AI Connections (18 tickets, 4 of them
   dropped, so 14 live; Effort: High)
 - EPIC-04-TD-GAMMON-MCP: M4 TD-Gammon and the MCP Server (10 tickets, Effort: High)
-- EPIC-05-AI-IN-PRODUCT: M5 AI in the Product (10 tickets, Effort: Medium)
+- EPIC-05-AI-IN-PRODUCT: M5 AI in the Product (12 tickets, Effort: Medium)
 - EPIC-06-SHIP: M6 Ship (9 tickets, Effort: Medium)
 
 **Ticket Index:**
@@ -163,6 +163,8 @@ has a command line and no page; clocks and an admin console are not built.
 | BG-79 | README hero: a demo video recorded by Playwright, and a strip of the themes | Task | M6 / Platform | Medium | `doc/BG-79-readme-hero` |
 | BG-80 | Deployment: the free-host check, ADR-016 and a deployment if one exists | Task | M6 / Platform | Medium | `conf/BG-80-deployment` |
 | BG-81 | Final end-to-end acceptance | Task | M6 / Platform | Medium | `test/BG-81-final-acceptance` |
+| BG-82 | ChatGPT player, one arena bot per LLM model, recorded games and a spend guard | Task | M5 / Built-in AI | High | `ft/BG-82-llm-players-recorded-arena` |
+| BG-83 | Recorded tournament of the LLM models and the TD network, and the comparison report | Task | M5 / Built-in AI | Medium | `test/BG-83-llm-tournament` |
 
 **Recommended Implementation Order:**
 1. EPIC-00-FOUNDATIONS - everything else builds on the workspace, the tooling and CI; BG-1 is
@@ -286,6 +288,8 @@ EPIC-05 (M5)
                 BG-27, BG-45, BG-59, BG-63, BG-67 -> BG-71
                 BG-30, BG-46, BG-51, BG-65, BG-67, BG-68, BG-69, BG-70, BG-71 -> BG-72
   External AI:  BG-22, BG-34, BG-36, BG-63 -> BG-65
+  Built-in AI:  BG-34, BG-57, BG-59 -> BG-82
+                BG-55, BG-56, BG-58, BG-59, BG-82 -> BG-83
 
 EPIC-06 (M6)
   Platform:     BG-65, BG-67 -> BG-73
@@ -766,7 +770,7 @@ Detailed implementation tickets for each epic have been separated into individua
 - [EPIC-02-PLAYABLE-SLICE](./bg-platform-tickets/EPIC-02-PLAYABLE-SLICE.md) - M2 Playable Slice (16 tickets)
 - [EPIC-03-ACCOUNTS-PERSISTENCE](./bg-platform-tickets/EPIC-03-ACCOUNTS-PERSISTENCE.md) - M3 Persistence and AI Connections (18 tickets, 4 of them dropped)
 - [EPIC-04-TD-GAMMON-MCP](./bg-platform-tickets/EPIC-04-TD-GAMMON-MCP.md) - M4 TD-Gammon and the MCP Server (10 tickets)
-- [EPIC-05-AI-IN-PRODUCT](./bg-platform-tickets/EPIC-05-AI-IN-PRODUCT.md) - M5 AI in the Product (10 tickets)
+- [EPIC-05-AI-IN-PRODUCT](./bg-platform-tickets/EPIC-05-AI-IN-PRODUCT.md) - M5 AI in the Product (12 tickets)
 - [EPIC-06-SHIP](./bg-platform-tickets/EPIC-06-SHIP.md) - M6 Ship (9 tickets)
 
 **Note:** Epic definitions and summaries remain in this document above. For detailed task breakdowns, acceptance criteria, and implementation notes, please refer to the individual epic files linked above.

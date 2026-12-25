@@ -1,7 +1,7 @@
 """The port between the Claude agent and the Messages API (ADR-014).
 
-The agent asks a :class:`ClaudeClient` one question per decision, as a
-:class:`ClaudeRequest`, and reads a :class:`ClaudeReply`. The port knows nothing of
+The agent asks a :class:`LlmClient` one question per decision, as a
+:class:`LlmRequest`, and reads a :class:`LlmReply`. The port knows nothing of
 backgammon, and the agent nothing of the SDK:
 :class:`~backgammon_ai.llm.anthropic_client.AnthropicClaudeClient` implements the
 port on the Anthropic SDK, and the tests implement it in memory.
@@ -12,8 +12,8 @@ A client must:
   ``message`` as the one user message;
 - ask for an answer that follows ``schema``, with the request's effort and output cap;
 - retry and time out by itself, then raise
-  :class:`~backgammon_ai.llm.errors.ClaudeTimeoutError` or
-  :class:`~backgammon_ai.llm.errors.ClaudeCallError`;
+  :class:`~backgammon_ai.llm.errors.LlmTimeoutError` or
+  :class:`~backgammon_ai.llm.errors.LlmCallError`;
 - report the tokens of every attempt the call made.
 """
 
@@ -23,11 +23,11 @@ from typing import Protocol
 
 from backgammon_ai.llm.settings import Effort
 
-__all__ = ["ClaudeClient", "ClaudeReply", "ClaudeRequest", "TokenUsage"]
+__all__ = ["LlmClient", "LlmReply", "LlmRequest", "TokenUsage"]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ClaudeRequest:
+class LlmRequest:
     """One call to Claude: what to send, and how.
 
     :param model: The model asked.
@@ -57,18 +57,18 @@ class TokenUsage:
 
     :param input_tokens: The input tokens read in full.
     :param output_tokens: The output tokens written, thinking included.
-    :param cache_creation_input_tokens: The input tokens written to the cache.
-    :param cache_read_input_tokens: The input tokens read from the cache.
+    :param cache_write_tokens: The input tokens written to the cache.
+    :param cache_read_tokens: The input tokens read from the cache.
     """
 
     input_tokens: int = 0
     output_tokens: int = 0
-    cache_creation_input_tokens: int = 0
-    cache_read_input_tokens: int = 0
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ClaudeReply:
+class LlmReply:
     """What came back from one call.
 
     :param stop_reason: Why the answer stopped, as the API says it: ``end_turn`` for a
@@ -89,17 +89,17 @@ class ClaudeReply:
     refusal_category: str | None = None
 
 
-class ClaudeClient(Protocol):
+class LlmClient(Protocol):
     """What the Claude agent asks: one call, answered or failed."""
 
     __slots__ = ()
 
-    async def ask(self, request: ClaudeRequest) -> ClaudeReply:
+    async def ask(self, request: LlmRequest) -> LlmReply:
         """Make one call to Claude, retrying and timing out as the client does.
 
         :param request: What to send.
         :return: What came back, whatever its stop reason.
-        :raises ClaudeTimeoutError: If the call timed out, after the client's retry.
-        :raises ClaudeCallError: If the call failed in any other way.
+        :raises LlmTimeoutError: If the call timed out, after the client's retry.
+        :raises LlmCallError: If the call failed in any other way.
         """
         ...

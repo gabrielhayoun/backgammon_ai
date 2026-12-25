@@ -1,6 +1,6 @@
 # ADR-014: Claude opponent and cost controls
 
-**Status**: Accepted
+**Status**: Accepted (amended by BG-82, 2026-12-25: see the note at the end)
 
 **Date**: 2026-12-24
 
@@ -137,6 +137,10 @@ sequenceDiagram
 - **PZ113-MIXED-SYNC-ASYNC**: the port and the agent are asynchronous only.
 - **Z303-OVER-MOCKING**: in-memory clients and a fake transport, never a mock of the agent's own logic.
 - **Z113-SPECULATIVE-GENERALITY**: no budget, quota or live switch before M5 needs them.
+
+## Note of 2026-12-25 (BG-82)
+
+The decisions above stand for a second provider. BG-82 renamed the port and its records provider-neutral (`LlmClient`, `LlmRequest`, `LlmReply`, `LlmCall`, `LlmError`, and `LlmAgent`, whose `ClaudeAgent` and `OpenAIAgent` subclasses only name their provider for the logs), added the ChatGPT client on OpenAI's Responses API with a strict JSON schema, and a price table (`llm/pricing.py`) from which every call's cost is read. The product's budget in M5 is still the operator's, and BG-65 builds it on `cost_usd`; the arena has its own, a cap in US dollars per UTC day (100, standing for the owner's 100 euros a day) that stops a run before a game and before a call. See `.knowledge/03-ai/16-llm-players.md` and `.knowledge/artifacts/tickets/BG-82/`.
 
 ## References
 

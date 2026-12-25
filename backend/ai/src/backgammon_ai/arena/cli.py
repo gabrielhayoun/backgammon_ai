@@ -4,6 +4,7 @@
 
     backgammon-arena FIRST SECOND [--games N] [--seed S] [--duplicate]
         [--length L] [--cube] [--max-cube M] [--jacoby] [--json PATH]
+        [--env-file PATH] [--record DIR] [--max-spend-usd N] [--spend-ledger PATH]
     backgammon-arena roundrobin BOT BOT... (see roundrobin_cli)
     backgammon-arena ratings LOG (see ratings_cli)
 
@@ -24,7 +25,15 @@ A person who quits, the end of their input, or Ctrl-C stop the run early: the ga
 or matches completed so far are reported, without a game whose duplicate pair was
 not finished. The exit status is 0 when the run ends, even early by a person's
 choice; 2 for a usage error, or a bot that cannot play here, such as ``claude``
-without its API key; 130 after Ctrl-C.
+without its API key; 3 when the spend cap stopped the run; 130 after Ctrl-C.
+
+The LLM bots (BG-34, BG-82) cost money. ``--env-file`` loads their API keys from a
+dotenv file, ``--record`` writes every game to a folder
+(:mod:`~backgammon_ai.arena.recording`), and ``--max-spend-usd`` and
+``--spend-ledger`` guard the spend (:mod:`~backgammon_ai.arena.spend`): the cap, 100
+dollars by default for the owner's 100 euros a day, counts the other runs of the same
+UTC day, no game starts once the largest so far would pass it, and a game in progress
+stops before the call that would. The spend is written to standard error.
 """
 
 import argparse
@@ -34,11 +43,14 @@ import sys
 import time
 from collections.abc import Sequence
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from typing import Final, TextIO
 
 from backgammon_ai.arena import ratings_cli, roundrobin_cli
-from backgammon_ai.arena.errors import PlayerQuitError
+from backgammon_ai.arena.errors import PlayerQuitError, SpendLimitReachedError
 from backgammon_ai.arena.games import GameRecord, Series, bot_source, play_series
+from backgammon_ai.arena.instruments import Instruments
+from backgammon_ai.arena.kit import SeriesKit, make_ledger, spend_line, uses_llm
 from backgammon_ai.arena.match_report import (
     MatchLog,
     Pairing,
@@ -56,8 +68,10 @@ from backgammon_ai.arena.matches import (
 from backgammon_ai.arena.options import (
     MATCHES,
     Arguments,
+    add_llm_options,
     add_options,
     draw_seed,
+    load_env,
     rules_from,
     save_json,
 )
@@ -84,6 +98,9 @@ PERSON_GAMES: Final = 1
 
 INTERRUPTED: Final = 130
 """The exit status after Ctrl-C, as shells report a process stopped by SIGINT."""
+
+SPEND_LIMIT: Final = 3
+"""The exit status of a run that the spend cap stopped."""
 
 _USAGE_ERROR: Final = 2
 """The exit status of a usage error, as argparse's, and of a bot that cannot play."""
@@ -143,21 +160,87 @@ def main(
             series = _series(arguments, parser)
     except SystemExit as stop:
         return int(stop.code or 0)
+    failed = load_env(arguments, errors, _PROGRAM)
+    if failed is not None:
+        return failed
     names = (arguments.first, arguments.second)
     console = Console(reader, writer)
+    try:
+        kit = _kit(arguments, series, names, registry)
+    except InvalidConfigurationError as error:
+        errors.write(f"{_PROGRAM}: error: {error}\n")
+        return _USAGE_ERROR
+    try:
+        return _run_series(
+            names, series, arguments.json, registry, console, errors, kit
+        )
+    finally:
+        if kit is not None:
+            kit.close()
+
+
+def _run_series(  # noqa: PLR0913, PLR0917 (a run's parts, all needed to play it)
+    names: tuple[str, str],
+    series: Series | MatchSeries,
+    json_path: str | None,
+    registry: Registry,
+    console: Console,
+    errors: TextIO,
+    kit: SeriesKit | None,
+) -> int:
+    """Play the series the arguments ask for: money games, or matches."""
     if isinstance(series, MatchSeries):
         return _run_matches(
             names,
             series,
-            arguments.json,
+            json_path,
             registry=registry,
             console=console,
             errors=errors,
+            kit=kit,
         )
+    return _run_games(
+        names, series, registry=registry, console=console, errors=errors, kit=kit
+    )
+
+
+def _kit(
+    arguments: _Arguments,
+    series: Series | MatchSeries,
+    names: tuple[str, str],
+    registry: Registry,
+) -> SeriesKit | None:
+    """Return the ledger and the record of a run that makes billed calls or records.
+
+    :raises InvalidConfigurationError: If the daily ledger cannot be read.
+    """
+    billed = uses_llm(registry, names)
+    if not billed and arguments.record is None:
+        return None
+    return SeriesKit(
+        names=names,
+        seed=series.seed,
+        settings=series.settings,
+        duplicate=series.duplicate,
+        ledger=make_ledger(arguments) if billed else None,
+        record=None if arguments.record is None else Path(arguments.record),
+    )
+
+
+def _run_games(  # noqa: PLR0913 (a run's streams and registry, all keyword-only)
+    names: tuple[str, str],
+    series: Series,
+    *,
+    registry: Registry,
+    console: Console,
+    errors: TextIO,
+    kit: SeriesKit | None,
+) -> int:
+    """Play a series of money games, and report it with its timing and its spend."""
     person = HUMAN in names
     started = time.perf_counter()
     try:
-        records, status = _play(names, series, registry, console)
+        records, status = _play(names, series, registry, console, kit)
     except InvalidConfigurationError as error:
         errors.write(f"{_PROGRAM}: error: {error}\n")
         return _USAGE_ERROR
@@ -165,14 +248,34 @@ def main(
     if person:
         console.say()
     _report(console, records, series, names)
+    status = _spend_status(kit, status, errors)
     if records and not person:
-        writer.flush()
+        console.writer.flush()
         errors.write(_timing(len(records), elapsed))
+    _write_spend(kit, errors)
     return status
 
 
+def _spend_status(kit: SeriesKit | None, status: int, errors: TextIO) -> int:
+    """Say on ``errors`` why the spend cap stopped the run, if it did."""
+    if kit is None or kit.stop_reason is None:
+        return status
+    errors.write(f"{_PROGRAM}: stopped by the spend cap: {kit.stop_reason}\n")
+    return SPEND_LIMIT
+
+
+def _write_spend(kit: SeriesKit | None, errors: TextIO) -> None:
+    """Write what the run spent, if it spent anything."""
+    if kit is not None and kit.ledger is not None:
+        errors.write(spend_line(kit.ledger, kit.collector.count))
+
+
 def _play(
-    names: tuple[str, str], series: Series, registry: Registry, console: Console
+    names: tuple[str, str],
+    series: Series,
+    registry: Registry,
+    console: Console,
+    kit: SeriesKit | None = None,
 ) -> tuple[list[GameRecord], int]:
     """Play the series between the named contenders, until it ends or is stopped.
 
@@ -180,15 +283,32 @@ def _play(
         stopped the run, else 0, also when a person quit.
     """
     records: list[GameRecord] = []
+    instruments = None if kit is None else kit.instruments()
     with asyncio.Runner() as runner:
-        first = _seat(names[0], bot_source(series.seed, 1), runner, console, registry)
-        second = _seat(names[1], bot_source(series.seed, 2), runner, console, registry)
+        first = _seat(
+            names[0], bot_source(series.seed, 1), runner, console, registry, instruments
+        )
+        second = _seat(
+            names[1], bot_source(series.seed, 2), runner, console, registry, instruments
+        )
         narrator = Narrator(console, names, series.games) if HUMAN in names else None
         try:
-            for record in play_series(first, second, series, observer=narrator):
+            for record in play_series(
+                first,
+                second,
+                series,
+                observer=narrator,
+                tapes=None if kit is None else kit.tapes(),
+                more=None if kit is None else kit.more,
+            ):
                 records.append(record)
+                if kit is not None:
+                    kit.unit_done()
         except PlayerQuitError:
             pass
+        except SpendLimitReachedError as error:
+            assert kit is not None  # noqa: S101 - only a ledger raises it
+            kit.stop_reason = str(error)
         except KeyboardInterrupt:
             return records, INTERRUPTED
     return records, 0
@@ -227,6 +347,7 @@ def _parser(registry: Registry) -> argparse.ArgumentParser:
             f"many matches (default: {MATCHES})"
         ),
     )
+    add_llm_options(parser)
     parser.add_argument(
         "--jacoby",
         action="store_true",
@@ -284,17 +405,20 @@ def _series(
     return Series(games=units, seed=seed, duplicate=duplicate, settings=settings)
 
 
-def _seat(
+def _seat(  # noqa: PLR0913, PLR0917 (a seat's parts, all needed to build it)
     name: str,
     source: random.Random,
     runner: asyncio.Runner,
     console: Console,
     registry: Registry,
+    instruments: Instruments | None = None,
 ) -> Seat:
     """Seat a person at the terminal, or the bot registered as ``name``."""
     if name == HUMAN:
         return TerminalSeat(console)
-    return bot_seat(registry.get(name), source=source, runner=runner)
+    return bot_seat(
+        registry.get(name), source=source, runner=runner, instruments=instruments
+    )
 
 
 def _report(
@@ -339,33 +463,39 @@ def _run_matches(  # noqa: PLR0913 (a run's streams and registry, all keyword-on
     registry: Registry,
     console: Console,
     errors: TextIO,
+    kit: SeriesKit | None = None,
 ) -> int:
     """Play a series of matches, report it, and write the log if one is asked for.
 
     :return: 0 when the run ends, 2 for a bot that cannot play or a log that cannot
-        be written, 130 after Ctrl-C.
+        be written, 3 when the spend cap stopped it, 130 after Ctrl-C.
     """
     started = time.perf_counter()
     try:
-        records, status = _play_matches(names, series, registry)
+        records, status = _play_matches(names, series, registry, kit)
     except InvalidConfigurationError as error:
         errors.write(f"{_PROGRAM}: error: {error}\n")
         return _USAGE_ERROR
     elapsed = time.perf_counter() - started
     _report_matches(console, records, series, names)
+    status = _spend_status(kit, status, errors)
     if json_path is not None:
         text = matches_json(_log(records, series, names))
         status = save_json(json_path, text, errors, _PROGRAM) or status
     if records:
         console.writer.flush()
         errors.write(_match_timing(records, elapsed))
+    _write_spend(kit, errors)
     return status
 
 
 def _play_matches(
-    names: tuple[str, str], series: MatchSeries, registry: Registry
+    names: tuple[str, str],
+    series: MatchSeries,
+    registry: Registry,
+    kit: SeriesKit | None = None,
 ) -> tuple[list[MatchRecord], int]:
-    """Play the matches of ``series``, until it ends or Ctrl-C stops it.
+    """Play the matches of ``series``, until it ends or is stopped.
 
     Each unit's bots are built from the unit's own sources, as a round-robin's are.
 
@@ -373,6 +503,7 @@ def _play_matches(
         stopped the run, else 0.
     """
     records: list[MatchRecord] = []
+    instruments = None if kit is None else kit.instruments()
     with asyncio.Runner() as runner:
 
         def make(unit: int) -> tuple[Seat, Seat]:
@@ -382,14 +513,25 @@ def _play_matches(
                     registry.get(name),
                     source=unit_bot_source(series.seed, unit, position),
                     runner=runner,
+                    instruments=instruments,
                 )
                 for position, name in enumerate(names, start=1)
             )
             return first, second
 
         try:
-            for record in play_matches(make, series):
+            for record in play_matches(
+                make,
+                series,
+                tapes=None if kit is None else kit.tapes(),
+                more=None if kit is None else kit.more,
+            ):
                 records.append(record)
+                if kit is not None:
+                    kit.unit_done()
+        except SpendLimitReachedError as error:
+            assert kit is not None  # noqa: S101 - only a ledger raises it
+            kit.stop_reason = str(error)
         except KeyboardInterrupt:
             return records, INTERRUPTED
     return records, 0

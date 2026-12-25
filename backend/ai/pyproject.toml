@@ -21,7 +21,10 @@ dependencies = ["backgammon-engine", "numpy==2.5.5"]
 # imports. New dependencies must have been released for at least two weeks: the upper
 # bound holds back the younger releases of BG-34's day, for Dependabot to widen.
 [project.optional-dependencies]
-llm = ["anthropic>=2.19.0,<2.20"]
+llm = [
+    "anthropic>=2.19.0,<2.20",
+    "openai>=3.66.0,<3.67",
+]
 
 # The arena: bots against bots, or against a person, offline (BG-31).
 [project.scripts]

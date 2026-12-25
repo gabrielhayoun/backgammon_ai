@@ -18,21 +18,34 @@ for the same number of matches. What a run holds depends on the seed alone:
   finishes first, so the number of workers never shows in the report.
 
 :func:`standings` ranks the bots and :func:`format_round_robin` writes the report.
-Bots that ask a remote model are refused: a model cannot repeat from a seed.
+
+LLM bots may play (BG-82), though a model cannot repeat from a seed: the dice and the
+schedule do, the models' plays do not. A field with one runs its units on a pool of
+threads instead of processes, since the work is waiting on the network and one
+:class:`~backgammon_ai.arena.spend.SpendLedger` serves them all: no unit starts once the
+largest so far would pass the cap, and every call asks the ledger first. With a record
+folder, each pair's games are written, in schedule order, to one file of its own
+(:mod:`~backgammon_ai.arena.recording`).
 """
 
+import asyncio
 import multiprocessing
 import os
 import random
 import signal
 import statistics
-from collections.abc import Callable, Iterator, Sequence
-from concurrent.futures import ProcessPoolExecutor
+from collections import deque
+from collections.abc import Callable, Generator, Sequence
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import dataclass
 from functools import partial
 from itertools import combinations
+from pathlib import Path
 from typing import Final
 
+from backgammon_ai.arena.errors import SpendLimitReachedError
+from backgammon_ai.arena.instruments import Instruments
 from backgammon_ai.arena.match_report import (
     MatchLog,
     Pairing,
@@ -47,24 +60,38 @@ from backgammon_ai.arena.matches import (
     play_unit,
     unit_bot_source,
 )
-from backgammon_ai.arena.registry import REGISTRY, AgentBot, PolicyBot, Registry
+from backgammon_ai.arena.recording import (
+    CallCollector,
+    GameTape,
+    Line,
+    RecordWriter,
+    settings_to_json,
+)
+from backgammon_ai.arena.registry import REGISTRY, AgentBot, Registry, bot_seat
 from backgammon_ai.arena.report import format_table, rules_text
-from backgammon_ai.arena.seats import PolicySeat, Seat
+from backgammon_ai.arena.seats import Seat
+from backgammon_ai.arena.spend import SpendLedger
 from backgammon_ai.arena.stats import Interval, mean_interval, wilson_interval
 from backgammon_ai.errors import InvalidConfigurationError
 from backgammon_engine import MatchSettings
 
 __all__ = [
+    "LLM_WORKERS",
     "Fixture",
+    "FixtureResult",
+    "FixtureStoppedError",
     "RoundRobin",
     "RoundRobinResult",
     "Standing",
+    "choose_thread_workers",
     "choose_workers",
     "format_round_robin",
     "ordered_results",
+    "ordered_thread_results",
     "pair_seed",
     "play_fixture",
     "play_round_robin",
+    "run_fixture",
     "schedule",
     "standings",
 ]
@@ -80,6 +107,10 @@ _FEWEST_UNITS: Final = 2
 
 _FEWEST_BOTS: Final = 2
 """A round-robin pits two bots at least."""
+
+LLM_WORKERS: Final = 4
+"""How many threads play a field with an LLM bot unless told: its units wait on the
+network, so a few at once cost little CPU."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -191,47 +222,142 @@ def schedule(plan: RoundRobin) -> tuple[Fixture, ...]:
     return tuple(fixtures)
 
 
-def _policy_bot(registry: Registry, name: str) -> PolicyBot:
-    """Return the policy bot registered as ``name``.
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FixtureResult:
+    """What playing one fixture produced.
 
-    :raises UnknownBotError: If no bot has that name.
-    :raises InvalidConfigurationError: If the bot is an agent, which asks a remote
-        model and so cannot repeat from a seed.
+    :param records: The records of its matches: one, or two with duplicate dice.
+    :param sessions: The lines of each match's recording, in order; empty unless the
+        fixture was asked to record.
+    :param cost_usd: What its LLM calls cost, in US dollars.
+    :param calls: How many LLM calls it made.
     """
-    bot = registry.get(name)
-    if isinstance(bot, AgentBot):
-        msg = (
-            f"{name} is an agent that asks a remote model, whose matches cannot repeat "
-            "from a seed: a round-robin plays policy bots only"
+
+    records: tuple[MatchRecord, ...]
+    sessions: tuple[list[Line], ...] = ()
+    cost_usd: float = 0.0
+    calls: int = 0
+
+
+class FixtureStoppedError(SpendLimitReachedError):
+    """The spend guard stopped a fixture inside a match.
+
+    :param message: What the guard said.
+    :param pair: The two bots' names.
+    :param sessions: The recording of the matches played so far, the last one
+        incomplete.
+    :param calls: How many LLM calls the fixture made before it stopped.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        pair: tuple[str, str],
+        sessions: tuple[list[Line], ...],
+        calls: int,
+    ) -> None:
+        """Keep the message, the pair, what was recorded and the calls made."""
+        super().__init__(message)
+        self.pair = pair
+        self.sessions = sessions
+        self.calls = calls
+
+
+def run_fixture(
+    fixture: Fixture,
+    registry: Registry,
+    *,
+    record: bool = False,
+    ledger: SpendLedger | None = None,
+) -> FixtureResult:
+    """Play one fixture: its bots are built from the unit's sources, and nothing else.
+
+    :param fixture: The unit to play.
+    :param registry: Where the bots' names are resolved.
+    :param record: Whether to record the matches.
+    :param ledger: The run's ledger, which the LLM bots are charged to and stopped by;
+        ``None`` when the run guards no spend.
+    :return: The records of its matches, their recordings if asked, and their cost.
+    :raises UnknownBotError: If a name is not registered.
+    :raises FixtureStoppedError: If the ledger stopped a match.
+    """
+    names = (fixture.first, fixture.second)
+    bots = (registry.get(fixture.first), registry.get(fixture.second))
+    seed = fixture.series.seed
+    collector = CallCollector()
+    instruments = Instruments(collector=collector, ledger=ledger)
+    sessions: list[list[Line]] = []
+
+    def tape(index: int) -> GameTape:
+        """Record match ``index``: the first bot is White in even matches."""
+        white, black = names if index % 2 == 0 else names[::-1]
+        return GameTape(
+            {
+                "index": index,
+                "white": white,
+                "black": black,
+                "seed": seed,
+                "pair": list(names),
+            },
+            collector=collector,
+            sink=sessions.append,
+            spent=(lambda: None) if ledger is None else (lambda: ledger.spent_usd),
         )
-        raise InvalidConfigurationError(msg)
-    return bot
+
+    with asyncio.Runner() as runner:
+
+        def make(unit: int) -> tuple[Seat, Seat]:
+            """Seat the pair's two bots, built from this unit's sources."""
+            first, second = (
+                bot_seat(
+                    bot,
+                    source=unit_bot_source(seed, unit, position),
+                    runner=runner,
+                    instruments=instruments,
+                )
+                for position, bot in enumerate(bots, start=1)
+            )
+            return first, second
+
+        try:
+            records = play_unit(
+                make, fixture.series, fixture.unit, tapes=tape if record else None
+            )
+        except SpendLimitReachedError as error:
+            if ledger is not None:
+                ledger.unit_finished(collector.cost_usd)
+            raise FixtureStoppedError(
+                str(error), pair=names, sessions=tuple(sessions), calls=collector.count
+            ) from error
+    if ledger is not None:
+        ledger.unit_finished(collector.cost_usd)
+    return FixtureResult(
+        records=records,
+        sessions=tuple(sessions),
+        cost_usd=collector.cost_usd,
+        calls=collector.count,
+    )
 
 
 def play_fixture(fixture: Fixture, registry: Registry) -> tuple[MatchRecord, ...]:
-    """Play one fixture: its bots are built from the unit's sources, and nothing else.
+    """Play one fixture without a record or a ledger, and return its matches.
 
     :param fixture: The unit to play.
     :param registry: Where the bots' names are resolved.
     :return: The records of its matches: one, or two with duplicate dice.
     """
-    bots = (_policy_bot(registry, fixture.first), _policy_bot(registry, fixture.second))
-    seed = fixture.series.seed
-
-    def make(unit: int) -> tuple[Seat, Seat]:
-        """Seat the pair's two bots, built from this unit's sources."""
-        first, second = (
-            PolicySeat(bot.build(unit_bot_source(seed, unit, position)))
-            for position, bot in enumerate(bots, start=1)
-        )
-        return first, second
-
-    return play_unit(make, fixture.series, fixture.unit)
+    return run_fixture(fixture, registry).records
 
 
 def _play_in_worker(fixture: Fixture) -> tuple[MatchRecord, ...]:
     """Play a fixture in a worker process, with the built-in bots."""
     return play_fixture(fixture, REGISTRY)
+
+
+def _run_in_worker(fixture: Fixture, *, record: bool) -> FixtureResult:
+    """Play a fixture in a worker process, with the built-in bots, and record it."""
+    return run_fixture(fixture, REGISTRY, record=record)
 
 
 def _ignore_interrupts() -> None:
@@ -261,51 +387,141 @@ class RoundRobinResult:
 
     :param plan: What it was to play.
     :param log: The matches it played, in schedule order: all of them, or the
-        matches of the units finished before Ctrl-C.
+        matches of the units finished before Ctrl-C or the spend cap.
     :param interrupted: Whether Ctrl-C stopped the run.
-    :param workers: How many processes played it.
+    :param workers: How many processes, or threads with an LLM bot, played it.
+    :param spend_stop: Why the spend cap stopped the run, if it did.
+    :param calls: How many LLM calls the finished units made.
     """
 
     plan: RoundRobin
     log: MatchLog
     interrupted: bool
     workers: int
+    spend_stop: str | None = None
+    calls: int = 0
+
+
+def choose_thread_workers(requested: int | None, tasks: int) -> int:
+    """Return how many threads play a field with an LLM bot.
+
+    :param requested: The workers asked for; ``None`` for :data:`LLM_WORKERS`.
+    :param tasks: How many tasks there are to share.
+    :return: At least one, and at most ``tasks``.
+    :raises InvalidConfigurationError: If fewer than one worker is asked for.
+    """
+    if requested is not None and requested < 1:
+        msg = f"a round-robin needs at least one worker, not {requested}"
+        raise InvalidConfigurationError(msg)
+    return max(1, min(LLM_WORKERS if requested is None else requested, tasks))
 
 
 def play_round_robin(
-    plan: RoundRobin, *, registry: Registry = REGISTRY, workers: int | None = 1
+    plan: RoundRobin,
+    *,
+    registry: Registry = REGISTRY,
+    workers: int | None = 1,
+    record: Path | None = None,
+    ledger: SpendLedger | None = None,
 ) -> RoundRobinResult:
     """Play a round-robin, and return its matches in schedule order.
 
-    Ctrl-C stops the run and keeps the units finished, a prefix of the schedule.
+    Ctrl-C and the spend cap stop the run and keep the units finished, a prefix of the
+    schedule.
 
     :param plan: What to play.
     :param registry: Where the bots' names are resolved.
     :param workers: How many processes play; 1 plays in this process, and ``None``
         uses as many as the processors this process may use. Worker processes know
-        only the built-in bots.
-    :return: The plan, the log and whether the run was interrupted.
+        only the built-in bots. A field with an LLM bot is played by threads instead,
+        :data:`LLM_WORKERS` by default, with any registry.
+    :param record: The folder to write each pair's games to, if any.
+    :param ledger: The run's ledger, which the LLM bots are charged to and stopped by;
+        a unit is scheduled only while it has room.
+    :return: The plan, the log, whether the run was interrupted and why the cap
+        stopped it, if it did.
     :raises UnknownBotError: If a name is not registered.
-    :raises InvalidConfigurationError: If a bot is an agent, if ``workers`` is below
-        one, or if more than one worker is asked for with a registry that is not the
-        built-in one.
+    :raises InvalidConfigurationError: If ``workers`` is below one, or if more than
+        one worker is asked for with a registry that is not the built-in one and no
+        LLM bot to play it.
     """
-    for name in plan.names:
-        _policy_bot(registry, name)
+    llm = any(isinstance(registry.get(name), AgentBot) for name in plan.names)
     fixtures = schedule(plan)
-    count = choose_workers(workers, len(fixtures))
+    count = _worker_count(workers, len(fixtures), registry=registry, llm=llm)
+    writers = (
+        {}
+        if record is None
+        else {pair: _pair_writer(plan, pair, record) for pair in plan.pairs}
+    )
+    results = _play_all(
+        fixtures, registry, count, llm=llm, record=record is not None, ledger=ledger
+    )
+    units: list[tuple[MatchRecord, ...]] = []
+    calls = 0
+    interrupted = False
+    spend_stop: str | None = None
+    try:
+        with closing(results):
+            for fixture, result in zip(fixtures, results, strict=False):
+                units.append(result.records)
+                calls += result.calls
+                for lines in result.sessions:
+                    writers[fixture.first, fixture.second].write(lines)
+    except KeyboardInterrupt:
+        interrupted = True
+    except FixtureStoppedError as error:
+        spend_stop = str(error)
+        calls += error.calls
+        for lines in error.sessions:
+            writers[error.pair].write(lines)
+    finally:
+        if ledger is not None:
+            ledger.halt()
+        for writer in writers.values():
+            writer.close()
+    if (
+        spend_stop is None
+        and ledger is not None
+        and not interrupted
+        and len(units) < len(fixtures)
+    ):
+        spend_stop = ledger.no_room()
+    return RoundRobinResult(
+        plan=plan,
+        log=_log(plan, fixtures, units),
+        interrupted=interrupted,
+        workers=count,
+        spend_stop=spend_stop,
+        calls=calls,
+    )
+
+
+def _worker_count(
+    workers: int | None, tasks: int, *, registry: Registry, llm: bool
+) -> int:
+    """Return how many workers play: threads with an LLM bot, else processes.
+
+    :raises InvalidConfigurationError: If fewer than one is asked for, or processes
+        are asked for with a registry they do not know.
+    """
+    if llm:
+        return choose_thread_workers(workers, tasks)
+    count = choose_workers(workers, tasks)
     if count > 1 and registry is not REGISTRY:
         msg = (
             "worker processes know the built-in bots only: play a registry of "
             "your own with one worker"
         )
         raise InvalidConfigurationError(msg)
-    units: list[tuple[MatchRecord, ...]] = []
-    interrupted = False
-    try:
-        units.extend(_play_all(fixtures, registry, count))
-    except KeyboardInterrupt:
-        interrupted = True
+    return count
+
+
+def _log(
+    plan: RoundRobin,
+    fixtures: tuple[Fixture, ...],
+    units: list[tuple[MatchRecord, ...]],
+) -> MatchLog:
+    """Return the log of the matches of the units that finished, in schedule order."""
     played: list[PlayedMatch] = []
     for fixture, records in zip(fixtures, units, strict=False):
         for record in records:
@@ -317,7 +533,7 @@ def play_round_robin(
                     record=record,
                 )
             )
-    log = MatchLog(
+    return MatchLog(
         seed=plan.seed,
         settings=plan.settings,
         duplicate=plan.duplicate,
@@ -328,21 +544,88 @@ def play_round_robin(
         ),
         played=tuple(played),
     )
-    return RoundRobinResult(plan=plan, log=log, interrupted=interrupted, workers=count)
 
 
-def _play_all(
-    fixtures: tuple[Fixture, ...], registry: Registry, workers: int
-) -> Iterator[tuple[MatchRecord, ...]]:
-    """Yield each fixture's records in schedule order, from one process or several."""
+def _pair_writer(plan: RoundRobin, pair: tuple[str, str], folder: Path) -> RecordWriter:
+    """Return the writer of a pair's recording: one file series of its own."""
+    first, second = pair
+    return RecordWriter(
+        folder,
+        f"{first}-vs-{second}",
+        {
+            "kind": "roundrobin",
+            "bots": [first, second],
+            "seed": plan.series(first, second).seed,
+            "run_seed": plan.seed,
+            "duplicate": plan.duplicate,
+            "settings": settings_to_json(plan.settings),
+        },
+    )
+
+
+def _play_all(  # noqa: PLR0913 (a run's parts, all keyword-only)
+    fixtures: tuple[Fixture, ...],
+    registry: Registry,
+    workers: int,
+    *,
+    llm: bool,
+    record: bool,
+    ledger: SpendLedger | None,
+) -> Generator[FixtureResult]:
+    """Yield each fixture's result in schedule order: threads for LLM bots, else not."""
+    if llm:
+        work = partial(run_fixture, registry=registry, record=record, ledger=ledger)
+        return ordered_thread_results(
+            work,
+            fixtures,
+            workers,
+            more=None if ledger is None else ledger.can_start,
+        )
     if workers == 1:
-        return ordered_results(partial(play_fixture, registry=registry), fixtures, 1)
-    return ordered_results(_play_in_worker, fixtures, workers)
+        work = partial(run_fixture, registry=registry, record=record)
+        return ordered_results(work, fixtures, 1)
+    return ordered_results(partial(_run_in_worker, record=record), fixtures, workers)
+
+
+def ordered_thread_results[Task, Result](
+    work: Callable[[Task], Result],
+    tasks: Sequence[Task],
+    workers: int,
+    *,
+    more: Callable[[], bool] | None = None,
+) -> Generator[Result]:
+    """Yield ``work(task)`` for each task, in order, from a pool of threads.
+
+    Like :func:`ordered_results`, but the tasks are started one by one as threads are
+    free, never more than ``workers`` ahead of the results read, so a caller that
+    stops reading, or ``more``, which is asked before each task starts, stops what
+    has not started. A thread's error is raised when its result is reached.
+
+    :param work: What a task needs done.
+    :param tasks: The tasks, in order.
+    :param workers: How many threads work, at least 1.
+    :param more: Asked before each task starts: when it says no, no further task does.
+    :return: The results, in the order of the tasks.
+    """
+    waiting: deque[Future[Result]] = deque()
+    pending = iter(tasks)
+    more_tasks = True
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        while True:
+            while more_tasks and len(waiting) < workers:
+                task = next(pending, None)
+                if task is None or (more is not None and not more()):
+                    more_tasks = False
+                else:
+                    waiting.append(pool.submit(work, task))
+            if not waiting:
+                return
+            yield waiting.popleft().result()
 
 
 def ordered_results[Task, Result](
     work: Callable[[Task], Result], tasks: Sequence[Task], workers: int
-) -> Iterator[Result]:
+) -> Generator[Result]:
     """Yield ``work(task)`` for each task, in the order of the tasks.
 
     One worker runs the tasks in this process. More spawn worker processes (ADR-012),

@@ -115,6 +115,7 @@ make api     # backend API on http://localhost:8000, with reload and development
 - `BG_ANTHROPIC_API_KEY` (optional; it enables the Claude opponent);
 - `BG_CLAUDE_KILL_SWITCH`: `true` turns the Claude opponent off, even with a key; `false` by default;
 - `BG_CLAUDE_MODEL` and `BG_CLAUDE_DIFFICULTY`: the Claude opponent's model, `claude-opus-5-5` by default, and its difficulty, `easy`, `medium` (the default) or `hard`, which sets the effort of its calls;
+- `BG_OPENAI_API_KEY` (optional; it enables the ChatGPT opponent, BG-82), `BG_OPENAI_MODEL` (`gpt-6.3-astra` by default), `BG_OPENAI_DIFFICULTY` (as Claude's) and `BG_OPENAI_KILL_SWITCH`: the arena's LLM bots read them, and the arena's `--env-file PATH` loads the `BG_*` variables of a git-ignored dotenv file (the keys) into a run without showing them;
 - `BG_SESSION_LIFETIME_DAYS`: how long a guest's session lasts from its creation or last extension, `30` by default; it is also the cookie's `Max-Age`;
 - `BG_SESSION_RENEWAL_HOURS`: how soon after its last extension a session in use is extended again, `24` by default, at least 1 and shorter than the lifetime;
 - `BG_GUEST_RETENTION_DAYS`: how long after its last session expired a guest that never started a match is removed by `uv run backgammon-guests clean-up` (the operator's command, on `BG_DATABASE_URL`), `30` by default; a guest with a match is never removed;
@@ -306,7 +307,8 @@ make e2e-stack         # real games in four browser profiles against the product
 make validate-context  # validate .claude/context XML packs
 make clean             # delete caches and build outputs
 uv run backgammon-arena random random --seed 1  # two bots, 100 games; human plays one
-uv run backgammon-arena ratings LOG.json --out ratings.json  # FIBS ratings of a round-robin's --json log, with each bot's points per game against PubEval (BG-59)
+uv run backgammon-arena claude-haiku-5-5 random --games 1 --env-file .env --record runs/ --max-spend-usd 2  # an LLM bot (claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5, claude-fable-5-2, chatgpt, gpt-6-3-astra, gpt-6-luna): every game recorded as gzipped JSON Lines, and a spend cap in US dollars (100 by default, for 100 euros a day) that counts the day's other runs; exit status 3 when it stops a run (BG-82)
+uv run backgammon-arena ratings LOG.json --out ratings.json  # FIBS ratings of a round-robin's --json log, with each bot's points per game against PubEval (BG-59); add `--pubeval-games 0` for a log with LLM bots
 uv run backgammon-train runs/first --games 10000 --seed 1  # train the TD network (resumes if the folder holds a run)
 uv run backgammon-gate runs/first --seed 0      # 10,000 duplicate-dice games against the champion (PubEval if none); writes a gating report, exits 1 if not passed
 uv run backgammon-promote runs/first            # copy the candidate into models/champion/ only on a passing, matching, newest report
@@ -318,6 +320,6 @@ uv run backgammon-bots snippets                 # copy-ready snippets for the SD
 
 ---
 
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-25
 **Maintained by:** Solo
 **Project status:** Active development (milestone M0: foundations)

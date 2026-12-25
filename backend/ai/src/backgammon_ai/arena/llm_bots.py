@@ -1,0 +1,218 @@
+"""The arena's LLM bots: one for each model, built from the environment (BG-34, BG-82).
+
+This is the only arena module that imports :mod:`backgammon_ai.llm`, and so the only
+one that needs the ``llm`` extra: the registry reads :data:`SPECS` and calls
+:func:`build_agent`, which imports the package when a bot is built, so the arena runs
+without the SDKs and loads them only when an LLM bot plays.
+
+Each bot is one model of one provider, named as the model with hyphens for dots
+(``gpt-6-3-astra`` asks ``gpt-6.3-astra``). Two generic bots take their model from
+the environment instead: ``claude`` from ``BG_CLAUDE_MODEL`` and ``chatgpt`` from
+``BG_OPENAI_MODEL``. Every bot takes its difficulty and kill switch from its provider's
+variables, and its key from ``BG_ANTHROPIC_API_KEY`` or ``BG_OPENAI_API_KEY``.
+
+A bot is refused rather than seated badly, because a measurement must measure the model
+it names: with no key, with its kill switch on, or with no price for its model in
+:mod:`backgammon_ai.llm.pricing`, since a run could not count what it spends.
+
+Built with :class:`~backgammon_ai.arena.instruments.Instruments`, a bot reports every
+call to the run's collector, charges it to the ledger, and asks the ledger's gate
+before making one.
+"""
+
+import importlib.util
+import os
+import random
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final, Literal
+
+from backgammon_ai.agent import Agent
+from backgammon_ai.arena.instruments import Instruments
+from backgammon_ai.arena.recording import CallRecord
+from backgammon_ai.errors import InvalidConfigurationError
+
+if TYPE_CHECKING:
+    from backgammon_ai.llm import LlmCall
+
+__all__ = ["SPECS", "LlmBotSpec", "build_agent", "installed"]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LlmBotSpec:
+    """One LLM bot: a provider, and a model or where to read it from.
+
+    :param name: The name to type on the command line.
+    :param provider: ``claude`` or ``openai``.
+    :param model: The model asked, or ``None`` to read it from the provider's model
+        variable.
+    :param summary: One line that says how the bot plays, for ``--help``.
+    """
+
+    name: str
+    provider: Literal["claude", "openai"]
+    model: str | None
+    summary: str
+
+
+SPECS: Final = (
+    LlmBotSpec(
+        name="claude",
+        provider="claude",
+        model=None,
+        summary="Asks Claude to choose each play (needs BG_ANTHROPIC_API_KEY).",
+    ),
+    LlmBotSpec(
+        name="claude-opus-5-5",
+        provider="claude",
+        model="claude-opus-5-5",
+        summary="Asks Claude Opus 5.5 for each play (needs BG_ANTHROPIC_API_KEY).",
+    ),
+    LlmBotSpec(
+        name="claude-sonnet-5-5",
+        provider="claude",
+        model="claude-sonnet-5-5",
+        summary="Asks Claude Sonnet 5.5 for each play (needs BG_ANTHROPIC_API_KEY).",
+    ),
+    LlmBotSpec(
+        name="claude-haiku-5-5",
+        provider="claude",
+        model="claude-haiku-5-5",
+        summary="Asks Claude Haiku 5.5, the small one, for each play "
+        "(needs BG_ANTHROPIC_API_KEY).",
+    ),
+    LlmBotSpec(
+        name="claude-fable-5-2",
+        provider="claude",
+        model="claude-fable-5-2",
+        summary="Asks Claude Fable 5.2, the dearest, for each play "
+        "(needs BG_ANTHROPIC_API_KEY).",
+    ),
+    LlmBotSpec(
+        name="chatgpt",
+        provider="openai",
+        model=None,
+        summary="Asks ChatGPT to choose each play (needs BG_OPENAI_API_KEY).",
+    ),
+    LlmBotSpec(
+        name="gpt-6-3-astra",
+        provider="openai",
+        model="gpt-6.3-astra",
+        summary="Asks GPT-6.3 Astra, OpenAI's flagship, for each play "
+        "(needs BG_OPENAI_API_KEY).",
+    ),
+    LlmBotSpec(
+        name="gpt-6-luna",
+        provider="openai",
+        model="gpt-6-luna",
+        summary="Asks GPT-6 Luna, OpenAI's small model, for each play "
+        "(needs BG_OPENAI_API_KEY).",
+    ),
+)
+"""The LLM bots, in the order the registry lists them."""
+
+_PACKAGES: Final = {"claude": "anthropic", "openai": "openai"}
+"""The SDK package each provider's bots need."""
+
+
+def installed(spec: LlmBotSpec) -> bool:
+    """Whether the SDK the bot needs is installed.
+
+    Finding the package does not import it: :func:`build_agent` does, when the bot is
+    built.
+    """
+    return importlib.util.find_spec(_PACKAGES[spec.provider]) is not None
+
+
+def build_agent(
+    spec: LlmBotSpec,
+    _source: random.Random,
+    instruments: Instruments | None = None,
+    *,
+    environ: Mapping[str, str] | None = None,
+) -> Agent:
+    """Build the bot's agent from the environment, or say why it cannot play.
+
+    :param spec: The bot.
+    :param _source: The seeded source the arena builds every bot from; an LLM bot
+        ignores it, since a model cannot repeat from a seed.
+    :param instruments: The run's collector and ledger, for a measured run.
+    :param environ: The variables; the process environment by default.
+    :return: The agent.
+    :raises InvalidConfigurationError: If its key is not set, its kill switch is on,
+        its model has no price, or a variable holds an invalid value; the message
+        names the variable or the model.
+    """
+    from backgammon_ai import llm  # noqa: PLC0415 - the optional llm extra
+
+    variables = os.environ if environ is None else environ
+    claude = spec.provider == "claude"
+    settings = (
+        llm.ClaudeSettings.from_environ(variables)
+        if claude
+        else llm.OpenAISettings.from_environ(variables)
+    )
+    model = spec.model or settings.model
+    try:
+        llm.price_of(model)
+    except llm.UnknownPriceError as error:
+        msg = f"the {spec.name} bot cannot run: {error}"
+        raise InvalidConfigurationError(msg) from error
+    on_call = None if instruments is None else _recorder(instruments)
+    before_call = (
+        None
+        if instruments is None or instruments.ledger is None
+        else (instruments.ledger.gate)
+    )
+    agent = (
+        llm.claude_agent_from_environ(
+            variables, on_call=on_call, before_call=before_call, model=spec.model
+        )
+        if claude
+        else llm.openai_agent_from_environ(
+            variables, on_call=on_call, before_call=before_call, model=spec.model
+        )
+    )
+    key, switch = (
+        ("BG_ANTHROPIC_API_KEY", "BG_CLAUDE_KILL_SWITCH")
+        if claude
+        else ("BG_OPENAI_API_KEY", "BG_OPENAI_KILL_SWITCH")
+    )
+    match agent.availability:
+        case llm.Availability.NO_API_KEY:
+            provider = "an Anthropic" if claude else "an OpenAI"
+            msg = f"the {spec.name} bot needs {provider} API key: set {key}"
+            raise InvalidConfigurationError(msg)
+        case llm.Availability.SWITCHED_OFF:
+            msg = f"the {spec.name} bot is switched off: {switch} is on"
+            raise InvalidConfigurationError(msg)
+        case _:
+            return agent
+
+
+def _recorder(instruments: Instruments) -> Callable[["LlmCall"], None]:
+    """Return the agent's ``on_call``: charge the call, then hold it for the tape."""
+    ledger = instruments.ledger
+
+    def on_call(call: "LlmCall") -> None:
+        usage = call.usage
+        spent = None if ledger is None else ledger.charge(call.cost_usd or 0.0)
+        instruments.collector.add(
+            CallRecord(
+                model=call.model,
+                effort=call.effort,
+                latency=call.latency,
+                input_tokens=0 if usage is None else usage.input_tokens,
+                output_tokens=0 if usage is None else usage.output_tokens,
+                cache_write_tokens=0 if usage is None else usage.cache_write_tokens,
+                cache_read_tokens=0 if usage is None else usage.cache_read_tokens,
+                cost_usd=call.cost_usd,
+                spent_usd=spent,
+                play_id=None if call.play_id is None else int(call.play_id),
+                comment=call.comment,
+                fallback=None if call.fallback is None else call.fallback.value,
+                requested=call.asked,
+            )
+        )
+
+    return on_call

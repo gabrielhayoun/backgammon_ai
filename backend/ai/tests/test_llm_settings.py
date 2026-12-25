@@ -12,9 +12,11 @@ from backgammon_ai.llm.settings import (
     KILL_SWITCH_VARIABLE,
     MAX_TOKENS,
     MODEL_VARIABLE,
+    OPENAI_DEFAULT_MODEL,
     ClaudeSettings,
     Difficulty,
     Effort,
+    OpenAISettings,
 )
 
 
@@ -150,3 +152,45 @@ def test_settings_are_frozen_and_slotted() -> None:
     with pytest.raises(dataclasses.FrozenInstanceError):
         settings.model = "another"  # type: ignore[misc]
     assert not hasattr(settings, "__dict__")
+
+
+def test_openai_settings_default_to_the_flagship_at_medium_effort() -> None:
+    settings = OpenAISettings.from_environ({})
+
+    assert settings.model == "gpt-6.3-astra"
+    assert settings.model == OPENAI_DEFAULT_MODEL
+    assert settings.effort == "medium"
+    assert settings.kill_switch is False
+
+
+def test_openai_settings_read_their_own_variables_and_ignore_claudes() -> None:
+    settings = OpenAISettings.from_environ(
+        {
+            "BG_OPENAI_MODEL": " gpt-6-luna ",
+            "BG_OPENAI_DIFFICULTY": "HARD",
+            "BG_OPENAI_KILL_SWITCH": "on",
+            "BG_CLAUDE_MODEL": "claude-haiku-5-5",
+            "BG_CLAUDE_DIFFICULTY": "easy",
+        }
+    )
+
+    assert (settings.model, settings.effort, settings.kill_switch) == (
+        "gpt-6-luna",
+        "high",
+        True,
+    )
+
+
+@pytest.mark.parametrize(
+    ("variable", "value", "message"),
+    [
+        ("BG_OPENAI_MODEL", "two words", "BG_OPENAI_MODEL is a model id"),
+        ("BG_OPENAI_DIFFICULTY", "insane", "BG_OPENAI_DIFFICULTY is easy"),
+        ("BG_OPENAI_KILL_SWITCH", "maybe", "BG_OPENAI_KILL_SWITCH is true or false"),
+    ],
+)
+def test_an_invalid_openai_variable_is_refused_by_name(
+    variable: str, value: str, message: str
+) -> None:
+    with pytest.raises(InvalidConfigurationError, match=message):
+        OpenAISettings.from_environ({variable: value})

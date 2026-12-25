@@ -202,19 +202,28 @@ def test_more_workers_than_the_built_in_bots_can_serve_are_refused() -> None:
     )
 
 
-def test_an_agent_that_asks_a_remote_model_is_refused() -> None:
-    claude = AgentBot(
+def test_an_agent_that_asks_a_remote_model_plays_without_a_ledger() -> None:
+    remote = AgentBot(
         name="remote",
         summary="Remote.",
         build=lambda source: InlineAgent(RandomPolicy(source)),
     )
 
-    status, _, errors = run_cli(
-        "random", "remote", "--workers", "1", registry=REGISTRY.with_bot(claude)
+    status, output, errors = run_cli(
+        "random",
+        "remote",
+        "--length",
+        "1",
+        "--matches",
+        "2",
+        "--seed",
+        "1",
+        registry=REGISTRY.with_bot(remote),
     )
 
-    assert status == 2
-    assert "cannot repeat from a seed" in errors
+    assert status == 0
+    assert "random v remote" in output
+    assert "Spent" not in errors
 
 
 def stopping_registry() -> Registry:

@@ -1,6 +1,6 @@
 # Claude Opponent
 
-The Claude opponent is an `Agent` that asks Claude, through the Anthropic Messages API, which play to make, and adds a one-line comment to each of its moves (FR-306). It lives in `backgammon_ai.llm`, behind the optional `llm` extra of `backgammon-ai`, and plays in the [arena](04-arena.md) today; players meet it in M5. Every decision it makes is legal: whenever Claude cannot answer with a legal play, the [heuristic bot](05-heuristic.md) plays instead. The decisions behind it are recorded in ADR-014, in `.knowledge/artifacts/architecture/`.
+The Claude opponent is an `Agent` that asks Claude, through the Anthropic Messages API, which play to make, and adds a one-line comment to each of its moves (FR-306). It lives in `backgammon_ai.llm`, behind the optional `llm` extra of `backgammon-ai`, and plays in the [arena](04-arena.md) today; players meet it in M5. Since BG-82 the agent is shared with a ChatGPT player (`LlmAgent`, with `ClaudeAgent` and `OpenAIAgent` as its two providers), and the arena has a bot for each model, records every game and guards what a run spends: see [LLM Players](16-llm-players.md). Every decision it makes is legal: whenever Claude cannot answer with a legal play, the [heuristic bot](05-heuristic.md) plays instead. The decisions behind it are recorded in ADR-014, in `.knowledge/artifacts/architecture/`.
 
 ## Playing it
 
@@ -121,7 +121,7 @@ Everyone is a guest: there are no accounts, so there is no per-user quota. The c
 
 ## Accounting
 
-Every call passes a `ClaudeCall` to the agent's `on_call` callback, whatever its outcome:
+Every call passes an `LlmCall` (BG-34 named it `ClaudeCall`) to the agent's `on_call` callback, whatever its outcome:
 
 | Field | What it holds |
 |---|---|
@@ -130,12 +130,15 @@ Every call passes a `ClaudeCall` to the agent's `on_call` callback, whatever its
 | `usage` | the input, output, cache-write and cache-read tokens of every attempt; `None` when nothing came back |
 | `play_id`, `comment` | Claude's play and comment, when they stand |
 | `fallback` | the reason the heuristic bot played, otherwise |
+| `latency` | the seconds the client took, retries included (BG-82) |
+| `cost_usd` | what the tokens cost, from the [price table](16-llm-players.md#what-a-run-may-spend); `None` when nothing came back or no price is set (BG-82) |
+| `asked` | the model asked, when another one answered (BG-82) |
 
-M5's commentary panel reads the comments from it, and its budget the tokens.
+M5's commentary panel reads the comments from it, and its budget the tokens and the cost. The agent also takes a `before_call` gate, which runs before every call and stops it by raising: the arena's spend guard.
 
 ## Building it
 
-The agent never reads the environment. `claude_agent_from_environ(os.environ)` does: it builds the SDK client from `BG_ANTHROPIC_API_KEY` (no key, no client), reads the settings, and gives the agent the heuristic bot as its fallback. The arena's registry calls it when it builds `claude`; the server's composition root will in M5. Import contracts keep the SDK in `backgammon_ai.llm.anthropic_client` and the package behind the registry, and the package root never imports it, so the AI package, the arena and the server run without the extra.
+The agent never reads the environment. `claude_agent_from_environ(os.environ)` does: it builds the SDK client from `BG_ANTHROPIC_API_KEY` (no key, no client), reads the settings, and gives the agent the heuristic bot as its fallback. The arena's LLM bots (`backgammon_ai.arena.llm_bots`) call it when they build `claude` and the bot of each Claude model; the server's composition root will in M5. Import contracts keep the SDK in `backgammon_ai.llm.anthropic_client` (and OpenAI's in `openai_client`) and the package behind the arena's LLM bots, and the package root never imports it, so the AI package, the arena and the server run without the extra. The Anthropic adapter sends no `fallbacks` for a Haiku model, since Anthropic documents no server-side fallback for it.
 
 ## How it is tested
 

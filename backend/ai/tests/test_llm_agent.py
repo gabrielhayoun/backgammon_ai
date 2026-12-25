@@ -5,6 +5,7 @@ Every test uses an in-memory client (``ai_test_claude``): no call leaves the pro
 
 import asyncio
 import logging
+from collections.abc import Callable
 
 import pytest
 from ai_test_claude import (
@@ -30,36 +31,62 @@ from backgammon_ai.decisions import Action, Decision, DecisionRequest
 from backgammon_ai.llm.agent import (
     Availability,
     ClaudeAgent,
-    ClaudeCall,
     FallbackReason,
+    LlmCall,
+    OpenAIAgent,
 )
-from backgammon_ai.llm.client import ClaudeClient, ClaudeReply
-from backgammon_ai.llm.errors import ClaudeCallError, ClaudeError, ClaudeTimeoutError
+from backgammon_ai.llm.client import LlmClient, LlmReply
+from backgammon_ai.llm.errors import LlmCallError, LlmError, LlmTimeoutError
+from backgammon_ai.llm.pricing import call_cost
 from backgammon_ai.llm.prompt import SYSTEM_PROMPT, decision_message, reply_schema
-from backgammon_ai.llm.settings import ClaudeSettings, Difficulty, Effort
+from backgammon_ai.llm.settings import (
+    ClaudeSettings,
+    Difficulty,
+    Effort,
+    OpenAISettings,
+)
 from backgammon_ai.policy import Policy, policy_decision
 from backgammon_engine import MatchState, PlayId
 
 FALLBACK = ScriptedPolicy(play=-1, cube=Action.DOUBLE, response=Action.DROP)
 """A fallback whose every answer is recognisable: the last play, double, drop."""
 
+COST = call_cost("claude-opus-5-5", USAGE)
+"""What the tests' fake usage costs at Opus 5.5's prices: 0.005452 dollars."""
+
 OPENING = request_for(awaiting_play(ARENA))
 """White's opening 6-1 in an arena game: ten plays, ids 0 to 9."""
 
 
+class Ticking:
+    """A clock that advances by a quarter of a second each time it is read."""
+
+    def __init__(self) -> None:
+        """Start at zero."""
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        """Return the time, then let a quarter of a second pass."""
+        self.now += 0.25
+        return self.now
+
+
 def agent_with(
-    client: ClaudeClient | None,
+    client: LlmClient | None,
     *,
     settings: ClaudeSettings | None = None,
     fallback: Policy = FALLBACK,
-) -> tuple[ClaudeAgent, list[ClaudeCall]]:
+    before_call: Callable[[], None] | None = None,
+) -> tuple[ClaudeAgent, list[LlmCall]]:
     """Return an agent on ``client``, and the list its calls are recorded in."""
-    calls: list[ClaudeCall] = []
+    calls: list[LlmCall] = []
     agent = ClaudeAgent(
         client,
         settings=settings or ClaudeSettings(),
         fallback=fallback,
         on_call=calls.append,
+        before_call=before_call,
+        clock=Ticking(),
     )
     return agent, calls
 
@@ -129,12 +156,14 @@ def test_a_real_choice_makes_one_call_and_claudes_play_stands() -> None:
     assert sent.message == decision_message(OPENING)
     assert sent.schema == reply_schema()
     assert calls == [
-        ClaudeCall(
+        LlmCall(
             model="claude-opus-5-5",
             effort="medium",
             usage=USAGE,
             play_id=PlayId(7),
             comment="Making my bar point.",
+            latency=0.25,
+            cost_usd=COST,
         )
     ]
 
@@ -178,6 +207,9 @@ def test_a_play_served_by_the_fallback_model_stands_and_names_that_model() -> No
 
     assert decision == play(2)
     assert calls[0].model == "claude-opus-4-8"
+    assert calls[0].asked == "claude-opus-5-5"
+    assert calls[0].cost_usd == pytest.approx(0.005452)
+    assert calls[0].cost_usd == COST
 
 
 ANSWERED_FAILURES = [
@@ -214,7 +246,7 @@ ANSWERED_FAILURES = [
 
 @pytest.mark.parametrize(("answer", "reason", "detail"), ANSWERED_FAILURES)
 def test_an_answer_that_cannot_stand_falls_back_and_is_recorded_with_its_usage(
-    answer: ClaudeReply,
+    answer: LlmReply,
     reason: FallbackReason,
     detail: str,
     caplog: pytest.LogCaptureFixture,
@@ -226,7 +258,14 @@ def test_an_answer_that_cannot_stand_falls_back_and_is_recorded_with_its_usage(
 
     assert decision == policy_decision(FALLBACK, OPENING) == play(9)
     assert calls == [
-        ClaudeCall(model=answer.model, effort="medium", usage=USAGE, fallback=reason)
+        LlmCall(
+            model=answer.model,
+            effort="medium",
+            usage=USAGE,
+            fallback=reason,
+            latency=0.25,
+            cost_usd=COST,
+        )
     ]
     assert reason.value in caplog.text
     assert detail in caplog.text
@@ -234,12 +273,12 @@ def test_an_answer_that_cannot_stand_falls_back_and_is_recorded_with_its_usage(
 
 FAILED_CALLS = [
     pytest.param(
-        ClaudeTimeoutError("the call timed out after its retry"),
+        LlmTimeoutError("the call timed out after its retry"),
         FallbackReason.TIMEOUT,
         id="timeout",
     ),
     pytest.param(
-        ClaudeCallError("the Messages API answered 500 (InternalServerError)"),
+        LlmCallError("the Messages API answered 500 (InternalServerError)"),
         FallbackReason.API_ERROR,
         id="api-error",
     ),
@@ -248,7 +287,7 @@ FAILED_CALLS = [
 
 @pytest.mark.parametrize(("error", "reason"), FAILED_CALLS)
 def test_a_call_that_fails_falls_back_and_is_recorded_without_usage(
-    error: ClaudeError, reason: FallbackReason, caplog: pytest.LogCaptureFixture
+    error: LlmError, reason: FallbackReason, caplog: pytest.LogCaptureFixture
 ) -> None:
     agent, calls = agent_with(ScriptedClaude(error))
 
@@ -257,8 +296,12 @@ def test_a_call_that_fails_falls_back_and_is_recorded_without_usage(
 
     assert decision == play(9)
     assert calls == [
-        ClaudeCall(
-            model="claude-opus-5-5", effort="medium", usage=None, fallback=reason
+        LlmCall(
+            model="claude-opus-5-5",
+            effort="medium",
+            usage=None,
+            fallback=reason,
+            latency=0.25,
         )
     ]
     assert reason.value in caplog.text
@@ -270,7 +313,7 @@ def test_a_call_that_fails_falls_back_and_is_recorded_without_usage(
     [*(param.values[0] for param in ANSWERED_FAILURES), reply(answer_text(4))],
 )
 def test_the_logs_never_hold_the_prompt(
-    answer: ClaudeReply, caplog: pytest.LogCaptureFixture
+    answer: LlmReply, caplog: pytest.LogCaptureFixture
 ) -> None:
     agent, _ = agent_with(ScriptedClaude(answer))
 
@@ -366,3 +409,55 @@ def test_the_agent_follows_the_agent_contract() -> None:
     agent: Agent = ClaudeAgent(None, settings=ClaudeSettings(), fallback=FALLBACK)
 
     assert not hasattr(agent, "__dict__")
+
+
+class StopRequested(Exception):  # noqa: N818 - a test's own stop signal
+    """What a spend guard raises to stop a call."""
+
+
+def test_the_gate_runs_before_each_call_and_what_it_raises_ends_the_decision() -> None:
+    client = ScriptedClaude(reply(answer_text(1)))
+    seen: list[int] = []
+
+    def gate() -> None:
+        seen.append(len(client.requests))
+        if len(seen) > 1:
+            raise StopRequested
+
+    agent, calls = agent_with(client, before_call=gate)
+
+    assert decide(agent, OPENING) == play(1)
+    with pytest.raises(StopRequested):
+        decide(agent, OPENING)
+
+    assert seen == [0, 1]
+    assert len(client.requests) == 1
+    assert len(calls) == 1
+
+
+def test_a_forced_decision_does_not_run_the_gate() -> None:
+    agent, _ = agent_with(ScriptedClaude(), before_call=lambda: pytest.fail("gate"))
+
+    assert decide(agent, request_for(single_play())).action is Action.PLAY
+
+
+def test_a_model_without_a_price_is_recorded_with_no_cost() -> None:
+    client = ScriptedClaude(reply(answer_text(1), model="claude-other-9"))
+    agent, calls = agent_with(client, settings=ClaudeSettings(model="claude-other-9"))
+
+    decide(agent, OPENING)
+
+    assert calls[0].cost_usd is None
+    assert calls[0].usage == USAGE
+
+
+def test_the_chatgpt_agent_says_chatgpt_in_its_logs(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    agent = OpenAIAgent(None, settings=OpenAISettings(), fallback=FALLBACK)
+
+    with caplog.at_level(logging.WARNING, logger="backgammon_ai.llm.agent"):
+        decide(agent, OPENING)
+
+    assert "the ChatGPT agent is unavailable (no_api_key)" in caplog.text
+    assert agent.availability is Availability.NO_API_KEY

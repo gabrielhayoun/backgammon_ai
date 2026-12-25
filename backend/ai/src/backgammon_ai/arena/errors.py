@@ -7,6 +7,7 @@ Every error the arena raises on purpose is an :class:`ArenaError`, and so an
   :class:`LookupError`);
 - :class:`EndlessGameError`: a game did not end within its bound of decisions;
 - :class:`PlayerQuitError`: the person at the terminal quit, which stops the run;
+- :class:`SpendLimitReachedError`: a run's spend reached its cap, which stops the run;
 - :class:`InvalidSampleError`: a statistic was asked of a sample it cannot be computed
   from (also a :class:`ValueError`).
 
@@ -22,6 +23,7 @@ __all__ = [
     "EndlessGameError",
     "InvalidSampleError",
     "PlayerQuitError",
+    "SpendLimitReachedError",
     "UnknownBotError",
 ]
 
@@ -50,6 +52,14 @@ class PlayerQuitError(ArenaError):
 
     The terminal seat raises it from inside the game loop; the command line catches
     it, and reports the games completed so far.
+    """
+
+
+class SpendLimitReachedError(ArenaError):
+    """The run's spend reached its cap, so no further call to a model may be made.
+
+    The spend guard raises it from inside the game loop, before a call; the command
+    line catches it, and reports the games completed so far and what they cost.
     """
 
 

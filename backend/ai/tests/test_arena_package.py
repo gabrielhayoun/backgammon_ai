@@ -27,7 +27,7 @@ from backgammon_engine import MatchSettings, Side, WinLevel
 
 MODULES = ["cli", "errors", "games", "match_log", "match_report", "matches"]
 MODULES += ["pubeval", "registry", "report", "roundrobin", "seats", "stats"]
-MODULES += ["terminal"]
+MODULES += ["terminal", "instruments", "recording", "spend"]
 
 THREE_POINTS = MatchSettings(length=3, crawford=True, jacoby=False)
 
@@ -122,7 +122,8 @@ def test_value_objects_use_slots_instead_of_an_instance_dict(value: object) -> N
 def test_the_built_in_bots_build_from_a_seeded_source(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The claude bot is built only with a key: a placeholder, as no bot decides here.
+    # The LLM bots are built only with a key: placeholders, as no bot decides here.
     monkeypatch.setenv("BG_ANTHROPIC_API_KEY", "test-placeholder-not-an-api-key")
+    monkeypatch.setenv("BG_OPENAI_API_KEY", "test-placeholder-not-an-openai-key")
     for bot in REGISTRY.bots:
         assert bot.build(random.Random(1)) is not None  # noqa: S311 - reproducible
