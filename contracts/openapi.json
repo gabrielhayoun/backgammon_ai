@@ -571,6 +571,11 @@
           }
         ]
       },
+      "Chance": {
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+      },
       "CheckerCounts": {
         "additionalProperties": false,
         "description": "Where every checker is: each side's 26 counts, in that side's own pip numbers.\n\nWhite's point ``p`` is Black's point ``25 - p``; each side has its own bar (slot 25)\nand its own borne-off tray (slot 0).",
@@ -975,6 +980,11 @@
           "drop"
         ],
         "type": "string"
+      },
+      "Equity": {
+        "maximum": 3.0,
+        "minimum": -3.0,
+        "type": "number"
       },
       "ErrorCode": {
         "enum": [
@@ -2075,6 +2085,26 @@
         "title": "PlayView",
         "type": "object"
       },
+      "PositionAnalysis": {
+        "additionalProperties": false,
+        "description": "The network's chances for both sides in the position of a frame.",
+        "properties": {
+          "black": {
+            "$ref": "#/components/schemas/SideChances",
+            "description": "Black's chances."
+          },
+          "white": {
+            "$ref": "#/components/schemas/SideChances",
+            "description": "White's chances."
+          }
+        },
+        "required": [
+          "white",
+          "black"
+        ],
+        "title": "PositionAnalysis",
+        "type": "object"
+      },
       "PositionId": {
         "pattern": "^[A-Za-z0-9+/]{13}[AQgw]$",
         "type": "string"
@@ -2142,6 +2172,17 @@
         "additionalProperties": false,
         "description": "One step of a replay: an event of the match's log, and the match after it.",
         "properties": {
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PositionAnalysis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The TD network's cubeless chances in the position this frame shows: the board of\nthe game in progress with the side on turn about to roll (spec BG-64). The ending\nof a game carries its exact result. ``null`` when the frame has no position (before\na game starts, a forfeit), or when the server has no network to ask. Like every key\nof the protocol it is always written, so a client reads one shape."
+          },
           "event": {
             "$ref": "#/components/schemas/MatchEvent",
             "description": "What happened."
@@ -2160,7 +2201,8 @@
         "required": [
           "seq",
           "event",
-          "state"
+          "state",
+          "analysis"
         ],
         "title": "ReplayFrame",
         "type": "object"
@@ -2455,6 +2497,36 @@
           "black"
         ],
         "type": "string"
+      },
+      "SideChances": {
+        "additionalProperties": false,
+        "description": "One side's chances in a position, cubeless, for a single game.",
+        "properties": {
+          "backgammon": {
+            "$ref": "#/components/schemas/Chance",
+            "description": "The chance that it wins a backgammon; at most ``gammon``."
+          },
+          "equity": {
+            "$ref": "#/components/schemas/Equity",
+            "description": "The points a game the side expects without the cube: a win counts 1, a gammon\n2 and a backgammon 3, and a loss counts the same, negative."
+          },
+          "gammon": {
+            "$ref": "#/components/schemas/Chance",
+            "description": "The chance that it wins a gammon or a backgammon; at most ``win``."
+          },
+          "win": {
+            "$ref": "#/components/schemas/Chance",
+            "description": "The chance that the side wins the game, by any margin."
+          }
+        },
+        "required": [
+          "win",
+          "gammon",
+          "backgammon",
+          "equity"
+        ],
+        "title": "SideChances",
+        "type": "object"
       },
       "SlotCounts": {
         "items": {
@@ -3483,7 +3555,7 @@
     },
     "/api/v1/matches/{match_id}/replay": {
       "get": {
-        "description": "Returns the match's events in `seq` order, each with the match view after it, so that a viewer shows any moment without computing one. The first frame is `match_created`; a match in progress returns the events it has so far. A page holds `limit` frames after the `seq` `after`; `next_after`, when it is not null, is the `after` of the next page.",
+        "description": "Returns the match's events in `seq` order, each with the match view after it, so that a viewer shows any moment without computing one. The first frame is `match_created`; a match in progress returns the events it has so far. A page holds `limit` frames after the `seq` `after`; `next_after`, when it is not null, is the `after` of the next page. Each frame carries `analysis`: the TD network's cubeless chances for both sides in the position the frame shows (the board of the game with the side on turn about to roll), the exact result for the end of a game, and null when the frame shows no position or the server has no network.",
         "operationId": "replay_match",
         "parameters": [
           {

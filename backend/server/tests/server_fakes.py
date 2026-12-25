@@ -10,7 +10,12 @@ from datetime import datetime, timedelta
 from types import TracebackType
 from typing import Self
 
-from backgammon_engine import Dice, DieFace
+from backgammon_engine import Dice, DieFace, Side, pip_count
+from backgammon_server.application.chances import (
+    AnalysisPosition,
+    PositionAnalysis,
+    SideChances,
+)
 from backgammon_server.application.ids import (
     BotTokenId,
     CmdId,
@@ -280,3 +285,49 @@ async def _nothing() -> None:
 
 def _ignore() -> None:
     """Do nothing after a commit."""
+
+
+class RecordingAnalyser:
+    """A fake position analyser that records its calls, or cannot answer.
+
+    Its chances follow from the race: the side that is ahead in the pip count is the
+    favourite, so different positions get different, plausible answers, and the same
+    position always gets the same one.
+
+    :param answers: Whether it answers; when false, every call gives ``None``, as an
+        analyser without a model does.
+    """
+
+    def __init__(self, *, answers: bool = True) -> None:
+        self._answers = answers
+        self.calls: list[tuple[AnalysisPosition, ...]] = []
+
+    async def analyse(
+        self, positions: Sequence[AnalysisPosition]
+    ) -> tuple[PositionAnalysis, ...] | None:
+        """Record the batch, and answer each position, if it answers at all."""
+        self.calls.append(tuple(positions))
+        if not self._answers:
+            return None
+        return tuple(self.chances(position) for position in positions)
+
+    @staticmethod
+    def chances(position: AnalysisPosition) -> PositionAnalysis:
+        """Return the answer for ``position``: a win from 0.25 to 0.75 by the race."""
+        side = position.on_roll
+        lead = pip_count(position.board, side.opponent) - pip_count(
+            position.board, side
+        )
+        win = 0.5 + max(-0.25, min(0.25, lead / 400))
+        mine = SideChances(
+            win=win, gammon=win / 4, backgammon=win / 40, equity=lead / 100
+        )
+        theirs = SideChances(
+            win=1 - win,
+            gammon=(1 - win) / 4,
+            backgammon=(1 - win) / 40,
+            equity=-lead / 100,
+        )
+        if side is Side.WHITE:
+            return PositionAnalysis(white=mine, black=theirs)
+        return PositionAnalysis(white=theirs, black=mine)

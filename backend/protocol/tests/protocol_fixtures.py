@@ -67,6 +67,7 @@ from backgammon_engine import (
     TakeDouble,
     WinLevel,
 )
+from backgammon_protocol.analysis import PositionAnalysis, SideChances
 from backgammon_protocol.bot import (
     BotAckMessage,
     BotCommandMessage,
@@ -194,6 +195,30 @@ class _Match:
     def event(self, seq: int) -> tuple[int, Event, MatchState]:
         """Return the entry of the log with ``seq``."""
         return self.log[seq - 1]
+
+
+ANALYSES: Final[dict[int, PositionAnalysis]] = {
+    11: PositionAnalysis(
+        white=SideChances(win=0.0625, gammon=0.0, backgammon=0.0, equity=-1.4375),
+        black=SideChances(win=0.9375, gammon=0.5, backgammon=0.0625, equity=1.4375),
+    ),
+    12: PositionAnalysis(
+        white=SideChances(win=0.0625, gammon=0.0, backgammon=0.0, equity=-1.4375),
+        black=SideChances(win=0.9375, gammon=0.5, backgammon=0.0625, equity=1.4375),
+    ),
+    13: PositionAnalysis(
+        white=SideChances(win=0.0, gammon=0.0, backgammon=0.0, equity=-2.0),
+        black=SideChances(win=1.0, gammon=1.0, backgammon=0.0, equity=2.0),
+    ),
+    14: PositionAnalysis(
+        white=SideChances(win=0.0, gammon=0.0, backgammon=0.0, equity=-2.0),
+        black=SideChances(win=1.0, gammon=1.0, backgammon=0.0, equity=2.0),
+    ),
+}
+"""The analyses of the example page of ``match-replay-analysed``, by ``seq``: frames 13
+and 14 are the exact result of Black's gammon, cubeless (the cube counts for nothing
+here); frames 11 and 12 are illustrative, and equal, since a resignation offer leaves
+the position as it was."""
 
 
 def fixture(
@@ -365,6 +390,17 @@ def _alice_fixtures() -> list[dict[str, object]]:
         frames=tuple(replay_frame(*entry) for entry in alice.log),
         next_after=None,
     )
+    analysed = MatchReplay(
+        match_id=MATCH_ID,
+        seats=SEATS,
+        settings=settings_view(FIVE_POINTS),
+        status="finished",
+        version=alice.seq,
+        frames=tuple(
+            replay_frame(*alice.event(seq), ANALYSES.get(seq)) for seq in range(11, 16)
+        ),
+        next_after=15,
+    )
     return [
         fixture(
             "snapshot-after-a-taken-double",
@@ -447,6 +483,17 @@ def _alice_fixtures() -> list[dict[str, object]]:
             "resignation rejected and one accepted, and a tied opening roll.",
             "MatchReplay",
             replay,
+        ),
+        fixture(
+            "match-replay-analysed",
+            "A page of the same replay with the network's analysis (BG-64), frames 11 "
+            "to 15: a play and the resignation offer after it carry the same chances "
+            "(illustrative numbers: this package has no network), the accepted "
+            "resignation and the game it ends carry the exact result of Black's "
+            "gammon, and the next game's start has no position, so its analysis is "
+            "null.",
+            "MatchReplay",
+            analysed,
         ),
         fixture(
             "match-snapshot-finished",

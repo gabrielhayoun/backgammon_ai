@@ -322,7 +322,7 @@ export const replayMatchQueryKey = (options: Options<ReplayMatchData>) => create
 /**
  * Replay a match
  *
- * Returns the match's events in `seq` order, each with the match view after it, so that a viewer shows any moment without computing one. The first frame is `match_created`; a match in progress returns the events it has so far. A page holds `limit` frames after the `seq` `after`; `next_after`, when it is not null, is the `after` of the next page.
+ * Returns the match's events in `seq` order, each with the match view after it, so that a viewer shows any moment without computing one. The first frame is `match_created`; a match in progress returns the events it has so far. A page holds `limit` frames after the `seq` `after`; `next_after`, when it is not null, is the `after` of the next page. Each frame carries `analysis`: the TD network's cubeless chances for both sides in the position the frame shows (the board of the game with the side on turn about to roll), the exact result for the end of a game, and null when the frame shows no position or the server has no network.
  */
 export const replayMatchOptions = (options: Options<ReplayMatchData>) => queryOptions<ReplayMatchResponse, ReplayMatchError, ReplayMatchResponse, ReturnType<typeof replayMatchQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -342,7 +342,7 @@ export const replayMatchInfiniteQueryKey = (options: Options<ReplayMatchData>): 
 /**
  * Replay a match
  *
- * Returns the match's events in `seq` order, each with the match view after it, so that a viewer shows any moment without computing one. The first frame is `match_created`; a match in progress returns the events it has so far. A page holds `limit` frames after the `seq` `after`; `next_after`, when it is not null, is the `after` of the next page.
+ * Returns the match's events in `seq` order, each with the match view after it, so that a viewer shows any moment without computing one. The first frame is `match_created`; a match in progress returns the events it has so far. A page holds `limit` frames after the `seq` `after`; `next_after`, when it is not null, is the `after` of the next page. Each frame carries `analysis`: the TD network's cubeless chances for both sides in the position the frame shows (the board of the game with the side on turn about to roll), the exact result for the end of a game, and null when the frame shows no position or the server has no network.
  */
 export const replayMatchInfiniteOptions = (options: Options<ReplayMatchData>) => {
     const opts = infiniteQueryOptions<ReplayMatchResponse, ReplayMatchError, InfiniteData<ReplayMatchResponse>, QueryKey<Options<ReplayMatchData>>, number | Pick<QueryKey<Options<ReplayMatchData>>[0], 'body' | 'headers' | 'path' | 'query'>>(

@@ -309,7 +309,9 @@ The routes, their statuses and the session cookie are on the [REST API](04-rest-
 | `MatchHistory` | `matches`: up to 100 `MatchSummary`; `next_cursor`: an opaque text, or `null` on the last page | `GET /api/v1/me/matches` |
 | `MatchSummary` | `match_id`, `seats`, `opponent` (`null` in hot-seat), `format` (as in `CreateMatchRequest`), `score`, `status`, `winner`, `result`, `started_at`, `finished_at` | The lines of a `MatchHistory` |
 | `MatchReplay` | `match_id`, `seats`, `settings`, `status`, `version`, `frames`: up to 500 `ReplayFrame`; `next_after`: a `seq`, or `null` on the last page | `GET /api/v1/matches/{match_id}/replay` |
-| `ReplayFrame` | `seq`, `event` (a [match event](#match-events)), `state` (a [match view](#the-match-view)): an `event` message without its `type` | The frames of a `MatchReplay` |
+| `ReplayFrame` | `seq`, `event` (a [match event](#match-events)), `state` (a [match view](#the-match-view)): an `event` message without its `type`; and `analysis`, a `PositionAnalysis` or `null` | The frames of a `MatchReplay` |
+| `PositionAnalysis` | `white` and `black`: the `SideChances` of each side in the position of a frame | `ReplayFrame.analysis` |
+| `SideChances` | `win`, `gammon` (a gammon or a backgammon) and `backgammon`: chances from 0 to 1, with `win` at least `gammon` and `gammon` at least `backgammon`; `equity`: the points a game the side expects, from -3 to +3 | The sides of a `PositionAnalysis` |
 | `HealthResponse` | `status`: `ok` | `GET /api/v1/health` |
 | `ErrorResponse` | `code`, `message` | Every refused request |
 

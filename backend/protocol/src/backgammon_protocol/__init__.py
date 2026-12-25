@@ -19,6 +19,7 @@ True
 
 from importlib.metadata import version
 
+from backgammon_protocol.analysis import PositionAnalysis, SideChances
 from backgammon_protocol.base import WireModel
 from backgammon_protocol.bot import (
     BotAckMessage,
@@ -273,6 +274,7 @@ __all__ = [
     "PlayId",
     "PlayMadeEvent",
     "PlayView",
+    "PositionAnalysis",
     "PositionId",
     "PresenceMessage",
     "PresenceStatus",
@@ -290,6 +292,7 @@ __all__ = [
     "ServerMessage",
     "SettingsView",
     "Side",
+    "SideChances",
     "SlotCounts",
     "SnapshotMessage",
     "SubmitPlayMessage",

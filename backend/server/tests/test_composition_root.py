@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from ai_test_policies import ScriptedPolicy
 from server_builders import FIVE_POINTS, NOW, ONE_POINT, awaiting_play, run_async
-from server_fakes import CountingIds, ManualClock
+from server_fakes import CountingIds, ManualClock, RecordingAnalyser
 from server_sessions import (
     ScriptedPerson,
     assert_no_tasks_left,
@@ -27,6 +27,7 @@ from backgammon_ai.policies import HeuristicPolicy, RandomPolicy
 from backgammon_ai.policy_agent import PolicyAgent
 from backgammon_ai.pool import PolicyPool
 from backgammon_engine import MatchCreated, OpeningRolled, Phase, PlayId
+from backgammon_server import main
 from backgammon_server.application import (
     AgainstBot,
     ChoosePlay,
@@ -37,6 +38,7 @@ from backgammon_server.application import (
     NewMatch,
     PendingDecision,
     Player,
+    Principal,
     RecordedEvent,
     Role,
     SessionPolicy,
@@ -46,6 +48,7 @@ from backgammon_server.application import (
     User,
     UserKind,
 )
+from backgammon_server.infrastructure.analysis import TDPositionAnalyser
 from backgammon_server.infrastructure.dice import SeededDiceSource
 from backgammon_server.infrastructure.memory import InMemoryDatabase
 from backgammon_server.infrastructure.postgres import PostgresDatabase
@@ -129,6 +132,75 @@ async def test_a_guest_plays_the_random_bot_through_the_wired_use_cases() -> Non
         MatchCreated,
         type(opened.events[0].event),
     ]
+
+
+async def a_match_with_its_first_game_open(
+    app: Application,
+) -> tuple[Principal, MatchId]:
+    """Start a match against the Random bot and open its first game."""
+    await start_application(app)
+    guest = await app.create_guest.execute()
+    alice = await app.resolve_principal.execute(guest.grant.secret)
+    started = await app.start_match.execute(
+        alice,
+        NewMatch(settings=FIVE_POINTS, opponent=AgainstBot(bot_id=RANDOM_BOT_ID)),
+    )
+    await app.handle_turn_command.execute(
+        alice,
+        TurnCommand(
+            match_id=started.match_id,
+            cmd_id=CmdId("c-1"),
+            turn_id=started.turn_id,
+            action=StartNextGame(),
+        ),
+    )
+    return alice, started.match_id
+
+
+@run_async
+async def test_by_default_a_replay_is_analysed_by_the_champion() -> None:
+    app = build_application(dice=SeededDiceSource(2026), ids=CountingIds())
+    alice, match = await a_match_with_its_first_game_open(app)
+
+    replay = await app.get_match_replay.execute(alice, match)
+
+    assert isinstance(app.analyser, TDPositionAnalyser)
+    assert 3 in replay.analysis
+    assert 1 not in replay.analysis
+    assert 0.0 < replay.analysis[3].white.win < 1.0
+    await shutdown_application(app)
+
+
+@run_async
+async def test_a_given_analyser_is_the_one_the_replay_asks() -> None:
+    analyser = RecordingAnalyser()
+    app = build_application(
+        dice=SeededDiceSource(2026), ids=CountingIds(), analyser=analyser
+    )
+    alice, match = await a_match_with_its_first_game_open(app)
+
+    replay = await app.get_match_replay.execute(alice, match)
+
+    assert app.analyser is analyser
+    assert analyser.calls
+    assert 3 in replay.analysis
+    await shutdown_application(app)
+
+
+@run_async
+async def test_without_a_champion_the_server_builds_and_replays_carry_no_analysis(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(main, "champion_analyser", lambda: None)
+    app = build_application(dice=SeededDiceSource(2026), ids=CountingIds())
+    alice, match = await a_match_with_its_first_game_open(app)
+
+    replay = await app.get_match_replay.execute(alice, match)
+
+    assert app.analyser is None
+    assert replay.analysis == {}
+    assert len(replay.frames) >= 3
+    await shutdown_application(app)
 
 
 @run_async

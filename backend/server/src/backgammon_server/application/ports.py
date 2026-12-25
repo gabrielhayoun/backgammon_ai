@@ -13,7 +13,9 @@ constructor (Y103):
   :class:`IdSource`, a :class:`TokenSource`, which makes and hashes bot tokens, and a
   :class:`SessionHasher`, which hashes session ids (ADR-010);
 - abuse limits: a :class:`RateLimiter`, which counts the calls made under a key
-  (BG-50).
+  (BG-50);
+- analysis: a :class:`PositionAnalyser`, which asks the TD network what it thinks of
+  positions (BG-64). Its work may be slow, so its method is async.
 
 Storage and delivery do I/O (async SQLAlchemy in M3, WebSockets in M2), so their
 methods are all async. Rolling dice, reading the clock, making ids and counting calls in
@@ -33,6 +35,7 @@ from typing import Protocol, Self
 
 from backgammon_engine import Dice, Event
 from backgammon_server.application.bot_tokens import BotToken, NewToken
+from backgammon_server.application.chances import AnalysisPosition, PositionAnalysis
 from backgammon_server.application.history import HistoryCursor, HistoryEntry
 from backgammon_server.application.identity import RemovedGuests, Session, User
 from backgammon_server.application.ids import (
@@ -54,6 +57,7 @@ __all__ = [
     "EventPublisher",
     "IdSource",
     "MatchRepository",
+    "PositionAnalyser",
     "RateLimiter",
     "SessionHasher",
     "SessionRepository",
@@ -476,4 +480,26 @@ class RateLimiter(Protocol):
         :param key: Whose calls are counted together.
         :return: ``None`` when the call is admitted, and counted; otherwise how long
             until a call under ``key`` would be admitted, and nothing is counted.
+        """
+
+
+class PositionAnalyser(Protocol):
+    """Values positions: the TD network's chances for each, for both sides (BG-64).
+
+    The values are cubeless and for a single game: not an equity with the cube and not
+    a solved position. The work is the network's and may take a while, so the method is
+    async; an implementation keeps it off the event loop.
+    """
+
+    async def analyse(
+        self, positions: Sequence[AnalysisPosition]
+    ) -> Sequence[PositionAnalysis] | None:
+        """Return the analysis of each position, in order, or ``None`` if it cannot.
+
+        It never raises for a model that is missing or fails: it logs the cause and
+        answers ``None``, and the caller goes on without an analysis.
+
+        :param positions: The positions, any number of them; none is not asked.
+        :return: As many analyses as positions, or ``None`` when the model cannot
+            answer.
         """

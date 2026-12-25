@@ -6,7 +6,8 @@
 - ``GET /api/v1/matches/{match_id}/replay`` answers a ``MatchReplay``: the match's
   events in ``seq`` order, each with the match view after it, ``limit`` frames (default
   250, at most 500) after the ``seq`` ``after``, and the ``next_after`` that asks for
-  the next page.
+  the next page. Each frame carries the TD network's ``analysis`` of the position it
+  shows, or ``null`` (BG-64).
 
 Only the principal's own matches are listed, and only a holder of a seat replays one
 (ADR-010): the use cases decide, and the routes map the request and the result.
@@ -131,7 +132,12 @@ def history_router(
             "after it, so that a viewer shows any moment without computing one. The "
             "first frame is `match_created`; a match in progress returns the events "
             "it has so far. A page holds `limit` frames after the `seq` `after`; "
-            "`next_after`, when it is not null, is the `after` of the next page."
+            "`next_after`, when it is not null, is the `after` of the next page. "
+            "Each frame carries `analysis`: the TD network's cubeless chances for "
+            "both sides in the position the frame shows (the board of the game "
+            "with the side on turn about to roll), the exact result for the end "
+            "of a game, and null when the frame shows no position or the server "
+            "has no network."
         ),
         responses={
             HTTPStatus.UNAUTHORIZED: documented_refusal(NO_SESSION),

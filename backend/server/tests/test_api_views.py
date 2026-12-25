@@ -30,6 +30,7 @@ from backgammon_server.api.views import (
     JSON_MEDIA_TYPE,
     MATCH_RESULTS,
     USER_KINDS,
+    analysis_view,
     history_view,
     new_match,
     replay_view,
@@ -53,9 +54,11 @@ from backgammon_server.application import (
     MatchSummary,
     NewMatch,
     Player,
+    PositionAnalysis,
     Principal,
     RecordedEvent,
     Seats,
+    SideChances,
     User,
     UserId,
     UserKind,
@@ -268,6 +271,7 @@ def test_a_replay_maps_each_frame_with_the_protocols_mapper() -> None:
         version=9,
         frames=(frame,),
         next_after=4,
+        analysis={},
     )
 
     view = replay_view(replay)
@@ -281,6 +285,7 @@ def test_a_replay_maps_each_frame_with_the_protocols_mapper() -> None:
         frames=(wire.replay_frame(4, opening, state),),
         next_after=4,
     )
+    assert view.frames[0].analysis is None
 
 
 def test_a_replay_of_a_finished_match_says_so() -> None:
@@ -292,6 +297,44 @@ def test_a_replay_of_a_finished_match_says_so() -> None:
         version=9,
         frames=(),
         next_after=None,
+        analysis={},
     )
 
     assert replay_view(replay).status == "finished"
+
+
+def test_a_frame_carries_the_analysis_of_its_seq_in_the_wire_s_shape() -> None:
+    opening = OpeningRolled(dice=Dice(6, 1), opener=Side.WHITE)
+    state = run(created(), StartGame(opening=Dice(6, 1)))
+    frames = tuple(
+        FoldedEvent(
+            recorded=RecordedEvent(
+                seq=seq, event=opening, cmd_id=None, recorded_at=NOW
+            ),
+            state=state,
+        )
+        for seq in (4, 5)
+    )
+    analysis = PositionAnalysis(
+        white=SideChances(win=0.625, gammon=0.25, backgammon=0.0, equity=0.5),
+        black=SideChances(win=0.375, gammon=0.125, backgammon=0.0, equity=-0.5),
+    )
+    replay = MatchReplay(
+        match_id=MatchId("m-1"),
+        white=Player.of(ALICE),
+        black=Player.of(RANDOM),
+        state=turn_start(),
+        version=9,
+        frames=frames,
+        next_after=5,
+        analysis={5: analysis},
+    )
+
+    first, second = replay_view(replay).frames
+
+    assert first.analysis is None
+    assert second.analysis == wire.PositionAnalysis(
+        white=wire.SideChances(win=0.625, gammon=0.25, backgammon=0.0, equity=0.5),
+        black=wire.SideChances(win=0.375, gammon=0.125, backgammon=0.0, equity=-0.5),
+    )
+    assert analysis_view(analysis) == second.analysis

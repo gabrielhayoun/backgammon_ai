@@ -8,7 +8,8 @@ them. They are pure, so each mapping is tested on its own:
 - :func:`snapshot_view`: the application's match snapshot, as the protocol's, whose
   ``seq`` is the match's version;
 - :func:`summary_view`, :func:`history_view` and :func:`replay_view`: a line of a
-  guest's history, a page of it, and a page of a replay (BG-44);
+  guest's history, a page of it, and a page of a replay (BG-44), whose frames carry
+  the network's analysis, which :func:`analysis_view` writes (BG-64);
 - :func:`new_match`: a ``CreateMatchRequest``, as the application's ``NewMatch``;
 - :func:`bot_new_match` and :func:`bot_decision_view`: the Bot API's request to play
   a built-in bot, and a decision a bot owes, as the protocol's ``BotDecision`` (BG-50);
@@ -50,7 +51,9 @@ from backgammon_server.application import (
     Opponent,
     PendingDecision,
     Player,
+    PositionAnalysis,
     Principal,
+    SideChances,
     UserId,
     UserKind,
 )
@@ -59,6 +62,7 @@ __all__ = [
     "JSON_MEDIA_TYPE",
     "MATCH_RESULTS",
     "USER_KINDS",
+    "analysis_view",
     "bot_decision_view",
     "bot_match_detail_view",
     "bot_match_line_view",
@@ -163,12 +167,40 @@ def history_view(page: HistoryPage) -> wire.MatchHistory:
     )
 
 
+def analysis_view(analysis: PositionAnalysis) -> wire.PositionAnalysis:
+    """Return the network's analysis of a position as the wire writes it.
+
+    :param analysis: Both sides' chances.
+    :return: White's and Black's chances, each with its equity.
+    """
+    return wire.PositionAnalysis(
+        white=_side_chances(analysis.white), black=_side_chances(analysis.black)
+    )
+
+
+def _side_chances(chances: SideChances) -> wire.SideChances:
+    """Return one side's chances as the wire writes them."""
+    return wire.SideChances(
+        win=chances.win,
+        gammon=chances.gammon,
+        backgammon=chances.backgammon,
+        equity=chances.equity,
+    )
+
+
+def _analysis_of(replay: MatchReplay, seq: int) -> wire.PositionAnalysis | None:
+    """Return the wire's analysis of the frame ``seq``, or ``None`` if it has none."""
+    analysis = replay.analysis.get(seq)
+    return None if analysis is None else analysis_view(analysis)
+
+
 def replay_view(replay: MatchReplay) -> wire.MatchReplay:
     """Return a page of a match's replay, its frames built by the protocol's mapper.
 
     :param replay: The page the use case read.
     :return: The match's seats and settings, whether it is over, its version, the
-        frames, and where the next page starts.
+        frames, each with the analysis of its position if the page has one, and where
+        the next page starts.
     """
     over = replay.state.phase is Phase.MATCH_OVER
     return wire.MatchReplay(
@@ -178,7 +210,12 @@ def replay_view(replay: MatchReplay) -> wire.MatchReplay:
         status="finished" if over else "in_progress",
         version=replay.version,
         frames=tuple(
-            wire.replay_frame(frame.recorded.seq, frame.recorded.event, frame.state)
+            wire.replay_frame(
+                frame.recorded.seq,
+                frame.recorded.event,
+                frame.state,
+                _analysis_of(replay, frame.recorded.seq),
+            )
             for frame in replay.frames
         ),
         next_after=replay.next_after,

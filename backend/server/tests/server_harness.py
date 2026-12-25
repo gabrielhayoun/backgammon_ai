@@ -35,7 +35,11 @@ from backgammon_server.application.ids import CmdId, MatchId, TurnId
 from backgammon_server.application.list_my_matches import ListMyMatches
 from backgammon_server.application.loading import load_match
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
-from backgammon_server.application.ports import DiceSource, UnitOfWorkFactory
+from backgammon_server.application.ports import (
+    DiceSource,
+    PositionAnalyser,
+    UnitOfWorkFactory,
+)
 from backgammon_server.application.resolve_principal import ResolvePrincipal
 from backgammon_server.application.start_match import (
     AgainstBot,
@@ -65,6 +69,8 @@ class Harness:
     :param guest_creations: How many guests an address may create in an hour.
     :param session_calls: How many cookie calls a guest may make in a minute.
     :param match_starts: How many matches a guest may start in an hour.
+    :param analyser: The port to the network that analyses replays; none by default,
+        so a replay carries no analysis.
     """
 
     def __init__(  # noqa: PLR0913 (the harness's knobs, all keyword-only)
@@ -77,6 +83,7 @@ class Harness:
         guest_creations: int = GENEROUS,
         session_calls: int = GENEROUS,
         match_starts: int = GENEROUS,
+        analyser: PositionAnalyser | None = None,
     ) -> None:
         self.database = InMemoryDatabase(users=USERS)
         self.clock = ManualClock(NOW)
@@ -124,7 +131,9 @@ class Harness:
         )
         self.get_match_snapshot = GetMatchSnapshot(unit_of_work=self.unit_of_work)
         self.list_my_matches = ListMyMatches(unit_of_work=self.unit_of_work)
-        self.get_match_replay = GetMatchReplay(unit_of_work=self.unit_of_work)
+        self.get_match_replay = GetMatchReplay(
+            unit_of_work=self.unit_of_work, analyser=analyser
+        )
 
     async def hot_seat(self, settings: MatchSettings = FIVE_POINTS) -> MatchId:
         """Start a hot-seat match for Alice."""

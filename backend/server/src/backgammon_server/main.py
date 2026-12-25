@@ -76,6 +76,7 @@ from backgammon_server.application import (
     ListBots,
     ListMyMatches,
     MatchSessions,
+    PositionAnalyser,
     RateLimiter,
     RegisterBot,
     ResolvePrincipal,
@@ -93,6 +94,7 @@ from backgammon_server.application import (
     UserKind,
     VerifyBotToken,
 )
+from backgammon_server.infrastructure.analysis import champion_analyser
 from backgammon_server.infrastructure.clock import SystemClock
 from backgammon_server.infrastructure.decisions import LocalDecisionBus
 from backgammon_server.infrastructure.dice import SecureDiceSource
@@ -289,6 +291,8 @@ class Application:
         adds its listeners.
     :param match_sessions: The single writer of each active match: delivery sends
         every turn command through it, rather than to ``handle_turn_command``.
+    :param analyser: The port to the TD network, or ``None`` when the server has no
+        champion: replays then carry no analysis (BG-64).
     :param pool: The process pool the built-in bots think in.
     :param database: Where the server keeps its data.
     :param bots: The built-in bots, which :func:`start_application` seeds.
@@ -315,6 +319,7 @@ class Application:
     events: LocalEventBus
     decisions: LocalDecisionBus
     match_sessions: MatchSessions
+    analyser: PositionAnalyser | None
     pool: PolicyPool
     database: Database
     bots: tuple[User, ...]
@@ -329,6 +334,7 @@ def build_application(  # noqa: PLR0913
     agents: Mapping[UserId, Agent] | None = None,
     tokens: TokenSource | None = None,
     settings: Settings | None = None,
+    analyser: PositionAnalyser | None = None,
 ) -> Application:
     """Build the server over a store: the adapters, then the use cases.
 
@@ -348,6 +354,10 @@ def build_application(  # noqa: PLR0913
     :param settings: The settings the use cases read: how long a session lasts and how
         it slides, and how many guests an address may create; those of an empty
         environment unless given.
+    :param analyser: The analyser of positions, which replays and the commentary ask;
+        the committed champion's unless given, loaded once for the process: if it
+        cannot be loaded the server has no analyser, says so in its log, and goes on
+        (BG-64).
     :return: Every use case, wired to the same database and buses. The built-in bots a
         bot may start a match against are the bots that decide through ``agents``.
     """
@@ -359,6 +369,7 @@ def build_application(  # noqa: PLR0913
     the_clock = SystemClock() if clock is None else clock
     the_ids = RandomIdSource() if ids is None else ids
     the_tokens = RandomTokenSource() if tokens is None else tokens
+    the_analyser = champion_analyser() if analyser is None else analyser
     events = LocalEventBus()
     unit_of_work = the_database.unit_of_work
     handle_turn_command = HandleTurnCommand(
@@ -425,12 +436,15 @@ def build_application(  # noqa: PLR0913
         handle_turn_command=handle_turn_command,
         get_match_snapshot=GetMatchSnapshot(unit_of_work=unit_of_work),
         list_my_matches=ListMyMatches(unit_of_work=unit_of_work),
-        get_match_replay=GetMatchReplay(unit_of_work=unit_of_work),
+        get_match_replay=GetMatchReplay(
+            unit_of_work=unit_of_work, analyser=the_analyser
+        ),
         get_participation=GetParticipation(unit_of_work=unit_of_work),
         catch_up=CatchUp(unit_of_work=unit_of_work),
         events=events,
         decisions=decisions,
         match_sessions=match_sessions,
+        analyser=the_analyser,
         pool=pool,
         database=the_database,
         bots=built_in_bots(the_clock.now()),

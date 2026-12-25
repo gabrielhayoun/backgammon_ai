@@ -187,8 +187,12 @@ Pages are keyset pages. `limit` is 1 to 100 and defaults to 20. `next_cursor` is
   "status": "finished",
   "version": 312,
   "frames": [
-    { "seq": 1, "event": { "type": "match_created", ... }, "state": { ...the match view after the event... } },
-    { "seq": 2, "event": { "type": "game_started", ... }, "state": { ... } }
+    { "seq": 1, "event": { "type": "match_created", ... }, "state": { ...the match view after the event... }, "analysis": null },
+    { "seq": 3, "event": { "type": "opening_rolled", ... }, "state": { ... },
+      "analysis": {
+        "white": { "win": 0.5163, "gammon": 0.1356, "backgammon": 0.0044, "equity": 0.0481 },
+        "black": { "win": 0.4837, "gammon": 0.1196, "backgammon": 0.0049, "equity": -0.0481 }
+      } }
   ],
   "next_after": 250
 }
@@ -199,7 +203,13 @@ Pages are keyset pages. `limit` is 1 to 100 and defaults to 20. `next_cursor` is
 - A replay is **paged**, because a log has no bound: a page holds `limit` frames (1 to 500, default 250) after the `seq` `after` (default 0). While `next_after` is not `null`, ask again with `after` set to it; past the end, a page has no frames. Every page folds the whole log on the server.
 - Only a holder of a seat reads a replay: a bot's seat counts, a stranger, an admin included, gets 403. An unknown match is 404.
 
-The win-probability chart of the replay arrives with the TD network in M4, as an optional field of each frame; the scrubber needs nothing more.
+**The analysis of a frame** (BG-64) is what the TD champion thinks of the position the frame shows, for the replay's win-probability chart (BG-70). Like every key of the protocol it is always written: a `PositionAnalysis`, or `null`.
+
+- **What the numbers are.** The network's chances for a single game, without the cube: each side's chance of winning (`win`), of winning a gammon or a backgammon (`gammon`) and of winning a backgammon (`backgammon`), and its `equity`, the points a game it expects, from -3 to +3. They are not an equity with the cube and not a solved position. Both sides are written: `black.win` is `1 - white.win`, the chance that one side loses a gammon is the other side's `gammon`, and the equities are opposite, up to rounding.
+- **Which position.** The board of the game in progress with the side on turn about to roll. A play passes the turn, so the frame after it shows the position the next roll starts from. A roll, an offer of the cube and its answer, an offer of a resignation and its rejection change neither the board nor the side on turn, so those frames repeat the position they follow. The dice on the board are not part of the value.
+- **The end of a game is exact.** The play that bears off the last checker, the dropped double or the accepted resignation that ends a game, the `game_won` after it, and a `match_won` after that carry the result: the winner's `win` is 1 and the loser's 0, `gammon` and `backgammon` follow the level the game was won by, and the `equity` is the level's points, whatever the cube says.
+- **`null`.** A frame with no board (`match_created`, `game_started`, an opening roll that ties) and a forfeit have no analysis; and when the server has no champion, or the network fails, every frame of the page is `null`, with the replay otherwise unchanged: an analysis problem is never an error response.
+- **Cost.** The page's distinct positions go to the network in one batch, in a worker thread: about 1 ms for a page of 400 frames, a fraction of the time the fold of the log takes. Nothing is cached; a position's value never changes, and a match in progress is analysed like a finished one.
 
 The browser's history page (`/history`) asks for 20 matches at a time and follows `next_cursor`; its replay viewer (`/matches/{match_id}/replay?frame=N`) reads every page of a replay, 500 frames at a time, before it shows the match. It checks what the schemas cannot say: frame numbers without a gap from the `after` asked, a `next_after` that is the last frame of its page, and as many frames as the last page's `version`; a replay that does not add up is refused as an unreadable answer. `frame` is the `seq` of the event shown, so a link opens the same moment.
 

@@ -28,9 +28,11 @@ from backgammon_protocol.mappers import replay_frame
 SCORE: Final[dict[str, object]] = {"white": 3, "black": 1}
 
 FRAME: Final[dict[str, object]] = {
-    key: value for key, value in SERVER_FRAMES["event"].items() if key != "type"
+    **{key: value for key, value in SERVER_FRAMES["event"].items() if key != "type"},
+    "analysis": None,
 }
-"""The live ``event`` frame without its ``type``: a replay frame."""
+"""The live ``event`` frame without its ``type``, and with the ``analysis`` that the
+server always writes (``null`` here, BG-64): a replay frame."""
 
 WON: Final[dict[str, object]] = {
     "match_id": "m-1",

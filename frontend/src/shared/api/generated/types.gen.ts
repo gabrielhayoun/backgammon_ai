@@ -387,6 +387,8 @@ export type BotServerMessage = ({
     type: 'error';
 } & BotErrorMessage);
 
+export type Chance = number;
+
 /**
  * CheckerCounts
  *
@@ -638,6 +640,8 @@ export type DiceRolledEvent = {
 export type DieFace = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type DoubleResponse = 'take' | 'drop';
+
+export type Equity = number;
 
 export type ErrorCode = 'INVALID_MESSAGE' | 'UNSUPPORTED_PROTOCOL_VERSION' | 'STALE_TURN' | 'WRONG_PHASE' | 'WRONG_SIDE' | 'UNKNOWN_PLAY' | 'CUBE_UNAVAILABLE' | 'NOT_AUTHENTICATED' | 'FORBIDDEN' | 'NOT_FOUND' | 'LIMIT_REACHED' | 'INTERNAL_ERROR';
 
@@ -1376,6 +1380,22 @@ export type PlayView = {
     moves: Array<CheckerMoveView>;
 };
 
+/**
+ * PositionAnalysis
+ *
+ * The network's chances for both sides in the position of a frame.
+ */
+export type PositionAnalysis = {
+    /**
+     * Black's chances.
+     */
+    black: SideChances;
+    /**
+     * White's chances.
+     */
+    white: SideChances;
+};
+
 export type PositionId = string;
 
 /**
@@ -1426,6 +1446,14 @@ export type ReadyMessage = {
  * One step of a replay: an event of the match's log, and the match after it.
  */
 export type ReplayFrame = {
+    /**
+     * The TD network's cubeless chances in the position this frame shows: the board of
+     * the game in progress with the side on turn about to roll (spec BG-64). The ending
+     * of a game carries its exact result. ``null`` when the frame has no position (before
+     * a game starts, a forfeit), or when the server has no network to ask. Like every key
+     * of the protocol it is always written, so a client reads one shape.
+     */
+    analysis: PositionAnalysis | null;
     /**
      * What happened.
      */
@@ -1657,6 +1685,31 @@ export type SettingsView = {
 };
 
 export type Side = 'white' | 'black';
+
+/**
+ * SideChances
+ *
+ * One side's chances in a position, cubeless, for a single game.
+ */
+export type SideChances = {
+    /**
+     * The chance that it wins a backgammon; at most ``gammon``.
+     */
+    backgammon: Chance;
+    /**
+     * The points a game the side expects without the cube: a win counts 1, a gammon
+     * 2 and a backgammon 3, and a loss counts the same, negative.
+     */
+    equity: Equity;
+    /**
+     * The chance that it wins a gammon or a backgammon; at most ``win``.
+     */
+    gammon: Chance;
+    /**
+     * The chance that the side wins the game, by any margin.
+     */
+    win: Chance;
+};
 
 export type SlotCounts = [
     number,
