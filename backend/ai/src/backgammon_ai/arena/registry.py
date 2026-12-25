@@ -25,7 +25,10 @@ the arena runs without the Anthropic SDK, and loads it only when ``claude`` play
 The TD bots, ``td-0ply``, ``td-1ply`` and ``td-2ply`` (BG-56), play the n-ply search on
 the committed champion. Their package, :mod:`backgammon_ai.td`, imports numpy, so it is
 imported when one is built, and the arena's other bots never pay for it (PY614); the
-champion is loaded once per process, however many times a bot is built.
+champion is loaded once per process, however many times a bot is built. They decide
+the doubling cube by the cube strategy (BG-58); ``td-0ply-baseline`` and
+``td-1ply-baseline`` play the same moves with the baseline rule of the other bots, to
+measure it against.
 """
 
 import asyncio
@@ -231,9 +234,11 @@ def _build_claude(_source: random.Random) -> Agent:
             return agent
 
 
-def _build_td(plies: int, top_k: int) -> Policy:
+def _build_td(plies: int, top_k: int, *, baseline: bool = False) -> Policy:
     """Build the TD bot that searches ``plies`` plies, or say why it cannot play.
 
+    :param baseline: Whether the bot keeps the baseline cube rule instead of the cube
+        strategy.
     :raises InvalidConfigurationError: If the committed champion cannot be loaded;
         the message names the file that is wrong.
     """
@@ -243,6 +248,8 @@ def _build_td(plies: int, top_k: int) -> Policy:
     )
 
     try:
+        if baseline:
+            return td_policy(plies, top_k=top_k, cube_strategy=None)
         return td_policy(plies, top_k=top_k)
     except ModelFileError as error:
         msg = (
@@ -302,7 +309,7 @@ REGISTRY: Final = Registry(
             name="td-0ply",
             summary=(
                 "Plays the play the champion TD-Gammon network values best: the "
-                "search at 0 plies; doubles only in races."
+                "search at 0 plies; doubles by Janowski's model and match equity."
             ),
             build=lambda _source: _build_td(0, DEFAULT_TOP_K),
         ),
@@ -310,7 +317,7 @@ REGISTRY: Final = Registry(
             name="td-1ply",
             summary=(
                 "Looks one roll ahead on the champion TD-Gammon network, with a top-8 "
-                "filter; doubles only in races."
+                "filter; doubles by Janowski's model and match equity."
             ),
             build=lambda _source: _build_td(1, DEFAULT_TOP_K),
         ),
@@ -318,9 +325,25 @@ REGISTRY: Final = Registry(
             name="td-2ply",
             summary=(
                 "Looks two rolls ahead on the champion TD-Gammon network, with a "
-                "top-4 filter; about a second a decision; doubles only in races."
+                "top-4 filter; about a second a decision; doubles as td-1ply."
             ),
             build=lambda _source: _build_td(2, 4),
+        ),
+        PolicyBot(
+            name="td-0ply-baseline",
+            summary=(
+                "td-0ply with the baseline cube rule: doubles only in races. For "
+                "measuring the cube strategy."
+            ),
+            build=lambda _source: _build_td(0, DEFAULT_TOP_K, baseline=True),
+        ),
+        PolicyBot(
+            name="td-1ply-baseline",
+            summary=(
+                "td-1ply with the baseline cube rule: doubles only in races. For "
+                "measuring the cube strategy."
+            ),
+            build=lambda _source: _build_td(1, DEFAULT_TOP_K, baseline=True),
         ),
         *_claude_bots(),
     )
@@ -328,5 +351,7 @@ REGISTRY: Final = Registry(
 """The built-in bots: the random bot, the heuristic bot (BG-32), PubEval (BG-33), the
 search bots on the heuristic evaluator at 0 and 1 ply (BG-47) and at 2 plies with a
 top-4 filter (BG-48), the same search on the committed TD champion at 0, 1 and 2 plies
-(BG-56), and the Claude bot (BG-34) when the ``llm`` extra is installed. The search
-bots search a fixed depth, so a seed always gives the same games."""
+(BG-56), which decide the cube by the cube strategy, two of them again with the
+baseline cube rule (BG-58), and the Claude bot (BG-34) when the ``llm`` extra is
+installed. The search bots search a fixed depth, so a seed always gives the same
+games."""

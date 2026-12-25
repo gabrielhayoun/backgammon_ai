@@ -36,6 +36,7 @@ from hypothesis import strategies as st
 
 import backgammon_ai.td.bots
 from backgammon_ai.arena import REGISTRY, PolicyBot, main
+from backgammon_ai.cube import STANDARD_STRATEGY, Chances
 from backgammon_ai.decisions import Action, Decision, DecisionRequest, pending_decision
 from backgammon_ai.errors import InvalidConfigurationError
 from backgammon_ai.notation import play_notation
@@ -50,10 +51,12 @@ from backgammon_ai.pool import PolicyPool
 from backgammon_ai.resignation import answer_resignation
 from backgammon_ai.search import (
     DEFAULT_TOP_K,
+    CubePlayer,
     Expectiminimax,
     FastExpectiminimax,
     Position,
     SearchPolicy,
+    situation_of,
 )
 from backgammon_ai.td import (
     DEADLINE_BUDGET,
@@ -214,17 +217,58 @@ drops."""
 
 
 @pytest.mark.parametrize("plies", [0, 1, 2])
-def test_the_cube_and_resignation_answers_follow_the_baseline_until_bg_58(
+def test_the_td_policies_decide_the_cube_by_the_strategy_on_the_champions_chances(
     plies: int,
 ) -> None:
     policy = td_policy(plies)
     roll = request_for(hand_built(Phase.TURN_START, game_on(RACE), settings=MONEY))
     doubled = request_for(hand_built(Phase.CUBE_OFFERED, game_on(RACE), settings=MONEY))
-    resignation = request_for(resign_offered())
+    [raw] = champion_evaluator().probabilities(
+        [Position(RACE.counts(Side.WHITE), RACE.counts(Side.BLACK))]
+    )
+    chances = Chances.of(raw)
 
+    assert isinstance(policy.cube, CubePlayer)
+    assert policy.cube.strategy is STANDARD_STRATEGY
+    assert policy.cube.chances is champion_evaluator()
+    assert (
+        policy.cube_action(roll) is Action.DOUBLE
+    ) is STANDARD_STRATEGY.should_double(situation_of(roll), chances)
+    # White, the doubler, is on turn in the race; Black answers with its own chances.
+    assert (policy.respond_double(doubled) is Action.TAKE) is (
+        STANDARD_STRATEGY.should_take(situation_of(doubled), chances.flipped())
+    )
+
+
+@pytest.mark.parametrize("plies", [0, 1, 2])
+def test_a_td_policy_without_a_strategy_follows_the_baseline_rule(plies: int) -> None:
+    policy = td_policy(plies, cube_strategy=None)
+    roll = request_for(hand_built(Phase.TURN_START, game_on(RACE), settings=MONEY))
+    doubled = request_for(hand_built(Phase.CUBE_OFFERED, game_on(RACE), settings=MONEY))
+
+    assert policy.cube is None
     assert policy.cube_action(roll) is baseline_cube_action(roll) is Action.DOUBLE
     assert policy.respond_double(doubled) is baseline_double_response(doubled)
-    assert policy_decision(policy, resignation) == answer_resignation(resignation)
+
+
+@pytest.mark.parametrize("plies", [0, 1, 2])
+def test_the_resignation_answers_are_the_baselines_with_or_without_the_strategy(
+    plies: int,
+) -> None:
+    resignation = request_for(resign_offered())
+
+    for policy in (td_policy(plies), td_policy(plies, cube_strategy=None)):
+        assert policy_decision(policy, resignation) == answer_resignation(resignation)
+
+
+def test_a_td_policy_with_the_strategy_pickles_and_decides_as_the_original() -> None:
+    policy = td_policy(0)
+    copy = pickle.loads(pickle.dumps(policy))  # noqa: S301 - bytes this test made
+    roll = request_for(hand_built(Phase.TURN_START, game_on(RACE), settings=MONEY))
+    doubled = request_for(hand_built(Phase.CUBE_OFFERED, game_on(RACE), settings=MONEY))
+
+    assert copy.cube_action(roll) is policy.cube_action(roll)
+    assert copy.respond_double(doubled) is policy.respond_double(doubled)
 
 
 def test_the_champion_plays_the_classic_opening_points() -> None:
@@ -377,11 +421,17 @@ def run_arena(*argv: str) -> tuple[int, str, str]:
 
 
 @pytest.mark.parametrize(
-    ("name", "plies", "top_k"),
-    [("td-0ply", 0, 8), ("td-1ply", 1, 8), ("td-2ply", 2, 4)],
+    ("name", "plies", "top_k", "strategy"),
+    [
+        ("td-0ply", 0, 8, True),
+        ("td-1ply", 1, 8, True),
+        ("td-2ply", 2, 4, True),
+        ("td-0ply-baseline", 0, 8, False),
+        ("td-1ply-baseline", 1, 8, False),
+    ],
 )
 def test_the_td_bots_are_registered_as_the_search_on_the_champion(
-    name: str, plies: int, top_k: int
+    name: str, plies: int, top_k: int, *, strategy: bool
 ) -> None:
     bot = REGISTRY.get(name)
     assert isinstance(bot, PolicyBot)
@@ -392,13 +442,20 @@ def test_the_td_bots_are_registered_as_the_search_on_the_champion(
     assert isinstance(policy, SearchPolicy)
     assert policy.evaluator is champion_evaluator()
     assert (policy.plies, policy.top_k, policy.budget) == (plies, top_k, None)
+    assert isinstance(policy.cube, CubePlayer) is strategy
 
 
 def test_the_td_bots_follow_the_heuristic_bots_and_claude_stays_last() -> None:
     names = REGISTRY.names
     start = names.index("heuristic-2ply") + 1
 
-    assert names[start : start + 3] == ("td-0ply", "td-1ply", "td-2ply")
+    assert names[start : start + 5] == (
+        "td-0ply",
+        "td-1ply",
+        "td-2ply",
+        "td-0ply-baseline",
+        "td-1ply-baseline",
+    )
     assert names[-1] == "claude"
 
 
@@ -409,6 +466,8 @@ def test_the_help_lists_the_td_bots() -> None:
     assert re.search(r"^  td-0ply +Plays the play the champion", output, re.M)
     assert re.search(r"^  td-1ply +Looks one roll ahead", output, re.M)
     assert re.search(r"^  td-2ply +Looks two rolls ahead", output, re.M)
+    assert re.search(r"^  td-0ply-baseline +td-0ply with the baseline", output, re.M)
+    assert re.search(r"^  td-1ply-baseline +td-1ply with the baseline", output, re.M)
 
 
 def test_a_champion_that_cannot_be_loaded_is_a_usage_error_naming_the_file(

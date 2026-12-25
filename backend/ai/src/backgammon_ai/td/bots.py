@@ -6,6 +6,9 @@ BG-56): :func:`td_policy` builds it, and :func:`champion_evaluator` loads the
 champion, once for the process, so that every bot, and every match of an arena run
 that builds its bots again, shares one network.
 
+The bot decides the doubling cube with a cube strategy, over the network's chances of
+the position (spec BG-58); a bot without one follows the baseline rule.
+
 A model that cannot be read is refused when the bot is built, never at its first
 decision. A pickled bot carries its network's arrays, about 130 KB, which a worker
 unpickles for every decision it makes; measured through a real pool, that adds about
@@ -17,6 +20,8 @@ import functools
 from pathlib import Path
 from typing import Final
 
+from backgammon_ai.cube import STANDARD_STRATEGY, CubeStrategy
+from backgammon_ai.search.cube_play import CubePlayer
 from backgammon_ai.search.expectiminimax import DEFAULT_TOP_K
 from backgammon_ai.search.policy import SearchPolicy
 from backgammon_ai.td.champion import CHAMPION_FOLDER, load_champion
@@ -55,8 +60,13 @@ def td_policy(
     top_k: int = DEFAULT_TOP_K,
     budget: float | None = None,
     folder: Path | None = None,
+    cube_strategy: CubeStrategy | None = STANDARD_STRATEGY,
 ) -> SearchPolicy:
     """Return the TD bot that searches ``plies`` plies on the champion.
+
+    The bot decides the doubling cube by ``cube_strategy`` on the champion's own chances
+    of the position (spec BG-58): Janowski's model in money games and the match equity
+    table in matches, unless another strategy is given.
 
     :param plies: How many plies to look past each play; 0 plays the network's
         greedy choice (see :class:`~backgammon_ai.search.SearchPolicy`).
@@ -64,6 +74,8 @@ def td_policy(
     :param budget: The seconds a decision may take, for a server seat, or ``None``
         for the fixed depth the arena plays, which repeats from a seed.
     :param folder: The champion's folder; the committed one when omitted.
+    :param cube_strategy: Decides the cube; ``None`` for the baseline rule of the other
+        bots (BG-32), which is what the arena's ``-baseline`` bots play.
     :raises ~backgammon_ai.td.errors.ModelFileError: If the champion cannot be loaded.
     :raises ~backgammon_ai.errors.InvalidConfigurationError: If a setting is out of
         range (see :class:`~backgammon_ai.search.SearchPolicy`).
@@ -71,7 +83,14 @@ def td_policy(
     >>> bot = td_policy(1)
     >>> bot.plies, bot.top_k, bot.budget
     (1, 8, None)
+    >>> bot.cube is not None, td_policy(1, cube_strategy=None).cube is None
+    (True, True)
     """
+    evaluator = champion_evaluator(folder)
     return SearchPolicy(
-        champion_evaluator(folder), plies=plies, top_k=top_k, budget=budget
+        evaluator,
+        plies=plies,
+        top_k=top_k,
+        budget=budget,
+        cube=None if cube_strategy is None else CubePlayer(cube_strategy, evaluator),
     )

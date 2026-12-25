@@ -14,10 +14,13 @@ runs out, so a server seat answers within its agent's deadline (ADR-012); its pl
 then depends on the machine's speed.
 
 Its cube decisions follow the baseline rule of the M2 policy bots
-(:mod:`~backgammon_ai.policies.cube_baseline`) until the M4 cube strategy; the
-search's values are cubeless and the evaluators know nothing of gammons, so they
-cannot judge a double yet. Resignation offers are answered by the rule every policy
-bot shares (ADR-012), and it never offers to resign.
+(:mod:`~backgammon_ai.policies.cube_baseline`) unless it is given a
+:class:`~backgammon_ai.search.cube_play.CubePlayer`: the search's values are cubeless
+and most evaluators know nothing of gammons, so they cannot judge a double. The TD
+bots have one, which asks the network for the position's chances and a
+:class:`~backgammon_ai.cube.strategy.CubeStrategy` for the answer (spec BG-58).
+Resignation offers are answered by the rule every policy bot shares (ADR-012), and it
+never offers to resign.
 """
 
 import time
@@ -29,6 +32,7 @@ from backgammon_ai.policies.cube_baseline import (
     baseline_double_response,
 )
 from backgammon_ai.policy import CubeAction, DoubleResponse, Policy
+from backgammon_ai.search.cube_play import CubePlayer
 from backgammon_ai.search.evaluator import Evaluator, Position
 from backgammon_ai.search.expectiminimax import DEFAULT_TOP_K, check_settings
 from backgammon_ai.search.fast import (
@@ -63,6 +67,7 @@ class SearchPolicy(Policy):
         budget runs from the start of the search, and the search stops at most one
         chance node late.
     :param clock: The clock the budget is read on.
+    :param cube: Decides the cube, or ``None`` to follow the baseline rule.
     :raises InvalidConfigurationError: If ``plies`` is not a whole number from 0 to
         255, ``top_k`` one at least 1, or ``budget`` a positive, finite number.
 
@@ -84,9 +89,9 @@ class SearchPolicy(Policy):
     '8/5 6/5'
     """
 
-    __slots__ = ("budget", "clock", "evaluator", "plies", "top_k")
+    __slots__ = ("budget", "clock", "cube", "evaluator", "plies", "top_k")
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - the search's settings, all but one optional
         self,
         evaluator: Evaluator,
         plies: int = DEFAULT_PLIES,
@@ -94,6 +99,7 @@ class SearchPolicy(Policy):
         *,
         budget: float | None = None,
         clock: Clock = time.perf_counter,
+        cube: CubePlayer | None = None,
     ) -> None:
         """Check the settings and keep them."""
         check_settings(plies, top_k)
@@ -105,6 +111,7 @@ class SearchPolicy(Policy):
         self.top_k = top_k
         self.budget = budget
         self.clock = clock
+        self.cube = cube
 
     @override
     def choose_play(self, request: DecisionRequest) -> PlayId:
@@ -132,10 +139,14 @@ class SearchPolicy(Policy):
 
     @override
     def cube_action(self, request: DecisionRequest) -> CubeAction:
-        """Double or roll by the baseline cube rule."""
-        return baseline_cube_action(request)
+        """Double or roll: by the cube player if it has one, else the baseline rule."""
+        if self.cube is None:
+            return baseline_cube_action(request)
+        return self.cube.cube_action(request)
 
     @override
     def respond_double(self, request: DecisionRequest) -> DoubleResponse:
-        """Take or drop by the baseline cube rule."""
-        return baseline_double_response(request)
+        """Take or drop: by the cube player if it has one, else the baseline rule."""
+        if self.cube is None:
+            return baseline_double_response(request)
+        return self.cube.respond_double(request)

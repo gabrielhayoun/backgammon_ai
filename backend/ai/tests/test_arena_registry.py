@@ -77,7 +77,7 @@ def test_the_built_in_bots_are_registered_with_a_summary(
 
 
 def test_the_built_in_bots_come_in_ladder_order() -> None:
-    assert REGISTRY.names[:9] == (
+    assert REGISTRY.names[:11] == (
         "random",
         "heuristic",
         "pubeval",
@@ -87,6 +87,8 @@ def test_the_built_in_bots_come_in_ladder_order() -> None:
         "td-0ply",
         "td-1ply",
         "td-2ply",
+        "td-0ply-baseline",
+        "td-1ply-baseline",
     )
 
 

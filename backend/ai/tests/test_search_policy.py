@@ -205,7 +205,15 @@ def test_it_keeps_only_its_settings_and_a_pickled_copy_decides_the_same() -> Non
 
 
 def test_the_search_exports_exactly_the_public_names_of_its_modules() -> None:
-    modules = ("evaluator", "expectiminimax", "fast", "policy", "rolls", "table")
+    modules = (
+        "cube_play",
+        "evaluator",
+        "expectiminimax",
+        "fast",
+        "policy",
+        "rolls",
+        "table",
+    )
     public = {
         name
         for module in modules
