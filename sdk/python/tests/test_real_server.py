@@ -205,14 +205,24 @@ async def test_a_connection_cut_in_the_middle_of_a_turn_resumes_and_applies_once
                 (result,) = await runner.play_matches(ONE_POINT)
 
             assert proxy.cuts == 1
-            (resent,) = (cmd for cmd, tries in link.attempts.items() if tries > 1)
-            assert link.attempts[resent] >= 2
-            answers = [ack for ack in link.acks if ack.cmd_id == UUID(resent)]
-            assert [ack.duplicate for ack in answers] == [True]
+            # The command whose answer was lost is sent again; a command the runner
+            # tried while it was reconnecting may be sent again too, so there can be
+            # more than one.
+            resent = [cmd for cmd, tries in link.attempts.items() if tries > 1]
+            assert resent
             applied = await server.commands_applied(result.match_id)
-            assert applied[resent] >= 1
+            duplicates = []
+            for cmd in resent:
+                answers = [ack for ack in link.acks if ack.cmd_id == UUID(cmd)]
+                # One answer each: a duplicate when the server had applied it before
+                # the cut, a new command when it never got there.
+                assert len(answers) == 1
+                duplicates += [cmd for ack in answers if ack.duplicate]
+                assert applied[cmd] >= 1
+            # The cut lost one answer, so exactly one resend comes back as a duplicate.
+            (lost,) = duplicates
             if on == "roll":
-                assert applied[resent] == 1  # a roll is one event: applied once
+                assert applied[lost] == 1  # a roll is one event: applied once
             assert set(link.attempts) <= set(applied)
             assert result.winner in {"white", "black"}
     assert bot.token not in caplog.text
