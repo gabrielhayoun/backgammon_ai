@@ -27,6 +27,7 @@ __all__ = [
     "LegalPlays",
     "MatchLine",
     "MatchList",
+    "MatchStarted",
     "MatchState",
     "Owed",
     "PlayChoice",
@@ -176,6 +177,17 @@ class MatchState(View):
 
     owed: Owed | None
     """What you owe now; none when the opponent is to move or the match is over."""
+
+
+class MatchStarted(View):
+    """A match that was just started: its id, and how it stands."""
+
+    match_id: str
+    """The new match, which the other tools take."""
+
+    state: MatchState
+    """The match as it stands: the first game has started, or is about to. The opening
+    roll decides who plays first, so ``owed`` is none when the opponent opens."""
 
 
 class PlayChoice(View):

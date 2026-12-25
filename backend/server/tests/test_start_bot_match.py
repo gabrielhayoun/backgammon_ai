@@ -149,7 +149,8 @@ async def test_a_bot_plays_only_a_built_in_bot(opponent: AgainstBot) -> None:
     await add_users(rig.harness, SPARRING, OTHER_BOT)
 
     with pytest.raises(
-        BotNotFoundError, match=f"no built-in bot has id {opponent.bot_id}"
+        BotNotFoundError,
+        match=f"no built-in bot has id {opponent.bot_id}.*bots are: {RANDOM.id}$",
     ):
         await starts(rig).execute(
             SPARRING_PLAYS, NewMatch(settings=FIVE_POINTS, opponent=opponent)

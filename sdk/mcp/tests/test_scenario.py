@@ -18,7 +18,7 @@ from mcp_builders import MATCH, detail
 from mcp_fakes import FakeClock, FakeGateway
 from mcp_platform import TOKEN, FakePlatform
 
-from backgammon_bot import ConnectionLostError, TooManyCallsError
+from backgammon_bot import CommandRefusedError, ConnectionLostError, TooManyCallsError
 from backgammon_mcp.player import Player
 from backgammon_mcp.rules import RULES_URI
 from backgammon_mcp.server import build_server
@@ -159,7 +159,15 @@ async def test_the_token_reaches_no_result_log_or_error_of_any_scenario(
         keep(await client.call_tool("get_match_state", {"match_id": MATCH}))
         gateway.fail("send", *(ConnectionLostError("down") for _ in range(3)))
         keep(await client.call_tool("make_play", {"match_id": MATCH, "play": 0}))
+        # and in starting a match
+        keep(await client.call_tool("start_match", {"opponent": "bot-nobody"}))
+        gateway.fail("start", TooManyCallsError("slow", retry_after=3))
+        keep(await client.call_tool("start_match", {}))
+        gateway.fail("start", CommandRefusedError("LIMIT_REACHED", "too many matches"))
+        keep(await client.call_tool("start_match", {}))
+        keep(await client.call_tool("start_match", {"points": 3}))
         platform.token = "bgb_revoked_since"  # noqa: S105 (the next calls meet a 401)
+        keep(await client.call_tool("start_match", {}))
         keep(await client.call_tool("get_match_state", {"match_id": MATCH}))
         keep(await client.call_tool("wait_for_turn", {"match_id": MATCH}))
 

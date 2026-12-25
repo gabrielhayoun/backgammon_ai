@@ -9,6 +9,7 @@ bot or issue a token. The commands::
     backgammon-bots list                   # the bots, and their tokens by prefix
     backgammon-bots revoke PREFIX          # the server refuses the token at once
     backgammon-bots match WHITE BLACK      # set up a match between two bots (BG-60)
+    backgammon-bots snippets               # copy-ready snippets: SDK and MCP (BG-62)
 
 ``match`` is how two bots meet (ADR-010): people are never matched with outside bots,
 and outside bots never challenge each other, so the operator, who runs the server, says
@@ -17,8 +18,13 @@ which two play: an outside bot and a built-in one, or two outside bots. The form
 session, with the Jacoby rule). The match waits for its bots to connect: each finds it
 in its list of matches and in its decisions.
 
-They work on the database ``BG_DATABASE_URL`` names, and refuse without it: the
-in-memory store lives inside the server's process, which no command can reach.
+``snippets`` prints what an operator copies to connect a bot: a Python SDK bot and the
+command that registers the MCP server in Claude Code (FR-316, US-20). It has a
+placeholder where the token goes and never a real one, since it reads no database and
+no token.
+
+The other commands work on the database ``BG_DATABASE_URL`` names, and refuse without
+it: the in-memory store lives inside the server's process, which no command can reach.
 
 ``issue`` writes the token alone on standard output, and its advice on standard error,
 so that ``TOKEN=$(backgammon-bots issue ID)`` captures just the secret. Nothing else
@@ -34,11 +40,14 @@ output and the status.
 
 import argparse
 import asyncio
+import json
 import os
+import shlex
 import sys
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Final
+from urllib.parse import urlsplit
 
 from backgammon_engine import MatchSettings
 from backgammon_server.application import (
@@ -59,13 +68,53 @@ from backgammon_server.main import (
     database_for,
 )
 
-__all__ = ["DEFAULT_LENGTH", "PROGRAM", "build_parser", "execute", "main"]
+__all__ = [
+    "DEFAULT_LENGTH",
+    "DEFAULT_SERVER_URL",
+    "PROGRAM",
+    "build_parser",
+    "execute",
+    "main",
+    "snippets",
+]
 
 PROGRAM: Final = "backgammon-bots"
 """The command's name, which prefixes its messages."""
 
 DEFAULT_LENGTH: Final = 3
 """How many points a match to points is played to unless the operator says."""
+
+DEFAULT_SERVER_URL: Final = "http://localhost:8000"
+"""The address the snippets name unless the operator gives another: ``make api``."""
+
+_PLACEHOLDER: Final = "YOUR_BOT_TOKEN"
+"""Where a snippet takes the token: the operator pastes what ``issue`` printed."""
+
+_SDK_BOT: Final = """\
+import asyncio
+import os
+import random
+
+from backgammon_bot import Bot, BotClient, BotMatchRequest, BotRunner, MatchToPoints
+
+
+class RandomBot(Bot):
+    async def choose_play(self, decision):
+        return random.choice(decision.plays)
+
+
+async def main():
+    url = os.environ.get("BG_SERVER_URL", __SERVER_URL__)
+    async with BotClient(url, os.environ["BG_BOT_TOKEN"]) as client:
+        runner = BotRunner(RandomBot(), client, client.socket())
+        match = MatchToPoints(type="match", length=3)
+        request = BotMatchRequest(opponent="bot-random", format=match)
+        for result in await runner.play_matches(request, count=1):
+            print(result)
+
+
+asyncio.run(main())
+"""
 
 _NO_DATABASE: Final = (
     "BG_DATABASE_URL is not set. These commands change the server's database, and a "
@@ -135,6 +184,23 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="play a money session with the Jacoby rule",
     )
+    snippets_command = commands.add_parser(
+        "snippets",
+        help="print copy-ready snippets for the Python SDK and the MCP server",
+        description=(
+            "Print the snippets an operator copies to connect a bot: one for the "
+            "Python SDK and one that registers the MCP server in Claude Code. A "
+            "placeholder stands where the token goes; the command reads no database "
+            "and never prints a token."
+        ),
+    )
+    snippets_command.add_argument(
+        "--server-url",
+        type=_server_url,
+        default=DEFAULT_SERVER_URL,
+        metavar="URL",
+        help=f"where the bot reaches the server ({DEFAULT_SERVER_URL} by default)",
+    )
     return parser
 
 
@@ -151,6 +217,9 @@ def main(
         after ``--help``.
     """
     arguments = build_parser().parse_args(argv)
+    if arguments.command == "snippets":
+        print(snippets(arguments.server_url), end="")
+        return 0
     try:
         settings = Settings.from_environ(os.environ if environ is None else environ)
     except SettingsError as error:
@@ -184,6 +253,35 @@ async def execute(operator: Operator, arguments: argparse.Namespace) -> int:
     except ApplicationError as error:
         return _refuse(str(error))
     return 0
+
+
+def snippets(server_url: str) -> str:
+    """Write the snippets an operator copies: the SDK's bot and the MCP registration.
+
+    The token is a placeholder, ``YOUR_BOT_TOKEN``: nothing here reads a token, so
+    nothing here can print one.
+
+    :param server_url: The address the bot reaches the server at.
+    :return: The text, ending in a newline.
+    """
+    url = shlex.quote(server_url)
+    return (
+        f"# 1. A bot with the Python SDK (backgammon-bot).\n"
+        f"#    Install it from the repository: uv sync, or in another project\n"
+        f"#    uv add --editable /path/to/backgammon_ai/sdk/python\n"
+        f"#    Replace {_PLACEHOLDER} with what `{PROGRAM} issue BOT` printed.\n"
+        f"export BG_SERVER_URL={url}\n"
+        f"export BG_BOT_TOKEN={_PLACEHOLDER}\n"
+        f"\n"
+        f"# bot.py: run it with `uv run python bot.py`\n"
+        f"{_SDK_BOT.replace('__SERVER_URL__', json.dumps(server_url))}\n"
+        f"# 2. The MCP server, for Claude Code (backgammon-mcp).\n"
+        f"#    Registering a server that runs code and holds a token is the owner's\n"
+        f"#    decision, and some organisations need approval first.\n"
+        f"#    Run it from the repository, so that `uv run` finds the package.\n"
+        f"claude mcp add --env BG_BOT_TOKEN={_PLACEHOLDER} "
+        f"--env BG_SERVER_URL={url} backgammon -- uv run backgammon-mcp\n"
+    )
 
 
 async def _on_database(settings: Settings, arguments: argparse.Namespace) -> int:
@@ -339,6 +437,18 @@ def _points(text: str) -> int:
         msg = f"a match is played to 1 to {MAX_MATCH_LENGTH} points"
         raise argparse.ArgumentTypeError(msg)
     return length
+
+
+def _server_url(text: str) -> str:
+    """Read the server's address for the parser: an http or https URL with a host.
+
+    :raises argparse.ArgumentTypeError: If it is none.
+    """
+    parts = urlsplit(text)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        msg = "the server's address must be an http:// or https:// URL"
+        raise argparse.ArgumentTypeError(msg)
+    return text.rstrip("/")
 
 
 def _when(moment: datetime) -> str:

@@ -615,14 +615,91 @@ def test_arguments_that_make_no_command_are_a_usage_error(
     assert "usage: backgammon-bots" in capsys.readouterr().err
 
 
-def test_help_names_the_five_commands(capsys: pytest.CaptureFixture[str]) -> None:
+def test_help_names_the_commands(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as raised:
         main(["--help"], environ={})
 
     help_text = capsys.readouterr().out
     assert raised.value.code == 0
-    for command in ("create", "issue", "list", "revoke", "match", "BG_DATABASE_URL"):
+    for command in (
+        "create",
+        "issue",
+        "list",
+        "revoke",
+        "match",
+        "snippets",
+        "BG_DATABASE_URL",
+    ):
         assert command in help_text
+
+
+# ---------------------------------------------------------------------- snippets
+
+
+def test_snippets_print_one_for_the_sdk_and_one_for_the_mcp_server(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    status = main(["snippets"], environ={})
+
+    printed = capsys.readouterr()
+    assert status == 0
+    assert printed.err == ""
+    assert "from backgammon_bot import" in printed.out
+    assert 'os.environ["BG_BOT_TOKEN"]' in printed.out
+    assert (
+        "claude mcp add --env BG_BOT_TOKEN=YOUR_BOT_TOKEN "
+        "--env BG_SERVER_URL=http://localhost:8000 backgammon -- uv run backgammon-mcp"
+    ) in printed.out
+    assert "owner" in printed.out  # registering a server is the owner's decision
+
+
+def test_snippets_put_the_servers_address_in_both_commands(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    status = main(["snippets", "--server-url", "https://bg.example.org/"], environ={})
+
+    out = capsys.readouterr().out
+    assert status == 0
+    assert "export BG_SERVER_URL=https://bg.example.org\n" in out
+    assert "--env BG_SERVER_URL=https://bg.example.org backgammon --" in out
+    assert "localhost" not in out
+
+
+def test_snippets_quote_an_address_the_shell_would_split(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(["snippets", "--server-url", "http://bg.example.org/a&b"], environ={})
+
+    out = capsys.readouterr().out
+    assert "export BG_SERVER_URL='http://bg.example.org/a&b'\n" in out
+
+
+@pytest.mark.parametrize(
+    "address", ["bg.example.org", "ftp://bg.example.org", "http://"]
+)
+def test_snippets_refuse_an_address_that_is_not_http_as_a_usage_error(
+    address: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as raised:
+        main(["snippets", "--server-url", address], environ={})
+
+    assert raised.value.code == 2
+    assert "http:// or https://" in capsys.readouterr().err
+
+
+def test_snippets_never_hold_a_token_and_need_no_database(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    secret = RandomTokenSource().new_token().secret
+    environ = {"BG_BOT_TOKEN": secret, "BG_DATABASE_URL": "not even a url"}
+
+    status = main(["snippets"], environ=environ)
+
+    out = capsys.readouterr().out
+    assert status == 0
+    assert secret not in out
+    assert SHAPE.search(out) is None
+    assert "YOUR_BOT_TOKEN" in out
 
 
 def test_the_command_is_installed_as_backgammon_bots() -> None:

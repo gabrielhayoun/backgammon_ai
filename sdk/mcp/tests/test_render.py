@@ -8,10 +8,11 @@ from backgammon_mcp.render import (
     action_text,
     matches_text,
     plays_text,
+    started_text,
     state_text,
     wait_text,
 )
-from backgammon_mcp.views import ActionResult, TurnWait
+from backgammon_mcp.views import ActionResult, MatchStarted, TurnWait
 
 OPENING = """\
 Match m-01a2a7ed: you play white against Random. Match to 3 points (Crawford rule).
@@ -35,6 +36,22 @@ It is your turn to start. Choose one: roll_dice, offer_double, offer_resignation
 
 def test_the_opening_position_reads_as_the_players_see_it() -> None:
     assert state_text(state_of(detail("turn"))) == OPENING
+
+
+def test_a_match_just_started_says_so_then_shows_the_match() -> None:
+    started = MatchStarted(match_id="m-01a2a7ed", state=state_of(detail("turn")))
+
+    text = started_text(started)
+
+    assert text == f"Started a new match.\n{OPENING}"
+
+
+def test_a_match_the_opponent_opens_says_to_wait() -> None:
+    started = MatchStarted(match_id="m-01a2a7ed", state=state_of(detail(None)))
+
+    assert started_text(started).endswith(
+        "You owe nothing now: the opponent is to move. Call wait_for_turn."
+    )
 
 
 def test_a_play_to_make_points_to_the_tool_that_lists_the_plays() -> None:

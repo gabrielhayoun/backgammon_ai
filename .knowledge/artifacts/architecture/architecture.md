@@ -86,7 +86,7 @@ flowchart TB
 | AI | `backend/ai` (`backgammon_ai`) | Policies from random to TD-Gammon, n-ply search, the TD network's inference (encoding, forward pass, model files and evaluator, in numpy: [ADR-013](ADR-013-numpy-td-training.md)), cube strategy, agents, the Claude opponent, the arena. |
 | Training | `backend/training` (`backgammon_training`) | Offline TD(λ) self-play in numpy (the `backgammon-train` command, BG-54), then gating and promotion of a champion network (`backgammon-gate` and `backgammon-promote`, BG-55). Nothing imports it, and it is never deployed. |
 | Bot SDK | `sdk/python` (`backgammon_bot`) | `BotClient`, a `Bot` protocol and `BotRunner`, which handles reconnects and command ids for external bots; it speaks the Bot API over the network with the protocol's models (BG-51). |
-| MCP server | `sdk/mcp` (`backgammon_mcp`) | A stdio MCP server whose tools let an LLM client read a match and act in it (BG-61), then find a game (BG-62), through the Bot API with an ordinary bot token. |
+| MCP server | `sdk/mcp` (`backgammon_mcp`) | A stdio MCP server whose tools let an LLM client start a match against a built-in bot, find its matches, read a match and act in it (BG-61, BG-62), through the Bot API with an ordinary bot token. |
 | Database | PostgreSQL 17 or later (from M3) | Guests and their sessions, bots and their tokens, the append-only `match_events` log, match snapshots, bots' ratings. |
 | Contracts | `contracts/` (fixtures from M1, OpenAPI from M2) | The generated OpenAPI document, and the golden fixtures shared by pytest and Vitest. |
 

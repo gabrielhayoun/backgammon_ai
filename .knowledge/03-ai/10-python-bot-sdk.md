@@ -81,7 +81,7 @@ It sends the token in the `Authorization` header of each request, and nothing el
 | 401 | `TokenRejectedError`: ask the operator for another token |
 | 429 | `TooManyCallsError`, with the `Retry-After` the server sent |
 | 5xx, no answer, a timeout | `ConnectionLostError`: the call may or may not have arrived; send it again |
-| 409, 422, 403, 404 | `CommandRefusedError`, with the server's `code` (`STALE_TURN`, `WRONG_PHASE`, ...) |
+| 409, 422, 403, 404 | `CommandRefusedError`, with the server's `code` (`STALE_TURN`, `WRONG_PHASE`, ...) and its `message`, the server's words without the code |
 | a body the models refuse | `ProtocolViolationError`: the SDK may be older than the server |
 
 An `httpx2` client may be passed in (the caller then closes it); otherwise the client makes its own and closes it with `aclose()` or `async with`.

@@ -16,7 +16,7 @@ from collections import defaultdict, deque
 from collections.abc import Callable
 from uuid import UUID
 
-from mcp_builders import MATCH, page, summary
+from mcp_builders import MATCH, detail, page, snapshot, summary
 
 from backgammon_bot import CommandRefusedError, ConnectionLostError
 from backgammon_protocol import (
@@ -24,9 +24,16 @@ from backgammon_protocol import (
     BotDecision,
     BotMatchDetail,
     BotMatches,
+    BotMatchRequest,
     CommandMessage,
+    MatchSnapshot,
     UserView,
 )
+
+NEW_MATCH = "m-new00001"
+"""The id of the match that ``start_match`` starts, unless a test scripts another."""
+BUILT_IN = ("bot-random",)
+"""The built-in bots the fake platform knows."""
 
 
 class FakeClock:
@@ -74,7 +81,11 @@ class FakeGateway:
         """What each match becomes after each applied command, in order."""
         self.faults: defaultdict[str, deque[Exception]] = defaultdict(deque)
         """Raised by the next calls of a route (``me``, ``list``, ``detail``, ``poll``
-        or ``send``), one each."""
+        ``start`` or ``send``), one each."""
+        self.starts = [detail("turn", match_id=NEW_MATCH)]
+        """The matches ``start_match`` starts, in order; the last one starts again."""
+        self.started: list[BotMatchRequest] = []
+        """Every request to start a match that named a built-in bot."""
         self.lose_answers = 0
         """How many next sends are applied, and then fail as a dropped connection."""
         self.on_poll: deque[Callable[[], None]] = deque()
@@ -111,6 +122,21 @@ class FakeGateway:
         self._fail("list")
         self.listed.append((limit, cursor))
         return self.pages.pop(0) if len(self.pages) > 1 else self.pages[0]
+
+    async def start_match(self, request: BotMatchRequest) -> MatchSnapshot:
+        """Start the next scripted match, or refuse an opponent that is not built in."""
+        self._fail("start")
+        if request.opponent not in BUILT_IN:
+            msg = (
+                f"no built-in bot has id {request.opponent}: a bot plays one of the "
+                f"bots that decide in the server; the built-in bots are: "
+                f"{', '.join(BUILT_IN)}"
+            )
+            raise CommandRefusedError("NOT_FOUND", msg)
+        self.started.append(request)
+        started = self.starts.pop(0) if len(self.starts) > 1 else self.starts[0]
+        self.put(started)
+        return snapshot(started.match_id)
 
     async def match_detail(self, match_id: str) -> BotMatchDetail:
         """Answer a match's detail; a match no test scripted is not found."""

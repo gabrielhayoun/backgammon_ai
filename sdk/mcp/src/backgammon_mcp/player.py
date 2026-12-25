@@ -38,6 +38,8 @@ from dataclasses import dataclass
 from typing import Final, Literal
 from uuid import UUID
 
+from pydantic import ValidationError
+
 from backgammon_bot import (
     BotSdkError,
     CommandRefusedError,
@@ -60,6 +62,7 @@ from backgammon_mcp.views import (
     ActionResult,
     LegalPlays,
     MatchList,
+    MatchStarted,
     MatchState,
     TurnWait,
 )
@@ -67,8 +70,12 @@ from backgammon_protocol import (
     BotAckMessage,
     BotDecision,
     BotMatchDetail,
+    BotMatchRequest,
     CommandMessage,
     CommandType,
+    MatchFormat,
+    MatchToPoints,
+    MoneySession,
     OfferDoubleMessage,
     OfferResignMessage,
     PlayView,
@@ -113,6 +120,10 @@ OTHER_MATCH_PAUSE: Final = 1.0
 """Seconds to rest when a poll answered at once with another match's decisions."""
 
 _WAIT_AGAIN: Final = "Call wait_for_turn to see what comes next."
+_BAD_REQUEST: Final = (
+    "Nothing was started. The opponent is a built-in bot's id (letters, digits, - and "
+    "_), and a match is played to 1 to 64 points."
+)
 _UNANSWERED: Final = (
     "The server did not answer, even after sending the command again. It may or may "
     "not have been applied: call get_match_state to see where the match stands before "
@@ -223,6 +234,44 @@ class Player:
         with _translated():
             page = await self._gateway.list_matches(limit=limit, cursor=cursor)
         return match_list_of(page)
+
+    # -------------------------------------------------------------------- starting
+
+    async def start_match(
+        self,
+        opponent: str,
+        scoring: Literal["match", "money"],
+        points: int,
+        *,
+        jacoby: bool,
+    ) -> MatchStarted:
+        """Start a match against a built-in bot, and show the model how it stands.
+
+        The match is read once it exists, so that the model has been shown it and may
+        act at once; who owes the first decision depends on the opening roll.
+
+        :param opponent: The built-in bot's user id, such as ``bot-random``.
+        :param scoring: ``match`` to play to ``points``, or ``money`` for a session.
+        :param points: The points a match is played to, from 1 to 64.
+        :param jacoby: Whether a money session is played with the Jacoby rule.
+        :raises ToolRefusal: If the request is not valid, the opponent is not a built-in
+            bot (the refusal names the ones that are), or the bot plays as many matches
+            as it may.
+        """
+        request = _request(opponent, scoring, points, jacoby=jacoby)
+        try:
+            snapshot = await self._gateway.start_match(request)
+        except BotSdkError as error:
+            raise _start_refusal(error) from error
+        try:
+            detail = await self._read(snapshot.match_id)
+        except ToolRefusal as refusal:
+            msg = (
+                f"The match {snapshot.match_id} was started, but it could not be read: "
+                f"{refusal} Call get_match_state with that match id."
+            )
+            raise ToolRefusal(msg) from refusal
+        return MatchStarted(match_id=snapshot.match_id, state=state_of(detail))
 
     # ---------------------------------------------------------------------- acting
 
@@ -462,6 +511,24 @@ def _choose(shown: Shown, play: int | str) -> PlayView:
     return found[0]
 
 
+def _request(
+    opponent: str, scoring: Literal["match", "money"], points: int, *, jacoby: bool
+) -> BotMatchRequest:
+    """Write the request to start a match.
+
+    :raises ToolRefusal: If the platform's models do not accept it.
+    """
+    try:
+        match_format: MatchFormat = (
+            MatchToPoints(type="match", length=points)
+            if scoring == "match"
+            else MoneySession(type="money", jacoby=jacoby)
+        )
+        return BotMatchRequest(opponent=opponent, format=match_format)
+    except ValidationError:
+        raise ToolRefusal(_BAD_REQUEST) from None
+
+
 @contextmanager
 def _translated() -> Iterator[None]:
     """Turn the SDK's errors into the refusals a model reads."""
@@ -498,6 +565,16 @@ def _refusal_for(error: BotSdkError, shown: Shown | None) -> ToolRefusal:
         "server and the platform may be different versions: tell the person who runs "
         "this server."
     )
+
+
+def _start_refusal(error: BotSdkError) -> ToolRefusal:
+    """Write why a match was not started: the platform's words, and what to do."""
+    if isinstance(error, CommandRefusedError):
+        advice = (
+            " Call list_matches to see them." if error.code == "LIMIT_REACHED" else ""
+        )
+        return ToolRefusal(f"Nothing was started: {error.message}.{advice}")
+    return _refusal_for(error, None)
 
 
 def _refusal_by_code(error: CommandRefusedError, shown: Shown | None) -> ToolRefusal:

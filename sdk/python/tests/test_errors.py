@@ -46,4 +46,5 @@ def test_a_refusal_carries_its_code_and_words() -> None:
     refused = CommandRefusedError("WRONG_PHASE", "the match is not waiting for a roll")
 
     assert refused.code == "WRONG_PHASE"
+    assert refused.message == "the match is not waiting for a roll"
     assert str(refused) == "WRONG_PHASE: the match is not waiting for a roll"

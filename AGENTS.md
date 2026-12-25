@@ -171,7 +171,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
   - Stack suite (BG-30): `frontend/e2e/stack/` plays real games on the same four profiles against the production image with PostgreSQL, laid out in `compose.e2e.yaml` (a guest against the Random bot, a reconnect mid-turn, a duplicated command, a keyboard-only turn, hot-seat, axe on the game room; since M3, a guest's history and theme across a reload, a second browser as a new guest, a replay to its final position, axe on the settings, theme editor, history and replay; a restart of the app is a recorded manual run, not a spec). `make e2e-stack` runs it in the Linux image (`E2E_STACK_PROJECT`, `E2E_APP_IMAGE` and `E2E_IMAGE` name the project and the images), `E2E_BASE_URL=http://localhost:3000 npm --prefix frontend run e2e:stack` runs it against a stack already up, and `e2e.yml` runs it after the playground suite. The dice are random: specs read the legal moves the page offers and never assume a roll.
 - **Nightly:** `e2e.yml`'s nightly run (by hand, or every night once the repository variable `NIGHTLY_ENABLED` is `true`) runs the browser suites, the properties at 100,000 examples (`HYPOTHESIS_PROFILE=nightly`, one job per backend package) and `make bench`.
 - **Approach:** TDD (Y415). Use in-memory fakes rather than mocks (Z303), and test behaviour, not implementation (Z300).
-- **PostgreSQL:** the repository contract suite runs against the in-memory store and against PostgreSQL 17 in a testcontainer (ADR-009): one container per test session, a fresh database per test. Without Docker a local run skips those tests and says why; with `CI` set it fails them. The reaper container (Ryuk) stays off (`TESTCONTAINERS_RYUK_DISABLED=true`, exported by the Makefile).
+- **PostgreSQL:** the repository contract suite runs against the in-memory store and against PostgreSQL 17 in a testcontainer (ADR-009): one container per test session, a fresh database per test. Without Docker a local run skips those tests and says why; with `CI` set it fails them. The reaper container (Ryuk) stays off (`TESTCONTAINERS_RYUK_DISABLED=true`, exported by the Makefile). The MCP server's acceptance test (`sdk/mcp/tests/test_acceptance.py`, BG-62) uses the same container: it starts the real server as a separate process over it, issues a token with `backgammon-bots`, and plays whole matches through `backgammon-mcp` over stdio, so `make test-backend` needs Docker for it as well.
 - **Coverage:**
   - backend ≥ 90%, with the engine at 100% branch coverage from M1;
   - frontend: domain ≥ 95%, shared ≥ 90%, features ≥ 80%.
@@ -209,7 +209,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 ├── docs/                 # Sphinx site (conf.py mirrors .knowledge pages at build time)
 ├── frontend/             # React + TypeScript app (Vite)
 ├── sdk/                  # Client SDKs: outside AIs reach the server only over the network
-│   ├── mcp/              # backgammon_mcp: the MCP server over stdio, whose tools play a match through the Bot API; the backgammon-mcp command (BG-61)
+│   ├── mcp/              # backgammon_mcp: the MCP server over stdio, whose tools start, find and play a match through the Bot API; the backgammon-mcp command (BG-61, BG-62)
 │   └── python/           # backgammon_bot: BotClient, the Bot protocol, BotRunner and an example bot (BG-51)
 ├── .dockerignore         # What the image's build context leaves out (an allowlist)
 ├── AGENTS.md             # This file
@@ -223,7 +223,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 ```
 
 Planned additions:
-- the MCP server's game-finding tools and its Claude Code acceptance run (BG-62).
+- the Claude Code acceptance run of the MCP server (UAT-22): the owner's step, pending IT and Security approval; the runbook is `.knowledge/03-ai/13-mcp-server.md`.
 
 ---
 
@@ -311,6 +311,7 @@ uv run backgammon-promote runs/first            # copy the candidate into models
 uv run backgammon-guests clean-up   # the operator's removal of guests that never played (BG_DATABASE_URL)
 BG_BOT_TOKEN=bgb_... uv run python sdk/python/examples/random_bot.py --length 3  # the SDK's example bot plays a match on the server at :8000
 BG_BOT_TOKEN=bgb_... uv run backgammon-mcp      # the MCP server over stdio (an MCP client starts it: claude mcp add --env BG_BOT_TOKEN=... backgammon -- uv run backgammon-mcp; the owner's step)
+uv run backgammon-bots snippets                 # copy-ready snippets for the SDK and the MCP server, with a placeholder for the token (no database needed)
 ```
 
 ---

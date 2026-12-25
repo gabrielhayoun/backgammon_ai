@@ -67,7 +67,7 @@ uv run python sdk/python/examples/random_bot.py --transport poll --matches 2
 match 3cc0d77f-4abb-4c62-84f8-17cd72de4d26: won as white, 4-0 (white-black)
 ```
 
-`BG_SERVER_URL` names the server (`http://localhost:8000` by default). Never put a token in code or in a repository: read it from the environment.
+`BG_SERVER_URL` names the server (`http://localhost:8000` by default). Never put a token in code or in a repository: read it from the environment. `uv run backgammon-bots snippets` prints this bot, and the command that registers the MCP server, with `YOUR_BOT_TOKEN` where the token goes; it reads no token, so it never prints one.
 
 ## Two transports
 

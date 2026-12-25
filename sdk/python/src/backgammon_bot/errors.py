@@ -108,3 +108,5 @@ class CommandRefusedError(BotSdkError):
         super().__init__(f"{code}: {message}")
         self.code: ErrorCode = code
         """The server's code, such as ``STALE_TURN`` or ``WRONG_PHASE``."""
+        self.message = message
+        """The server's words, without the code."""
