@@ -33,15 +33,17 @@ The package follows the layers of ADR-002:
   And the Bot API (BG-50): with the Bearer token the operator issued, an outside bot
   waits for its decisions on the long-poll `GET /api/v1/bot/decisions?wait=N` or on its
   socket `/ws/bot`, sends the browser's commands through the same match sessions,
-  starts matches against the built-in bots, and meets abuse limits kept by a rate
-  limiter behind a port (`.knowledge/02-protocol/06-bot-api.md`).
+  starts matches against the built-in bots, lists its own matches and reads one in
+  detail (BG-60), and meets abuse limits kept by a rate limiter behind a port
+  (`.knowledge/02-protocol/06-bot-api.md`).
 - `main.py`: the composition root, wired by hand; `create_app()` is the factory uvicorn
   serves (`make api` runs it on port 8000). The server keeps its data in the PostgreSQL
   database `BG_DATABASE_URL` names, or in memory without it, and says so at startup;
   the app's lifespan seeds the built-in bots, resumes the matches that wait on a bot
   (BG-36), and disposes of the database when the server stops.
 - `bots_cli.py`: the `backgammon-bots` command (BG-49), the operator's tool for outside
-  bots: `create`, `issue`, `list` and `revoke`, on the database `BG_DATABASE_URL` names.
+  bots: `create`, `issue`, `list`, `revoke` and `match` (a match between two bots, BG-60),
+  on the database `BG_DATABASE_URL` names.
   Tokens are `bgb_` and 256 random bits, shown once and stored as SHA-256 hashes;
   `VerifyBotToken`, in the application `main.py` builds, turns a presented token into the
   bot's principal for the Bot API. No route reaches the operator's use cases

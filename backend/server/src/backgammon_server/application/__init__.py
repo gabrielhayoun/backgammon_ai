@@ -17,7 +17,9 @@ The use cases, one class each:
 - :class:`StartMatch`: a match against a bot, or in hot-seat;
 - :class:`StartBotMatch` and :class:`ListBotDecisions`: the Bot API's own, an outside
   bot's match against a built-in bot, and the decisions a bot owes across its matches
-  (BG-50);
+  (BG-50); :class:`ListBotMatches` and :class:`GetBotMatch`, a bot's list of its matches
+  and one in detail (BG-60); and the operator's :class:`SetUpBotMatch`, wired into the
+  command line like the other operator use cases;
 - :class:`HandleTurnCommand`: every seat's action, as one unit of work;
 - :class:`GetMatchSnapshot`: the match as it stands;
 - :class:`ListMyMatches` and :class:`GetMatchReplay`: a guest's own history, and the
@@ -54,7 +56,12 @@ from backgammon_server.application.actions import (
     TurnOutcome,
     acting_side,
 )
-from backgammon_server.application.bot_decisions import ListBotDecisions
+from backgammon_server.application.bot_decisions import ListBotDecisions, owed_decisions
+from backgammon_server.application.bot_matches import (
+    BotMatchLine,
+    BotMatchPage,
+    BotMatchReport,
+)
 from backgammon_server.application.bot_tokens import (
     LAST_USED_GRANULARITY,
     AuthenticatedBot,
@@ -74,10 +81,12 @@ from backgammon_server.application.errors import (
     ApplicationError,
     AuthenticationError,
     BotNotFoundError,
+    BotRetiredError,
     BotTokenNotFoundError,
     ConflictError,
     DuplicateCommandError,
     DuplicateIdError,
+    InvalidBotMatchError,
     InvalidBotNameError,
     InvalidBotTokenError,
     LimitReachedError,
@@ -97,6 +106,7 @@ from backgammon_server.application.errors import (
     UserNotFoundError,
     VersionConflictError,
 )
+from backgammon_server.application.get_bot_match import GetBotMatch
 from backgammon_server.application.get_match_replay import (
     DEFAULT_REPLAY_LIMIT,
     MAX_REPLAY_LIMIT,
@@ -140,6 +150,7 @@ from backgammon_server.application.ids import (
     TurnId,
     UserId,
 )
+from backgammon_server.application.list_bot_matches import ListBotMatches
 from backgammon_server.application.list_my_matches import ListMyMatches
 from backgammon_server.application.loading import (
     LoadedMatch,
@@ -197,6 +208,11 @@ from backgammon_server.application.seats import (
     acting_seats,
     agent_action,
 )
+from backgammon_server.application.set_up_bot_match import (
+    MAX_MATCH_LENGTH,
+    OperatorMatch,
+    SetUpBotMatch,
+)
 from backgammon_server.application.start_bot_match import (
     MAX_MATCHES_IN_PROGRESS,
     StartBotMatch,
@@ -210,6 +226,7 @@ from backgammon_server.application.start_match import (
     players_of,
     record_new_match,
 )
+from backgammon_server.application.summaries import summarise
 from backgammon_server.application.verify_bot_token import VerifyBotToken
 
 __all__ = [
@@ -220,6 +237,7 @@ __all__ = [
     "DEFAULT_SESSION_RENEWAL",
     "LAST_USED_GRANULARITY",
     "MAX_MATCHES_IN_PROGRESS",
+    "MAX_MATCH_LENGTH",
     "MAX_NAME_LENGTH",
     "MAX_OPENING_ROLLS",
     "MAX_PAGE_SIZE",
@@ -233,7 +251,11 @@ __all__ = [
     "AuthenticatedBot",
     "AuthenticationError",
     "BotEntry",
+    "BotMatchLine",
+    "BotMatchPage",
+    "BotMatchReport",
     "BotNotFoundError",
+    "BotRetiredError",
     "BotToken",
     "BotTokenId",
     "BotTokenNotFoundError",
@@ -254,6 +276,7 @@ __all__ = [
     "DuplicateIdError",
     "EventPublisher",
     "FoldedEvent",
+    "GetBotMatch",
     "GetMatchReplay",
     "GetMatchSnapshot",
     "GetParticipation",
@@ -264,12 +287,14 @@ __all__ = [
     "HistoryPage",
     "HotSeat",
     "IdSource",
+    "InvalidBotMatchError",
     "InvalidBotNameError",
     "InvalidBotTokenError",
     "IssueBotToken",
     "IssuedToken",
     "LimitReachedError",
     "ListBotDecisions",
+    "ListBotMatches",
     "ListBots",
     "ListMyMatches",
     "LoadedMatch",
@@ -290,6 +315,7 @@ __all__ = [
     "NewToken",
     "NotAParticipantError",
     "NotFoundError",
+    "OperatorMatch",
     "Opponent",
     "OriginNotAllowedError",
     "Participation",
@@ -321,6 +347,7 @@ __all__ = [
     "SessionPolicy",
     "SessionPorts",
     "SessionRepository",
+    "SetUpBotMatch",
     "StaleTurnError",
     "StartBotMatch",
     "StartMatch",
@@ -348,6 +375,7 @@ __all__ = [
     "load_match",
     "load_players",
     "newest_first",
+    "owed_decisions",
     "players_of",
     "record_new_match",
     "require_bot_player",
@@ -356,4 +384,5 @@ __all__ = [
     "require_player",
     "require_reader",
     "side_for",
+    "summarise",
 ]

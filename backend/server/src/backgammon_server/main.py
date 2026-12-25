@@ -16,15 +16,16 @@ database whether it answers.
 
 The server's operator, whoever runs it, has command lines of its own
 (:mod:`backgammon_server.bots_cli` and :mod:`backgammon_server.guests_cli`):
-:func:`build_operator` wires the use cases that register outside bots and issue and
-revoke their tokens, and that remove the guests that never played, over the same store.
+:func:`build_operator` wires the use cases that register outside bots, issue and
+revoke their tokens, and set up a match between two bots (BG-60), and that remove the
+guests that never played, over the same store.
 They are not part of :class:`Application`, so no route can reach them; the application
-holds only
-what the Bot API calls (BG-50): the verifier of a presented token, the bots' decisions
-and matches, and the limiter of each token's calls (BG-49, ADR-010), and what the
-cookie routes need (BG-52): the session policy that the settings fix, and the limiters
-of guest creation, cookie calls and match starts. The command lines may not import an
-adapter, so this module re-exports the settings and the storage error they need.
+holds only what the Bot API calls (BG-50, BG-60): the verifier of a presented token,
+the bots' decisions and matches, and the limiter of each token's calls (BG-49, ADR-010),
+and what the cookie routes need (BG-52): the session policy that the settings fix, and
+the limiters of guest creation, cookie calls and match starts. The command lines may
+not import an adapter, so this module re-exports the settings and the storage error
+they need.
 
 The app's lifespan starts the server before it takes requests
 (:func:`start_application`): it seeds the built-in bots, then resumes the matches that
@@ -63,6 +64,7 @@ from backgammon_server.application import (
     Clock,
     CreateGuest,
     DiceSource,
+    GetBotMatch,
     GetMatchReplay,
     GetMatchSnapshot,
     GetParticipation,
@@ -70,6 +72,7 @@ from backgammon_server.application import (
     IdSource,
     IssueBotToken,
     ListBotDecisions,
+    ListBotMatches,
     ListBots,
     ListMyMatches,
     MatchSessions,
@@ -80,6 +83,7 @@ from backgammon_server.application import (
     Role,
     SessionPolicy,
     SessionPorts,
+    SetUpBotMatch,
     StartBotMatch,
     StartMatch,
     TokenSource,
@@ -260,6 +264,10 @@ class Application:
         Bot API calls it (BG-50).
     :param list_bot_decisions: Lists the decisions a bot owes across its matches; the
         Bot API's long-poll and socket call it (BG-50).
+    :param list_bot_matches: Lists a bot's own matches, newest first, with what the bot
+        owes in each (BG-60).
+    :param get_bot_match: Reads one of a bot's matches in detail, with the decision it
+        owes (BG-60).
     :param start_bot_match: Starts a match between a bot and a built-in bot (BG-50).
     :param bot_calls: Counts each bot token's calls, at most
         :data:`BOT_CALLS_PER_MINUTE` a minute (BG-50).
@@ -290,6 +298,8 @@ class Application:
     resolve_principal: ResolvePrincipal
     verify_bot_token: VerifyBotToken
     list_bot_decisions: ListBotDecisions
+    list_bot_matches: ListBotMatches
+    get_bot_match: GetBotMatch
     start_bot_match: StartBotMatch
     bot_calls: RateLimiter
     guest_creations: RateLimiter
@@ -383,6 +393,10 @@ def build_application(  # noqa: PLR0913
         list_bot_decisions=ListBotDecisions(
             unit_of_work=unit_of_work, sessions=match_sessions
         ),
+        list_bot_matches=ListBotMatches(
+            unit_of_work=unit_of_work, sessions=match_sessions
+        ),
+        get_bot_match=GetBotMatch(unit_of_work=unit_of_work, sessions=match_sessions),
         start_bot_match=StartBotMatch(
             unit_of_work=unit_of_work,
             publisher=events,
@@ -445,6 +459,8 @@ class Operator:
     :param issue_bot_token: Issues a bot a Bearer token, whose secret comes back once.
     :param list_bots: Lists the bots with their tokens.
     :param revoke_bot_token: Revokes a token by its display prefix.
+    :param set_up_bot_match: Sets up a match between two bots, an outside bot and a
+        built-in one or two outside bots (BG-60).
     :param clean_up_guests: Removes the guests that never played and whose sessions
         are long gone (BG-52).
     :param database: Where the server keeps its data.
@@ -454,6 +470,7 @@ class Operator:
     issue_bot_token: IssueBotToken
     list_bots: ListBots
     revoke_bot_token: RevokeBotToken
+    set_up_bot_match: SetUpBotMatch
     clean_up_guests: CleanUpGuests
     database: Database
 
@@ -499,6 +516,9 @@ def build_operator(
         ),
         list_bots=ListBots(unit_of_work=unit_of_work, built_in=built_in),
         revoke_bot_token=RevokeBotToken(unit_of_work=unit_of_work, clock=the_clock),
+        set_up_bot_match=SetUpBotMatch(
+            unit_of_work=unit_of_work, clock=the_clock, ids=the_ids, built_in=built_in
+        ),
         clean_up_guests=CleanUpGuests(
             unit_of_work=unit_of_work,
             clock=the_clock,

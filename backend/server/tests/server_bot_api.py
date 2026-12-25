@@ -61,9 +61,11 @@ from backgammon_server.api.paths import BOT_CHANNEL_PATH
 from backgammon_server.api.sessions import SessionCookie
 from backgammon_server.application.bot_decisions import ListBotDecisions
 from backgammon_server.application.catch_up import CatchUp
+from backgammon_server.application.get_bot_match import GetBotMatch
 from backgammon_server.application.handle_turn_command import HandleTurnCommand
 from backgammon_server.application.identity import User, UserKind
 from backgammon_server.application.ids import UserId
+from backgammon_server.application.list_bot_matches import ListBotMatches
 from backgammon_server.application.match_session import SessionPorts
 from backgammon_server.application.match_sessions import MatchSessions
 from backgammon_server.application.operator_bots import (
@@ -73,6 +75,7 @@ from backgammon_server.application.operator_bots import (
 )
 from backgammon_server.application.participation import GetParticipation
 from backgammon_server.application.ports import DiceSource, UnitOfWorkFactory
+from backgammon_server.application.set_up_bot_match import SetUpBotMatch
 from backgammon_server.application.start_bot_match import (
     MAX_MATCHES_IN_PROGRESS,
     StartBotMatch,
@@ -211,6 +214,18 @@ class BotApiRig:
         )
         self.list_bot_decisions = ListBotDecisions(
             unit_of_work=unit_of_work, sessions=self.match_sessions
+        )
+        self.list_bot_matches = ListBotMatches(
+            unit_of_work=unit_of_work, sessions=self.match_sessions
+        )
+        self.get_bot_match = GetBotMatch(
+            unit_of_work=unit_of_work, sessions=self.match_sessions
+        )
+        self.set_up_bot_match = SetUpBotMatch(
+            unit_of_work=unit_of_work,
+            clock=clock,
+            ids=ids,
+            built_in=frozenset(self.agents),
         )
         self.start_bot_match = StartBotMatch(
             unit_of_work=unit_of_work,

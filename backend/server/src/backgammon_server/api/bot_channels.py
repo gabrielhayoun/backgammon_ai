@@ -34,8 +34,10 @@ from backgammon_server.api.connection import SEND_QUEUE_LIMIT, CloseCode
 from backgammon_server.application import (
     AuthenticatedBot,
     AuthenticationError,
+    GetBotMatch,
     GetMatchSnapshot,
     ListBotDecisions,
+    ListBotMatches,
     MatchSessions,
     PendingDecision,
     RateLimitedError,
@@ -71,6 +73,14 @@ class BotUseCases(Protocol):
     @property
     def get_match_snapshot(self) -> GetMatchSnapshot:
         """Reads a match."""
+
+    @property
+    def list_bot_matches(self) -> ListBotMatches:
+        """Lists a bot's own matches, newest first (BG-60)."""
+
+    @property
+    def get_bot_match(self) -> GetBotMatch:
+        """Reads one of a bot's matches in detail (BG-60)."""
 
     @property
     def match_sessions(self) -> MatchSessions:

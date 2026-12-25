@@ -638,6 +638,35 @@ export const zUserView = z.object({
 });
 
 /**
+ * BotMatchSummary
+ *
+ * One line of a bot's matches: who it plays, how, and how it stands or ended.
+ */
+export const zBotMatchSummary = z.object({
+    finished_at: z.iso.datetime({ offset: true }).nullable(),
+    format: zMatchFormat,
+    match_id: zIdentifier,
+    opponent: zUserView,
+    owes_decision: z.boolean(),
+    result: zMatchResult.nullable(),
+    score: zScoreView,
+    side: zSide,
+    started_at: z.iso.datetime({ offset: true }),
+    status: zMatchStatus,
+    winner: zSide.nullable()
+});
+
+/**
+ * BotMatches
+ *
+ * A page of a bot's matches, newest first: ``GET /api/v1/bot/matches``'s answer.
+ */
+export const zBotMatches = z.object({
+    matches: z.array(zBotMatchSummary).max(100),
+    next_cursor: zPageCursor.nullable()
+});
+
+/**
  * SeatsView
  *
  * Who sits on each side; in hot-seat, one user holds both seats.
@@ -737,6 +766,32 @@ export const zBotDecision = z.object({
  */
 export const zBotDecisions = z.object({
     decisions: z.array(zBotDecision)
+});
+
+/**
+ * BotMatchDetail
+ *
+ * One of the bot's matches in detail: its line, the view and the decision owed.
+ *
+ * ``GET /api/v1/bot/matches/{match_id}/detail`` answers it. The ``decision`` is
+ * current when the server reads it: a command that answers it later may meet
+ * ``STALE_TURN``.
+ */
+export const zBotMatchDetail = z.object({
+    decision: zBotDecision.nullable(),
+    finished_at: z.iso.datetime({ offset: true }).nullable(),
+    format: zMatchFormat,
+    match_id: zIdentifier,
+    opponent: zUserView,
+    owes_decision: z.boolean(),
+    result: zMatchResult.nullable(),
+    score: zScoreView,
+    seq: z.int().gte(1),
+    side: zSide,
+    started_at: z.iso.datetime({ offset: true }),
+    state: zMatchView,
+    status: zMatchStatus,
+    winner: zSide.nullable()
 });
 
 export const zBotServerMessage = z.discriminatedUnion('type', [
@@ -907,6 +962,16 @@ export const zWaitForDecisionsQuery = z.object({
  */
 export const zWaitForDecisionsResponse = zBotDecisions;
 
+export const zListBotMatchesQuery = z.object({
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    cursor: z.string().min(1).max(200).nullish()
+});
+
+/**
+ * A page of the bot's matches, newest first.
+ */
+export const zListBotMatchesResponse = zBotMatches;
+
 export const zStartBotMatchBody = zBotMatchRequest;
 
 /**
@@ -933,6 +998,15 @@ export const zSendBotCommandPath = z.object({
  * The command was applied, or had been applied already (`duplicate`).
  */
 export const zSendBotCommandResponse = zBotAckMessage;
+
+export const zReadBotMatchPath = z.object({
+    match_id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
+});
+
+/**
+ * The match, with the decision the bot owes, if any.
+ */
+export const zReadBotMatchResponse = zBotMatchDetail;
 
 /**
  * The bot behind the token.

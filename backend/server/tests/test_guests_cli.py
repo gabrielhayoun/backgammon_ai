@@ -119,6 +119,7 @@ async def test_a_refusal_of_the_use_case_is_printed_on_standard_error_with_statu
         issue_bot_token=rig.operator.issue_bot_token,
         list_bots=rig.operator.list_bots,
         revoke_bot_token=rig.operator.revoke_bot_token,
+        set_up_bot_match=rig.operator.set_up_bot_match,
         clean_up_guests=refusing,
         database=rig.database,
     )

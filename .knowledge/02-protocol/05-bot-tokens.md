@@ -23,6 +23,7 @@ backgammon-bots create NAME             register an outside bot; prints its id
 backgammon-bots issue BOT [--label L]   issue a token for a bot: shown once
 backgammon-bots list                    the bots, and their tokens by prefix
 backgammon-bots revoke PREFIX           the server refuses the token at once
+backgammon-bots match WHITE BLACK       set up a match between two bots (BG-60)
 ```
 
 They work on the database `BG_DATABASE_URL` names (the [REST API page](04-rest-api.md) lists the settings), and refuse without it: a server that runs without a database keeps everything in memory, inside its own process, where no command can reach it. There is no other way to get a token, so development that needs one needs a database.
@@ -31,6 +32,28 @@ They work on the database `BG_DATABASE_URL` names (the [REST API page](04-rest-a
 - **`issue` writes the token alone on standard output,** and its advice on standard error, so that `TOKEN=$(backgammon-bots issue ID)` captures only the secret.
 - **Nothing echoes what you type.** A token pasted by mistake, as the bot of `issue` or the prefix of `revoke`, is refused without being repeated, so it never lands in a terminal's scrollback or a log.
 - **Names.** A bot's name or a token's label is 1 to 64 printable characters. Names are not unique: bots are told apart by id.
+
+### Setting up a match between two bots
+
+People are never matched with outside bots, and outside bots never challenge each other: no route of the server sets up a match between two bots, or between a bot and a guest. The operator does, with `match`, which takes the ids of the two bots as `create` and `list` print them (the Random bot is `bot-random`), the first on White and the second on Black (colours only label the sides: the opening roll decides who moves first):
+
+```text
+backgammon-bots match WHITE BLACK [--length N | --money | --jacoby]
+```
+
+- **The format** is `--length N` (to N points, 1 to 64, with the Crawford rule; 3 by default), `--money` (a money session) or `--jacoby` (a money session with the Jacoby rule): the formats people have.
+- **The pair** is an outside bot and a built-in bot, or two outside bots. It refuses, with a message and nothing stored: an id that is no bot, the same bot twice, two built-in bots (they play each other in the arena, `backgammon-arena`), and a retired bot, which holds tokens that were all revoked (issue it a new one, or pick another bot). A bot that holds no token yet is allowed: the output says so, since it cannot connect until it has one.
+- **The output** names the match id, the two bots with their sides and the format, and tells each bot's operator what to run: for an outside bot, to start it with its own token (it finds the match with `GET /api/v1/bot/matches`, and reads it with `GET /api/v1/bot/matches/{id}/detail`), and for a built-in bot, that nothing is run.
+- **Nothing starts until the bots connect.** The command only records the match, between games: the server, a process of its own, builds the match's session when a bot asks for its decisions or its matches, as it does after a restart. A match between two outside bots waits for both as long as it takes. See the [Bot API](06-bot-api.md) page for what each bot then sees.
+- **Like the other commands**, it works on the database `BG_DATABASE_URL` names and refuses without it, and the operator's matches do not count against a bot's ten matches in progress.
+
+```text
+$ backgammon-bots match 6c0f6f3e-0f2b-4a41-9d2c-7a1b2f9e8c11 bot-random --length 5
+Set up match 8d9ee65b-5676-4102-b4bc-f3613fe03b28: Sparring Partner (6c0f6f3e-0f2b-4a41-9d2c-7a1b2f9e8c11) as White against Random (bot-random) as Black, to 5 points.
+Nothing starts until the bots connect: each finds the match in GET /api/v1/bot/matches and in its decisions. The opening roll decides who moves first.
+Sparring Partner (6c0f6f3e-0f2b-4a41-9d2c-7a1b2f9e8c11): start the bot with its own token; it reads 8d9ee65b-5676-4102-b4bc-f3613fe03b28 with GET /api/v1/bot/matches/8d9ee65b-5676-4102-b4bc-f3613fe03b28/detail.
+Random (bot-random): a built-in bot; it plays inside the server, and nothing is run for it.
+```
 
 ### A session
 
@@ -99,5 +122,6 @@ The [Bot API](06-bot-api.md) (BG-50) is built on it: `GET /api/v1/bot/me` answer
 | No `BG_DATABASE_URL`, or one that names another database | Status 1; the message names the variable and never the URL |
 | A database that does not answer or is not migrated | Status 1: the database's own message, and a pointer to `backgammon-db upgrade head` |
 | An unknown bot id, or a built-in bot, given to `issue` | Status 1; nothing is stored |
+| An unknown id, the same bot twice, two built-in bots or a retired bot, given to `match` | Status 1; nothing is stored; the message says what to change |
 | An unknown prefix, or a whole token, given to `revoke` | Status 1; the argument is not repeated |
 | A display prefix already taken (about one in 2^48) | Status 1: run the command again |

@@ -43,9 +43,11 @@ OPERATION_IDS = {
     "start_bot_match",
     "load_bot_match",
     "send_bot_command",
+    "list_bot_matches",
+    "read_bot_match",
 }
 """The operations, whose ids name the generated client's functions (BG-23, BG-44, and
-the Bot API's, BG-50)."""
+the Bot API's, BG-50 and BG-60)."""
 
 UNIONS = ("ClientMessage", "ServerMessage")
 """The WebSocket unions, which only the exported document holds."""
@@ -281,7 +283,7 @@ def test_the_command_writes_the_canonical_document(
     assert path.read_text(encoding="utf-8") == render_document(openapi_document())
     schema_count = len(json_schemas(ref_template=SCHEMA_REF_TEMPLATE))
     assert capsys.readouterr().out == (
-        f"Wrote {path}: 12 paths, {schema_count} schemas.\n"
+        f"Wrote {path}: 13 paths, {schema_count} schemas.\n"
     )
 
 

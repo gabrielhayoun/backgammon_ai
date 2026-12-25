@@ -6,18 +6,15 @@ keyset cursor (:class:`~backgammon_server.application.history.HistoryCursor`), s
 match started between two requests shifts nothing.
 """
 
-from backgammon_server.application.errors import UserNotFoundError
 from backgammon_server.application.history import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
     HistoryCursor,
     HistoryPage,
-    MatchSummary,
 )
 from backgammon_server.application.identity import Principal
-from backgammon_server.application.ids import UserId
-from backgammon_server.application.matches import Player
 from backgammon_server.application.ports import UnitOfWorkFactory
+from backgammon_server.application.summaries import summarise
 
 __all__ = ["ListMyMatches"]
 
@@ -58,27 +55,8 @@ class ListMyMatches:
                 principal.user_id, limit=limit + 1, before=after
             )
             page = found[:limit]
-            players: dict[UserId, Player] = {}
-            for entry in page:
-                for user_id in (entry.seats.white, entry.seats.black):
-                    if user_id not in players:
-                        user = await uow.users.get(user_id)
-                        if user is None:
-                            msg = (
-                                f"match {entry.match_id} seats user {user_id}, who "
-                                "does not exist"
-                            )
-                            raise UserNotFoundError(msg)
-                        players[user_id] = Player.of(user)
+            summaries = await summarise(uow, page, principal.user_id)
         return HistoryPage(
-            matches=tuple(
-                MatchSummary(
-                    entry=entry,
-                    white=players[entry.seats.white],
-                    black=players[entry.seats.black],
-                    sides=entry.seats.sides_of(principal.user_id),
-                )
-                for entry in page
-            ),
+            matches=summaries,
             next_cursor=page[-1].cursor if len(found) > limit else None,
         )

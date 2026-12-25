@@ -4,8 +4,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { checkHealth, createGuestSession, listMyMatches, loadBotMatch, loadMatch, type Options, readBot, readMe, replayMatch, sendBotCommand, startBotMatch, startMatch, waitForDecisions } from '../sdk.gen';
-import type { CheckHealthData, CheckHealthError, CheckHealthResponse, CreateGuestSessionData, CreateGuestSessionError, CreateGuestSessionResponse, ListMyMatchesData, ListMyMatchesError, ListMyMatchesResponse, LoadBotMatchData, LoadBotMatchError, LoadBotMatchResponse, LoadMatchData, LoadMatchError, LoadMatchResponse, ReadBotData, ReadBotError, ReadBotResponse, ReadMeData, ReadMeError, ReadMeResponse, ReplayMatchData, ReplayMatchError, ReplayMatchResponse, SendBotCommandData, SendBotCommandError, SendBotCommandResponse, StartBotMatchData, StartBotMatchError, StartBotMatchResponse, StartMatchData, StartMatchError, StartMatchResponse, WaitForDecisionsData, WaitForDecisionsError, WaitForDecisionsResponse } from '../types.gen';
+import { checkHealth, createGuestSession, listBotMatches, listMyMatches, loadBotMatch, loadMatch, type Options, readBot, readBotMatch, readMe, replayMatch, sendBotCommand, startBotMatch, startMatch, waitForDecisions } from '../sdk.gen';
+import type { CheckHealthData, CheckHealthError, CheckHealthResponse, CreateGuestSessionData, CreateGuestSessionError, CreateGuestSessionResponse, ListBotMatchesData, ListBotMatchesError, ListBotMatchesResponse, ListMyMatchesData, ListMyMatchesError, ListMyMatchesResponse, LoadBotMatchData, LoadBotMatchError, LoadBotMatchResponse, LoadMatchData, LoadMatchError, LoadMatchResponse, ReadBotData, ReadBotError, ReadBotMatchData, ReadBotMatchError, ReadBotMatchResponse, ReadBotResponse, ReadMeData, ReadMeError, ReadMeResponse, ReplayMatchData, ReplayMatchError, ReplayMatchResponse, SendBotCommandData, SendBotCommandError, SendBotCommandResponse, StartBotMatchData, StartBotMatchError, StartBotMatchResponse, StartMatchData, StartMatchError, StartMatchResponse, WaitForDecisionsData, WaitForDecisionsError, WaitForDecisionsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -59,6 +59,87 @@ export const waitForDecisionsOptions = (options?: Options<WaitForDecisionsData>)
     },
     queryKey: waitForDecisionsQueryKey(options)
 });
+
+export const listBotMatchesQueryKey = (options?: Options<ListBotMatchesData>) => createQueryKey('listBotMatches', options);
+
+/**
+ * List the bot's matches
+ *
+ * Lists the matches where the bot holds a seat, in progress and finished, newest first: the ones it started and the ones the operator set up for it. Each line has the opponent, the format, the score, the status, whether the bot owes a decision now, and the result from the bot's side. Send `next_cursor` back as `cursor` for the next page.
+ */
+export const listBotMatchesOptions = (options?: Options<ListBotMatchesData>) => queryOptions<ListBotMatchesResponse, ListBotMatchesError, ListBotMatchesResponse, ReturnType<typeof listBotMatchesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listBotMatches({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listBotMatchesQueryKey(options)
+});
+
+const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>>(queryKey: QueryKey<Options>, page: K) => {
+    const params = { ...queryKey[0] };
+    if (page.body) {
+        params.body = {
+            ...queryKey[0].body as any,
+            ...page.body as any
+        };
+    }
+    if (page.headers) {
+        params.headers = {
+            ...queryKey[0].headers,
+            ...page.headers
+        };
+    }
+    if (page.path) {
+        params.path = {
+            ...queryKey[0].path as any,
+            ...page.path as any
+        };
+    }
+    if (page.query) {
+        params.query = {
+            ...queryKey[0].query as any,
+            ...page.query as any
+        };
+    }
+    return params as unknown as typeof page;
+};
+
+export const listBotMatchesInfiniteQueryKey = (options?: Options<ListBotMatchesData>): QueryKey<Options<ListBotMatchesData>> => createQueryKey('listBotMatches', options, true);
+
+/**
+ * List the bot's matches
+ *
+ * Lists the matches where the bot holds a seat, in progress and finished, newest first: the ones it started and the ones the operator set up for it. Each line has the opponent, the format, the score, the status, whether the bot owes a decision now, and the result from the bot's side. Send `next_cursor` back as `cursor` for the next page.
+ */
+export const listBotMatchesInfiniteOptions = (options?: Options<ListBotMatchesData>) => {
+    const opts = infiniteQueryOptions<ListBotMatchesResponse, ListBotMatchesError, InfiniteData<ListBotMatchesResponse>, QueryKey<Options<ListBotMatchesData>>, string | null | Pick<QueryKey<Options<ListBotMatchesData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListBotMatchesData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listBotMatches({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listBotMatchesInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
 
 /**
  * Start a match against a built-in bot
@@ -117,6 +198,26 @@ export const sendBotCommandMutation = (options?: Partial<Options<SendBotCommandD
     };
     return mutationOptions;
 };
+
+export const readBotMatchQueryKey = (options: Options<ReadBotMatchData>) => createQueryKey('readBotMatch', options);
+
+/**
+ * Read one of the bot's matches in detail
+ *
+ * Returns one of the bot's matches as the bot sees it: its line (side, opponent, format, score, status and the result from the bot's side), the match view with its `seq`, and the decision the bot owes now, with the numbered legal plays for a play. The decision is current when read; a command that answers it later may meet `STALE_TURN`.
+ */
+export const readBotMatchOptions = (options: Options<ReadBotMatchData>) => queryOptions<ReadBotMatchResponse, ReadBotMatchError, ReadBotMatchResponse, ReturnType<typeof readBotMatchQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readBotMatch({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readBotMatchQueryKey(options)
+});
 
 export const readBotQueryKey = (options?: Options<ReadBotData>) => createQueryKey('readBot', options);
 
@@ -235,35 +336,6 @@ export const replayMatchOptions = (options: Options<ReplayMatchData>) => queryOp
     },
     queryKey: replayMatchQueryKey(options)
 });
-
-const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>>(queryKey: QueryKey<Options>, page: K) => {
-    const params = { ...queryKey[0] };
-    if (page.body) {
-        params.body = {
-            ...queryKey[0].body as any,
-            ...page.body as any
-        };
-    }
-    if (page.headers) {
-        params.headers = {
-            ...queryKey[0].headers,
-            ...page.headers
-        };
-    }
-    if (page.path) {
-        params.path = {
-            ...queryKey[0].path as any,
-            ...page.path as any
-        };
-    }
-    if (page.query) {
-        params.query = {
-            ...queryKey[0].query as any,
-            ...page.query as any
-        };
-    }
-    return params as unknown as typeof page;
-};
 
 export const replayMatchInfiniteQueryKey = (options: Options<ReplayMatchData>): QueryKey<Options<ReplayMatchData>> => createQueryKey('replayMatch', options, true);
 

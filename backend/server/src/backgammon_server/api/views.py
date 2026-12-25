@@ -12,6 +12,10 @@ them. They are pure, so each mapping is tested on its own:
 - :func:`new_match`: a ``CreateMatchRequest``, as the application's ``NewMatch``;
 - :func:`bot_new_match` and :func:`bot_decision_view`: the Bot API's request to play
   a built-in bot, and a decision a bot owes, as the protocol's ``BotDecision`` (BG-50);
+- :func:`bot_match_line_view`, :func:`bot_matches_view` and
+  :func:`bot_match_detail_view`: a bot's list line, a page of them, and one match in
+  detail, as the protocol's ``BotMatchSummary``, ``BotMatches`` and ``BotMatchDetail``
+  (BG-60);
 - :func:`wire_response`: any wire model, as a JSON response written by
   ``model_dump_json()``.
 
@@ -32,6 +36,10 @@ from backgammon_engine import MatchSettings, Phase
 from backgammon_server.api.cursors import encode_cursor
 from backgammon_server.application import (
     AgainstBot,
+    BotMatchLine,
+    BotMatchPage,
+    BotMatchReport,
+    HistoryEntry,
     HistoryPage,
     HotSeat,
     MatchReplay,
@@ -52,6 +60,9 @@ __all__ = [
     "MATCH_RESULTS",
     "USER_KINDS",
     "bot_decision_view",
+    "bot_match_detail_view",
+    "bot_match_line_view",
+    "bot_matches_view",
     "bot_new_match",
     "history_view",
     "new_match",
@@ -119,16 +130,11 @@ def summary_view(summary: MatchSummary) -> wire.MatchSummary:
     :return: The line: opponent, format, score, status and result, and the times.
     """
     entry = summary.entry
-    match_format: wire.MatchToPoints | wire.MoneySession = (
-        wire.MoneySession(type="money", jacoby=entry.jacoby)
-        if entry.length is None
-        else wire.MatchToPoints(type="match", length=entry.length)
-    )
     return wire.MatchSummary(
         match_id=entry.match_id,
         seats=_seats_view(summary.white, summary.black),
         opponent=None if summary.opponent is None else user_view(summary.opponent),
-        format=match_format,
+        format=_format_of(entry),
         score=wire.ScoreView(white=entry.score.white, black=entry.score.black),
         status="finished" if summary.finished else "in_progress",
         winner=None if entry.winner is None else wire.SIDES[entry.winner],
@@ -136,6 +142,13 @@ def summary_view(summary: MatchSummary) -> wire.MatchSummary:
         started_at=entry.started_at,
         finished_at=summary.finished_at,
     )
+
+
+def _format_of(entry: HistoryEntry) -> wire.MatchToPoints | wire.MoneySession:
+    """Return how a match is scored, as the wire shows it."""
+    if entry.length is None:
+        return wire.MoneySession(type="money", jacoby=entry.jacoby)
+    return wire.MatchToPoints(type="match", length=entry.length)
 
 
 def history_view(page: HistoryPage) -> wire.MatchHistory:
@@ -210,6 +223,61 @@ def bot_decision_view(decision: PendingDecision) -> wire.BotDecision:
     """
     return wire.bot_decision(
         decision.match_id, decision.state, decision.side, turn_id=decision.turn_id
+    )
+
+
+def bot_match_line_view(line: BotMatchLine) -> wire.BotMatchSummary:
+    """Return a match as its bot sees it in a list: the protocol's ``BotMatchSummary``.
+
+    :param line: The match's history line from the bot's side, and whether it waits on
+        the bot.
+    :return: The side the bot plays, its opponent, the format, the score, the status,
+        what the bot owes, and, once the match is over, the winner, the result from the
+        bot's side and the times.
+    """
+    summary = line.summary
+    entry = summary.entry
+    result = summary.result
+    return wire.BotMatchSummary(
+        match_id=entry.match_id,
+        side=wire.SIDES[line.side],
+        opponent=user_view(line.opponent),
+        format=_format_of(entry),
+        score=wire.ScoreView(white=entry.score.white, black=entry.score.black),
+        status="finished" if summary.finished else "in_progress",
+        owes_decision=line.owes_decision,
+        winner=None if entry.winner is None else wire.SIDES[entry.winner],
+        result=None if result is None else MATCH_RESULTS[result],
+        started_at=entry.started_at,
+        finished_at=summary.finished_at,
+    )
+
+
+def bot_matches_view(page: BotMatchPage) -> wire.BotMatches:
+    """Return a page of a bot's matches, with the opaque cursor of the next page.
+
+    :param page: The page the use case read.
+    """
+    cursor = page.next_cursor
+    return wire.BotMatches(
+        matches=tuple(bot_match_line_view(line) for line in page.matches),
+        next_cursor=None if cursor is None else encode_cursor(cursor),
+    )
+
+
+def bot_match_detail_view(report: BotMatchReport) -> wire.BotMatchDetail:
+    """Return one of a bot's matches in detail: its line, the view and the decision.
+
+    :param report: The match as the use case read it.
+    :return: The line's fields, the ``seq`` of the last event folded into the view, the
+        match view, and the decision the bot owes, if it owes one.
+    """
+    decision = report.decision
+    return wire.BotMatchDetail(
+        **bot_match_line_view(report.line).model_dump(),
+        seq=report.version,
+        state=wire.match_view(report.state),
+        decision=None if decision is None else bot_decision_view(decision),
     )
 
 

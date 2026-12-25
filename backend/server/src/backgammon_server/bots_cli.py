@@ -8,6 +8,14 @@ bot or issue a token. The commands::
     backgammon-bots issue BOT [--label L]  # issue a token: printed once, never again
     backgammon-bots list                   # the bots, and their tokens by prefix
     backgammon-bots revoke PREFIX          # the server refuses the token at once
+    backgammon-bots match WHITE BLACK      # set up a match between two bots (BG-60)
+
+``match`` is how two bots meet (ADR-010): people are never matched with outside bots,
+and outside bots never challenge each other, so the operator, who runs the server, says
+which two play: an outside bot and a built-in one, or two outside bots. The format is
+``--length N`` (to N points, 3 by default), ``--money`` or ``--jacoby`` (a money
+session, with the Jacoby rule). The match waits for its bots to connect: each finds it
+in its list of matches and in its decisions.
 
 They work on the database ``BG_DATABASE_URL`` names, and refuse without it: the
 in-memory store lives inside the server's process, which no command can reach.
@@ -32,7 +40,15 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Final
 
-from backgammon_server.application import ApplicationError, DuplicateIdError, UserId
+from backgammon_engine import MatchSettings
+from backgammon_server.application import (
+    MAX_MATCH_LENGTH,
+    ApplicationError,
+    DuplicateIdError,
+    OperatorMatch,
+    Player,
+    UserId,
+)
 from backgammon_server.main import (
     Operator,
     Settings,
@@ -43,10 +59,13 @@ from backgammon_server.main import (
     database_for,
 )
 
-__all__ = ["PROGRAM", "build_parser", "execute", "main"]
+__all__ = ["DEFAULT_LENGTH", "PROGRAM", "build_parser", "execute", "main"]
 
 PROGRAM: Final = "backgammon-bots"
 """The command's name, which prefixes its messages."""
+
+DEFAULT_LENGTH: Final = 3
+"""How many points a match to points is played to unless the operator says."""
 
 _NO_DATABASE: Final = (
     "BG_DATABASE_URL is not set. These commands change the server's database, and a "
@@ -85,6 +104,37 @@ def build_parser() -> argparse.ArgumentParser:
         "revoke", help="revoke a token: the server refuses it from then on"
     )
     revoke.add_argument("prefix", help="the token's prefix, as `list` shows it")
+    match = commands.add_parser(
+        "match",
+        help="set up a match between two bots: they find it when they connect",
+        description=(
+            "Set up a match between two bots: an outside bot and a built-in one, or "
+            "two outside bots. Colours only label the sides: the opening roll decides "
+            "who moves first. The match waits for its bots to connect."
+        ),
+    )
+    match.add_argument(
+        "white", help="the bot that plays White: its id, as `list` shows"
+    )
+    match.add_argument("black", help="the bot that plays Black: its id")
+    scoring = match.add_mutually_exclusive_group()
+    scoring.add_argument(
+        "--length",
+        "-n",
+        type=_points,
+        metavar="N",
+        help=f"play to N points, 1 to {MAX_MATCH_LENGTH} (the default is 3)",
+    )
+    scoring.add_argument(
+        "--money",
+        action="store_true",
+        help="play a money session, without the Jacoby rule",
+    )
+    scoring.add_argument(
+        "--jacoby",
+        action="store_true",
+        help="play a money session with the Jacoby rule",
+    )
     return parser
 
 
@@ -125,6 +175,8 @@ async def execute(operator: Operator, arguments: argparse.Namespace) -> int:
                 await _issue(operator, arguments.bot, arguments.label)
             case "list":
                 await _list(operator)
+            case "match":
+                await _match(operator, arguments)
             case _:
                 await _revoke(operator, arguments.prefix)
     except DuplicateIdError as error:
@@ -211,6 +263,82 @@ async def _revoke(operator: Operator, prefix: str) -> None:
         f"Revoked {token.prefix}{named} of bot {token.bot_id}: "
         "the server refuses it from now on."
     )
+
+
+async def _match(operator: Operator, arguments: argparse.Namespace) -> None:
+    """Set the match up, then say who plays it and what each bot's operator runs."""
+    settings, scoring = _scoring(arguments)
+    made = await operator.set_up_bot_match.execute(
+        UserId(arguments.white), UserId(arguments.black), settings
+    )
+    snapshot = made.snapshot
+    match_id = snapshot.match_id
+    print(
+        f"Set up match {match_id}: {_name(snapshot.white)} as White against "
+        f"{_name(snapshot.black)} as Black, {scoring}."
+    )
+    print(
+        "Nothing starts until the bots connect: each finds the match in "
+        "GET /api/v1/bot/matches and in its decisions. The opening roll decides who "
+        "moves first."
+    )
+    for player in (snapshot.white, snapshot.black):
+        print(f"{_name(player)}: {_what_to_run(player, made)}")
+
+
+def _what_to_run(player: Player, made: OperatorMatch) -> str:
+    """Say what the operator of ``player`` does to have it play the match."""
+    match_id = made.snapshot.match_id
+    if player.user_id not in {outside.user_id for outside in made.outside}:
+        return "a built-in bot; it plays inside the server, and nothing is run for it."
+    reads = f"it reads {match_id} with GET /api/v1/bot/matches/{match_id}/detail."
+    if player in made.tokenless:
+        return (
+            f"it has no token yet; issue one with: {PROGRAM} issue {player.user_id}, "
+            f"then start the bot; {reads}"
+        )
+    return f"start the bot with its own token; {reads}"
+
+
+def _name(player: Player) -> str:
+    """Name a player as the output does: its name, then its id."""
+    return f"{player.display_name} ({player.user_id})"
+
+
+def _scoring(arguments: argparse.Namespace) -> tuple[MatchSettings, str]:
+    """Return the settings the options ask for, and how to say them."""
+    if arguments.jacoby:
+        return (
+            MatchSettings(length=None, crawford=False, jacoby=True),
+            "a money session with the Jacoby rule",
+        )
+    if arguments.money:
+        return (
+            MatchSettings(length=None, crawford=False, jacoby=False),
+            "a money session",
+        )
+    length = DEFAULT_LENGTH if arguments.length is None else arguments.length
+    points = "point" if length == 1 else "points"
+    return (
+        MatchSettings(length=length, crawford=True, jacoby=False),
+        f"to {length} {points}",
+    )
+
+
+def _points(text: str) -> int:
+    """Read the length of a match for the parser.
+
+    :raises argparse.ArgumentTypeError: If it is not a whole number from 1 to
+        :data:`MAX_MATCH_LENGTH`.
+    """
+    try:
+        length = int(text)
+    except ValueError:
+        length = 0
+    if not 1 <= length <= MAX_MATCH_LENGTH:
+        msg = f"a match is played to 1 to {MAX_MATCH_LENGTH} points"
+        raise argparse.ArgumentTypeError(msg)
+    return length
 
 
 def _when(moment: datetime) -> str:

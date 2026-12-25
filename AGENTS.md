@@ -290,6 +290,7 @@ uv run backgammon-bots create NAME    # register an outside bot (needs BG_DATABA
 uv run backgammon-bots issue BOT      # issue its Bearer token: printed once, only a SHA-256 hash is stored
 uv run backgammon-bots list           # the bots and their tokens by prefix
 uv run backgammon-bots revoke PREFIX  # revoke a token: the server refuses it at once
+uv run backgammon-bots match WHITE BLACK [--length N | --money | --jacoby]  # set up a match between two bots (BG-60)
 make docker-up         # build and start the Compose stack (dev override: Vite on :3000, API on :8000)
 make docker-down       # stop it; the database volume stays (docker compose down --volumes deletes it)
 make docker-logs       # follow its logs

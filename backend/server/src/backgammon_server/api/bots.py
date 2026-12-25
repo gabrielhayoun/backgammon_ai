@@ -13,6 +13,9 @@ token's rate. The routes map requests and results, and the use cases decide:
   through the match's session, answered with the ``ack`` or a refusal;
 - ``POST /api/v1/bot/matches``: a match against a built-in bot, and
   ``GET /api/v1/bot/matches/{match_id}``: the match as it stands;
+- ``GET /api/v1/bot/matches``: the bot's own matches, newest first, page by page, and
+  ``GET /api/v1/bot/matches/{match_id}/detail``: one of them with the decision the bot
+  owes and the result (BG-60);
 - ``/ws/bot``: the bot's socket (:class:`~backgammon_server.api.bot_channels.
   BotChannels`), outside the OpenAPI document like the match socket.
 """
@@ -33,14 +36,23 @@ from fastapi import (
     Response,
     WebSocket,
 )
-from pydantic import TypeAdapter, ValidatorFunctionWrapHandler, WrapValidator
+from pydantic import (
+    AfterValidator,
+    TypeAdapter,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+)
 from starlette.types import Receive
 
 from backgammon_protocol import (
     IDENTIFIER_PATTERN,
+    MAX_CURSOR_LENGTH,
+    MAX_HISTORY_PAGE,
     MAX_IDENTIFIER_LENGTH,
     BotAckMessage,
     BotDecisions,
+    BotMatchDetail,
+    BotMatches,
     BotMatchRequest,
     CommandMessage,
     MatchSnapshot,
@@ -49,16 +61,20 @@ from backgammon_protocol import (
 from backgammon_server.api.bearer import bot_dependency
 from backgammon_server.api.bot_channels import BotChannels
 from backgammon_server.api.commands import bot_ack_message, turn_command
+from backgammon_server.api.cursors import checked_cursor, decode_cursor
 from backgammon_server.api.errors import documented_refusal
 from backgammon_server.api.paths import BOT_CHANNEL_PATH, BOT_PREFIX, bot_match_path
 from backgammon_server.api.views import (
     bot_decision_view,
+    bot_match_detail_view,
+    bot_matches_view,
     bot_new_match,
     snapshot_view,
     user_view,
     wire_response,
 )
 from backgammon_server.application import (
+    DEFAULT_PAGE_SIZE,
     AuthenticatedBot,
     MatchId,
     PendingDecision,
@@ -222,6 +238,91 @@ def bot_router(channels: BotChannels) -> APIRouter:
             status_code=HTTPStatus.CREATED,
             headers={"Location": bot_match_path(snapshot.match_id)},
         )
+
+    @rest.get(
+        "/matches",
+        operation_id="list_bot_matches",
+        response_model=BotMatches,
+        response_description="A page of the bot's matches, newest first.",
+        summary="List the bot's matches",
+        description=(
+            "Lists the matches where the bot holds a seat, in progress and finished, "
+            "newest first: the ones it started and the ones the operator set up for "
+            "it. Each line has the opponent, the format, the score, the status, "
+            "whether the bot owes a decision now, and the result from the bot's side. "
+            "Send `next_cursor` back as `cursor` for the next page."
+        ),
+        responses={
+            HTTPStatus.UNAUTHORIZED: documented_refusal(_UNAUTHENTICATED),
+            HTTPStatus.UNPROCESSABLE_CONTENT: documented_refusal(
+                "`INVALID_MESSAGE`: `limit` is out of range, or `cursor` is not a "
+                "`next_cursor` this API gave."
+            ),
+            HTTPStatus.TOO_MANY_REQUESTS: documented_refusal(_TOO_MANY),
+        },
+    )
+    async def list_bot_matches(
+        caller: Annotated[AuthenticatedBot, Depends(current_bot)],
+        limit: Annotated[
+            int,
+            Query(
+                ge=1,
+                le=MAX_HISTORY_PAGE,
+                description="How many matches the page lists.",
+            ),
+        ] = DEFAULT_PAGE_SIZE,
+        cursor: Annotated[
+            str | None,
+            Query(
+                min_length=1,
+                max_length=MAX_CURSOR_LENGTH,
+                description="The previous page's `next_cursor`; none for the first.",
+            ),
+            AfterValidator(checked_cursor),
+        ] = None,
+    ) -> Response:
+        """List a page of the bot's own matches."""
+        page = await use_cases.list_bot_matches.execute(
+            caller.principal,
+            limit=limit,
+            after=None if cursor is None else decode_cursor(cursor),
+        )
+        return wire_response(bot_matches_view(page))
+
+    @rest.get(
+        "/matches/{match_id}/detail",
+        operation_id="read_bot_match",
+        response_model=BotMatchDetail,
+        response_description="The match, with the decision the bot owes, if any.",
+        summary="Read one of the bot's matches in detail",
+        description=(
+            "Returns one of the bot's matches as the bot sees it: its line (side, "
+            "opponent, format, score, status and the result from the bot's side), the "
+            "match view with its `seq`, and the decision the bot owes now, with the "
+            "numbered legal plays for a play. The decision is current when read; a "
+            "command that answers it later may meet `STALE_TURN`."
+        ),
+        responses={
+            HTTPStatus.UNAUTHORIZED: documented_refusal(_UNAUTHENTICATED),
+            HTTPStatus.NOT_FOUND: documented_refusal(
+                "`NOT_FOUND`: no match has this id, or the bot holds no seat in it: "
+                "the answer is the same, so it never tells whether a match exists."
+            ),
+            HTTPStatus.UNPROCESSABLE_CONTENT: documented_refusal(
+                "`INVALID_MESSAGE`: the match id is not a valid identifier."
+            ),
+            HTTPStatus.TOO_MANY_REQUESTS: documented_refusal(_TOO_MANY),
+        },
+    )
+    async def read_bot_match(
+        match_id: Annotated[str, _MATCH_ID],
+        caller: Annotated[AuthenticatedBot, Depends(current_bot)],
+    ) -> Response:
+        """Return one of the bot's matches with the decision it owes."""
+        report = await use_cases.get_bot_match.execute(
+            caller.principal, MatchId(match_id)
+        )
+        return wire_response(bot_match_detail_view(report))
 
     @rest.get(
         "/matches/{match_id}",

@@ -16,6 +16,8 @@ to statuses and error codes (BG-23, BG-24), coarsely by group or one by one:
   them itself;
 - :class:`MatchSessionClosedError`: the match's session stopped before it could answer,
   because the server is shutting down;
+- :class:`InvalidBotMatchError` and :class:`BotRetiredError`: the operator asked for a
+  match that cannot be set up between those bots (BG-60);
 - :class:`LimitReachedError`: an abuse limit refused the call (``LIMIT_REACHED``,
   BG-50): too many calls in a while (:class:`RateLimitedError`), or too many matches in
   progress (:class:`TooManyMatchesError`).
@@ -33,10 +35,12 @@ __all__ = [
     "ApplicationError",
     "AuthenticationError",
     "BotNotFoundError",
+    "BotRetiredError",
     "BotTokenNotFoundError",
     "ConflictError",
     "DuplicateCommandError",
     "DuplicateIdError",
+    "InvalidBotMatchError",
     "InvalidBotNameError",
     "InvalidBotTokenError",
     "LimitReachedError",
@@ -130,6 +134,14 @@ class BotTokenNotFoundError(NotFoundError):
 
 class InvalidBotNameError(ApplicationError):
     """A bot's name or a token's label is empty, too long or not printable."""
+
+
+class InvalidBotMatchError(ApplicationError):
+    """The operator asked for a match that the bots it names cannot play (BG-60)."""
+
+
+class BotRetiredError(ApplicationError):
+    """An outside bot is retired: it holds tokens, and the operator revoked them all."""
 
 
 class StaleTurnError(ApplicationError):

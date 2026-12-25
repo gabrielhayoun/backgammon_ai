@@ -299,6 +299,9 @@ The routes, their statuses and the session cookie are on the [REST API](04-rest-
 | `CreateMatchRequest` | `opponent` (`random` or `hot_seat`); `format`: `{ "type": "match", "length": 1 to 64 }` or `{ "type": "money", "jacoby": boolean }` | `POST /api/v1/matches` |
 | `BotMatchRequest` | `opponent`: the user id of a built-in bot, such as `bot-random`; `format`, as in `CreateMatchRequest` | `POST /api/v1/bot/matches` |
 | `BotDecisions` | `decisions`: the `BotDecision` values the bot owes, oldest match first, possibly none | `GET /api/v1/bot/decisions` |
+| `BotMatches` | `matches`: `BotMatchSummary` lines, newest first, at most 100; `next_cursor`, an opaque text to send back as `cursor`, or `null` | `GET /api/v1/bot/matches` |
+| `BotMatchSummary` | `match_id`, `side` (the bot's), `opponent` (`UserView`), `format`, `score`, `status` (`in_progress` or `finished`), `owes_decision`, `winner`, `result` (`won` or `lost` from the bot's side), `started_at`, `finished_at`; the last three are `null` while the match is played | A line of `BotMatches`, and the head of `BotMatchDetail` |
+| `BotMatchDetail` | A `BotMatchSummary`'s fields, and `seq` (the last event folded into `state`), `state` (a `MatchView`) and `decision`: the `BotDecision` the bot owes, or `null` (always `null` once the match is over) | `GET /api/v1/bot/matches/{match_id}/detail` |
 | `CommandMessage` | A game command (see [game commands](#game-commands)) | `POST /api/v1/bot/matches/{match_id}/commands` |
 | `BotAckMessage` | `type` (`ack`), `match_id`, `cmd_id`, `duplicate` | The answer to a bot's command |
 | `MatchSnapshot` | See [the match view](#the-match-view) | The answer to starting and to loading a match, a person's or a bot's |

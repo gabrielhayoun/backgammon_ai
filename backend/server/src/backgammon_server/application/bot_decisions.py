@@ -18,11 +18,12 @@ from typing import Final
 from backgammon_server.application.access import require_bot_player
 from backgammon_server.application.errors import MatchSessionClosedError
 from backgammon_server.application.identity import Principal
+from backgammon_server.application.ids import MatchId
 from backgammon_server.application.match_sessions import MatchSessions
 from backgammon_server.application.ports import UnitOfWorkFactory
 from backgammon_server.application.seats import PendingDecision
 
-__all__ = ["ListBotDecisions"]
+__all__ = ["ListBotDecisions", "owed_decisions"]
 
 _LOGGER: Final = logging.getLogger(__name__)
 
@@ -60,16 +61,31 @@ class ListBotDecisions:
             playing = await uow.matches.unfinished(user_id=principal.user_id)
         decisions: list[PendingDecision] = []
         for match_id in playing:
-            try:
-                owed = await self._sessions.pending_decisions(principal, match_id)
-            except MatchSessionClosedError:
-                raise
-            except Exception:  # one broken match must not hide the others
-                _LOGGER.exception(
-                    "match %s of bot %s cannot be loaded; its decisions wait",
-                    match_id,
-                    principal.user_id,
-                )
-                continue
-            decisions.extend(owed)
+            decisions.extend(await owed_decisions(self._sessions, principal, match_id))
         return tuple(decisions)
+
+
+async def owed_decisions(
+    sessions: MatchSessions, principal: Principal, match_id: MatchId
+) -> tuple[PendingDecision, ...]:
+    """Return the decisions a bot owes in one match; none if it cannot be loaded.
+
+    A match that cannot be loaded is logged, so that one broken match never hides the
+    others from the bot's polls and lists.
+
+    :param sessions: The match sessions, which build a session when none is live.
+    :param principal: The bot.
+    :param match_id: The match.
+    :raises MatchSessionClosedError: If the server is shutting down.
+    """
+    try:
+        return await sessions.pending_decisions(principal, match_id)
+    except MatchSessionClosedError:
+        raise
+    except Exception:  # one broken match must not hide the others
+        _LOGGER.exception(
+            "match %s of bot %s cannot be loaded; its decisions wait",
+            match_id,
+            principal.user_id,
+        )
+        return ()
