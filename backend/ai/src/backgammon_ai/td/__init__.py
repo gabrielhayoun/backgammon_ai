@@ -11,7 +11,10 @@ roll (spec BG-53; ADR-013):
   a gammon or better, of a backgammon, and the two for a loss), clamps them into a
   consistent set and reads the cubeless equity from them;
 - :mod:`~backgammon_ai.td.model` writes and reads a model's files, ``weights.npz``
-  and a versioned ``manifest.json``, and refuses what it does not understand;
+  and a versioned ``manifest.json`` (format 2 carries the summary of the gate a
+  champion passed), and refuses what it does not understand;
+- :mod:`~backgammon_ai.td.champion` says where the committed champion lives and loads
+  it;
 - :mod:`~backgammon_ai.td.evaluator` holds :class:`TDEvaluator`, which implements
   the search's :class:`~backgammon_ai.search.Evaluator`, so the search plays on the
   network unchanged.
@@ -30,6 +33,12 @@ from here.
 >>> bot = SearchPolicy(TDEvaluator(network), plies=1)
 """
 
+from backgammon_ai.td.champion import (
+    CHAMPION_FOLDER,
+    REPORT_FILE,
+    has_champion,
+    load_champion,
+)
 from backgammon_ai.td.encoding import (
     BAR_INPUT,
     BAR_SCALE,
@@ -60,14 +69,20 @@ from backgammon_ai.td.model import (
     DTYPES,
     FORMAT,
     FORMAT_VERSION,
+    GATED_FORMAT_VERSION,
     MANIFEST_FILE,
+    OPPONENTS,
     WEIGHTS_FILE,
     Dtype,
+    GatingSummary,
     Hyperparameter,
     Model,
+    Opponent,
     Provenance,
     load_model,
     save_model,
+    stored_network,
+    weights_digest,
 )
 from backgammon_ai.td.network import (
     HIDDEN_UNITS,
@@ -87,11 +102,13 @@ __all__ = [
     "ARRAY_NAMES",
     "BAR_INPUT",
     "BAR_SCALE",
+    "CHAMPION_FOLDER",
     "DTYPES",
     "ENCODING_ID",
     "EXCESS_SCALE",
     "FORMAT",
     "FORMAT_VERSION",
+    "GATED_FORMAT_VERSION",
     "HIDDEN_UNITS",
     "INITIAL_SCALE",
     "INPUTS",
@@ -99,13 +116,16 @@ __all__ = [
     "MAX_COUNT",
     "OFF_INPUT",
     "OFF_SCALE",
+    "OPPONENTS",
     "OUTPUTS",
     "OUTPUT_NAMES",
+    "REPORT_FILE",
     "SIDE_INPUTS",
     "UNITS_PER_POINT",
     "WEIGHTS_FILE",
     "Dtype",
     "FloatArray",
+    "GatingSummary",
     "Hyperparameter",
     "InvalidNetworkError",
     "Model",
@@ -115,6 +135,7 @@ __all__ = [
     "ModelShapeError",
     "ModelVersionError",
     "NetworkError",
+    "Opponent",
     "Probabilities",
     "Provenance",
     "TDEvaluator",
@@ -123,7 +144,11 @@ __all__ = [
     "encode",
     "encode_batch",
     "equities",
+    "has_champion",
+    "load_champion",
     "load_model",
     "random_network",
     "save_model",
+    "stored_network",
+    "weights_digest",
 ]

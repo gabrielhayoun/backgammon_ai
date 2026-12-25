@@ -17,6 +17,20 @@ uv run backgammon-train runs/first --games 300000
 
 A run lives in its folder (`runs/` is git-ignored): `weights.npz` and `manifest.json` (a float64 model with the run's provenance: id, games, seed and every setting), and `curve.csv` (points per game against PubEval, with its 95% interval, for each evaluation). `uv run backgammon-train --help` lists the flags.
 
+## The gate and the promotion
+
+```bash
+# 10,000 duplicate-dice games against the champion (PubEval if none reigns), at 0 plies;
+# writes runs/first/gating/gate-0001.json, exits 1 if the lower end of the interval is not above zero
+uv run backgammon-gate runs/first --games 10000 --seed 0
+
+# copies the candidate, as float32, into the AI package's models/champion/, only on a report
+# that passed, names the weights it writes, played 10,000 games and is the newest
+uv run backgammon-promote runs/first
+```
+
+The first champion was made with these commands (BG-55); see `.knowledge/03-ai/12-td-champion.md` for the report, the refusals and the history.
+
 ## What it does
 
 - **The learner**: TD(λ) with eligibility traces, λ = 0.7, a learning rate falling from 0.1 to 0.01 over the planned games, updating the weights after each move, with a hand-written backward pass proved by a finite-difference test, by a hand-worked game and by an independent learner.
@@ -35,8 +49,12 @@ A run lives in its folder (`runs/` is git-ignored): `weights.npz` and `manifest.
 | `learner` | `TDLearner` and `Traces`: the backward pass and TD(λ) |
 | `selfplay` | `play_game`, `Trajectory`, `game_dice` |
 | `settings` | `TrainingSettings`: λ, the rates and their schedule, the size, the seed |
-| `evaluation` | `evaluate_against_pubeval`: the curve's measure, in the arena |
+| `evaluation` | `evaluate_against_pubeval` and `evaluate_against_network`: the curve's measure and the gate's games, in the arena |
+| `gating_report` | `GatingReport`, `Contender` and the report's strict JSON and files |
+| `gating` | `run_gate`, `passes` (the decision rule), `format_gate`, `current_commit` |
+| `promotion` | `promote` and `check_promotion`: the four refusals |
 | `campaign` | `TrainingRun`, `RunOptions`, `RunReport`: the folder, the rounds, the checkpoints |
 | `cli` | `backgammon-train` |
+| `gating_cli` | `backgammon-gate` and `backgammon-promote` |
 
 See ADR-013 and the BG-54 spec in `.knowledge/artifacts/`, and `.knowledge/03-ai/11-td-training.md` for the design, the update rule, the speed and the measures.

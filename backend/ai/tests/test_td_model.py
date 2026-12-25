@@ -274,18 +274,18 @@ def in_provenance(**fields: object) -> Callable[[Manifest], Manifest]:
     return change
 
 
-@pytest.mark.parametrize("version", [2, 0, "1", 1.0, True, None], ids=repr)
+@pytest.mark.parametrize("version", [3, 0, "1", "2", 2.0, True, None], ids=repr)
 def test_an_unknown_format_version_is_refused(folder: Path, version: object) -> None:
     tamper(folder, manifest=changed(format_version=version))
 
-    with pytest.raises(ModelVersionError, match="reads version 1 only"):
+    with pytest.raises(ModelVersionError, match="reads versions 1 and 2 only"):
         load_model(folder)
 
 
 def test_a_newer_version_is_refused_before_its_unknown_fields_are_read(
     folder: Path,
 ) -> None:
-    tamper(folder, manifest=lambda _: {"format": FORMAT, "format_version": 2})
+    tamper(folder, manifest=lambda _: {"format": FORMAT, "format_version": 3})
 
     with pytest.raises(ModelVersionError):
         load_model(folder)

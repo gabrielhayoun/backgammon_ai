@@ -30,6 +30,7 @@ from backgammon_ai.td import (
     MANIFEST_FILE,
     WEIGHTS_FILE,
     Dtype,
+    GatingSummary,
     Model,
     Provenance,
     TDNetwork,
@@ -52,6 +53,21 @@ SEEDED_PROVENANCE: Final = Provenance(
 )
 """What the seeded model's manifest says of it: drawn, never trained."""
 
+SEEDED_GATING: Final = GatingSummary(
+    opponent="champion",
+    opponent_sha256="ab" * 32,
+    games=10_000,
+    seed=7,
+    points_per_game=0.25,
+    points_low=0.125,
+    points_high=0.375,
+    win_rate=0.5625,
+    gammons=1_200,
+    backgammons=40,
+    commit="0123456789abcdef0123456789abcdef01234567",
+)
+"""What a gated model's manifest says of its gate: a made-up pass over a champion."""
+
 TOLERANCE: Final = 1e-12
 """The largest difference allowed between two computations of one value: the search's
 tolerance (spec BG-48, Q004), which float64 arithmetic meets with room to spare."""
@@ -62,9 +78,16 @@ def seeded_network(hidden_units: int = 80) -> TDNetwork:
     return random_network(SEED, hidden_units=hidden_units)
 
 
-def write_seeded_model(folder: Path, *, dtype: Dtype = "float32") -> Path:
-    """Write the seeded model into ``folder``, in ``dtype``, and return the folder."""
-    save_model(Model(seeded_network(), SEEDED_PROVENANCE, dtype=dtype), folder)
+def write_seeded_model(
+    folder: Path, *, dtype: Dtype = "float32", gating: GatingSummary | None = None
+) -> Path:
+    """Write the seeded model into ``folder``, in ``dtype``, and return the folder.
+
+    :param gating: The gating summary to write with it, which makes its manifest
+        format 2.
+    """
+    model = Model(seeded_network(), SEEDED_PROVENANCE, dtype=dtype, gating=gating)
+    save_model(model, folder)
     return folder
 
 

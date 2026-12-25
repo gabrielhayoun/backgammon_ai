@@ -35,6 +35,6 @@ It also provides:
 
 `make bench-search` times the search on seeded game positions, then the evaluators, the TD network's among them, on batches of 300 (`backend/ai/benchmarks/search_benchmark.py`).
 
-More arrives with milestone M4 and later: the network's champion, the TD bots and their cube strategy (M4); the search bots and the Claude opponent in the product, with their budgets (M5).
+The TD network's first champion is committed in `src/backgammon_ai/models/champion/` (BG-55): 65 KB of float32 weights, a format 2 manifest with the summary of the gate it passed (+0.387 points a game against PubEval, over 10,000 duplicate-dice games) and the gating report. `backgammon_ai.td.load_champion()` loads it. More arrives with milestone M4 and later: the TD bots and their cube strategy (M4); the search bots and the Claude opponent in the product, with their budgets (M5).
 
 See ADR-012, ADR-013 and ADR-014 in `.knowledge/artifacts/architecture/` and the `.knowledge/03-ai/` chapter for the design.

@@ -4,7 +4,10 @@ import pytest
 
 from backgammon_ai.errors import InvalidConfigurationError
 from backgammon_ai.td import random_network
-from backgammon_training.evaluation import evaluate_against_pubeval
+from backgammon_training.evaluation import (
+    evaluate_against_network,
+    evaluate_against_pubeval,
+)
 
 NETWORK = random_network(1, hidden_units=8)
 
@@ -35,3 +38,31 @@ def test_an_untrained_network_loses_to_pubeval() -> None:
 def test_duplicate_dice_need_an_even_number_of_games() -> None:
     with pytest.raises(InvalidConfigurationError, match="even"):
         evaluate_against_pubeval(NETWORK, games=5, seed=1)
+
+
+def test_a_network_plays_another_network_in_pairs_with_the_same_dice() -> None:
+    summary = evaluate_against_network(
+        NETWORK, random_network(2, hidden_units=8), games=6, seed=1
+    )
+
+    assert (summary.games, summary.units) == (6, 3)
+    assert summary.first.wins + summary.second.wins == 6
+    assert (
+        evaluate_against_network(
+            NETWORK, random_network(2, hidden_units=8), games=6, seed=1
+        )
+        == summary
+    )
+
+
+def test_a_network_against_itself_ends_every_pair_level() -> None:
+    summary = evaluate_against_network(NETWORK, NETWORK, games=8, seed=3)
+
+    assert summary.points_per_game == 0
+    assert summary.points_interval is not None
+    assert (summary.points_interval.low, summary.points_interval.high) == (0, 0)
+
+
+def test_a_network_against_a_network_needs_an_even_number_of_games() -> None:
+    with pytest.raises(InvalidConfigurationError, match="even"):
+        evaluate_against_network(NETWORK, NETWORK, games=3, seed=1)

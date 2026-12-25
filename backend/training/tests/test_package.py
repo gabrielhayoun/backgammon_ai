@@ -12,8 +12,13 @@ import pytest
 import backgammon_training
 from backgammon_training import TrainingError
 from backgammon_training.errors import (
+    FailedGateError,
+    ForeignReportError,
+    GatingReportError,
     InvalidResultError,
     RunFolderError,
+    ShortGateError,
+    StaleReportError,
     TrainingSettingsError,
     UnfinishedGameError,
 )
@@ -22,7 +27,10 @@ MODULES: Final = [
     "campaign",
     "errors",
     "evaluation",
+    "gating",
+    "gating_report",
     "learner",
+    "promotion",
     "selfplay",
     "settings",
     "targets",
@@ -65,7 +73,17 @@ def test_every_exported_name_is_importable(name: str) -> None:
 
 @pytest.mark.parametrize(
     "error",
-    [UnfinishedGameError, InvalidResultError, TrainingSettingsError, RunFolderError],
+    [
+        UnfinishedGameError,
+        InvalidResultError,
+        TrainingSettingsError,
+        RunFolderError,
+        GatingReportError,
+        ForeignReportError,
+        FailedGateError,
+        ShortGateError,
+        StaleReportError,
+    ],
 )
 def test_every_error_is_a_training_error(error: type[Exception]) -> None:
     assert issubclass(error, TrainingError)
@@ -76,7 +94,7 @@ def test_two_errors_are_value_errors_too() -> None:
     assert issubclass(InvalidResultError, ValueError)
 
 
-def test_the_command_is_registered_as_a_script() -> None:
+def test_the_commands_are_registered_as_scripts() -> None:
     project = tomllib.loads(
         (REPOSITORY / "backend" / "training" / "pyproject.toml").read_text(
             encoding="utf-8"
@@ -84,7 +102,9 @@ def test_the_command_is_registered_as_a_script() -> None:
     )
 
     assert project["project"]["scripts"] == {
-        "backgammon-train": "backgammon_training.cli:main"
+        "backgammon-train": "backgammon_training.cli:main",
+        "backgammon-gate": "backgammon_training.gating_cli:gate_main",
+        "backgammon-promote": "backgammon_training.gating_cli:promote_main",
     }
 
 
