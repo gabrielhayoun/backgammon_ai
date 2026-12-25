@@ -13,6 +13,7 @@ MODULES = [
     "bot_connection",
     "bot_feed",
     "bots",
+    "catalogue",
     "channels",
     "commands",
     "connection",

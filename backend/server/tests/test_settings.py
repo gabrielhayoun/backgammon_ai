@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from backgammon_server.infrastructure.catalogue import BOT_DEADLINE, BotTuning
 from backgammon_server.infrastructure.settings import (
     DEVELOPMENT_ORIGINS,
     ENV_PREFIX,
@@ -311,3 +312,51 @@ def test_the_renewal_must_be_shorter_than_the_lifetime(
     assert "BG_SESSION_RENEWAL_HOURS must be shorter than BG_SESSION_LIFETIME_DAYS" in (
         str(refused.value)
     )
+
+
+# ------------------------------------------------------------------- the bots (BG-63)
+
+
+def test_the_bot_settings_default_to_what_the_benchmarks_measured() -> None:
+    settings = Settings.from_environ({})
+
+    assert (settings.bot_deadline, settings.bot_budget) == (BOT_DEADLINE, 4.0)
+    assert settings.bot_budget == BotTuning().budget
+    assert settings.pool_workers is None
+
+
+def test_each_bot_setting_is_read_from_its_variable() -> None:
+    settings = Settings.from_environ(
+        {"BG_BOT_DEADLINE": "8.5", "BG_BOT_BUDGET": "6", "BG_POOL_WORKERS": "3"}
+    )
+
+    assert (settings.bot_deadline, settings.bot_budget) == (8.5, 6.0)
+    assert settings.pool_workers == 3
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [
+        ("BG_BOT_DEADLINE", "0"),
+        ("BG_BOT_DEADLINE", "soon"),
+        ("BG_BOT_BUDGET", "-1"),
+        ("BG_POOL_WORKERS", "0"),
+        ("BG_POOL_WORKERS", "many"),
+        ("BG_POOL_WORKERS", "1.5"),
+    ],
+)
+def test_a_bot_setting_that_is_not_positive_is_refused_by_name(
+    variable: str, value: str
+) -> None:
+    with pytest.raises(SettingsError, match=variable):
+        Settings.from_environ({variable: value})
+
+
+@pytest.mark.parametrize(
+    ("deadline", "budget"), [("5", "5"), ("3", "4"), ("1", "4")], ids=str
+)
+def test_the_search_budget_must_be_shorter_than_the_deadline(
+    deadline: str, budget: str
+) -> None:
+    with pytest.raises(SettingsError, match="BG_BOT_BUDGET must be shorter"):
+        Settings.from_environ({"BG_BOT_DEADLINE": deadline, "BG_BOT_BUDGET": budget})

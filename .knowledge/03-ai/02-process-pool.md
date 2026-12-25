@@ -100,7 +100,9 @@ random_bot = PolicyAgent(
 pool.close()  # at shutdown
 ```
 
-Each agent has its own deadline. The production deadline and the pool's size are settings of the server (BG-22, BG-29).
+Each agent has its own deadline. The production deadline and the pool's size are settings of the server (BG-22, BG-29, BG-63): `BG_BOT_DEADLINE` (5 s), `BG_BOT_BUDGET` (4 s, the budget of the TD 2-ply bot's search, which must be under the deadline) and `BG_POOL_WORKERS`, one worker per processor the server may use by default. The size is a choice, recorded here: a TD 2-ply decision holds a worker for up to its budget, so a pool of one worker per core leaves the other cores to the quick bots; a host with one core should set 2, so that a Random decision is never queued behind a 4 s search. A live arena of bots playing each other (BG-67) must run in a pool of its own, so that it never starves a guest's match.
+
+**Worker initializer.** `PolicyPool(workers, initializer=...)` runs a function once in every worker as it starts, the first one and the workers of every replacement executor. The server's pool passes `warm_champion`, which loads the TD champion in the worker, so that the TD seats, which are `ChampionPolicy` values (three numbers, a few dozen bytes pickled), find the network in the worker's cache and read no file and unpickle no 130 KB array at any decision (BG-63). The first decision after a worker starts no longer pays for the load inside its deadline. An initializer must not raise: one that does breaks its executor, and `warm_champion` logs a champion that cannot be loaded and returns.
 
 ## How it is tested
 

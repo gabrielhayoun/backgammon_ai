@@ -16,6 +16,7 @@ MODULES: Final = [
     "base",
     "bot",
     "bot_matches",
+    "catalogue",
     "errors",
     "events",
     "graph",

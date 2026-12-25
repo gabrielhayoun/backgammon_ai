@@ -29,7 +29,7 @@ from server_builders import (
     principal,
     run_async,
 )
-from server_fakes import CountingIds, ManualClock
+from server_fakes import CountingIds, FakeCatalogue, ManualClock
 from server_harness import Harness
 from server_replays import play_match
 from server_stores import BACKENDS, StoreBackend
@@ -106,7 +106,11 @@ async def serve(unit_of_work: UnitOfWorkFactory, seed: int) -> Server:
     return Server(
         unit_of_work=unit_of_work,
         start_match=StartMatch(
-            unit_of_work=unit_of_work, publisher=events, clock=clock, ids=CountingIds()
+            unit_of_work=unit_of_work,
+            publisher=events,
+            clock=clock,
+            ids=CountingIds(),
+            catalogue=FakeCatalogue(RANDOM.id),
         ),
         handle=HandleTurnCommand(
             unit_of_work=unit_of_work,

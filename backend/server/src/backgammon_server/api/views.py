@@ -10,7 +10,11 @@ them. They are pure, so each mapping is tested on its own:
 - :func:`summary_view`, :func:`history_view` and :func:`replay_view`: a line of a
   guest's history, a page of it, and a page of a replay (BG-44), whose frames carry
   the network's analysis, which :func:`analysis_view` writes (BG-64);
-- :func:`new_match`: a ``CreateMatchRequest``, as the application's ``NewMatch``;
+- :func:`new_match`: a ``CreateMatchRequest``, as the application's ``NewMatch``; its
+  opponent is ``hot_seat``, ``random`` (the Random bot, as before the catalogue) or a
+  bot's id (BG-63);
+- :func:`catalogue_view`: the built-in bots in order, as the protocol's ``BotCatalogue``
+  (BG-63);
 - :func:`bot_new_match` and :func:`bot_decision_view`: the Bot API's request to play
   a built-in bot, and a decision a bot owes, as the protocol's ``BotDecision`` (BG-50);
 - :func:`bot_match_line_view`, :func:`bot_matches_view` and
@@ -40,6 +44,8 @@ from backgammon_server.application import (
     BotMatchLine,
     BotMatchPage,
     BotMatchReport,
+    BotRating,
+    CatalogueListing,
     HistoryEntry,
     HistoryPage,
     HotSeat,
@@ -59,7 +65,9 @@ from backgammon_server.application import (
 )
 
 __all__ = [
+    "HOT_SEAT",
     "JSON_MEDIA_TYPE",
+    "LEGACY_RANDOM",
     "MATCH_RESULTS",
     "USER_KINDS",
     "analysis_view",
@@ -68,6 +76,7 @@ __all__ = [
     "bot_match_line_view",
     "bot_matches_view",
     "bot_new_match",
+    "catalogue_view",
     "history_view",
     "new_match",
     "replay_view",
@@ -76,6 +85,13 @@ __all__ = [
     "user_view",
     "wire_response",
 ]
+
+HOT_SEAT: Final = "hot_seat"
+"""The opponent that means the user plays both sides on one device."""
+
+LEGACY_RANDOM: Final = "random"
+"""The opponent that named the Random bot before the catalogue: still accepted, for
+clients generated from the earlier contract (spec BG-63, Q007)."""
 
 JSON_MEDIA_TYPE: Final = "application/json"
 """The media type of every body the API writes."""
@@ -238,6 +254,61 @@ def new_match(request: wire.CreateMatchRequest, *, random_bot_id: UserId) -> New
     )
 
 
+def catalogue_view(listing: CatalogueListing) -> wire.BotCatalogue:
+    """Return the built-in bots as the protocol's ``BotCatalogue``.
+
+    :param listing: The catalogue's bots, weakest first, and the run behind their
+        ratings.
+    :return: The same bots in the same order, each with its rating or ``null``, and the
+        run, or ``null`` when no report could be read.
+    """
+    run = listing.ratings_run
+    return wire.BotCatalogue(
+        bots=tuple(
+            wire.CatalogueBot(
+                id=bot.id,
+                display_name=bot.display_name,
+                summary=bot.summary,
+                rung=bot.rung,
+                available=bot.available,
+                rating=None if bot.rating is None else _rating_view(bot.rating),
+            )
+            for bot in listing.bots
+        ),
+        ratings_run=(
+            None
+            if run is None
+            else wire.RatingsRun(
+                as_of=run.as_of,
+                match_length=run.match_length,
+                matches=run.matches,
+                matches_per_pair=run.matches_per_pair,
+                cube=run.cube,
+            )
+        ),
+    )
+
+
+def _rating_view(rating: BotRating) -> wire.BotRating:
+    """Return a bot's rating as the protocol's ``BotRating``."""
+    versus = rating.vs_pubeval
+    return wire.BotRating(
+        fibs_rating=rating.fibs_rating,
+        matches_played=rating.matches_played,
+        matches_won=rating.matches_won,
+        vs_pubeval=(
+            None
+            if versus is None
+            else wire.PubEvalRecord(
+                games=versus.games,
+                points_per_game=versus.points_per_game,
+                low=versus.low,
+                high=versus.high,
+            )
+        ),
+    )
+
+
 def bot_new_match(request: wire.BotMatchRequest) -> NewMatch:
     """Return the match a bot asks for, as the application starts it (BG-50).
 
@@ -346,7 +417,13 @@ def _settings(match_format: wire.MatchToPoints | wire.MoneySession) -> MatchSett
 
 
 def _opponent(opponent: wire.Opponent, random_bot_id: UserId) -> Opponent:
-    """Return whom the principal plays: itself in hot-seat, or the Random bot."""
-    if opponent == "hot_seat":
+    """Return whom the principal plays: itself in hot-seat, or a bot by its id.
+
+    ``random`` is the legacy name of the Random bot; whether any other id names a bot
+    of the catalogue is the use case's to decide.
+    """
+    if opponent == HOT_SEAT:
         return HotSeat()
-    return AgainstBot(bot_id=random_bot_id)
+    if opponent == LEGACY_RANDOM:
+        return AgainstBot(bot_id=random_bot_id)
+    return AgainstBot(bot_id=UserId(opponent))

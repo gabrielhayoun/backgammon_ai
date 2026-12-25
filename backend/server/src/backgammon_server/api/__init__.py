@@ -18,6 +18,7 @@ role, and the routes hold no rule.
   ``/ws``;
 - one router per resource: :mod:`~backgammon_server.api.health`,
   :mod:`~backgammon_server.api.identity` (guest sessions and the current user),
+  :mod:`~backgammon_server.api.catalogue` (the built-in bots, BG-63),
   :mod:`~backgammon_server.api.matches` and :mod:`~backgammon_server.api.history`
   (a guest's own matches, and the replay of each; its page cursors are
   :mod:`~backgammon_server.api.cursors`).
@@ -66,6 +67,7 @@ from backgammon_server.api.bot_connection import (
 )
 from backgammon_server.api.bot_feed import BotFeed, DecisionSubscriber
 from backgammon_server.api.bots import MAX_WAIT, bot_router, read_command_as_json
+from backgammon_server.api.catalogue import catalogue_router
 from backgammon_server.api.channels import (
     ChannelUseCases,
     MatchChannels,
@@ -156,7 +158,9 @@ from backgammon_server.api.spa import (
     mount_single_page_app,
 )
 from backgammon_server.api.views import (
+    HOT_SEAT,
     JSON_MEDIA_TYPE,
+    LEGACY_RANDOM,
     MATCH_RESULTS,
     USER_KINDS,
     analysis_view,
@@ -165,6 +169,7 @@ from backgammon_server.api.views import (
     bot_match_line_view,
     bot_matches_view,
     bot_new_match,
+    catalogue_view,
     history_view,
     new_match,
     replay_view,
@@ -187,9 +192,11 @@ __all__ = [
     "DOCS_URL",
     "GRANT_STATE_KEY",
     "GUEST_SESSIONS_PATH",
+    "HOT_SEAT",
     "INDEX",
     "INTERNAL_ERROR_MESSAGE",
     "JSON_MEDIA_TYPE",
+    "LEGACY_RANDOM",
     "MATCH_CHANNEL_PATH",
     "MATCH_RESULTS",
     "MAX_FRAME_SIZE",
@@ -249,6 +256,8 @@ __all__ = [
     "bot_matches_view",
     "bot_new_match",
     "bot_router",
+    "catalogue_router",
+    "catalogue_view",
     "checked_cursor",
     "client_key",
     "code_for_status",

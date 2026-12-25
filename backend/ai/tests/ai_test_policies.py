@@ -170,3 +170,38 @@ class BadAnswerPolicy(Policy):
     def respond_double(self, request: DecisionRequest) -> DoubleResponse:
         """Answer a double with a roll."""
         return Action.ROLL  # type: ignore[return-value]  # on purpose
+
+
+_STARTS: list[int] = []
+"""The process ids that ran :func:`mark_worker_started` in this interpreter."""
+
+
+def mark_worker_started() -> None:
+    """Record that this process started: a pool's worker initializer for the tests."""
+    _STARTS.append(os.getpid())
+
+
+class StartsSeenPolicy(Policy):
+    """Plays the play numbered by how many times this process was marked started.
+
+    Run in a pool whose initializer is :func:`mark_worker_started`, it answers 1 in
+    every worker that ran the initializer once, whatever the number of decisions the
+    worker made before; in a worker that never ran it, 0.
+    """
+
+    __slots__ = ()
+
+    @override
+    def choose_play(self, request: DecisionRequest) -> PlayId:
+        """Return how many times this process started, as a play id."""
+        return PlayId(len(_STARTS))
+
+    @override
+    def cube_action(self, request: DecisionRequest) -> CubeAction:
+        """Roll."""
+        return Action.ROLL
+
+    @override
+    def respond_double(self, request: DecisionRequest) -> DoubleResponse:
+        """Take."""
+        return Action.TAKE

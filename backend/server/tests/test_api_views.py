@@ -1,6 +1,6 @@
 """Application values to wire values, and wire bodies to responses (BG-23, U005)."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import get_args
 
 import pytest
@@ -31,6 +31,7 @@ from backgammon_server.api.views import (
     MATCH_RESULTS,
     USER_KINDS,
     analysis_view,
+    catalogue_view,
     history_view,
     new_match,
     replay_view,
@@ -41,6 +42,9 @@ from backgammon_server.api.views import (
 )
 from backgammon_server.application import (
     AgainstBot,
+    BotRating,
+    CatalogueBot,
+    CatalogueListing,
     FoldedEvent,
     HistoryCursor,
     HistoryEntry,
@@ -56,6 +60,8 @@ from backgammon_server.application import (
     Player,
     PositionAnalysis,
     Principal,
+    PubEvalRecord,
+    RatingsRun,
     RecordedEvent,
     Seats,
     SideChances,
@@ -141,17 +147,21 @@ def test_a_match_request_becomes_the_new_match_it_asks_for(
     assert new_match(request, random_bot_id=BOT) == expected
 
 
-def test_every_opponent_of_the_wire_starts_a_match() -> None:
+def test_the_opponent_is_hot_seat_the_legacy_random_or_a_bot_by_its_id() -> None:
     match_format = wire.MatchToPoints(type="match", length=3)
     opponents = {
         opponent: new_match(
             wire.CreateMatchRequest(opponent=opponent, format=match_format),
             random_bot_id=BOT,
         ).opponent
-        for opponent in get_args(wire.Opponent.__value__)
+        for opponent in ("random", "hot_seat", "bot-td-1ply")
     }
 
-    assert opponents == {"random": AgainstBot(bot_id=BOT), "hot_seat": HotSeat()}
+    assert opponents == {
+        "random": AgainstBot(bot_id=BOT),
+        "hot_seat": HotSeat(),
+        "bot-td-1ply": AgainstBot(bot_id=UserId("bot-td-1ply")),
+    }
 
 
 def test_a_wire_response_writes_the_model_as_the_protocol_writes_it() -> None:
@@ -338,3 +348,82 @@ def test_a_frame_carries_the_analysis_of_its_seq_in_the_wire_s_shape() -> None:
         black=wire.SideChances(win=0.375, gammon=0.125, backgammon=0.0, equity=-0.5),
     )
     assert analysis_view(analysis) == second.analysis
+
+
+def test_the_catalogue_view_keeps_the_order_and_writes_each_rating_or_null() -> None:
+    rating = BotRating(
+        fibs_rating=2067.81,
+        matches_played=500,
+        matches_won=412,
+        vs_pubeval=PubEvalRecord(
+            games=1000, points_per_game=0.512, low=0.431, high=0.593
+        ),
+    )
+    yardstick = BotRating(
+        fibs_rating=1381.9, matches_played=500, matches_won=215, vs_pubeval=None
+    )
+    run = RatingsRun(
+        as_of=date(2026, 12, 25),
+        match_length=5,
+        matches=1500,
+        matches_per_pair=100,
+        cube=True,
+    )
+    bots = (
+        CatalogueBot(
+            id=UserId("bot-random"),
+            display_name="Random",
+            summary="Plays at random.",
+            rung=1,
+            available=True,
+        ),
+        CatalogueBot(
+            id=UserId("bot-pubeval"),
+            display_name="PubEval",
+            summary="The yardstick.",
+            rung=2,
+            available=True,
+            rating=yardstick,
+        ),
+        CatalogueBot(
+            id=UserId("bot-td-1ply"),
+            display_name="TD 1-ply",
+            summary="Looks one roll ahead.",
+            rung=3,
+            available=False,
+            rating=rating,
+        ),
+    )
+
+    view = catalogue_view(CatalogueListing(bots=bots, ratings_run=run))
+
+    assert [(bot.id, bot.rung, bot.available) for bot in view.bots] == [
+        ("bot-random", 1, True),
+        ("bot-pubeval", 2, True),
+        ("bot-td-1ply", 3, False),
+    ]
+    assert view.bots[0].rating is None
+    assert view.bots[1].rating == wire.BotRating(
+        fibs_rating=1381.9, matches_played=500, matches_won=215, vs_pubeval=None
+    )
+    assert view.bots[2].rating == wire.BotRating(
+        fibs_rating=2067.81,
+        matches_played=500,
+        matches_won=412,
+        vs_pubeval=wire.PubEvalRecord(
+            games=1000, points_per_game=0.512, low=0.431, high=0.593
+        ),
+    )
+    assert view.ratings_run == wire.RatingsRun(
+        as_of=date(2026, 12, 25),
+        match_length=5,
+        matches=1500,
+        matches_per_pair=100,
+        cube=True,
+    )
+
+
+def test_the_catalogue_view_of_no_report_has_no_run() -> None:
+    view = catalogue_view(CatalogueListing(bots=(), ratings_run=None))
+
+    assert view == wire.BotCatalogue(bots=(), ratings_run=None)

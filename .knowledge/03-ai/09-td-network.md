@@ -246,7 +246,7 @@ td           300     40,314    1,124,826          0.9
 - **Batches pay.** In batches of 300 the network values 1.1 million positions a second, 25 times as many as one at a time, where numpy's fixed cost per call dominates (22 µs a position, slower than the heuristic), and 7 times as many as the heuristic evaluator.
 - **The network is not a search's cost.** A 1-ply decision values about 2,250 positions in 7.5 calls: about 2 ms of the network, where the heuristic's evaluation takes about 14 ms of a 17 ms decision. With the network, the move generator and the search's own bookkeeping become most of a decision, as BG-56's benchmark shows: the champion's 1-ply decision takes 8 ms, and the search page has its rows (see the [n-ply search](08-search.md)).
 - **Importing** `backgammon_ai.td`, numpy included, takes about 70 ms, which the bots that do not use the network never pay.
-- **Pickling.** A `SearchPolicy` on the network pickles into 129,823 bytes, and a round trip takes about 30 µs in-process, against milliseconds for a decision. Through a real one-worker pool the arrays add 24 µs to a round trip of 0.27 ms at 0 plies, which is why the TD bots stay plain search policies (BG-56, Q003).
+- **Pickling.** A `SearchPolicy` on the network pickles into 129,823 bytes, and a round trip takes about 30 µs in-process, against milliseconds for a decision. Through a real one-worker pool the arrays add 24 µs to a round trip of 0.27 ms at 0 plies, which is why the arena's TD bots stay plain search policies (BG-56, Q003). The server's seats are the exception, `ChampionPolicy` values whose workers load the champion once at their start (BG-63, Q004).
 
 ## How it is tested
 

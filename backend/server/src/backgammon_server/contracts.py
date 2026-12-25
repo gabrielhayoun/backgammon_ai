@@ -45,7 +45,7 @@ from typing import Final
 from pydantic import JsonValue
 
 from backgammon_protocol import json_schemas
-from backgammon_server.main import create_app
+from backgammon_server.main import Ratings, build_application, create_app
 
 __all__ = [
     "DEFAULT_CONTRACT_PATH",
@@ -103,14 +103,18 @@ def openapi_document() -> dict[str, JsonValue]:
 
     The app is built over a development environment of its own, so the process's ``BG_``
     variables play no part (production would refuse to build without a database), and
-    it is never served: building it starts no server and no process.
+    it is never served: building it starts no server and no process. It reads no ratings
+    report, which the document does not depend on.
 
     :return: The served app's document with every schema of
         :func:`backgammon_protocol.json_schemas` in its components.
     :raises ContractError: If the app's document and the protocol disagree on a schema.
     """
     return contract_document(
-        create_app(environ={"BG_ENV": "development"}).openapi(),
+        create_app(
+            environ={"BG_ENV": "development"},
+            application=build_application(ratings=Ratings()),
+        ).openapi(),
         json_schemas(ref_template=SCHEMA_REF_TEMPLATE),
     )
 

@@ -3,8 +3,8 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionErrors, CreateGuestSessionResponses, ListBotMatchesData, ListBotMatchesErrors, ListBotMatchesResponses, ListMyMatchesData, ListMyMatchesErrors, ListMyMatchesResponses, LoadBotMatchData, LoadBotMatchErrors, LoadBotMatchResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadBotData, ReadBotErrors, ReadBotMatchData, ReadBotMatchErrors, ReadBotMatchResponses, ReadBotResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReplayMatchData, ReplayMatchErrors, ReplayMatchResponses, SendBotCommandData, SendBotCommandErrors, SendBotCommandResponses, StartBotMatchData, StartBotMatchErrors, StartBotMatchResponses, StartMatchData, StartMatchErrors, StartMatchResponses, WaitForDecisionsData, WaitForDecisionsErrors, WaitForDecisionsResponses } from './types.gen';
-import { zCheckHealthResponse, zCreateGuestSessionResponse, zListBotMatchesResponse, zListMyMatchesResponse, zLoadBotMatchResponse, zLoadMatchResponse, zReadBotMatchResponse, zReadBotResponse, zReadMeResponse, zReplayMatchResponse, zSendBotCommandResponse, zStartBotMatchResponse, zStartMatchResponse, zWaitForDecisionsResponse } from './zod.gen';
+import type { CheckHealthData, CheckHealthErrors, CheckHealthResponses, CreateGuestSessionData, CreateGuestSessionErrors, CreateGuestSessionResponses, ListBotMatchesData, ListBotMatchesErrors, ListBotMatchesResponses, ListBotsData, ListBotsResponses, ListMyMatchesData, ListMyMatchesErrors, ListMyMatchesResponses, LoadBotMatchData, LoadBotMatchErrors, LoadBotMatchResponses, LoadMatchData, LoadMatchErrors, LoadMatchResponses, ReadBotData, ReadBotErrors, ReadBotMatchData, ReadBotMatchErrors, ReadBotMatchResponses, ReadBotResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReplayMatchData, ReplayMatchErrors, ReplayMatchResponses, SendBotCommandData, SendBotCommandErrors, SendBotCommandResponses, StartBotMatchData, StartBotMatchErrors, StartBotMatchResponses, StartMatchData, StartMatchErrors, StartMatchResponses, WaitForDecisionsData, WaitForDecisionsErrors, WaitForDecisionsResponses } from './types.gen';
+import { zCheckHealthResponse, zCreateGuestSessionResponse, zListBotMatchesResponse, zListBotsResponse, zListMyMatchesResponse, zLoadBotMatchResponse, zLoadMatchResponse, zReadBotMatchResponse, zReadBotResponse, zReadMeResponse, zReplayMatchResponse, zSendBotCommandResponse, zStartBotMatchResponse, zStartMatchResponse, zWaitForDecisionsResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -47,7 +47,7 @@ export const listBotMatches = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Start a match against a built-in bot
  *
- * Starts a match between the bot (White) and a built-in bot, such as `bot-random`, to a number of points or for money. The first game starts at once; `Location` names the match.
+ * Starts a match between the bot (White) and a built-in bot, such as `bot-random` or `bot-td-1ply`: any id that `GET /api/v1/bots` lists as available. The match is to a number of points or for money. The first game starts at once; `Location` names the match.
  */
 export const startBotMatch = <ThrowOnError extends boolean = false>(options: Options<StartBotMatchData, ThrowOnError>): RequestResult<StartBotMatchResponses, StartBotMatchErrors, ThrowOnError> => (options.client ?? client).post<StartBotMatchResponses, StartBotMatchErrors, ThrowOnError>({
     responseValidator: async (data) => await zStartBotMatchResponse.parseAsync(data),
@@ -113,6 +113,17 @@ export const readBot = <ThrowOnError extends boolean = false>(options?: Options<
 });
 
 /**
+ * List the built-in bots
+ *
+ * Lists the bots that play inside the server, weakest first: each with its `id`, name, a one-line summary, its `rung` on the ladder, whether it is `available` now and, when the offline ratings report has an entry for it, its FIBS rating, the matches behind it and its points per game against PubEval with the 95% interval. A bot's `id` is what `POST /api/v1/matches` takes as its `opponent`. It needs no session.
+ */
+export const listBots = <ThrowOnError extends boolean = false>(options?: Options<ListBotsData, ThrowOnError>): RequestResult<ListBotsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListBotsResponses, unknown, ThrowOnError>({
+    responseValidator: async (data) => await zListBotsResponse.parseAsync(data),
+    url: '/api/v1/bots',
+    ...options
+});
+
+/**
  * Start a guest session
  *
  * Creates a guest, a real user who plays unrated, and sets the `bg_session` cookie of its session: HttpOnly, SameSite=Lax, Secure outside local development, and as long-lived as the session (30 days by default). A request whose cookie already names a valid session creates nothing: it gets 200 and that session's user, and a session that is due slides, which sets the cookie again with a fresh `Max-Age`. A page that is not on the allowed origins gets 403, and a client address that created too many guests lately gets 429 with `Retry-After`.
@@ -142,7 +153,7 @@ export const checkHealth = <ThrowOnError extends boolean = false>(options?: Opti
 /**
  * Start a match
  *
- * Starts a match against the Random bot (the user plays White) or in hot-seat (the user plays both sides), to a number of points with the Crawford rule, or for money with or without the Jacoby rule. The match starts between games; `Location` names it.
+ * Starts a match against a built-in bot (the user plays White) or in hot-seat (the user plays both sides), to a number of points with the Crawford rule, or for money with or without the Jacoby rule. The `opponent` is `hot_seat` or the `id` of a bot that `GET /api/v1/bots` lists; `random` still names `bot-random`. A guest may have only a few matches against bots in progress. The match starts between games; `Location` names it.
  */
 export const startMatch = <ThrowOnError extends boolean = false>(options: Options<StartMatchData, ThrowOnError>): RequestResult<StartMatchResponses, StartMatchErrors, ThrowOnError> => (options.client ?? client).post<StartMatchResponses, StartMatchErrors, ThrowOnError>({
     responseValidator: async (data) => await zStartMatchResponse.parseAsync(data),

@@ -21,11 +21,16 @@ fallback, and it heals itself:
   and fall back.
 
 A decision that missed its deadline while still queued is simply dropped.
+
+A pool may run a function in each worker as it starts (``initializer``): the server's
+TD seats load the champion there, once per worker, so that no decision carries or reads
+it (spec BG-63, Q004). Every replacement executor's workers run it too.
 """
 
 import asyncio
 import logging
 import multiprocessing
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from types import TracebackType
@@ -64,17 +69,27 @@ class PolicyPool:
 
     :param workers: How many worker processes run decisions at the same time; by
         default, as many as the processors this process may use.
+    :param initializer: A function that every worker runs once, as it starts, before
+        its first decision; it must be picklable, and it runs in a fresh interpreter. A
+        worker whose initializer raises breaks its executor, which the pool replaces
+        like a worker that died, so an initializer must not raise.
     :raises InvalidConfigurationError: If ``workers`` is below 1.
     """
 
-    __slots__ = ("_closed", "_context", "_executor", "workers")
+    __slots__ = ("_closed", "_context", "_executor", "_initializer", "workers")
 
-    def __init__(self, workers: int | None = None) -> None:
+    def __init__(
+        self,
+        workers: int | None = None,
+        *,
+        initializer: Callable[[], object] | None = None,
+    ) -> None:
         """Prepare the executor; no worker starts until the first decision."""
         if workers is not None and workers < 1:
             msg = f"a pool needs at least one worker, not {workers}"
             raise InvalidConfigurationError(msg)
         self.workers = workers
+        self._initializer = initializer
         self._context = multiprocessing.get_context(_START_METHOD)
         self._executor = self._new_executor()
         self._closed = False
@@ -167,7 +182,11 @@ class PolicyPool:
 
     def _new_executor(self) -> ProcessPoolExecutor:
         """Return an executor with the pool's size and start method."""
-        return ProcessPoolExecutor(max_workers=self.workers, mp_context=self._context)
+        return ProcessPoolExecutor(
+            max_workers=self.workers,
+            mp_context=self._context,
+            initializer=self._initializer,
+        )
 
 
 def _stop(executor: ProcessPoolExecutor) -> None:

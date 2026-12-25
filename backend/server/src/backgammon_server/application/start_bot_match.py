@@ -4,7 +4,8 @@ People start their matches (:class:`~backgammon_server.application.start_match.
 StartMatch`), and bots are seated by them: this is the one exception. A bot may start a
 match against a built-in bot, one that decides inside the server through an agent
 (ADR-012), so that it can play without a person; people are never matched with outside
-bots (the scope change of 2026-12-24).
+bots (the scope change of 2026-12-24). The built-in bots are the catalogue's (BG-63):
+every rung of the ladder, while it is available.
 
 The start is one unit of work, like a person's, then the match's session is built and
 started at once: between games the built-in bot's seat acts, so the session starts the
@@ -17,13 +18,12 @@ cannot pass the limit together.
 """
 
 import asyncio
-from collections.abc import Collection
 from typing import Final
 
 from backgammon_server.application.access import require_bot_player
+from backgammon_server.application.catalogue import Catalogue, seat_of
 from backgammon_server.application.errors import BotNotFoundError, TooManyMatchesError
 from backgammon_server.application.identity import Principal
-from backgammon_server.application.ids import UserId
 from backgammon_server.application.match_sessions import MatchSessions
 from backgammon_server.application.matches import MatchSnapshot
 from backgammon_server.application.ports import (
@@ -53,13 +53,13 @@ class StartBotMatch:
     :param clock: Gives the creation time.
     :param ids: Gives the match's id.
     :param sessions: Builds and starts the new match's session.
-    :param built_in: The users of the built-in bots: those that decide in the server.
+    :param catalogue: The built-in bots: those that decide in the server.
     :param most_in_progress: How many unfinished matches a bot may play at once.
     :raises ValueError: If ``most_in_progress`` is below 1.
     """
 
     __slots__ = (
-        "_built_in",
+        "_catalogue",
         "_clock",
         "_ids",
         "_lock",
@@ -77,7 +77,7 @@ class StartBotMatch:
         clock: Clock,
         ids: IdSource,
         sessions: MatchSessions,
-        built_in: Collection[UserId],
+        catalogue: Catalogue,
         most_in_progress: int = MAX_MATCHES_IN_PROGRESS,
     ) -> None:
         """Keep the ports and the limit."""
@@ -89,7 +89,7 @@ class StartBotMatch:
         self._clock = clock
         self._ids = ids
         self._sessions = sessions
-        self._built_in = frozenset(built_in)
+        self._catalogue = catalogue
         self._most = most_in_progress
         self._lock = asyncio.Lock()
 
@@ -101,7 +101,8 @@ class StartBotMatch:
             side the request names, White unless told.
         :return: The new match: version 1, between games, with both players.
         :raises RoleRequiredError: If the principal is a person, or may not play.
-        :raises BotNotFoundError: If the opponent is not a built-in bot.
+        :raises BotNotFoundError: If the opponent is not a bot of the catalogue.
+        :raises BotUnavailableError: If the built-in bot cannot play now.
         :raises TooManyMatchesError: If the bot already plays
             :data:`MAX_MATCHES_IN_PROGRESS` unfinished matches.
         :raises MatchSessionClosedError: If the server is shutting down; the match is
@@ -112,13 +113,7 @@ class StartBotMatch:
         if not isinstance(opponent, AgainstBot):
             msg = "a bot never plays itself in hot-seat: it plays a built-in bot"
             raise BotNotFoundError(msg)
-        if opponent.bot_id not in self._built_in:
-            msg = (
-                f"no built-in bot has id {opponent.bot_id}: a bot plays one of the "
-                f"bots that decide in the server; the built-in bots are: "
-                f"{', '.join(sorted(self._built_in))}"
-            )
-            raise BotNotFoundError(msg)
+        await seat_of(self._catalogue, opponent.bot_id)
         async with self._lock, self._unit_of_work() as uow:
             playing = await uow.matches.unfinished(user_id=principal.user_id)
             if len(playing) >= self._most:

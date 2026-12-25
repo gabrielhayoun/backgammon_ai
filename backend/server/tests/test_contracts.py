@@ -34,6 +34,7 @@ OPERATION_IDS = {
     "check_health",
     "create_guest_session",
     "read_me",
+    "list_bots",
     "start_match",
     "load_match",
     "list_my_matches",
@@ -283,7 +284,7 @@ def test_the_command_writes_the_canonical_document(
     assert path.read_text(encoding="utf-8") == render_document(openapi_document())
     schema_count = len(json_schemas(ref_template=SCHEMA_REF_TEMPLATE))
     assert capsys.readouterr().out == (
-        f"Wrote {path}: 13 paths, {schema_count} schemas.\n"
+        f"Wrote {path}: 14 paths, {schema_count} schemas.\n"
     )
 
 

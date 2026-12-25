@@ -25,7 +25,7 @@ the decision was issued (spec Q005).
 
 import base64
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Final
 from uuid import UUID
@@ -80,6 +80,13 @@ from backgammon_protocol.bot_matches import (
     BotMatchDetail,
     BotMatches,
     BotMatchSummary,
+)
+from backgammon_protocol.catalogue import (
+    BotCatalogue,
+    BotRating,
+    CatalogueBot,
+    PubEvalRecord,
+    RatingsRun,
 )
 from backgammon_protocol.errors import InvalidMessageError
 from backgammon_protocol.history import MatchHistory, MatchReplay, MatchSummary
@@ -737,6 +744,67 @@ def rest_fixtures() -> list[dict[str, object]]:
             "CreateMatchRequest",
             CreateMatchRequest(
                 opponent="random", format=MatchToPoints(type="match", length=5)
+            ),
+        ),
+        fixture(
+            "create-match-against-a-catalogue-bot",
+            "Start a 3-point match against the TD bot that looks one roll ahead, "
+            "named by its catalogue id.",
+            "CreateMatchRequest",
+            CreateMatchRequest(
+                opponent="bot-td-1ply", format=MatchToPoints(type="match", length=3)
+            ),
+        ),
+        fixture(
+            "bot-catalogue",
+            "The ladder as the server lists it, weakest first: Random with no rating, "
+            "a rated TD bot, and a TD bot whose champion could not be loaded; and the "
+            "run the ratings come from.",
+            "BotCatalogue",
+            BotCatalogue(
+                bots=(
+                    CatalogueBot(
+                        id="bot-random",
+                        display_name="Random",
+                        summary="Plays a random legal play. Never doubles.",
+                        rung=1,
+                        available=True,
+                        rating=None,
+                    ),
+                    CatalogueBot(
+                        id="bot-td-1ply",
+                        display_name="TD 1-ply",
+                        summary="The TD-Gammon network, looking one roll ahead.",
+                        rung=2,
+                        available=True,
+                        rating=BotRating(
+                            fibs_rating=2067.81,
+                            matches_played=500,
+                            matches_won=412,
+                            vs_pubeval=PubEvalRecord(
+                                games=1000,
+                                points_per_game=0.512,
+                                low=0.431,
+                                high=0.593,
+                            ),
+                        ),
+                    ),
+                    CatalogueBot(
+                        id="bot-td-2ply",
+                        display_name="TD 2-ply",
+                        summary="The TD-Gammon network, looking two rolls ahead.",
+                        rung=3,
+                        available=False,
+                        rating=None,
+                    ),
+                ),
+                ratings_run=RatingsRun(
+                    as_of=date(2026, 12, 25),
+                    match_length=5,
+                    matches=1500,
+                    matches_per_pair=100,
+                    cube=True,
+                ),
             ),
         ),
         fixture(

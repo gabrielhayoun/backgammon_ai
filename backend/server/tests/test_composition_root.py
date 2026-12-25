@@ -8,7 +8,8 @@ import dataclasses
 import logging
 import socket
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from ai_test_policies import ScriptedPolicy
@@ -26,10 +27,12 @@ from backgammon_ai.errors import PoolClosedError
 from backgammon_ai.policies import HeuristicPolicy, RandomPolicy
 from backgammon_ai.policy_agent import PolicyAgent
 from backgammon_ai.pool import PolicyPool
+from backgammon_ai.td import ChampionPolicy, ModelFileError
 from backgammon_engine import MatchCreated, OpeningRolled, Phase, PlayId
 from backgammon_server import main
 from backgammon_server.application import (
     AgainstBot,
+    BotRating,
     ChoosePlay,
     CmdId,
     HotSeat,
@@ -39,6 +42,7 @@ from backgammon_server.application import (
     PendingDecision,
     Player,
     Principal,
+    RatingsRun,
     RecordedEvent,
     Role,
     SessionPolicy,
@@ -46,12 +50,16 @@ from backgammon_server.application import (
     TurnCommand,
     TurnId,
     User,
+    UserId,
     UserKind,
 )
+from backgammon_server.infrastructure import catalogue as catalogue_module
 from backgammon_server.infrastructure.analysis import TDPositionAnalyser
+from backgammon_server.infrastructure.catalogue import BotTuning
 from backgammon_server.infrastructure.dice import SeededDiceSource
 from backgammon_server.infrastructure.memory import InMemoryDatabase
 from backgammon_server.infrastructure.postgres import PostgresDatabase
+from backgammon_server.infrastructure.ratings import Ratings, read_ratings
 from backgammon_server.infrastructure.settings import Settings, SettingsError
 from backgammon_server.main import (
     BOT_DEADLINE,
@@ -84,16 +92,32 @@ class Listener:
         self.received.append((match_id, events))
 
 
-def test_the_built_in_bots_are_the_random_bot_user() -> None:
-    assert built_in_bots(NOW) == (
-        User(
-            id=RANDOM_BOT_ID,
-            kind=UserKind.BOT,
-            display_name="Random",
-            roles=frozenset({Role.PLAYER}),
-            created_at=NOW,
-        ),
+LADDER_IDS = (
+    "bot-random",
+    "bot-heuristic",
+    "bot-pubeval",
+    "bot-heuristic-1ply",
+    "bot-td-0ply",
+    "bot-td-1ply",
+    "bot-td-2ply",
+)
+"""The built-in bots, weakest first (spec BG-63, Q001)."""
+
+
+def test_the_built_in_bots_are_the_ladder_as_users_of_kind_bot() -> None:
+    bots = built_in_bots(NOW)
+
+    assert [bot.id for bot in bots] == list(LADDER_IDS)
+    assert bots[0] == User(
+        id=RANDOM_BOT_ID,
+        kind=UserKind.BOT,
+        display_name="Random",
+        roles=frozenset({Role.PLAYER}),
+        created_at=NOW,
     )
+    assert {(bot.kind, bot.roles, bot.owner_id, bot.created_at) for bot in bots} == {
+        (UserKind.BOT, frozenset({Role.PLAYER}), None, NOW)
+    }
 
 
 @run_async
@@ -283,17 +307,30 @@ class Seat:
         self.received.append(decision)
 
 
-def test_the_random_bot_thinks_in_the_pool_within_a_deadline_with_a_fallback() -> None:
+def test_every_bot_thinks_in_the_pool_within_a_deadline_with_a_fallback() -> None:
     with PolicyPool(workers=1) as pool:
         agents = built_in_agents(pool)
 
+    assert list(agents) == list(LADDER_IDS)
     random_bot = agents[RANDOM_BOT_ID]
-    assert set(agents) == {RANDOM_BOT_ID}
     assert isinstance(random_bot, PolicyAgent)
-    assert random_bot.pool is pool
     assert isinstance(random_bot.policy, RandomPolicy)
-    assert isinstance(random_bot.fallback, HeuristicPolicy)
-    assert random_bot.deadline == BOT_DEADLINE == 5.0
+    for agent in agents.values():
+        assert isinstance(agent, PolicyAgent)
+        assert agent.pool is pool
+        assert isinstance(agent.fallback, HeuristicPolicy)
+        assert agent.deadline == BOT_DEADLINE == 5.0
+
+
+def test_the_deadline_and_the_budget_are_the_tuning_given() -> None:
+    with PolicyPool(workers=1) as pool:
+        agents = built_in_agents(pool, BotTuning(deadline=3.0, budget=2.0))
+
+    seat = agents[UserId("bot-td-2ply")]
+    assert isinstance(seat, PolicyAgent)
+    assert seat.deadline == 3.0
+    assert isinstance(seat.policy, ChampionPolicy)
+    assert seat.policy.budget == 2.0
 
 
 @run_async
@@ -480,14 +517,22 @@ async def test_starting_in_memory_warns_that_nothing_survives_a_restart(
     with caplog.at_level(logging.INFO, logger="backgammon_server.main"):
         await start_application(app)
 
-    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    messages = [
+        r.getMessage() for r in caplog.records if r.name == "backgammon_server.main"
+    ]
+    warnings = [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno == logging.WARNING and r.name == "backgammon_server.main"
+    ]
     assert warnings == [
         "BG_DATABASE_URL is not set: the server keeps its matches, guests and "
         "sessions in memory, and nothing survives a restart"
     ]
-    assert "the server is ready: 1 built-in bots added, 0 matches resumed" in [
-        r.getMessage() for r in caplog.records
-    ]
+    assert (
+        "the server is ready: 7 built-in bots added, 7 of 7 available, "
+        "0 matches resumed" in messages
+    )
     async with app.database.unit_of_work() as uow:
         assert await uow.users.get(RANDOM_BOT_ID) == built_in_bots(NOW)[0]
     await shutdown_application(app)
@@ -573,3 +618,84 @@ def test_a_real_game_stays_far_from_the_limits_of_the_cookie_routes() -> None:
     assert COOKIE_CALLS_PER_MINUTE >= 600
     assert MATCH_STARTS_PER_HOUR >= 60
     assert Settings().guest_sessions_per_hour >= 120
+
+
+# --------------------------------------------------------------------- the catalogue
+
+
+@run_async
+async def test_the_application_lists_the_ladder_with_the_ratings_it_is_given() -> None:
+    rating = BotRating(
+        fibs_rating=1700.0, matches_played=50, matches_won=30, vs_pubeval=None
+    )
+    run = RatingsRun(
+        as_of=date(2026, 12, 25),
+        match_length=5,
+        matches=100,
+        matches_per_pair=10,
+        cube=True,
+    )
+    app = build_application(ratings=Ratings(bots={"td-1ply": rating}, run=run))
+
+    listing = await app.list_bot_catalogue.execute()
+    bots = listing.bots
+
+    assert [bot.id for bot in bots] == list(LADDER_IDS)
+    assert [bot.rating for bot in bots].count(None) == 6
+    assert next(bot for bot in bots if bot.id == "bot-td-1ply").rating == rating
+    assert await app.catalogue.bots() == bots
+    assert listing.ratings_run == run
+    assert tuple(user.id for user in app.bots) == tuple(bot.id for bot in bots)
+    await shutdown_application(app)
+
+
+@run_async
+async def test_a_missing_ratings_report_is_logged_and_the_list_still_works(
+    caplog: pytest.LogCaptureFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(main, "read_ratings", lambda: read_ratings(tmp_path / "none"))
+
+    with caplog.at_level(logging.WARNING):
+        app = build_application()
+        listing = await app.list_bot_catalogue.execute()
+
+    assert len(listing.bots) == 7
+    assert {bot.rating for bot in listing.bots} == {None}
+    assert listing.ratings_run is None
+    assert "none cannot be read" in caplog.text
+    await shutdown_application(app)
+
+
+def test_the_settings_reach_the_pool_and_the_seats() -> None:
+    app = build_application(
+        settings=Settings(bot_deadline=3.0, bot_budget=2.0, pool_workers=2),
+        ratings=Ratings(),
+    )
+
+    assert app.pool.workers == 2
+    seat = app.match_sessions._agents[UserId("bot-td-2ply")]
+    assert isinstance(seat, PolicyAgent)
+    assert seat.deadline == 3.0
+    assert isinstance(seat.policy, ChampionPolicy)
+    assert seat.policy.budget == 2.0
+    app.pool.close()
+
+
+@run_async
+async def test_the_start_up_says_how_many_bots_cannot_play(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(*_args: object) -> None:
+        raise ModelFileError("weights.npz is missing")
+
+    monkeypatch.setattr(catalogue_module, "champion_evaluator", broken)
+    app = build_application(clock=ManualClock(NOW), ratings=Ratings())
+
+    with caplog.at_level(logging.INFO, logger="backgammon_server.main"):
+        await start_application(app)
+
+    assert (
+        "the server is ready: 7 built-in bots added, 4 of 7 available, "
+        "0 matches resumed"
+    ) in [r.getMessage() for r in caplog.records]
+    await shutdown_application(app)

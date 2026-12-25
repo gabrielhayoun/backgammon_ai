@@ -30,6 +30,7 @@ from backgammon_protocol.bot import (
     BotServerMessage,
 )
 from backgammon_protocol.bot_matches import BotMatchDetail, BotMatches
+from backgammon_protocol.catalogue import BotCatalogue
 from backgammon_protocol.events import MatchEvent
 from backgammon_protocol.history import MatchHistory, MatchReplay
 from backgammon_protocol.messages import (
@@ -65,6 +66,7 @@ _ROOTS: Final[tuple[tuple[str, TypeAdapter[object]], ...]] = (
     ("BotMatchRequest", TypeAdapter[object](BotMatchRequest)),
     ("BotMatches", TypeAdapter[object](BotMatches)),
     ("BotMatchDetail", TypeAdapter[object](BotMatchDetail)),
+    ("BotCatalogue", TypeAdapter[object](BotCatalogue)),
     ("CreateMatchRequest", TypeAdapter[object](CreateMatchRequest)),
     ("MatchSnapshot", TypeAdapter[object](MatchSnapshot)),
     ("UserView", TypeAdapter[object](UserView)),

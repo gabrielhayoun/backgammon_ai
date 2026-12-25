@@ -19,6 +19,7 @@ page that is not on ``BG_ALLOWED_ORIGINS``
 ``RateLimitedError``: too many calls, guests or        429     ``LIMIT_REACHED``
 matches, with ``Retry-After``
 ``TooManyMatchesError``: too many matches in progress  409     ``LIMIT_REACHED``
+``BotUnavailableError``: a catalogue bot cannot play   409     ``BOT_UNAVAILABLE``
 ``MatchSessionClosedError``: the server is stopping    503     ``INTERNAL_ERROR``
 an engine refusal: the wrong phase or side, or no      409     its own code
 cube
@@ -58,6 +59,7 @@ from backgammon_server.application import (
     ApplicationError,
     AuthenticationError,
     BotNotFoundError,
+    BotUnavailableError,
     InvalidBotTokenError,
     MatchSessionClosedError,
     NotFoundError,
@@ -165,6 +167,7 @@ _APPLICATION_REFUSALS: Final[
     (StaleTurnError, HTTPStatus.CONFLICT, "STALE_TURN"),
     (RateLimitedError, HTTPStatus.TOO_MANY_REQUESTS, "LIMIT_REACHED"),
     (TooManyMatchesError, HTTPStatus.CONFLICT, "LIMIT_REACHED"),
+    (BotUnavailableError, HTTPStatus.CONFLICT, "BOT_UNAVAILABLE"),
     (MatchSessionClosedError, HTTPStatus.SERVICE_UNAVAILABLE, "INTERNAL_ERROR"),
 )
 """The application's errors the API expects, most specific first; any other

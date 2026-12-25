@@ -133,11 +133,13 @@ class SocketRig:
         self.guest_creations = harness.guest_creations
         self.session_calls = harness.session_calls
         self.match_starts = harness.match_starts
+        self.list_bot_catalogue = harness.list_bot_catalogue
         self.start_match = StartMatch(
             unit_of_work=harness.unit_of_work,
             publisher=self.events,
             clock=harness.clock,
             ids=harness.ids,
+            catalogue=harness.catalogue,
         )
         self.handle_turn_command = HandleTurnCommand(
             unit_of_work=harness.unit_of_work,

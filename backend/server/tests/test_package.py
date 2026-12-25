@@ -70,6 +70,7 @@ MODULES = [
     "bot_decisions",
     "bot_matches",
     "bot_tokens",
+    "catalogue",
     "catch_up",
     "chances",
     "clean_up_guests",

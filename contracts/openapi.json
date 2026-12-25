@@ -60,6 +60,37 @@
         "title": "BotAckMessage",
         "type": "object"
       },
+      "BotCatalogue": {
+        "additionalProperties": false,
+        "description": "The built-in bots, in order of strength: what ``GET /api/v1/bots`` answers.",
+        "properties": {
+          "bots": {
+            "description": "The bots, weakest first; ``rung`` numbers them 1, 2, 3 and so on.",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueBot"
+            },
+            "title": "Bots",
+            "type": "array"
+          },
+          "ratings_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatingsRun"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The run the ratings come from; ``null`` when no report could be read, and then\nevery ``rating`` is ``null`` too."
+          }
+        },
+        "required": [
+          "bots",
+          "ratings_run"
+        ],
+        "title": "BotCatalogue",
+        "type": "object"
+      },
       "BotClientMessage": {
         "discriminator": {
           "mapping": {
@@ -550,6 +581,48 @@
         "title": "BotMatches",
         "type": "object"
       },
+      "BotRating": {
+        "additionalProperties": false,
+        "description": "A bot's entry in the offline ratings report: its rating and its record.",
+        "properties": {
+          "fibs_rating": {
+            "description": "The bot's FIBS rating, relative to the other bots of the report, which start\nat 1500.",
+            "title": "Fibs Rating",
+            "type": "number"
+          },
+          "matches_played": {
+            "description": "The rated matches behind the rating, in every run.",
+            "minimum": 0,
+            "title": "Matches Played",
+            "type": "integer"
+          },
+          "matches_won": {
+            "description": "The matches among them the bot won.",
+            "minimum": 0,
+            "title": "Matches Won",
+            "type": "integer"
+          },
+          "vs_pubeval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PubEvalRecord"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bot's results against PubEval; ``null`` for PubEval itself, which is the\nyardstick, and for a bot never measured against it."
+          }
+        },
+        "required": [
+          "fibs_rating",
+          "matches_played",
+          "matches_won",
+          "vs_pubeval"
+        ],
+        "title": "BotRating",
+        "type": "object"
+      },
       "BotServerMessage": {
         "discriminator": {
           "mapping": {
@@ -570,6 +643,62 @@
             "$ref": "#/components/schemas/BotErrorMessage"
           }
         ]
+      },
+      "CatalogueBot": {
+        "additionalProperties": false,
+        "description": "A built-in bot, as a client shows it before a match.",
+        "properties": {
+          "available": {
+            "description": "Whether a match can be started against the bot now; a request for a bot that is\nnot available is refused with ``BOT_UNAVAILABLE``.",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "display_name": {
+            "description": "The name players see, which also names the bot's seat in its matches.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The bot's user id, such as ``bot-td-1ply``: what a request names as its\nopponent."
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BotRating"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bot's entry in the ratings report; ``null`` when the report has none, or no\nreport could be read. A bot with no rating keeps its place on the ladder."
+          },
+          "rung": {
+            "description": "The bot's place on the ladder, from 1, the weakest; the list is in this order.",
+            "minimum": 1,
+            "title": "Rung",
+            "type": "integer"
+          },
+          "summary": {
+            "description": "One line about how the bot plays.",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "summary",
+          "rung",
+          "available",
+          "rating"
+        ],
+        "title": "CatalogueBot",
+        "type": "object"
       },
       "Chance": {
         "maximum": 1.0,
@@ -999,6 +1128,7 @@
           "FORBIDDEN",
           "NOT_FOUND",
           "LIMIT_REACHED",
+          "BOT_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
         "type": "string"
@@ -1973,10 +2103,9 @@
         "type": "object"
       },
       "Opponent": {
-        "enum": [
-          "random",
-          "hot_seat"
-        ],
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_-]+$",
         "type": "string"
       },
       "PageCursor": {
@@ -2141,6 +2270,85 @@
           "offline"
         ],
         "type": "string"
+      },
+      "PubEvalRecord": {
+        "additionalProperties": false,
+        "description": "A bot's results against PubEval in single money games without the cube.",
+        "properties": {
+          "games": {
+            "description": "The duplicate-dice games the figures come from.",
+            "minimum": 1,
+            "title": "Games",
+            "type": "integer"
+          },
+          "high": {
+            "description": "The upper end of the 95% interval of ``points_per_game``.",
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "description": "The lower end of the 95% interval of ``points_per_game``.",
+            "title": "Low",
+            "type": "number"
+          },
+          "points_per_game": {
+            "description": "The bot's points per game against PubEval.",
+            "title": "Points Per Game",
+            "type": "number"
+          }
+        },
+        "required": [
+          "games",
+          "points_per_game",
+          "low",
+          "high"
+        ],
+        "title": "PubEvalRecord",
+        "type": "object"
+      },
+      "RatingsRun": {
+        "additionalProperties": false,
+        "description": "The rating run behind the ratings: its date and its size.\n\nA page says how much the ratings rest on with it.",
+        "properties": {
+          "as_of": {
+            "description": "The date of the report's last rating run.",
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "cube": {
+            "description": "Whether the rated matches were played with the doubling cube.",
+            "title": "Cube",
+            "type": "boolean"
+          },
+          "match_length": {
+            "description": "The points each rated match was played to.",
+            "minimum": 1,
+            "title": "Match Length",
+            "type": "integer"
+          },
+          "matches": {
+            "description": "The matches the run rated, over all pairs of bots.",
+            "minimum": 1,
+            "title": "Matches",
+            "type": "integer"
+          },
+          "matches_per_pair": {
+            "description": "The matches each pair of bots was to play.",
+            "minimum": 1,
+            "title": "Matches Per Pair",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "match_length",
+          "matches",
+          "matches_per_pair",
+          "cube"
+        ],
+        "title": "RatingsRun",
+        "type": "object"
       },
       "ReadyMessage": {
         "additionalProperties": false,
@@ -2846,7 +3054,7 @@
         ]
       },
       "post": {
-        "description": "Starts a match between the bot (White) and a built-in bot, such as `bot-random`, to a number of points or for money. The first game starts at once; `Location` names the match.",
+        "description": "Starts a match between the bot (White) and a built-in bot, such as `bot-random` or `bot-td-1ply`: any id that `GET /api/v1/bots` lists as available. The match is to a number of points or for money. The first game starts at once; `Location` names the match.",
         "operationId": "start_bot_match",
         "requestBody": {
           "content": {
@@ -2905,7 +3113,7 @@
                 }
               }
             },
-            "description": "`LIMIT_REACHED`: the bot already plays as many matches as it may."
+            "description": "`LIMIT_REACHED`: the bot already plays as many matches as it may; or `BOT_UNAVAILABLE`: the built-in bot exists but cannot play now."
           },
           "422": {
             "content": {
@@ -2915,7 +3123,7 @@
                 }
               }
             },
-            "description": "`INVALID_MESSAGE`: the body is not a valid `BotMatchRequest`; or `NOT_FOUND`: the opponent is not a built-in bot."
+            "description": "`INVALID_MESSAGE`: the body is not a valid `BotMatchRequest`; or `NOT_FOUND`: the opponent is not a built-in bot of the catalogue."
           },
           "429": {
             "content": {
@@ -3285,6 +3493,28 @@
         ]
       }
     },
+    "/api/v1/bots": {
+      "get": {
+        "description": "Lists the bots that play inside the server, weakest first: each with its `id`, name, a one-line summary, its `rung` on the ladder, whether it is `available` now and, when the offline ratings report has an entry for it, its FIBS rating, the matches behind it and its points per game against PubEval with the 95% interval. A bot's `id` is what `POST /api/v1/matches` takes as its `opponent`. It needs no session.",
+        "operationId": "list_bots",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotCatalogue"
+                }
+              }
+            },
+            "description": "The built-in bots, weakest first."
+          }
+        },
+        "summary": "List the built-in bots",
+        "tags": [
+          "catalogue"
+        ]
+      }
+    },
     "/api/v1/guest-sessions": {
       "post": {
         "description": "Creates a guest, a real user who plays unrated, and sets the `bg_session` cookie of its session: HttpOnly, SameSite=Lax, Secure outside local development, and as long-lived as the session (30 days by default). A request whose cookie already names a valid session creates nothing: it gets 200 and that session's user, and a session that is due slides, which sets the cookie again with a fresh `Max-Age`. A page that is not on the allowed origins gets 403, and a client address that created too many guests lately gets 429 with `Retry-After`.",
@@ -3377,7 +3607,7 @@
     },
     "/api/v1/matches": {
       "post": {
-        "description": "Starts a match against the Random bot (the user plays White) or in hot-seat (the user plays both sides), to a number of points with the Crawford rule, or for money with or without the Jacoby rule. The match starts between games; `Location` names it.",
+        "description": "Starts a match against a built-in bot (the user plays White) or in hot-seat (the user plays both sides), to a number of points with the Crawford rule, or for money with or without the Jacoby rule. The `opponent` is `hot_seat` or the `id` of a bot that `GET /api/v1/bots` lists; `random` still names `bot-random`. A guest may have only a few matches against bots in progress. The match starts between games; `Location` names it.",
         "operationId": "start_match",
         "requestBody": {
           "content": {
@@ -3428,6 +3658,16 @@
             },
             "description": "`FORBIDDEN`: the user may not start a match: it is a bot, or lacks the player role; or the request comes from a page whose `Origin` is not on the server's allowed origins (`BG_ALLOWED_ORIGINS`)."
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "`BOT_UNAVAILABLE`: the bot exists but cannot play now; or `LIMIT_REACHED`: the guest already has as many matches against bots in progress as it may."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -3436,7 +3676,7 @@
                 }
               }
             },
-            "description": "`INVALID_MESSAGE`: the body is not a valid `CreateMatchRequest`; or `NOT_FOUND`: the opponent names no bot."
+            "description": "`INVALID_MESSAGE`: the body is not a valid `CreateMatchRequest`; or `NOT_FOUND`: the opponent is no bot of the catalogue."
           },
           "429": {
             "content": {
@@ -3822,6 +4062,10 @@
     {
       "description": "Guest sessions and the current user.",
       "name": "sessions"
+    },
+    {
+      "description": "The built-in bots a match can be played against.",
+      "name": "catalogue"
     },
     {
       "description": "Starting a match, and loading it.",

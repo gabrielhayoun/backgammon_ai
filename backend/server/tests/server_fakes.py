@@ -5,12 +5,13 @@ storage is always the real in-memory database, and these only stand in for chanc
 time, ids and delivery, or wrap a unit of work to watch it or to race it.
 """
 
-from collections.abc import Awaitable, Callable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterator, Sequence
 from datetime import datetime, timedelta
 from types import TracebackType
 from typing import Self
 
 from backgammon_engine import Dice, DieFace, Side, pip_count
+from backgammon_server.application.catalogue import BotRating, CatalogueBot, RatingsRun
 from backgammon_server.application.chances import (
     AnalysisPosition,
     PositionAnalysis,
@@ -32,6 +33,49 @@ from backgammon_server.application.ports import (
     UnitOfWorkFactory,
     UserRepository,
 )
+
+
+class FakeCatalogue:
+    """The catalogue of the tests: the bots it is given, weakest first.
+
+    :param bot_ids: The ids of the bots, in order; each is named after its id.
+    :param unavailable: The ids that cannot play now.
+    :param ratings: The rating of each bot that has one.
+    :param run: The rating run behind the ratings; none by default.
+    """
+
+    def __init__(
+        self,
+        *bot_ids: UserId,
+        unavailable: Collection[UserId] = (),
+        ratings: dict[UserId, BotRating] | None = None,
+        run: RatingsRun | None = None,
+    ) -> None:
+        self._run = run
+        self._bots = tuple(
+            CatalogueBot(
+                id=bot_id,
+                display_name=f"Bot {bot_id}",
+                summary="A bot of the tests.",
+                rung=rung,
+                available=bot_id not in unavailable,
+                rating=(ratings or {}).get(bot_id),
+            )
+            for rung, bot_id in enumerate(bot_ids, start=1)
+        )
+
+    async def bots(self) -> tuple[CatalogueBot, ...]:
+        """Return the bots, weakest first."""
+        return self._bots
+
+    async def find(self, bot_id: UserId) -> CatalogueBot | None:
+        """Return the bot with this id, or ``None``."""
+        return next((bot for bot in self._bots if bot.id == bot_id), None)
+
+    async def ratings_run(self) -> RatingsRun | None:
+        """Return the rating run behind the ratings, if any."""
+        return self._run
+
 
 type Journal = list[str]
 """What happened, in order, written down by the fakes that share it."""

@@ -20,6 +20,8 @@ from ai_test_policies import (
     PolicyBugError,
     ScriptedPolicy,
     SlowPolicy,
+    StartsSeenPolicy,
+    mark_worker_started,
 )
 
 from backgammon_ai.decisions import (
@@ -245,6 +247,33 @@ def test_a_crash_also_fails_the_decision_running_beside_it(
         assert [type(outcome) for outcome in outcomes] == [WorkerLostError] * 2
         assert len(caplog.records) == 1, "one executor is replaced, once"
         assert decide(pair, LAST_PLAY) == policy_decision(LAST_PLAY, PLAY)
+
+
+# ------------------------------------------------------------- initializer
+
+
+def test_a_worker_runs_the_initializer_once_before_all_its_decisions() -> None:
+    with PolicyPool(workers=1, initializer=mark_worker_started) as one:
+        answers = [decide(one, StartsSeenPolicy()) for _ in range(3)]
+
+    assert answers == [Decision(action=Action.PLAY, play_id=PlayId(1))] * 3
+
+
+def test_a_pool_without_an_initializer_runs_none() -> None:
+    with PolicyPool(workers=1) as one:
+        answer = decide(one, StartsSeenPolicy())
+
+    assert answer == Decision(action=Action.PLAY, play_id=PlayId(0))
+
+
+def test_the_workers_of_a_replacement_executor_run_the_initializer_too() -> None:
+    with PolicyPool(workers=1, initializer=mark_worker_started) as one:
+        with pytest.raises(WorkerLostError):
+            decide(one, CrashingPolicy())
+
+        answer = decide(one, StartsSeenPolicy())
+
+    assert answer == Decision(action=Action.PLAY, play_id=PlayId(1))
 
 
 # ------------------------------------------------------------- lifecycle
