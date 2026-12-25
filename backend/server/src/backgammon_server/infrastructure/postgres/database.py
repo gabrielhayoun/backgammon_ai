@@ -7,8 +7,10 @@ for the synchronous migrations alike (ADR-009). A URL holds a password, so no me
 here ever shows one.
 
 :class:`PostgresDatabase` holds the engine and its session factory; its
-:meth:`~PostgresDatabase.unit_of_work` is the application's ``UnitOfWorkFactory``, and
-its :meth:`~PostgresDatabase.ping` tells the health check whether the database answers.
+:meth:`~PostgresDatabase.unit_of_work` is the application's ``UnitOfWorkFactory``, its
+:attr:`~PostgresDatabase.llm_usage` and :attr:`~PostgresDatabase.operator_settings` are
+the stores of the paid models' guards (BG-65), and its :meth:`~PostgresDatabase.ping`
+tells the health check whether the database answers.
 
 >>> postgres_url("postgresql://backgammon@localhost/games").drivername
 'postgresql+psycopg'
@@ -21,6 +23,10 @@ from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from backgammon_server.infrastructure.postgres.errors import storage_errors
+from backgammon_server.infrastructure.postgres.operator_stores import (
+    PostgresLlmUsageStore,
+    PostgresOperatorSettingsStore,
+)
 from backgammon_server.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
 
 __all__ = ["DRIVER", "InvalidDatabaseUrlError", "PostgresDatabase", "postgres_url"]
@@ -71,7 +77,7 @@ class PostgresDatabase:
     :raises InvalidDatabaseUrlError: If the URL does not name a PostgreSQL database.
     """
 
-    __slots__ = ("_engine", "_sessions")
+    __slots__ = ("_engine", "_llm_usage", "_operator_settings", "_sessions")
 
     def __init__(self, url: str) -> None:
         """Build the engine and its session factory; connect to nothing yet."""
@@ -81,10 +87,22 @@ class PostgresDatabase:
         self._sessions = async_sessionmaker(
             self._engine, expire_on_commit=False, autoflush=False
         )
+        self._llm_usage = PostgresLlmUsageStore(self._sessions)
+        self._operator_settings = PostgresOperatorSettingsStore(self._sessions)
 
     def unit_of_work(self) -> PostgresUnitOfWork:
         """Open a new unit of work over the database."""
         return PostgresUnitOfWork(self._sessions)
+
+    @property
+    def llm_usage(self) -> PostgresLlmUsageStore:
+        """The record of the paid model calls."""
+        return self._llm_usage
+
+    @property
+    def operator_settings(self) -> PostgresOperatorSettingsStore:
+        """The operator's live settings."""
+        return self._operator_settings
 
     async def ping(self) -> None:
         """Ask the database the simplest question, to check that it answers.

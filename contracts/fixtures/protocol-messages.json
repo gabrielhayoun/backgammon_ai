@@ -2025,7 +2025,11 @@
       "id": "create-match-against-random",
       "description": "Start a 5-point match against the Random bot.",
       "schema": "CreateMatchRequest",
-      "value": { "opponent": "random", "format": { "type": "match", "length": 5 } }
+      "value": {
+        "opponent": "random",
+        "format": { "type": "match", "length": 5 },
+        "difficulty": null
+      }
     },
     {
       "id": "create-match-against-a-catalogue-bot",
@@ -2033,12 +2037,23 @@
       "schema": "CreateMatchRequest",
       "value": {
         "opponent": "bot-td-1ply",
-        "format": { "type": "match", "length": 3 }
+        "format": { "type": "match", "length": 3 },
+        "difficulty": null
+      }
+    },
+    {
+      "id": "create-match-against-claude-at-hard",
+      "description": "Start a 3-point match against Claude Opus 5.5, a bot with levels, at the hardest of its difficulties.",
+      "schema": "CreateMatchRequest",
+      "value": {
+        "opponent": "bot-claude-opus-5-5",
+        "format": { "type": "match", "length": 3 },
+        "difficulty": "hard"
       }
     },
     {
       "id": "bot-catalogue",
-      "description": "The ladder as the server lists it, weakest first: Random with no rating, a rated TD bot, and a TD bot whose champion could not be loaded; and the run the ratings come from.",
+      "description": "The ladder as the server lists it, weakest first: Random with no rating, a rated TD bot, a TD bot whose champion could not be loaded, and Claude Opus 5.5, a bot with levels, listed while it can play; and the run the ratings come from.",
       "schema": "BotCatalogue",
       "value": {
         "bots": [
@@ -2048,7 +2063,9 @@
             "summary": "Plays a random legal play. Never doubles.",
             "rung": 1,
             "available": true,
-            "rating": null
+            "rating": null,
+            "difficulties": [],
+            "default_difficulty": null
           },
           {
             "id": "bot-td-1ply",
@@ -2066,7 +2083,9 @@
                 "low": 0.431,
                 "high": 0.593
               }
-            }
+            },
+            "difficulties": [],
+            "default_difficulty": null
           },
           {
             "id": "bot-td-2ply",
@@ -2074,7 +2093,19 @@
             "summary": "The TD-Gammon network, looking two rolls ahead.",
             "rung": 3,
             "available": false,
-            "rating": null
+            "rating": null,
+            "difficulties": [],
+            "default_difficulty": null
+          },
+          {
+            "id": "bot-claude-opus-5-5",
+            "display_name": "Claude Opus 5.5",
+            "summary": "Claude chooses each play and says why in one line.",
+            "rung": 4,
+            "available": true,
+            "rating": null,
+            "difficulties": ["easy", "medium", "hard"],
+            "default_difficulty": "medium"
           }
         ],
         "ratings_run": {
@@ -2092,7 +2123,8 @@
       "schema": "CreateMatchRequest",
       "value": {
         "opponent": "hot_seat",
-        "format": { "type": "money", "jacoby": true }
+        "format": { "type": "money", "jacoby": true },
+        "difficulty": null
       }
     },
     {

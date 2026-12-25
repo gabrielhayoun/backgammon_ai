@@ -30,6 +30,7 @@ __all__ = [
     "CrawfordStatus",
     "DecisionKind",
     "DieFace",
+    "Difficulty",
     "DoubleResponse",
     "ErrorCode",
     "Identifier",
@@ -84,6 +85,10 @@ type Opponent = Identifier
 same device, or a bot of the catalogue by its id, such as ``bot-td-1ply``
 (``GET /api/v1/bots``). ``random`` still names ``bot-random``, for clients that predate
 the catalogue (spec BG-63, Q007)."""
+
+type Difficulty = Literal["easy", "medium", "hard"]
+"""How hard a bot with levels plays, such as a Claude bot, whose difficulty sets the
+effort it puts into each play (spec BG-65)."""
 
 type MatchStatus = Literal["in_progress", "finished"]
 """Whether a match is still being played, or a side has won it."""

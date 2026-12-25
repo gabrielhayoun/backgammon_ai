@@ -20,6 +20,11 @@ extension is staged apart too, and the later expiry wins; the clean-up's removal
 idle guests and their sessions are staged as well, so that a unit of work reads them as
 gone while the others see the guests until its commit, and a rollback keeps them.
 
+The database also holds the two stores of the paid models' guards (BG-65), which are
+not part of a unit of work: :class:`InMemoryLlmUsageStore`, the record of every call,
+and :class:`InMemoryOperatorSettingsStore`, the operator's settings. Each of their
+methods is a transaction of its own.
+
 The repositories hand out frozen values and tuples only, so nothing outside can change
 the committed data. Every method runs to completion without awaiting, so within one
 event loop each call is atomic. The repository contract suite in the server's tests
@@ -60,12 +65,19 @@ from backgammon_server.application.ids import (
     TokenHash,
     UserId,
 )
+from backgammon_server.application.llm_usage import (
+    LlmUsage,
+    OperatorSetting,
+    UsageTotal,
+)
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
 
 __all__ = [
     "InMemoryBotTokenRepository",
     "InMemoryDatabase",
+    "InMemoryLlmUsageStore",
     "InMemoryMatchRepository",
+    "InMemoryOperatorSettingsStore",
     "InMemorySessionRepository",
     "InMemoryUnitOfWork",
     "InMemoryUserRepository",
@@ -130,22 +142,121 @@ def _seen_session(
     return session.extended_to(extension)
 
 
+class InMemoryLlmUsageStore:
+    """The record of the paid model calls, in memory (BG-65)."""
+
+    __slots__ = ("_records",)
+
+    def __init__(self) -> None:
+        """Start with no record."""
+        self._records: list[LlmUsage] = []
+
+    async def add(self, usage: LlmUsage) -> None:
+        """Keep the call's record.
+
+        :param usage: The record.
+        """
+        self._records.append(usage)
+
+    async def spent(self, *, since: datetime, until: datetime) -> float:
+        """Return what the calls recorded from ``since`` to just before ``until`` cost.
+
+        :param since: The first instant counted.
+        :param until: The first instant not counted.
+        """
+        return sum(
+            record.cost_usd
+            for record in self._records
+            if since <= record.recorded_at < until
+        )
+
+    async def totals(
+        self, *, since: datetime, until: datetime
+    ) -> tuple[UsageTotal, ...]:
+        """Return the calls recorded from ``since`` to just before ``until``, per model.
+
+        :param since: The first instant counted.
+        :param until: The first instant not counted.
+        """
+        sums: dict[tuple[str, str], tuple[int, float]] = {}
+        for record in self._records:
+            if since <= record.recorded_at < until:
+                key = (record.provider, record.model)
+                calls, cost = sums.get(key, (0, 0.0))
+                sums[key] = (calls + 1, cost + record.cost_usd)
+        return tuple(
+            UsageTotal(provider=provider, model=model, calls=calls, cost_usd=cost)
+            for (provider, model), (calls, cost) in sorted(sums.items())
+        )
+
+    async def remove_before(self, cutoff: datetime) -> int:
+        """Forget the records of the calls that ended before ``cutoff``.
+
+        :param cutoff: The first instant kept.
+        :return: How many were forgotten.
+        """
+        kept = [record for record in self._records if record.recorded_at >= cutoff]
+        removed = len(self._records) - len(kept)
+        self._records = kept
+        return removed
+
+
+class InMemoryOperatorSettingsStore:
+    """The operator's live settings, in memory (BG-65).
+
+    The server's own process is the only one that reaches it, so the operator's command
+    cannot: with the in-memory store, the environment is the only source of a setting.
+    """
+
+    __slots__ = ("_settings",)
+
+    def __init__(self) -> None:
+        """Start with no setting."""
+        self._settings: dict[str, OperatorSetting] = {}
+
+    async def get(self, key: str) -> OperatorSetting | None:
+        """Return the setting stored under ``key``, or ``None``.
+
+        :param key: Its name.
+        """
+        return self._settings.get(key)
+
+    async def put(self, setting: OperatorSetting) -> None:
+        """Store the setting under its key, replacing any value stored before.
+
+        :param setting: The setting.
+        """
+        self._settings[setting.key] = setting
+
+
 class InMemoryDatabase:
     """The committed data of every in-memory repository, shared by units of work.
 
     :param users: The users it starts with, such as the built-in bots.
     """
 
-    __slots__ = ("_committed",)
+    __slots__ = ("_committed", "_llm_usage", "_operator_settings")
 
     def __init__(self, *, users: Iterable[User] = ()) -> None:
         """Start with ``users`` and nothing else."""
         self._committed = _Tables()
         self._committed.users.update((user.id, user) for user in users)
+        self._llm_usage = InMemoryLlmUsageStore()
+        self._operator_settings = InMemoryOperatorSettingsStore()
 
     def unit_of_work(self) -> "InMemoryUnitOfWork":
         """Open a new unit of work over the database."""
         return InMemoryUnitOfWork(self._committed)
+
+    @property
+    def llm_usage(self) -> InMemoryLlmUsageStore:
+        """The record of the paid model calls."""
+        return self._llm_usage
+
+    @property
+    def operator_settings(self) -> InMemoryOperatorSettingsStore:
+        """The operator's live settings."""
+        return self._operator_settings
 
 
 class InMemoryUserRepository:

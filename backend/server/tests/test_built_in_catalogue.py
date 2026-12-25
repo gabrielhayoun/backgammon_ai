@@ -24,6 +24,7 @@ from backgammon_ai.td import ChampionPolicy, ModelFileError
 from backgammon_protocol import IDENTIFIER_PATTERN, MAX_IDENTIFIER_LENGTH
 from backgammon_server.application import (
     BotRating,
+    MatchId,
     PubEvalRecord,
     RatingsRun,
     Role,
@@ -38,6 +39,7 @@ from backgammon_server.infrastructure.catalogue import (
     BotTuning,
     BuiltInCatalogue,
     CatalogueEntry,
+    CatalogueSeating,
     ChampionCheck,
     ladder_entries,
     policy_seat,
@@ -404,3 +406,86 @@ def test_a_policy_seat_builds_its_policy_from_the_tuning() -> None:
     assert isinstance(agent, PolicyAgent)
     assert isinstance(agent.policy, ChampionPolicy)
     assert (agent.deadline, agent.policy.budget) == (3.0, 2.0)
+
+
+# --------------------------------------------------------------------- BG-65
+
+
+def a_metered_entry(bot_id: str, *, available: bool) -> CatalogueEntry:
+    """An entry like Claude's: levels, metered, listed only while it can play."""
+
+    async def can_play() -> bool:
+        return available
+
+    def seat(_pool: PolicyPool, _tuning: BotTuning, options: SeatOptions) -> Agent:
+        return Marked(options)
+
+    return CatalogueEntry(
+        id=UserId(bot_id),
+        display_name=f"Model {bot_id}",
+        summary="A bot whose plays are paid calls.",
+        rating_key=None,
+        seat=seat,
+        available=can_play,
+        difficulties=("easy", "medium", "hard"),
+        default_difficulty="medium",
+        metered=True,
+        hidden_when_unavailable=True,
+    )
+
+
+@run_async
+async def test_a_hidden_bot_is_listed_only_while_it_can_play_and_still_found() -> None:
+    entries = (
+        *ladder_entries(),
+        a_metered_entry("bot-claude-a", available=False),
+        a_metered_entry("bot-claude-b", available=True),
+    )
+    catalogue = BuiltInCatalogue(entries)
+
+    bots = await catalogue.bots()
+    hidden = await catalogue.find(UserId("bot-claude-a"))
+
+    assert [bot.id for bot in bots][-1] == "bot-claude-b"
+    assert "bot-claude-a" not in [bot.id for bot in bots]
+    assert bots[-1].rung == 9
+    assert (bots[-1].difficulties, bots[-1].default_difficulty, bots[-1].metered) == (
+        ("easy", "medium", "hard"),
+        "medium",
+        True,
+    )
+    assert hidden is not None
+    assert (hidden.available, hidden.rung) == (False, 8)
+
+
+@run_async
+async def test_the_ladder_bots_have_no_levels_and_are_not_metered() -> None:
+    bots = await BuiltInCatalogue(ladder_entries()).bots()
+
+    assert {
+        (bot.difficulties, bot.default_difficulty, bot.metered) for bot in bots
+    } == {((), None, False)}
+
+
+def test_the_seating_builds_a_seat_per_match_with_its_options() -> None:
+    entries = (*ladder_entries(), a_metered_entry("bot-claude-a", available=True))
+
+    with PolicyPool(workers=1) as pool:
+        seating = CatalogueSeating(entries, pool=pool, tuning=BotTuning())
+        options = SeatOptions(difficulty="easy", match_id=MatchId("m-1"))
+        seat = seating.agent(UserId("bot-claude-a"), options)
+        ladder = seating.agent(RANDOM_BOT_ID, options)
+        nobody = seating.agent(UserId("alice"), options)
+
+    assert seating.bot_ids() == tuple(entry.id for entry in entries)
+    assert isinstance(seat, Marked)
+    assert seat.options == options
+    assert isinstance(ladder, PolicyAgent)
+    assert nobody is None
+
+
+def test_a_seating_refuses_two_entries_with_one_id() -> None:
+    entry = a_metered_entry("bot-claude-a", available=True)
+
+    with PolicyPool(workers=1) as pool, pytest.raises(ValueError, match="share an id"):
+        CatalogueSeating((entry, entry), pool=pool, tuning=BotTuning())

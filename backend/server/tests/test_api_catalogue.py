@@ -78,7 +78,11 @@ def ladder(
 
 def request(opponent: str) -> dict[str, object]:
     """A request for a 3-point match against ``opponent``."""
-    return {"opponent": opponent, "format": {"type": "match", "length": 3}}
+    return {
+        "opponent": opponent,
+        "format": {"type": "match", "length": 3},
+        "difficulty": None,
+    }
 
 
 def guest(client: TestClient) -> None:

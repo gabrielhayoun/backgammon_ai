@@ -360,3 +360,68 @@ def test_the_search_budget_must_be_shorter_than_the_deadline(
 ) -> None:
     with pytest.raises(SettingsError, match="BG_BOT_BUDGET must be shorter"):
         Settings.from_environ({"BG_BOT_DEADLINE": deadline, "BG_BOT_BUDGET": budget})
+
+
+# --------------------------------------------------------------------- BG-65
+
+
+def test_the_paid_models_settings_default_to_the_owner_s_budget() -> None:
+    settings = Settings.from_environ({})
+
+    assert settings.claude_kill_switch is False
+    assert settings.claude_difficulty == "medium"
+    assert settings.llm_daily_budget_usd == 100.0
+    assert settings.llm_deadline == 45.0
+    assert settings.llm_usage_retention_days == 90
+
+
+def test_each_paid_model_setting_is_read_from_its_variable() -> None:
+    settings = Settings.from_environ(
+        {
+            "BG_CLAUDE_KILL_SWITCH": "on",
+            "BG_CLAUDE_DIFFICULTY": "Hard",
+            "BG_LLM_DAILY_BUDGET_USD": "2.5",
+            "BG_LLM_DEADLINE": "30",
+            "BG_LLM_USAGE_RETENTION_DAYS": "400",
+        }
+    )
+
+    assert settings.claude_kill_switch is True
+    assert settings.claude_difficulty == "hard"
+    assert settings.llm_daily_budget_usd == 2.5
+    assert settings.llm_deadline == 30.0
+    assert settings.llm_usage_retention_days == 400
+
+
+def test_a_budget_of_nothing_is_allowed_and_turns_the_paid_models_off() -> None:
+    assert (
+        Settings.from_environ({"BG_LLM_DAILY_BUDGET_USD": "0"}).llm_daily_budget_usd
+        == 0
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("BG_LLM_DAILY_BUDGET_USD", "-1"),
+        ("BG_LLM_DAILY_BUDGET_USD", "inf"),
+        ("BG_LLM_DEADLINE", "0"),
+        ("BG_LLM_DEADLINE", "nan"),
+        ("BG_LLM_USAGE_RETENTION_DAYS", "0"),
+        ("BG_CLAUDE_DIFFICULTY", "brutal"),
+        ("BG_CLAUDE_KILL_SWITCH", "perhaps"),
+    ],
+)
+def test_a_bad_paid_model_setting_is_refused_by_name(name: str, value: str) -> None:
+    with pytest.raises(SettingsError, match=name):
+        Settings.from_environ({name: value})
+
+
+def test_the_api_key_is_no_setting_and_never_in_an_error() -> None:
+    environ = {"BG_ANTHROPIC_API_KEY": "sk-not-a-real-key", "BG_LLM_DEADLINE": "-3"}
+
+    with pytest.raises(SettingsError) as refused:
+        Settings.from_environ(environ)
+
+    assert "sk-not-a-real-key" not in str(refused.value)
+    assert "anthropic" not in repr(Settings.from_environ({"BG_ANTHROPIC_API_KEY": "x"}))

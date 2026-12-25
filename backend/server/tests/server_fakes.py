@@ -11,7 +11,12 @@ from types import TracebackType
 from typing import Self
 
 from backgammon_engine import Dice, DieFace, Side, pip_count
-from backgammon_server.application.catalogue import BotRating, CatalogueBot, RatingsRun
+from backgammon_server.application.catalogue import (
+    DIFFICULTIES,
+    BotRating,
+    CatalogueBot,
+    RatingsRun,
+)
 from backgammon_server.application.chances import (
     AnalysisPosition,
     PositionAnalysis,
@@ -42,6 +47,8 @@ class FakeCatalogue:
     :param unavailable: The ids that cannot play now.
     :param ratings: The rating of each bot that has one.
     :param run: The rating run behind the ratings; none by default.
+    :param metered: The ids of the bots whose plays are paid calls, like Claude's: they
+        offer the three difficulties, ``medium`` by default (BG-65).
     """
 
     def __init__(
@@ -50,6 +57,7 @@ class FakeCatalogue:
         unavailable: Collection[UserId] = (),
         ratings: dict[UserId, BotRating] | None = None,
         run: RatingsRun | None = None,
+        metered: Collection[UserId] = (),
     ) -> None:
         self._run = run
         self._bots = tuple(
@@ -60,6 +68,9 @@ class FakeCatalogue:
                 rung=rung,
                 available=bot_id not in unavailable,
                 rating=(ratings or {}).get(bot_id),
+                difficulties=DIFFICULTIES if bot_id in metered else (),
+                default_difficulty="medium" if bot_id in metered else None,
+                metered=bot_id in metered,
             )
             for rung, bot_id in enumerate(bot_ids, start=1)
         )

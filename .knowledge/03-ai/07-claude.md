@@ -1,6 +1,6 @@
 # Claude Opponent
 
-The Claude opponent is an `Agent` that asks Claude, through the Anthropic Messages API, which play to make, and adds a one-line comment to each of its moves (FR-306). It lives in `backgammon_ai.llm`, behind the optional `llm` extra of `backgammon-ai`, and plays in the [arena](04-arena.md) today; players meet it in M5. Since BG-82 the agent is shared with a ChatGPT player (`LlmAgent`, with `ClaudeAgent` and `OpenAIAgent` as its two providers), and the arena has a bot for each model, records every game and guards what a run spends: see [LLM Players](16-llm-players.md). Every decision it makes is legal: whenever Claude cannot answer with a legal play, the [heuristic bot](05-heuristic.md) plays instead. The decisions behind it are recorded in ADR-014, in `.knowledge/artifacts/architecture/`.
+The Claude opponent is an `Agent` that asks Claude, through the Anthropic Messages API, which play to make, and adds a one-line comment to each of its moves (FR-306). It lives in `backgammon_ai.llm`, behind the optional `llm` extra of `backgammon-ai`, plays in the [arena](04-arena.md), and since BG-65 sits in the server as three catalogue bots, one per Claude model, that guests play in the browser (see [In the product](#in-the-product)). Since BG-82 the agent is shared with a ChatGPT player (`LlmAgent`, with `ClaudeAgent` and `OpenAIAgent` as its two providers), and the arena has a bot for each model, records every game and guards what a run spends: see [LLM Players](16-llm-players.md). Every decision it makes is legal: whenever Claude cannot answer with a legal play, the [heuristic bot](05-heuristic.md) plays instead. The decisions behind it are recorded in ADR-014, in `.knowledge/artifacts/architecture/`.
 
 ## Playing it
 
@@ -116,8 +116,8 @@ Each case logs a warning with its reason and a short detail (the status and requ
 
 Everyone is a guest: there are no accounts, so there is no per-user quota. The cost controls are:
 
-- **Now:** the agent is unavailable without a key or with the kill switch on (`ClaudeAgent.availability`, read at every decision); each call's output is capped at 8,000 tokens; forced moves, cube decisions and resignation answers cost nothing; and every call is recorded with its tokens.
-- **In M5:** the product hides the bot while it is unavailable; the operator's global budget, a daily cap on calls or tokens across all guests, is fed by the records and turns the bot off when spent; an optional per-guest-session rate limit spreads it; and the kill switch becomes a live setting.
+- **In the agent (BG-34):** the agent is unavailable without a key or with its own kill switch on (`ClaudeAgent.availability`, read at every decision); each call's output is capped at 8,000 tokens; forced moves, cube decisions and resignation answers cost nothing; and every call is recorded with its tokens.
+- **In the product (BG-65):** the server hides Claude while it cannot play; the operator's live kill switch and a daily budget in US dollars, shared by every paid model, guard every call; each call's usage and cost is stored; and a guest has one Claude match in progress at most. There is no per-session daily limit: a guest makes a new session for free (BG-52), so it would bound nothing the budget does not.
 
 ## Accounting
 
@@ -138,7 +138,51 @@ M5's commentary panel reads the comments from it, and its budget the tokens and 
 
 ## Building it
 
-The agent never reads the environment. `claude_agent_from_environ(os.environ)` does: it builds the SDK client from `BG_ANTHROPIC_API_KEY` (no key, no client), reads the settings, and gives the agent the heuristic bot as its fallback. The arena's LLM bots (`backgammon_ai.arena.llm_bots`) call it when they build `claude` and the bot of each Claude model; the server's composition root will in M5. Import contracts keep the SDK in `backgammon_ai.llm.anthropic_client` (and OpenAI's in `openai_client`) and the package behind the arena's LLM bots, and the package root never imports it, so the AI package, the arena and the server run without the extra. The Anthropic adapter sends no `fallbacks` for a Haiku model, since Anthropic documents no server-side fallback for it.
+The agent never reads the environment. `claude_agent_from_environ(os.environ)` does: it builds the SDK client from `BG_ANTHROPIC_API_KEY` (no key, no client), reads the settings, and gives the agent the heuristic bot as its fallback. The arena's LLM bots (`backgammon_ai.arena.llm_bots`) call it when they build `claude` and the bot of each Claude model. The server's composition root (`backgammon_server.main`) builds the client with `client_from_environ` and seats the agent itself (see [In the product](#in-the-product)). Import contracts keep the SDK in `backgammon_ai.llm.anthropic_client` (and OpenAI's in `openai_client`) and the package behind the arena's LLM bots and the server's composition root, and the package root never imports it, so the AI package, the arena and the server run without the extra. The Anthropic adapter sends no `fallbacks` for a Haiku model, since Anthropic documents no server-side fallback for it.
+
+## In the product
+
+BG-65 seats Claude on the server. The spec is `.knowledge/artifacts/tickets/BG-65/spec.md`.
+
+### Three bots, one per model
+
+The catalogue (`GET /api/v1/bots`) lists, after the ladder, **Claude Haiku 5.5** (`bot-claude-haiku-5-5`), **Claude Sonnet 5.5** (`bot-claude-sonnet-5-5`) and **Claude Opus 5.5** (`bot-claude-opus-5-5`), presumed weakest first: Claude is not on the measured ladder and has no rating. Each offers three difficulties, `easy`, `medium` and `hard`, which set the effort of its calls (`low`, `medium`, `high`); `BG_CLAUDE_DIFFICULTY` is the default. A guest picks one with `POST /api/v1/matches` and its `difficulty` (see the REST page, `.knowledge/02-protocol/04-rest-api.md`), and the match keeps it with its seats, across restarts. Because each seat is built per match and model, two Claude bots can later play each other (BG-67). `BG_CLAUDE_MODEL` only sets the arena's `claude` bot.
+
+The three bots are listed only while the server can call Claude: the `llm` extra is installed, `BG_ANTHROPIC_API_KEY` is set, the operator's kill switch is off, and the day's budget allows the dearest model's call. They appear and disappear together. A Claude bot that is configured but switched off or out of budget is refused with 409 `BOT_UNAVAILABLE`; without the extra or the key it does not exist, and is refused as unknown (422 `NOT_FOUND`). Its users are seeded all the same, so a stored Claude match never waits on a bot that cannot play: a stand-in seat lets the heuristic bot finish it.
+
+### The guards
+
+| Guard | How it works |
+|---|---|
+| Kill switch | `backgammon-bots llm off` turns every paid model off, `llm on` turns them on again (see the bot tokens page, `.knowledge/02-protocol/05-bot-tokens.md`). The server reads the switch from the database's `operator_settings` within five seconds; `BG_CLAUDE_KILL_SWITCH` is its value until the operator sets it. With the in-memory store the operator's command cannot reach the server, so the environment is the only source. |
+| Daily budget | `BG_LLM_DAILY_BUDGET_USD`, 100 by default (the owner's €100 a day: $100 stays within it), is a cap in US dollars on what the paid calls of a UTC day cost, shared by every provider. A call starts only if the day's spend, the bounds of the calls in flight and its own bound stay within the cap, so the cap is never passed. A call's bound is two attempts, each reading 10,000 input tokens at the cache-write price and writing the 8,000-token output cap: $0.42 for Opus, $0.21 for Sonnet, about $0.01 for Haiku. `0` turns the paid models off. |
+| Deadline | `BG_LLM_DEADLINE`, 45 seconds by default: past it the call is dropped and the heuristic bot plays. Measured: one decision per model at `medium` took 1.9 to 2.9 s (the smoke run below), so the deadline leaves room for `hard` and long positions while cutting a stuck call well before the SDK's two-minute worst case. |
+| One match at a time | a guest, or an outside bot, has at most one Claude match in progress (unfinished and written within the hour), across the three models: 409 `LIMIT_REACHED`. |
+
+When the switch or the budget stops a running match's Claude, its next play is the heuristic bot's, and the seat emits one notice (`FallbackNotice`), which the server logs and BG-66 will show; it plays Claude again once the guard lets it. A single call that fails stays quiet, as before.
+
+### Usage records
+
+Every call is stored in the `llm_usage` table, written off the decision's path by a task of its own: when it ended, the match, the provider, the model that answered, the effort, the input, output, cache-write and cache-read tokens, the cost in US dollars at the list price of `backgammon_ai.llm.pricing`, the outcome (`played`, a fallback reason, `deadline` or `cancelled`) and the latency. A call whose tokens are unknown is recorded at its bound when it may have been billed (a deadline, a timeout, a cancellation at shutdown) and at nothing when the API answered an error. `backgammon-bots llm status` sums the day per model, and `backgammon-bots llm clean-up` removes the records older than `BG_LLM_USAGE_RETENTION_DAYS` (90 by default). The server's budget counts its own calls as it records them, and reads what the day's calls cost before it started once a day.
+
+### Running it with the key
+
+The key lives in the git-ignored `.env` at the repository's root, as `BG_ANTHROPIC_API_KEY`; the server reads only its environment. To play Claude in the browser on this machine, export the file's variables for `make api`, beside `make dev`:
+
+```bash
+set -a; . ./.env; set +a; make api   # Claude bots in GET /api/v1/bots
+make dev                             # http://localhost:3000
+```
+
+With `make db-up`, `make db-migrate` and `BG_DATABASE_URL`, the switch is live and the records survive restarts (revision `0006` creates the tables). The Compose stack passes the key and the settings from the same `.env`, and its image installs the server's `llm` extra.
+
+The smoke run of BG-65 made one real decision per model through the seat, White's opening 3-1 at `medium`; all three chose play 11 (8/5 6/5):
+
+| Model | Latency | Input | Output | Cache write | Cache read | Cost |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 2.3 s | 326 | 234 | 0 | 1,337 | $0.0002 |
+| Claude Sonnet 5.5 | 2.9 s | 326 | 171 | 1,337 | 0 | $0.0057 |
+| Claude Opus 5.5 | 1.9 s | 326 | 33 | 1,337 | 0 | $0.0086 |
 
 ## How it is tested
 
@@ -149,3 +193,4 @@ No test reaches the network, and none needs a key:
 - **The prompt**: the opening's message word for word, each game and cube line, and a property that every play is listed with its number and every checker in the mover's numbering.
 - **The arena**: `backgammon-arena claude heuristic --games 2 --seed 1` runs with a fake client, once answering every call and once timing out every third; without a key the command exits with status 2; and in an interpreter without the SDK, the registry imports and lists no `claude`.
 - **The safety net**: every AI test runs without `BG_ANTHROPIC_API_KEY`, even on a machine that sets it, and with the SDK pointed at a local port where nothing listens.
+- **The product** (BG-65), in the server's tests with fake clients and a manual clock: the switch read live and cached, the budget's UTC day, reservations and refusals, the record written off the decision's path; the seat's gate, deadline, cancellation and notices; whole matches against Claude through the match sessions with a record per call, the switch flipped and the budget spent mid-match, a restart that keeps the difficulty, and a stored match finished by the stand-in without a client; the stores' contract in memory and in PostgreSQL; the REST routes and the operator's command.

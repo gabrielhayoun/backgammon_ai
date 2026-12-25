@@ -4,7 +4,10 @@
 server, weakest first, each a :class:`CatalogueBot` with its place on the ladder
 (``rung``), whether it can play now (``available``) and, when the offline ratings
 report has an entry for it, its :class:`BotRating`. A bot's ``id`` is what a request
-names as its opponent (``POST /api/v1/matches`` and ``POST /api/v1/bot/matches``).
+names as its opponent (``POST /api/v1/matches`` and ``POST /api/v1/bot/matches``). A
+bot with levels, such as Claude (spec BG-65), lists the difficulties a match may choose
+and its default one; a Claude bot is listed only while the operator's guards let it
+play.
 
 Ratings are computed offline from seeded round-robins of matches to points with the
 cube (ADR-011) and are relative: they say how bots compare, not how strong any of them
@@ -19,7 +22,7 @@ from typing import Final, Self
 from pydantic import Field, model_validator
 
 from backgammon_protocol.base import WireModel
-from backgammon_protocol.vocabulary import Identifier
+from backgammon_protocol.vocabulary import Difficulty, Identifier
 
 __all__ = [
     "MAX_BOT_NAME_LENGTH",
@@ -140,12 +143,22 @@ class CatalogueBot(WireModel):
     """The bot's entry in the ratings report; ``null`` when the report has none, or no
     report could be read. A bot with no rating keeps its place on the ladder."""
 
+    difficulties: tuple[Difficulty, ...]
+    """The difficulties a match may choose for the bot, the easiest first, sent as the
+    request's ``difficulty``; empty for a bot without levels."""
+
+    default_difficulty: Difficulty | None
+    """The difficulty the bot plays at when the request chooses none; ``null`` for a bot
+    without levels."""
+
 
 class BotCatalogue(WireModel):
     """The built-in bots, in order of strength: what ``GET /api/v1/bots`` answers."""
 
     bots: tuple[CatalogueBot, ...]
-    """The bots, weakest first; ``rung`` numbers them 1, 2, 3 and so on."""
+    """The bots, weakest first, in the order of their ``rung``. A bot listed only while
+    it can play, such as a Claude bot, is absent while it cannot, and the others keep
+    their rungs."""
 
     ratings_run: RatingsRun | None
     """The run the ratings come from; ``null`` when no report could be read, and then

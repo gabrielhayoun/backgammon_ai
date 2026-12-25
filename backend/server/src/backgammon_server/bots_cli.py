@@ -10,6 +10,7 @@ bot or issue a token. The commands::
     backgammon-bots revoke PREFIX          # the server refuses the token at once
     backgammon-bots match WHITE BLACK      # set up a match between two bots (BG-60)
     backgammon-bots snippets               # copy-ready snippets: SDK and MCP (BG-62)
+    backgammon-bots llm off|on|status|clean-up   # the paid models' guards (BG-65)
 
 ``match`` is how two bots meet (ADR-010): people are never matched with outside bots,
 and outside bots never challenge each other, so the operator, who runs the server, says
@@ -17,6 +18,14 @@ which two play: an outside bot and a built-in one, or two outside bots. The form
 ``--length N`` (to N points, 3 by default), ``--money`` or ``--jacoby`` (a money
 session, with the Jacoby rule). The match waits for its bots to connect: each finds it
 in its list of matches and in its decisions.
+
+``llm`` is the operator's hand on the paid models, the Claude bots today (BG-65):
+``llm off`` turns the kill switch on, so that no paid model plays, and the server stops
+offering Claude within a few seconds while running matches fall back to the heuristic
+bot; ``llm on`` turns it off again; ``llm status`` shows the switch and what the calls
+of the UTC day have cost, per model, beside this environment's
+``BG_LLM_DAILY_BUDGET_USD``; ``llm clean-up`` removes the records older than
+``BG_LLM_USAGE_RETENTION_DAYS``.
 
 ``snippets`` prints what an operator copies to connect a bot: a Python SDK bot and the
 command that registers the MCP server in Claude Code (FR-316, US-20). It has a
@@ -54,6 +63,7 @@ from backgammon_server.application import (
     MAX_MATCH_LENGTH,
     ApplicationError,
     DuplicateIdError,
+    LlmStatus,
     OperatorMatch,
     Player,
     UserId,
@@ -86,6 +96,10 @@ DEFAULT_LENGTH: Final = 3
 
 DEFAULT_SERVER_URL: Final = "http://localhost:8000"
 """The address the snippets name unless the operator gives another: ``make api``."""
+
+LLM_ACTIONS: Final = ("off", "on", "status", "clean-up")
+"""What ``backgammon-bots llm`` does: turn the paid models off or on, show their
+status, or clean up their old records."""
 
 _PLACEHOLDER: Final = "YOUR_BOT_TOKEN"
 """Where a snippet takes the token: the operator pastes what ``issue`` printed."""
@@ -201,6 +215,18 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="URL",
         help=f"where the bot reaches the server ({DEFAULT_SERVER_URL} by default)",
     )
+    llm = commands.add_parser(
+        "llm",
+        help="turn the paid models (the Claude bots) off or on, or see their spend",
+        description=(
+            "The kill switch and the spend of the paid models, the Claude bots: off "
+            "turns the switch on, so no paid model plays and running matches fall "
+            "back to the heuristic bot within a few seconds; on turns it off again; "
+            "status shows the switch and the UTC day's spend; clean-up removes the "
+            "records older than BG_LLM_USAGE_RETENTION_DAYS."
+        ),
+    )
+    llm.add_argument("action", choices=LLM_ACTIONS, help="what to do")
     return parser
 
 
@@ -229,11 +255,17 @@ def main(
     return asyncio.run(_on_database(settings, arguments))
 
 
-async def execute(operator: Operator, arguments: argparse.Namespace) -> int:
+async def execute(
+    operator: Operator,
+    arguments: argparse.Namespace,
+    settings: Settings | None = None,
+) -> int:
     """Carry out a parsed command with the operator's use cases.
 
     :param operator: The operator's use cases.
     :param arguments: What :func:`build_parser` parsed.
+    :param settings: The settings ``llm status`` shows the budget of; those of an empty
+        environment unless given.
     :return: The exit status: 0 when done, 1 when the command was refused.
     """
     try:
@@ -246,6 +278,12 @@ async def execute(operator: Operator, arguments: argparse.Namespace) -> int:
                 await _list(operator)
             case "match":
                 await _match(operator, arguments)
+            case "llm":
+                await _llm(
+                    operator,
+                    arguments.action,
+                    Settings() if settings is None else settings,
+                )
             case _:
                 await _revoke(operator, arguments.prefix)
     except DuplicateIdError as error:
@@ -287,11 +325,11 @@ def snippets(server_url: str) -> str:
 async def _on_database(settings: Settings, arguments: argparse.Namespace) -> int:
     """Open the settings' database, run the command, and close it."""
     try:
-        operator = build_operator(database=database_for(settings))
+        operator = build_operator(database=database_for(settings), settings=settings)
     except SettingsError as error:
         return _refuse(str(error))
     try:
-        return await execute(operator, arguments)
+        return await execute(operator, arguments, settings)
     except StorageError as error:
         return _refuse(f"{error}; {_STORAGE_HINT}")
     finally:
@@ -382,6 +420,56 @@ async def _match(operator: Operator, arguments: argparse.Namespace) -> None:
     )
     for player in (snapshot.white, snapshot.black):
         print(f"{_name(player)}: {_what_to_run(player, made)}")
+
+
+async def _llm(operator: Operator, action: str, settings: Settings) -> None:
+    """Turn the paid models off or on, show their status, or clean up their records."""
+    match action:
+        case "off":
+            await operator.set_llm_switch.execute(on=True)
+            print(
+                "The paid models are off: the kill switch is on. Within a few seconds "
+                "the server stops offering Claude, and running matches fall back to "
+                "the heuristic bot at their next move.\n"
+                f"Turn them back on with: {PROGRAM} llm on"
+            )
+        case "on":
+            await operator.set_llm_switch.execute(on=False)
+            print(
+                "The paid models are on again: the kill switch is off. They play "
+                f"within the daily budget of ${settings.llm_daily_budget_usd:.2f}."
+            )
+        case "status":
+            print(_status(await operator.read_llm_status.execute(), settings))
+        case _:
+            removed = await operator.clean_up_llm_usage.execute()
+            days = settings.llm_usage_retention_days
+            print(f"Removed {removed} records of paid calls older than {days} days.")
+
+
+def _status(status: LlmStatus, settings: Settings) -> str:
+    """Say how the switch stands and what the day's calls cost."""
+    switch = status.switch
+    if switch is None:
+        initial = "on" if settings.claude_kill_switch else "off"
+        state = (
+            "not set: the server goes by BG_CLAUDE_KILL_SWITCH, which is "
+            f"{initial} in this environment"
+        )
+    else:
+        word = "on" if switch.value == "true" else "off"
+        state = f"{word} (set {_when(switch.updated_at)})"
+    lines = [
+        f"Kill switch: {state}.",
+        f"Spent on {status.day.isoformat()} (UTC): ${status.spent_usd:.4f} of "
+        f"${settings.llm_daily_budget_usd:.2f} (BG_LLM_DAILY_BUDGET_USD here).",
+    ]
+    lines.extend(
+        f"    {total.provider} {total.model}: {total.calls} calls, "
+        f"${total.cost_usd:.4f}"
+        for total in status.totals
+    )
+    return "\n".join(lines)
 
 
 def _what_to_run(player: Player, made: OperatorMatch) -> str:

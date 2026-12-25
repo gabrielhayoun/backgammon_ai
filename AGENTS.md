@@ -112,9 +112,12 @@ make api     # backend API on http://localhost:8000, with reload and development
 - `BG_ALLOWED_ORIGINS`: the origins whose pages may open a match's WebSocket and change something with a guest's cookie (a `POST`, `PUT`, `PATCH` or `DELETE` of the REST API), separated by commas; by default the frontend's development server in development, and none in production, which must name its own;
 - `BG_DATABASE_URL`: the PostgreSQL database, a secret never logged. The server keeps its data there. Without it, development keeps everything in memory and warns at startup that nothing survives a restart, and production (`BG_ENV` unset or `production`) refuses to start (BG-37). `make db-migrate` (`backgammon-db`) migrates it, and `make db-up` starts the Compose database and prints its URL;
 - `BG_STATIC_DIR`: the folder of the built frontend, which the server then serves beside the API, with `index.html` for the app's routes (the Docker image sets it to `/app/static`); unset by default, and the server refuses to start if the folder holds no `index.html`;
-- `BG_ANTHROPIC_API_KEY` (optional; it enables the Claude opponent);
-- `BG_CLAUDE_KILL_SWITCH`: `true` turns the Claude opponent off, even with a key; `false` by default;
-- `BG_CLAUDE_MODEL` and `BG_CLAUDE_DIFFICULTY`: the Claude opponent's model, `claude-opus-5-5` by default, and its difficulty, `easy`, `medium` (the default) or `hard`, which sets the effort of its calls;
+- `BG_ANTHROPIC_API_KEY` (optional; it enables the Claude opponent: in the server, the three Claude bots of the catalogue, one per model, BG-65); a secret, never logged, read only by the code that builds the client;
+- `BG_CLAUDE_KILL_SWITCH`: `true` turns every paid model off, even with a key; `false` by default. In the server it is the initial value of the live switch that `backgammon-bots llm off|on` sets in the database (read within five seconds; with the in-memory store, the environment is the only source);
+- `BG_CLAUDE_MODEL` and `BG_CLAUDE_DIFFICULTY`: the arena's Claude model, `claude-opus-5-5` by default (the server seats one bot per model and ignores it), and the difficulty, `easy`, `medium` (the default) or `hard`, which sets the effort of its calls; in the server, the difficulty of a Claude match that chooses none;
+- `BG_LLM_DAILY_BUDGET_USD`: the most the paid model calls of a UTC day may cost, in US dollars, shared by every provider; `100` by default (the owner's €100 a day), and `0` turns the paid models off. Once a call would pass it, Claude is hidden, no Claude match starts and running ones fall back to the heuristic bot until the next UTC day (BG-65);
+- `BG_LLM_DEADLINE`: the seconds a paid model's call may take in the server before the heuristic bot plays instead, `45` by default;
+- `BG_LLM_USAGE_RETENTION_DAYS`: how long the record of a paid call is kept before `uv run backgammon-bots llm clean-up` removes it, `90` by default;
 - `BG_OPENAI_API_KEY` (optional; it enables the ChatGPT opponent, BG-82), `BG_OPENAI_MODEL` (`gpt-6.3-astra` by default), `BG_OPENAI_DIFFICULTY` (as Claude's) and `BG_OPENAI_KILL_SWITCH`: the arena's LLM bots read them, and the arena's `--env-file PATH` loads the `BG_*` variables of a git-ignored dotenv file (the keys) into a run without showing them;
 - `BG_SESSION_LIFETIME_DAYS`: how long a guest's session lasts from its creation or last extension, `30` by default; it is also the cookie's `Max-Age`;
 - `BG_SESSION_RENEWAL_HOURS`: how soon after its last extension a session in use is extended again, `24` by default, at least 1 and shorter than the lifetime;
@@ -124,7 +127,7 @@ make api     # backend API on http://localhost:8000, with reload and development
 
 The bot SDK's example and the MCP server (`backgammon-mcp`, BG-61) are clients of the Bot API, not of the server's settings: they read `BG_BOT_TOKEN` (required: the token the operator issued with `backgammon-bots issue`) and `BG_SERVER_URL` (`http://localhost:8000` by default).
 
-Keep secrets out of committed files: the server reads only its process environment, and a git-ignored `.env` is for Docker Compose.
+Keep secrets out of committed files: the server reads only its process environment, and a git-ignored `.env` is for Docker Compose. To give `make api` the Anthropic key that lives there, export the file for the command: `set -a; . ./.env; set +a; make api` (BG-65).
 
 **Compose variables** (BG-29): `compose.yaml` reads these from the environment, or from a git-ignored `.env` beside it, and each has a safe default for a developer's machine; none is baked into an image:
 - `BG_PORT`: the port the app is published on, on `127.0.0.1` only; `8000` by default;
@@ -132,7 +135,8 @@ Keep secrets out of committed files: the server reads only its process environme
 - `BG_ALLOWED_ORIGINS`: the pages that may open a socket; by default the published port's page on `localhost` and `127.0.0.1`, and the development override adds port 3000;
 - `BG_DATABASE_PASSWORD`: the database's password, `backgammon` by default, for development only; the data volume keeps the password it was created with;
 - `BG_DB_PORT`: the port on which the development override publishes the database, on `127.0.0.1` only, `55432` by default (`make db-up`, `make docker-up`);
-- `BG_BUILD_CA_FILE`: the root certificate of a network that intercepts TLS, for the image's downloads only; the Makefile sets it from `NODE_EXTRA_CA_CERTS`.
+- `BG_BUILD_CA_FILE`: the root certificate of a network that intercepts TLS, for the image's downloads only; the Makefile sets it from `NODE_EXTRA_CA_CERTS`;
+- `BG_ANTHROPIC_API_KEY`, `BG_CLAUDE_KILL_SWITCH`, `BG_CLAUDE_DIFFICULTY`, `BG_LLM_DAILY_BUDGET_USD`, `BG_LLM_DEADLINE` and `BG_LLM_USAGE_RETENTION_DAYS`: passed to the app as they are, empty (so the server's defaults) when unset (BG-65); the image installs the server's `llm` extra, so the key is all Claude needs.
 
 Compose never reads `BG_DATABASE_URL` from the host (it builds the container's URL from the password), so a URL exported for `make api` cannot leak into the stack.
 
@@ -279,6 +283,7 @@ make help              # list every target
 make setup             # install dependencies and git hooks
 make dev               # frontend dev server (http://localhost:3000)
 make api               # backend API with reload (http://localhost:8000, docs at /api/v1/docs)
+set -a; . ./.env; set +a; make api   # the same, with the git-ignored .env's BG_ANTHROPIC_API_KEY: the Claude bots play (BG-65)
 make check             # lint, types, tests, context, contract drift (CI also runs make test-properties)
 make test              # all unit tests (make test-backend / make test-frontend)
 make test-properties   # Python tests at 2,000 Hypothesis examples each, no coverage
@@ -296,6 +301,7 @@ uv run backgammon-bots issue BOT      # issue its Bearer token: printed once, on
 uv run backgammon-bots list           # the bots and their tokens by prefix
 uv run backgammon-bots revoke PREFIX  # revoke a token: the server refuses it at once
 uv run backgammon-bots match WHITE BLACK [--length N | --money | --jacoby]  # set up a match between two bots (BG-60)
+uv run backgammon-bots llm off|on|status|clean-up   # the paid models' live kill switch, the UTC day's spend per model, the old records' removal (BG-65)
 make docker-up         # build and start the Compose stack (dev override: Vite on :3000, API on :8000)
 make docker-down       # stop it; the database volume stays (docker compose down --volumes deletes it)
 make docker-logs       # follow its logs

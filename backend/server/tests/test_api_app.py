@@ -25,7 +25,11 @@ from backgammon_server.application import (
 )
 
 FAILURE = {"code": "INTERNAL_ERROR", "message": INTERNAL_ERROR_MESSAGE}
-TO_FIVE = {"opponent": "random", "format": {"type": "match", "length": 5}}
+TO_FIVE = {
+    "opponent": "random",
+    "format": {"type": "match", "length": 5},
+    "difficulty": None,
+}
 
 
 class BrokenSnapshots(GetMatchSnapshot):

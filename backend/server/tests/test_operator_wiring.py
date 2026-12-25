@@ -13,11 +13,14 @@ from server_fakes import CountingIds, ManualClock
 
 from backgammon_server.application import (
     BotNotFoundError,
+    CleanUpLlmUsage,
     IssueBotToken,
     ListBots,
+    ReadLlmStatus,
     RegisterBot,
     RevokeBotToken,
     RevokedBotTokenError,
+    SetLlmSwitch,
     SetUpBotMatch,
     UserKind,
     VerifyBotToken,
@@ -43,6 +46,9 @@ OPERATOR_USE_CASES = (
     ListBots,
     RevokeBotToken,
     SetUpBotMatch,
+    SetLlmSwitch,
+    ReadLlmStatus,
+    CleanUpLlmUsage,
 )
 
 DEVELOPMENT = {"BG_ENV": "development", "BG_COOKIE_SECURE": "false"}
@@ -167,6 +173,9 @@ def test_the_operator_holds_no_verifier_and_the_application_no_operator() -> Non
         "revoke_bot_token",
         "set_up_bot_match",
         "clean_up_guests",
+        "set_llm_switch",
+        "read_llm_status",
+        "clean_up_llm_usage",
         "database",
     }
 

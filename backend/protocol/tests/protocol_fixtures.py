@@ -743,7 +743,9 @@ def rest_fixtures() -> list[dict[str, object]]:
             "Start a 5-point match against the Random bot.",
             "CreateMatchRequest",
             CreateMatchRequest(
-                opponent="random", format=MatchToPoints(type="match", length=5)
+                opponent="random",
+                format=MatchToPoints(type="match", length=5),
+                difficulty=None,
             ),
         ),
         fixture(
@@ -752,14 +754,28 @@ def rest_fixtures() -> list[dict[str, object]]:
             "named by its catalogue id.",
             "CreateMatchRequest",
             CreateMatchRequest(
-                opponent="bot-td-1ply", format=MatchToPoints(type="match", length=3)
+                opponent="bot-td-1ply",
+                format=MatchToPoints(type="match", length=3),
+                difficulty=None,
+            ),
+        ),
+        fixture(
+            "create-match-against-claude-at-hard",
+            "Start a 3-point match against Claude Opus 5.5, a bot with levels, at "
+            "the hardest of its difficulties.",
+            "CreateMatchRequest",
+            CreateMatchRequest(
+                opponent="bot-claude-opus-5-5",
+                format=MatchToPoints(type="match", length=3),
+                difficulty="hard",
             ),
         ),
         fixture(
             "bot-catalogue",
             "The ladder as the server lists it, weakest first: Random with no rating, "
-            "a rated TD bot, and a TD bot whose champion could not be loaded; and the "
-            "run the ratings come from.",
+            "a rated TD bot, a TD bot whose champion could not be loaded, and Claude "
+            "Opus 5.5, a bot with levels, listed while it can play; and the run the "
+            "ratings come from.",
             "BotCatalogue",
             BotCatalogue(
                 bots=(
@@ -770,6 +786,8 @@ def rest_fixtures() -> list[dict[str, object]]:
                         rung=1,
                         available=True,
                         rating=None,
+                        difficulties=(),
+                        default_difficulty=None,
                     ),
                     CatalogueBot(
                         id="bot-td-1ply",
@@ -788,6 +806,8 @@ def rest_fixtures() -> list[dict[str, object]]:
                                 high=0.593,
                             ),
                         ),
+                        difficulties=(),
+                        default_difficulty=None,
                     ),
                     CatalogueBot(
                         id="bot-td-2ply",
@@ -796,6 +816,18 @@ def rest_fixtures() -> list[dict[str, object]]:
                         rung=3,
                         available=False,
                         rating=None,
+                        difficulties=(),
+                        default_difficulty=None,
+                    ),
+                    CatalogueBot(
+                        id="bot-claude-opus-5-5",
+                        display_name="Claude Opus 5.5",
+                        summary="Claude chooses each play and says why in one line.",
+                        rung=4,
+                        available=True,
+                        rating=None,
+                        difficulties=("easy", "medium", "hard"),
+                        default_difficulty="medium",
                     ),
                 ),
                 ratings_run=RatingsRun(
@@ -812,7 +844,9 @@ def rest_fixtures() -> list[dict[str, object]]:
             "Start a money session in hot-seat, with the Jacoby rule.",
             "CreateMatchRequest",
             CreateMatchRequest(
-                opponent="hot_seat", format=MoneySession(type="money", jacoby=True)
+                opponent="hot_seat",
+                format=MoneySession(type="money", jacoby=True),
+                difficulty=None,
             ),
         ),
         fixture(

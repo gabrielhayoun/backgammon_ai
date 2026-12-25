@@ -10,24 +10,35 @@ A use case turns a bot id into a seat's bot only through :func:`seat_of`, which 
 nothing about who sits opposite: a guest's match, an outside bot's match and, later, a
 match between two catalogue bots (BG-67) seat their bots the same way.
 
-:class:`SeatOptions` is what a match may choose about a bot's seat. The ladder bots have
-no such choice, and the catalogue's seat factories ignore the options; Claude's
-difficulty is the first (BG-65).
+:class:`SeatOptions` is what a seat's agent is built with: the match it plays in, and
+what the match chose about it. The ladder bots have no such choice, and their seat
+factories ignore the options; the Claude bots read the difficulty, and name the match in
+the record of each call (BG-65). A Claude bot is *metered*: each of its plays is a paid
+call, under the operator's guards, and a player has one such match in progress at most.
+
+:class:`BotSeating` is how the match sessions get the agent of each bot's seat, built
+for its match; :class:`FixedSeating` gives every match the same agents, from a mapping.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal, Protocol
+from types import MappingProxyType
+from typing import Final, Literal, Protocol
 
+from backgammon_ai.agent import Agent
 from backgammon_server.application.errors import BotNotFoundError, BotUnavailableError
-from backgammon_server.application.ids import UserId
+from backgammon_server.application.ids import MatchId, UserId
 
 __all__ = [
+    "DIFFICULTIES",
     "BotRating",
+    "BotSeating",
     "Catalogue",
     "CatalogueBot",
     "CatalogueListing",
     "Difficulty",
+    "FixedSeating",
     "ListBotCatalogue",
     "PubEvalRecord",
     "RatingsRun",
@@ -37,6 +48,9 @@ __all__ = [
 
 type Difficulty = Literal["easy", "medium", "hard"]
 """How hard a bot that has levels plays: the effort Claude's calls take (BG-65)."""
+
+DIFFICULTIES: Final[tuple[Difficulty, ...]] = ("easy", "medium", "hard")
+"""Every difficulty, the easiest first."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -100,6 +114,12 @@ class CatalogueBot:
     :param rung: Its place in the list, from 1, the weakest.
     :param available: Whether a match can be started against it now.
     :param rating: Its rating, or ``None`` when the report has no entry for it.
+    :param difficulties: The difficulties a match may choose for it, the easiest first;
+        none for a bot without levels.
+    :param default_difficulty: The difficulty it plays at when a match chooses none;
+        ``None`` for a bot without levels.
+    :param metered: Whether each of its plays is a paid call, under the operator's
+        guards.
     """
 
     id: UserId
@@ -108,27 +128,81 @@ class CatalogueBot:
     rung: int
     available: bool
     rating: BotRating | None = None
+    difficulties: tuple[Difficulty, ...] = ()
+    default_difficulty: Difficulty | None = None
+    metered: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SeatOptions:
-    """What a match may choose about a bot's seat.
+    """What a bot's seat is built with: its match, and what the match chose about it.
 
-    :param difficulty: How hard a bot with levels plays; ignored by the others.
+    :param difficulty: How hard a bot with levels plays; ignored by the others, and the
+        bot's default when ``None``.
+    :param match_id: The match the seat plays in, which a metered bot's records name;
+        ``None`` for an agent built for no match in particular.
     """
 
     difficulty: Difficulty | None = None
+    match_id: MatchId | None = None
+
+
+class BotSeating(Protocol):
+    """The agents of the bots that decide inside the server, built for each seat.
+
+    The match sessions ask it once per seat of a bot when they build a match's session.
+    """
+
+    def bot_ids(self) -> tuple[UserId, ...]:
+        """Return the bots whose seats the server plays, in a fixed order."""
+        ...
+
+    def agent(self, bot_id: UserId, options: SeatOptions) -> Agent | None:
+        """Return the agent of a bot's seat, built with the seat's options.
+
+        :param bot_id: The bot.
+        :param options: The seat's match and what the match chose about it.
+        :return: The agent; ``None`` for a bot without one, whose seat is a client's.
+        """
+        ...
+
+
+class FixedSeating:
+    """The same agent for every seat of a bot, whatever its match and options.
+
+    :param agents: The agent of each bot that decides inside the server.
+    """
+
+    __slots__ = ("_agents",)
+
+    def __init__(self, agents: Mapping[UserId, Agent]) -> None:
+        """Keep a copy of the agents."""
+        self._agents: Mapping[UserId, Agent] = MappingProxyType(dict(agents))
+
+    def bot_ids(self) -> tuple[UserId, ...]:
+        """Return the bots that have an agent, in the mapping's order."""
+        return tuple(self._agents)
+
+    def agent(self, bot_id: UserId, options: SeatOptions) -> Agent | None:
+        """Return the bot's agent, the same for every seat.
+
+        :param bot_id: The bot.
+        :param options: Ignored: every seat of the bot gets the same agent.
+        """
+        del options
+        return self._agents.get(bot_id)
 
 
 class Catalogue(Protocol):
     """The built-in bots, in order of strength.
 
-    Both methods are async: whether a bot is available may depend on the store or on
-    the operator's settings (BG-65).
+    Its methods are async: whether a bot is available may depend on the store or on
+    the operator's settings (BG-65). A bot may be listed only while it is available, as
+    the Claude bots are; :meth:`find` finds it all the same.
     """
 
     async def bots(self) -> tuple[CatalogueBot, ...]:
-        """Return every bot of the catalogue, weakest first, as it stands now."""
+        """Return the bots of the catalogue, weakest first, as they stand now."""
         ...
 
     async def find(self, bot_id: UserId) -> CatalogueBot | None:

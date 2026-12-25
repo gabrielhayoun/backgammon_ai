@@ -246,11 +246,12 @@ def new_match(request: wire.CreateMatchRequest, *, random_bot_id: UserId) -> New
 
     :param request: The request's body.
     :param random_bot_id: The user of the bot that ``random`` names.
-    :return: The settings and the opponent; against a bot, the principal plays White.
+    :return: The settings and the opponent; against a bot, the principal plays White,
+        and the bot plays at the difficulty the request chose, if any.
     """
     return NewMatch(
         settings=_settings(request.format),
-        opponent=_opponent(request.opponent, random_bot_id),
+        opponent=_opponent(request.opponent, random_bot_id, request.difficulty),
     )
 
 
@@ -272,6 +273,8 @@ def catalogue_view(listing: CatalogueListing) -> wire.BotCatalogue:
                 rung=bot.rung,
                 available=bot.available,
                 rating=None if bot.rating is None else _rating_view(bot.rating),
+                difficulties=bot.difficulties,
+                default_difficulty=bot.default_difficulty,
             )
             for bot in listing.bots
         ),
@@ -416,14 +419,17 @@ def _settings(match_format: wire.MatchToPoints | wire.MoneySession) -> MatchSett
     return MatchSettings(length=None, crawford=False, jacoby=match_format.jacoby)
 
 
-def _opponent(opponent: wire.Opponent, random_bot_id: UserId) -> Opponent:
+def _opponent(
+    opponent: wire.Opponent,
+    random_bot_id: UserId,
+    difficulty: wire.Difficulty | None = None,
+) -> Opponent:
     """Return whom the principal plays: itself in hot-seat, or a bot by its id.
 
     ``random`` is the legacy name of the Random bot; whether any other id names a bot
-    of the catalogue is the use case's to decide.
+    of the catalogue, and whether it has levels, is the use case's to decide.
     """
     if opponent == HOT_SEAT:
         return HotSeat()
-    if opponent == LEGACY_RANDOM:
-        return AgainstBot(bot_id=random_bot_id)
-    return AgainstBot(bot_id=UserId(opponent))
+    bot_id = random_bot_id if opponent == LEGACY_RANDOM else UserId(opponent)
+    return AgainstBot(bot_id=bot_id, difficulty=difficulty)

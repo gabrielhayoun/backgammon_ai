@@ -21,8 +21,11 @@ runs.
 
 :class:`BuiltInCatalogue` implements the application's
 :class:`~backgammon_server.application.catalogue.Catalogue` over entries and the ratings
-report. A later ticket adds entries, such as Claude's (BG-65), by appending them to the
-tuple it is given: nothing else changes.
+report. The composition root appends the Claude entries (BG-65): each offers
+difficulties, is *metered* (its plays are paid calls) and is *hidden* while it is
+unavailable, so the catalogue lists it only while the operator's guards let it play,
+and still finds it, to refuse it as unavailable. :class:`CatalogueSeating` builds the
+agent of each bot's seat, per match, from the entries' seat factories.
 """
 
 import logging
@@ -48,6 +51,7 @@ from backgammon_ai.td import (
 )
 from backgammon_server.application.catalogue import (
     CatalogueBot,
+    Difficulty,
     RatingsRun,
     SeatOptions,
 )
@@ -61,6 +65,7 @@ __all__ = [
     "BotTuning",
     "BuiltInCatalogue",
     "CatalogueEntry",
+    "CatalogueSeating",
     "ChampionCheck",
     "ladder_entries",
     "policy_seat",
@@ -112,6 +117,12 @@ class CatalogueEntry:
         the report never rates.
     :param seat: Builds the agent that decides for the bot.
     :param available: Tells whether the bot can play now.
+    :param difficulties: The difficulties a match may choose for it; none for a bot
+        without levels.
+    :param default_difficulty: The difficulty it plays at when a match chooses none.
+    :param metered: Whether each of its plays is a paid call.
+    :param hidden_when_unavailable: Whether the catalogue lists it only while it is
+        available.
     """
 
     id: UserId
@@ -120,6 +131,10 @@ class CatalogueEntry:
     rating_key: str | None
     seat: SeatFactory
     available: Availability
+    difficulties: tuple[Difficulty, ...] = ()
+    default_difficulty: Difficulty | None = None
+    metered: bool = False
+    hidden_when_unavailable: bool = False
 
 
 async def _always() -> bool:
@@ -342,13 +357,17 @@ class BuiltInCatalogue:
         return {entry.id: entry.seat(pool, tuning, chosen) for entry in self._entries}
 
     async def bots(self) -> tuple[CatalogueBot, ...]:
-        """Return every bot, in order, with its availability as it stands now."""
-        return tuple(
-            [
-                await self._bot(entry, rung)
-                for rung, entry in enumerate(self._entries, start=1)
-            ]
-        )
+        """Return the bots, in order, with their availability as it stands now.
+
+        A bot hidden while unavailable is left out while it is; the others keep their
+        rungs.
+        """
+        listed: list[CatalogueBot] = []
+        for rung, entry in enumerate(self._entries, start=1):
+            bot = await self._bot(entry, rung)
+            if bot.available or not entry.hidden_when_unavailable:
+                listed.append(bot)
+        return tuple(listed)
 
     async def find(self, bot_id: UserId) -> CatalogueBot | None:
         """Return the bot with this id as it stands now, or ``None``.
@@ -374,4 +393,50 @@ class BuiltInCatalogue:
             rung=rung,
             available=await entry.available(),
             rating=None if key is None else self._ratings.bots.get(key),
+            difficulties=entry.difficulties,
+            default_difficulty=entry.default_difficulty,
+            metered=entry.metered,
         )
+
+
+class CatalogueSeating:
+    """The agent of each bot's seat, built per match from the entries' seat factories.
+
+    It implements the application's
+    :class:`~backgammon_server.application.catalogue.BotSeating`: the match sessions ask
+    it once per seat of a bot, with the match and the seat's difficulty.
+
+    :param entries: The bots that decide inside the server, in a fixed order.
+    :param pool: The process pool every bot shares.
+    :param tuning: The deadline and the budget.
+    :raises ValueError: If two entries share an id.
+    """
+
+    __slots__ = ("_entries", "_pool", "_tuning")
+
+    def __init__(
+        self, entries: Sequence[CatalogueEntry], *, pool: PolicyPool, tuning: BotTuning
+    ) -> None:
+        """Keep the entries by id, the pool and the tuning."""
+        by_id = {entry.id: entry for entry in entries}
+        if len(by_id) != len(entries):
+            msg = f"two seating entries share an id: {sorted(by_id)}"
+            raise ValueError(msg)
+        self._entries = by_id
+        self._pool = pool
+        self._tuning = tuning
+
+    def bot_ids(self) -> tuple[UserId, ...]:
+        """Return the bots whose seats the server plays, in the entries' order."""
+        return tuple(self._entries)
+
+    def agent(self, bot_id: UserId, options: SeatOptions) -> Agent | None:
+        """Build the agent of a bot's seat, or return ``None`` for another user.
+
+        :param bot_id: The bot.
+        :param options: The seat's match and difficulty.
+        """
+        entry = self._entries.get(bot_id)
+        if entry is None:
+            return None
+        return entry.seat(self._pool, self._tuning, options)

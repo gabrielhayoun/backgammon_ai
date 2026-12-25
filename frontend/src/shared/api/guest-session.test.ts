@@ -31,6 +31,7 @@ const api = setupMockApi(
 const AGAINST_RANDOM = {
   opponent: "random",
   format: { type: "match", length: 5 },
+  difficulty: null,
 } as const;
 const BOB = { id: "u-bob", display_name: "Guest B0B0", kind: "guest" } as const;
 

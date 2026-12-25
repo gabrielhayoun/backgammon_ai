@@ -14,6 +14,7 @@ from server_stores import every_event, states_of_every_phase
 
 from backgammon_engine import Event, MatchState, Phase
 from backgammon_server.application.bot_tokens import BotToken
+from backgammon_server.application.catalogue import Difficulty
 from backgammon_server.application.history import HistoryEntry
 from backgammon_server.application.identity import Session, User
 from backgammon_server.application.ids import (
@@ -21,6 +22,7 @@ from backgammon_server.application.ids import (
     CmdId,
     MatchId,
     TokenHash,
+    UserId,
 )
 from backgammon_server.application.matches import MatchRecord, RecordedEvent, Seats
 from backgammon_server.infrastructure.postgres.codec import (
@@ -238,8 +240,30 @@ def test_a_matches_row_holds_the_snapshot_its_version_and_the_gnubg_ids() -> Non
         "finished": False,
         "created_at": NOW,
         "updated_at": NOW + timedelta(minutes=5),
+        "white_difficulty": None,
+        "black_difficulty": None,
     }
     assert ids.position_id is not None
+
+
+@pytest.mark.parametrize("difficulty", ["easy", "medium", "hard"])
+def test_a_seats_difficulty_reads_back_from_its_column(difficulty: Difficulty) -> None:
+    seats = Seats(white=ALICE.id, black=UserId("bot-claude-opus-5-5"))
+    record = replace(
+        a_record(STATES["TURN_START"]),
+        seats=replace(seats, black_difficulty=difficulty),
+    )
+    row = stored(match_row(record))
+
+    assert (row["white_difficulty"], row["black_difficulty"]) == (None, difficulty)
+    assert record_of(row, record.state, record.version) == record
+
+
+def test_a_difficulty_that_is_none_of_the_three_cannot_be_read() -> None:
+    row = {**stored(match_row(a_record(STATES["TURN_START"]))), "white_difficulty": "x"}
+
+    with pytest.raises(CodecError, match="white_difficulty"):
+        record_of(row, STATES["TURN_START"], 3)
 
 
 @pytest.mark.parametrize("phase", list(STATES))

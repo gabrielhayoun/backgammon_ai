@@ -110,28 +110,32 @@ def test_a_snapshot_shows_its_version_as_seq_and_its_players_as_seats() -> None:
     ("body", "expected"),
     [
         (
-            '{"opponent": "random", "format": {"type": "match", "length": 5}}',
+            '{"opponent": "random", "format": {"type": "match", "length": 5}, '
+            '"difficulty": null}',
             NewMatch(
                 settings=MatchSettings(length=5, crawford=True, jacoby=False),
                 opponent=AgainstBot(bot_id=BOT),
             ),
         ),
         (
-            '{"opponent": "hot_seat", "format": {"type": "match", "length": 1}}',
+            '{"opponent": "hot_seat", "format": {"type": "match", "length": 1}, '
+            '"difficulty": null}',
             NewMatch(
                 settings=MatchSettings(length=1, crawford=True, jacoby=False),
                 opponent=HotSeat(),
             ),
         ),
         (
-            '{"opponent": "random", "format": {"type": "money", "jacoby": true}}',
+            '{"opponent": "random", "format": {"type": "money", "jacoby": true}, '
+            '"difficulty": null}',
             NewMatch(
                 settings=MatchSettings(length=None, crawford=False, jacoby=True),
                 opponent=AgainstBot(bot_id=BOT),
             ),
         ),
         (
-            '{"opponent": "hot_seat", "format": {"type": "money", "jacoby": false}}',
+            '{"opponent": "hot_seat", "format": {"type": "money", "jacoby": false}, '
+            '"difficulty": null}',
             NewMatch(
                 settings=MatchSettings(length=None, crawford=False, jacoby=False),
                 opponent=HotSeat(),
@@ -151,7 +155,9 @@ def test_the_opponent_is_hot_seat_the_legacy_random_or_a_bot_by_its_id() -> None
     match_format = wire.MatchToPoints(type="match", length=3)
     opponents = {
         opponent: new_match(
-            wire.CreateMatchRequest(opponent=opponent, format=match_format),
+            wire.CreateMatchRequest(
+                opponent=opponent, format=match_format, difficulty=None
+            ),
             random_bot_id=BOT,
         ).opponent
         for opponent in ("random", "hot_seat", "bot-td-1ply")
@@ -162,6 +168,22 @@ def test_the_opponent_is_hot_seat_the_legacy_random_or_a_bot_by_its_id() -> None
         "hot_seat": HotSeat(),
         "bot-td-1ply": AgainstBot(bot_id=UserId("bot-td-1ply")),
     }
+
+
+def test_the_difficulty_goes_to_the_bot_and_hot_seat_has_none() -> None:
+    match_format = wire.MatchToPoints(type="match", length=3)
+
+    def opponent(name: str) -> object:
+        request = wire.CreateMatchRequest(
+            opponent=name, format=match_format, difficulty="hard"
+        )
+        return new_match(request, random_bot_id=BOT).opponent
+
+    assert opponent("bot-claude-opus-5-5") == AgainstBot(
+        bot_id=UserId("bot-claude-opus-5-5"), difficulty="hard"
+    )
+    assert opponent("random") == AgainstBot(bot_id=BOT, difficulty="hard")
+    assert opponent("hot_seat") == HotSeat()
 
 
 def test_a_wire_response_writes_the_model_as_the_protocol_writes_it() -> None:

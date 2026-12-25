@@ -79,6 +79,12 @@ export const zCheckerMoveView = z.object({
     to: z.int().gte(0).lte(24)
 });
 
+export const zDifficulty = z.enum([
+    'easy',
+    'medium',
+    'hard'
+]);
+
 export const zDoubleResponse = z.enum(['take', 'drop']);
 
 export const zEquity = z.number().gte(-3).lte(3);
@@ -237,6 +243,7 @@ export const zOpponent = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
  * Start a match: against whom, and how it is scored.
  */
 export const zCreateMatchRequest = z.object({
+    difficulty: zDifficulty.nullable(),
     format: zMatchFormat,
     opponent: zOpponent
 });
@@ -332,6 +339,8 @@ export const zBotRating = z.object({
  */
 export const zCatalogueBot = z.object({
     available: z.boolean(),
+    default_difficulty: zDifficulty.nullable(),
+    difficulties: z.array(zDifficulty),
     display_name: z.string().min(1).max(64),
     id: zIdentifier,
     rating: zBotRating.nullable(),
