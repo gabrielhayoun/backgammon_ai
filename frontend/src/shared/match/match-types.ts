@@ -300,6 +300,24 @@ export interface HistoryPage {
   readonly nextCursor: string | null;
 }
 
+/** One side's chances in a position, cubeless and for a single game (BG-64). */
+export interface SideChances {
+  /** The chance of a win, from 0 to 1. */
+  readonly win: number;
+  /** The chance of a gammon or better, from 0 to 1. */
+  readonly gammon: number;
+  /** The chance of a backgammon, from 0 to 1. */
+  readonly backgammon: number;
+  /** The cubeless equity, from -3 to 3. */
+  readonly equity: number;
+}
+
+/**
+ * The TD network's chances for both sides in the position of a frame (BG-64): an
+ * estimate, not a solved position and not an equity with the cube.
+ */
+export type PositionAnalysis = Readonly<Record<Side, SideChances>>;
+
 /** One step of a replay: an event of the match's log, and the match after it. */
 export interface ReplayFrame {
   /** The event's position in the log, from 1 and without gaps. */
@@ -307,6 +325,8 @@ export interface ReplayFrame {
   readonly event: MatchEvent;
   /** The match after the event, to be shown as it is (ADR-003). */
   readonly state: MatchState;
+  /** The network's chances in the position shown, or `null` when it has none (BG-64). */
+  readonly analysis: PositionAnalysis | null;
 }
 
 /** A match's replay: who played, how, and every frame of its log. */

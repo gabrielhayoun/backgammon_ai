@@ -14,6 +14,7 @@ import type {
   MatchHistory as WireMatchHistory,
   MatchReplay as WireMatchReplay,
   MatchSummary as WireMatchSummary,
+  PositionAnalysis as WirePositionAnalysis,
   ReplayFrame as WireReplayFrame,
 } from "../api/generated/types.gen";
 import {
@@ -28,6 +29,7 @@ import type {
   HistoryPage,
   MatchFormat,
   MatchSummary,
+  PositionAnalysis,
   ReplayFrame,
   ReplayPage,
   Seats,
@@ -97,11 +99,17 @@ export function toHistoryPage(history: WireMatchHistory): HistoryPage {
   };
 }
 
+function toAnalysis(analysis: WirePositionAnalysis): PositionAnalysis {
+  // The wire's chances are the domain's, side by side (the schema bounds them).
+  return { white: { ...analysis.white }, black: { ...analysis.black } };
+}
+
 /**
  * Maps one frame of a replay.
  *
  * @param frame - A `ReplayFrame` from the wire.
- * @returns The frame: its `seq`, its event and the match after it.
+ * @returns The frame: its `seq`, its event, the match after it and the network's
+ *   analysis of its position (BG-64), or `null` when it has none.
  * @throws WireMappingError when the match's board or cube is not a valid value.
  */
 export function toReplayFrame(frame: WireReplayFrame): ReplayFrame {
@@ -109,6 +117,7 @@ export function toReplayFrame(frame: WireReplayFrame): ReplayFrame {
     seq: frame.seq,
     event: within("event", () => toMatchEvent(frame.event)),
     state: within("state", () => toMatchState(frame.state)),
+    analysis: frame.analysis === null ? null : toAnalysis(frame.analysis),
   };
 }
 

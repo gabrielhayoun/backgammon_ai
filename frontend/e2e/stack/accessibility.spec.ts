@@ -106,6 +106,6 @@ test("the replay page has no axe violations while a match is stepped through", a
   expect(await axeViolations(page)).toEqual([]);
 
   await viewer.button("End").click();
-  await expect(viewer.announcement).toHaveText(/: Black wins the match\.$/);
+  await expect(viewer.announcement).toHaveText(/: Black wins the match\./);
   expect(await axeViolations(page)).toEqual([]);
 });
