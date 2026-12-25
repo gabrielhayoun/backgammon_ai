@@ -9,6 +9,7 @@ resolution-markers = [
 [manifest]
 members = [
     "backgammon-ai",
+    "backgammon-bot",
     "backgammon-engine",
     "backgammon-protocol",
     "backgammon-server",
@@ -232,6 +233,25 @@ requires-dist = [
     { name = "numpy", specifier = "==2.5.5" },
 ]
 provides-extras = ["llm"]
+
+[[package]]
+name = "backgammon-bot"
+version = "0.1.0"
+source = { editable = "sdk/python" }
+dependencies = [
+    { name = "backgammon-protocol" },
+    { name = "httpx2" },
+    { name = "pydantic" },
+    { name = "websockets" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "backgammon-protocol", editable = "backend/protocol" },
+    { name = "httpx2", specifier = ">=2.18.1,<2.18.2" },
+    { name = "pydantic", specifier = ">=2.14" },
+    { name = "websockets", specifier = ">=17.4,<18" },
+]
 
 [[package]]
 name = "backgammon-engine"

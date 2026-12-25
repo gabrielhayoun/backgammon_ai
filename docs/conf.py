@@ -82,6 +82,7 @@ autoapi_dirs = [
     str(REPO_ROOT / "backend" / "ai" / "src"),
     str(REPO_ROOT / "backend" / "protocol" / "src"),
     str(REPO_ROOT / "backend" / "server" / "src"),
+    str(REPO_ROOT / "sdk" / "python" / "src"),
 ]
 autoapi_root = "reference"
 autoapi_add_toctree_entry = False  # index.md lists it under its own "Reference" caption

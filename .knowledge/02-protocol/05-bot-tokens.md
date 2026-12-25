@@ -90,7 +90,7 @@ The server holds a use case for the Bot API to call, `VerifyBotToken`, which `Ap
 - an unknown token, one whose bot is gone, and one that is revoked are refused: the Bot API answers 401 for all of them, from the very next request after a revocation, and closes a revoked token's socket;
 - a live token's last use is recorded at most once a minute.
 
-The [Bot API](06-bot-api.md) (BG-50) is built on it: `GET /api/v1/bot/me` answers with the bot behind a token, the bot socket and the REST long-poll pair authenticate with it, and a Bearer token is never accepted where a cookie is expected while the bot endpoints ignore cookies, so that a browser session can never act as a bot. BG-51's SDK, `backgammon_bot`, takes the token the operator printed and sends it as its Bearer secret; its example bot and the end-to-end runs use tokens issued with this command.
+The [Bot API](06-bot-api.md) (BG-50) is built on it: `GET /api/v1/bot/me` answers with the bot behind a token, the bot socket and the REST long-poll pair authenticate with it, and a Bearer token is never accepted where a cookie is expected while the bot endpoints ignore cookies, so that a browser session can never act as a bot. The Python SDK, `backgammon_bot` (BG-51), takes the token the operator printed and sends it as its Bearer secret; its example bot reads it from `BG_BOT_TOKEN`, and the manual runs use tokens issued with this command (the SDK's end-to-end tests issue theirs through the same use cases, which `build_operator` wires, since the command needs PostgreSQL). `.knowledge/03-ai/10-python-bot-sdk.md` describes the SDK.
 
 ## Refusals
 

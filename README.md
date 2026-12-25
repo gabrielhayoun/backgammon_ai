@@ -67,7 +67,7 @@ With Docker, `make docker-up` starts everything instead, PostgreSQL and the migr
 | ---------------- | ---------------------------------------------------------------- |
 | `backend/engine` | `backgammon_engine`: the pure rules engine (zero dependencies)   |
 | `backend/…`      | protocol, AI, training and server packages (from M2)             |
-| `sdk/`           | Python bot SDK and MCP server (M3–M4)                            |
+| `sdk/python`     | `backgammon_bot`: the Python bot SDK (the MCP server follows)    |
 | `frontend/`      | React + TypeScript app                                           |
 | `docs/`          | Sphinx site, built from the docstrings and the knowledge base    |
 | `.knowledge/`    | PRD, blueprint, ADRs, ticket specs and plans, onboarding chapter |

@@ -1,0 +1,33 @@
+[project]
+name = "backgammon-bot"
+version = "0.1.0"
+description = "The Python SDK of the backgammon platform: write a bot that plays through the Bot API, with a client, a bot protocol and a runner that reconnects."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Gabriel Hayoun" }]
+requires-python = ">=3.13"
+classifiers = [
+    "Framework :: AsyncIO",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment :: Board Games",
+    "Typing :: Typed",
+]
+# The wire models of the platform and Pydantic, which reads them and whose validation
+# errors the SDK reports; an HTTP client and a WebSocket client. The SDK reaches the
+# server only over the network (ADR-002), so it never depends on the server or the
+# engine, which the protocol brings along as its own dependency. New dependencies must
+# have been released for at least two weeks: all are already in the lockfile, httpx2 at
+# the upper bound the workspace uses for its test client.
+dependencies = [
+    "backgammon-protocol",
+    "httpx2>=2.18.1,<2.18.2",
+    "pydantic>=2.14",
+    "websockets>=17.4,<18",
+]
+
+[tool.uv.sources]
+backgammon-protocol = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"

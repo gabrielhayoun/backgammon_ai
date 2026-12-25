@@ -205,6 +205,8 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 ├── contracts/            # Golden fixtures (fixtures/) and the generated wire contract (openapi.json)
 ├── docs/                 # Sphinx site (conf.py mirrors .knowledge pages at build time)
 ├── frontend/             # React + TypeScript app (Vite)
+├── sdk/                  # Client SDKs: outside AIs reach the server only over the network
+│   └── python/           # backgammon_bot: BotClient, the Bot protocol, BotRunner and an example bot (BG-51)
 ├── .dockerignore         # What the image's build context leaves out (an allowlist)
 ├── AGENTS.md             # This file
 ├── CLAUDE.md             # Imports AGENTS.md for Claude Code
@@ -217,7 +219,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 ```
 
 Planned additions:
-- `sdk/` (Python bot SDK and MCP server, M3–M4).
+- `sdk/mcp/` (the MCP server, M4).
 
 ---
 
@@ -299,6 +301,7 @@ make validate-context  # validate .claude/context XML packs
 make clean             # delete caches and build outputs
 uv run backgammon-arena random random --seed 1  # two bots, 100 games; human plays one
 uv run backgammon-guests clean-up   # the operator's removal of guests that never played (BG_DATABASE_URL)
+BG_BOT_TOKEN=bgb_... uv run python sdk/python/examples/random_bot.py --length 3  # the SDK's example bot plays a match on the server at :8000
 ```
 
 ---

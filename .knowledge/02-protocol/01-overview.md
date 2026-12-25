@@ -86,7 +86,7 @@ Because every model is closed, the rules for a change are:
 | A field removed, renamed or narrowed; a new required field | Breaking | Breaking |
 | A value removed from a closed set that no message ever carried (`registered` in `UserKind`, BG-52) | Compatible | Compatible |
 
-Every breaking change bumps `PROTOCOL_VERSION`. The frontend and the server ship together; the bot SDK (M3) will pin the version it speaks.
+Every breaking change bumps `PROTOCOL_VERSION`. The frontend and the server ship together; the bot SDK pins the version it speaks (`backgammon_bot.PROTOCOL_VERSION`), and a test fails when the protocol's own moves.
 
 ## The mappers
 
