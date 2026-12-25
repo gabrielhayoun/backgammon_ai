@@ -14,13 +14,27 @@ catch all of them with one ``except`` clause, or one kind precisely:
 - :class:`RunFolderError` reports a run folder that cannot be continued: it holds
   something that is not a run, or the run's seed or network does not match what the
   caller asked for.
+- :class:`GatingReportError` reports a gating report that cannot be read: it is missing,
+  is not JSON, or breaks the report's format.
+- :class:`PromotionError` is the base of the four refusals of a promotion, each a kind
+  of report that cannot promote its candidate: :class:`ForeignReportError` (it belongs
+  to other weights), :class:`FailedGateError` (the candidate did not beat its
+  opponent), :class:`ShortGateError` (it played too few games) and
+  :class:`StaleReportError` (a newer report exists, or its opponent no longer
+  reigns).
 
 A model's own files raise the AI package's :class:`~backgammon_ai.td.ModelFileError`.
 """
 
 __all__ = [
+    "FailedGateError",
+    "ForeignReportError",
+    "GatingReportError",
     "InvalidResultError",
+    "PromotionError",
     "RunFolderError",
+    "ShortGateError",
+    "StaleReportError",
     "TrainingError",
     "TrainingSettingsError",
     "UnfinishedGameError",
@@ -45,3 +59,38 @@ class UnfinishedGameError(TrainingError):
 
 class RunFolderError(TrainingError):
     """A run folder cannot be started or continued as asked."""
+
+
+class GatingReportError(TrainingError):
+    """A gating report cannot be read: it is missing, not JSON, or breaks its format."""
+
+
+class PromotionError(TrainingError):
+    """A candidate cannot be promoted: base class of the four refusals.
+
+    The message names the report and says what is wrong with it. Nothing is written
+    when a promotion is refused.
+    """
+
+
+class ForeignReportError(PromotionError):
+    """The report belongs to other weights than the candidate's.
+
+    The candidate changed after it was gated, or the report is another model's.
+    """
+
+
+class FailedGateError(PromotionError):
+    """The report's gate was not passed: the candidate did not beat its opponent."""
+
+
+class ShortGateError(PromotionError):
+    """The report's gate played fewer games than the gate's standard of 10,000."""
+
+
+class StaleReportError(PromotionError):
+    """The report is out of date.
+
+    A newer report exists for the candidate, or the opponent it names is not the one
+    that reigns now.
+    """

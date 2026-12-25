@@ -1,7 +1,8 @@
 """The model files: a network's weights and the manifest that says how to read them.
 
 A model is a folder of two files, in format :data:`FORMAT`, version
-:data:`FORMAT_VERSION` (spec BG-53, Q005; ADR-013):
+:data:`FORMAT_VERSION` or :data:`GATED_FORMAT_VERSION` (spec BG-53, Q005; spec BG-55,
+Q008; ADR-013):
 
 - ``weights.npz`` (:data:`WEIGHTS_FILE`): an uncompressed ZIP archive of the four
   arrays (:data:`ARRAY_NAMES`), each a ``.npy`` member, in the model's dtype. The
@@ -10,7 +11,12 @@ A model is a folder of two files, in format :data:`FORMAT`, version
 - ``manifest.json`` (:data:`MANIFEST_FILE`): exactly these fields: ``format``,
   ``format_version``, ``encoding``, ``dtype`` (``float32`` or ``float64``),
   ``shapes`` (the four arrays'), ``weights_sha256``, and ``provenance`` (the run's
-  id, the games it played, its seed and its hyperparameters).
+  id, the games it played, its seed and its hyperparameters), and, in version 2,
+  ``gating``: the summary of the gate the model passed (:class:`GatingSummary`).
+
+A model without a gating summary is written as version 1, as every learner's
+checkpoint is; a model with one is written as version 2, as the champion is. The loader
+reads both.
 
 A champion is stored in float32, about 65 KB; a learner's checkpoints may be stored
 in float64, so that a run resumed from one continues exactly. The network always
@@ -19,7 +25,8 @@ computes in float64.
 :func:`load_model` refuses what it does not understand, each kind of mismatch with
 its own error (:mod:`~backgammon_ai.td.errors`):
 
-- an unknown format version: :class:`~backgammon_ai.td.errors.ModelVersionError`;
+- a format version that is neither 1 nor 2:
+  :class:`~backgammon_ai.td.errors.ModelVersionError`;
 - shapes that make no 196-H-5 network, or differ from the manifest's:
   :class:`~backgammon_ai.td.errors.ModelShapeError`;
 - weights whose hash is not the manifest's:
@@ -29,6 +36,10 @@ its own error (:mod:`~backgammon_ai.td.errors`):
 
 It never unpickles. A model with another encoding, or a manifest with a new field,
 comes with a new format version.
+
+:func:`weights_digest` and :func:`stored_network` say what a model's weights file would
+hold, without writing it: the gate plays the network as it will be stored, and names
+the file by its hash.
 """
 
 import hashlib
@@ -38,7 +49,7 @@ import math
 import re
 import zipfile
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import IO, Final, Literal, cast
 
@@ -61,18 +72,27 @@ __all__ = [
     "DTYPES",
     "FORMAT",
     "FORMAT_VERSION",
+    "GATED_FORMAT_VERSION",
     "MANIFEST_FILE",
+    "OPPONENTS",
     "WEIGHTS_FILE",
     "Dtype",
+    "GatingSummary",
     "Hyperparameter",
     "Model",
+    "Opponent",
     "Provenance",
     "load_model",
     "save_model",
+    "stored_network",
+    "weights_digest",
 ]
 
 type Dtype = Literal["float32", "float64"]
 """The precision a model's weights are stored in."""
+
+type Opponent = Literal["pubeval", "champion"]
+"""What a candidate was gated against: PubEval, or the champion that reigned."""
 
 type Hyperparameter = bool | int | float | str
 """A learner's setting, as a manifest records it."""
@@ -81,7 +101,15 @@ FORMAT: Final = "backgammon-td-network"
 """What a TD network's manifest says it is."""
 
 FORMAT_VERSION: Final = 1
-"""The version of the format this code writes and reads."""
+"""The first version of the format: a model with no gating summary, as a learner's
+checkpoint is. This code writes it for such a model, and reads it."""
+
+GATED_FORMAT_VERSION: Final = 2
+"""The second version, which adds the gating summary (spec BG-55, Q008): the champion's.
+This code writes it for a model that carries a summary, and reads it."""
+
+OPPONENTS: Final[tuple[Opponent, ...]] = ("pubeval", "champion")
+"""What a candidate may be gated against."""
 
 WEIGHTS_FILE: Final = "weights.npz"
 """The name of a model's weights file."""
@@ -110,7 +138,34 @@ _FIELDS: Final = (
     "weights_sha256",
     "provenance",
 )
-"""The manifest's fields, in the order it is written."""
+"""The fields of a version 1 manifest, in the order it is written."""
+
+_GATED_FIELDS: Final = (*_FIELDS, "gating")
+"""The fields of a version 2 manifest: version 1's and the gating summary."""
+
+_GATING_FIELDS: Final = (
+    "opponent",
+    "opponent_sha256",
+    "games",
+    "seed",
+    "points_per_game",
+    "points_low",
+    "points_high",
+    "win_rate",
+    "gammons",
+    "backgammons",
+    "commit",
+)
+"""The gating summary's fields, in the order they are written."""
+
+_MOST_POINTS: Final = 3
+"""The most points a game is worth without the cube: a backgammon."""
+
+_SLACK: Final = 1e-9
+"""How far a mean may lie outside its own interval: the rounding of two sums."""
+
+_FEWEST_GAMES: Final = 2
+"""A gate plays at least one pair of games."""
 
 _PROVENANCE_FIELDS: Final = ("run_id", "games", "seed", "hyperparameters")
 """The provenance's fields, in the order they are written."""
@@ -182,6 +237,130 @@ class Provenance:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class GatingSummary:
+    """The gate a champion passed: what it played, how it did, and the code that ran.
+
+    The summary of the gating report (spec BG-55, Q006), which a manifest of format 2
+    carries. It does not say the gate was passed: the loader reads models, and the gate
+    decides.
+
+    :param opponent: What the candidate was gated against: ``pubeval``, or the
+        ``champion`` that reigned.
+    :param opponent_sha256: The SHA-256 of that champion's weights file, so that the
+        summary names the model it beat; ``None`` against PubEval.
+    :param games: The games played, in duplicate-dice pairs: even, 2 or more.
+    :param seed: The series' seed.
+    :param points_per_game: The candidate's points per game.
+    :param points_low: The lower end of its 95% interval over the pairs.
+    :param points_high: The upper end.
+    :param win_rate: The share of the games the candidate won.
+    :param gammons: The games it won with a gammon.
+    :param backgammons: The games it won with a backgammon.
+    :param commit: The code's commit, as the gate recorded it.
+    :raises InvalidNetworkError: If a field cannot be one of a gate's.
+
+    >>> GatingSummary(
+    ...     "pubeval",
+    ...     None,
+    ...     games=10_000,
+    ...     seed=0,
+    ...     points_per_game=0.25,
+    ...     points_low=0.2,
+    ...     points_high=0.3,
+    ...     win_rate=0.56,
+    ...     gammons=900,
+    ...     backgammons=30,
+    ...     commit="abc123",
+    ... ).opponent
+    'pubeval'
+    """
+
+    opponent: Opponent
+    opponent_sha256: str | None
+    games: int
+    seed: int
+    points_per_game: float
+    points_low: float
+    points_high: float
+    win_rate: float
+    gammons: int
+    backgammons: int
+    commit: str
+
+    def __post_init__(self) -> None:
+        """Check every field; numbers are kept as floats."""
+        self._check_opponent()
+        games: object = self.games
+        if type(games) is not int or games < _FEWEST_GAMES or games % 2:
+            msg = f"games: an even number, 2 or more, not {games!r}"
+            raise InvalidNetworkError(msg)
+        for name, number in (
+            ("seed", self.seed),
+            ("gammons", self.gammons),
+            ("backgammons", self.backgammons),
+        ):
+            if type(number) is not int or number < 0:
+                msg = f"{name}: a whole number, 0 or more, not {number!r}"
+                raise InvalidNetworkError(msg)
+        if self.gammons + self.backgammons > self.games:
+            msg = (
+                f"gammons and backgammons: {self.gammons} + {self.backgammons} "
+                f"cannot exceed the games, {self.games}"
+            )
+            raise InvalidNetworkError(msg)
+        for name in ("points_per_game", "points_low", "points_high", "win_rate"):
+            number = getattr(self, name)
+            if (
+                isinstance(number, bool)
+                or not isinstance(number, int | float)
+                or not math.isfinite(number)
+            ):
+                msg = f"{name}: a finite number, not {number!r}"
+                raise InvalidNetworkError(msg)
+            object.__setattr__(self, name, float(number))
+        self._check_ranges()
+        commit: object = self.commit
+        if not isinstance(commit, str) or not commit:
+            msg = f"commit: a text of at least one character, not {commit!r}"
+            raise InvalidNetworkError(msg)
+
+    def _check_opponent(self) -> None:
+        """Check the opponent, and that its hash is there exactly for a champion."""
+        opponent: object = self.opponent
+        sha: object = self.opponent_sha256
+        if opponent not in OPPONENTS:
+            msg = f"opponent: 'pubeval' or 'champion', not {opponent!r}"
+            raise InvalidNetworkError(msg)
+        if opponent == "pubeval" and sha is not None:
+            msg = f"opponent_sha256: none against PubEval, not {sha!r}"
+            raise InvalidNetworkError(msg)
+        if opponent == "champion" and not (
+            isinstance(sha, str) and _SHA256.fullmatch(sha)
+        ):
+            msg = (
+                "opponent_sha256: the champion's SHA-256, 64 hexadecimal digits in "
+                f"lower case, not {sha!r}"
+            )
+            raise InvalidNetworkError(msg)
+
+    def _check_ranges(self) -> None:
+        """Check the points and the win rate against what a game can give."""
+        mean = self.points_per_game
+        if abs(mean) > _MOST_POINTS:
+            msg = f"points_per_game: between -3 and 3, not {mean!r}"
+            raise InvalidNetworkError(msg)
+        if self.points_low > mean + _SLACK:
+            msg = f"points_low: {self.points_low!r} is above the mean {mean!r}"
+            raise InvalidNetworkError(msg)
+        if self.points_high < mean - _SLACK:
+            msg = f"points_high: {self.points_high!r} is below the mean {mean!r}"
+            raise InvalidNetworkError(msg)
+        if not 0 <= self.win_rate <= 1:
+            msg = f"win_rate: between 0 and 1, not {self.win_rate!r}"
+            raise InvalidNetworkError(msg)
+
+
 @dataclass(frozen=True, slots=True, eq=False)
 class Model:
     """A network, where it comes from, and the precision it is stored in.
@@ -190,17 +369,25 @@ class Model:
     :param provenance: The training run that wrote its weights.
     :param dtype: The precision of its weights file: ``float32`` (a champion, about
         65 KB) or ``float64`` (exact, for a learner's checkpoints).
-    :raises InvalidNetworkError: If the dtype is neither.
+    :param gating: The gate the model passed, if it is a champion: its manifest is
+        then of format 2.
+    :raises InvalidNetworkError: If the dtype is neither, or the gating is not a
+        summary.
     """
 
     network: TDNetwork
     provenance: Provenance
     dtype: Dtype = "float32"
+    gating: GatingSummary | None = None
 
     def __post_init__(self) -> None:
-        """Check the dtype."""
+        """Check the dtype and the gating."""
         if self.dtype not in DTYPES:
             msg = f"dtype: 'float32' or 'float64', not {self.dtype!r}"
+            raise InvalidNetworkError(msg)
+        gating: object = self.gating
+        if gating is not None and not isinstance(gating, GatingSummary):
+            msg = f"gating: a GatingSummary or None, not {gating!r}"
             raise InvalidNetworkError(msg)
 
 
@@ -208,24 +395,21 @@ def save_model(model: Model, folder: Path) -> str:
     """Write ``model`` into ``folder``: its weights file, then its manifest.
 
     The folder is created if it does not exist, and the files are replaced if they
-    do. A float32 file rounds each weight to the nearest float32.
+    do. A float32 file rounds each weight to the nearest float32. The manifest is of
+    format 1, or of format 2 if the model carries a gating summary.
 
     :param model: The model to write.
     :param folder: The model's folder.
     :return: The SHA-256 of the weights file, as the manifest records it.
     """
-    network = model.network
-    arrays = {
-        "hidden_weights": network.hidden_weights.astype(model.dtype),
-        "hidden_biases": network.hidden_biases.astype(model.dtype),
-        "output_weights": network.output_weights.astype(model.dtype),
-        "output_biases": network.output_biases.astype(model.dtype),
-    }
+    arrays = _stored_arrays(model)
     weights = _archive(arrays)
     digest = hashlib.sha256(weights).hexdigest()
-    manifest = {
+    manifest: dict[str, object] = {
         "format": FORMAT,
-        "format_version": FORMAT_VERSION,
+        "format_version": (
+            FORMAT_VERSION if model.gating is None else GATED_FORMAT_VERSION
+        ),
         "encoding": ENCODING_ID,
         "dtype": model.dtype,
         "shapes": {name: list(array.shape) for name, array in arrays.items()},
@@ -237,6 +421,8 @@ def save_model(model: Model, folder: Path) -> str:
             "hyperparameters": dict(model.provenance.hyperparameters),
         },
     }
+    if model.gating is not None:
+        manifest["gating"] = asdict(model.gating)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / WEIGHTS_FILE).write_bytes(weights)
     text = json.dumps(manifest, indent=2, allow_nan=False) + "\n"
@@ -244,18 +430,45 @@ def save_model(model: Model, folder: Path) -> str:
     return digest
 
 
+def weights_digest(model: Model) -> str:
+    """Return the SHA-256 of the weights file :func:`save_model` would write.
+
+    Nothing is written. The digest names the weights as stored, in the model's dtype,
+    and nothing else: not the provenance, not the gating summary.
+
+    :param model: The model.
+    :return: The digest, in lower-case hexadecimal.
+    """
+    return hashlib.sha256(_archive(_stored_arrays(model))).hexdigest()
+
+
+def stored_network(model: Model) -> TDNetwork:
+    """Return the network as its weights file holds it, in float64.
+
+    For a float32 model, each weight is rounded to the nearest float32, as saving then
+    loading would do; for a float64 model the network is the model's own. The gate
+    plays this network, so that its verdict is the shipped file's.
+
+    :param model: The model.
+    :return: The network :func:`load_model` would give for the saved model.
+    """
+    arrays = _stored_arrays(model)
+    return TDNetwork(*(arrays[name].astype(np.float64) for name in ARRAY_NAMES))
+
+
 def load_model(folder: Path) -> Model:
     """Read the model in ``folder``, refusing anything that does not fit the format.
 
     It checks, in order: the manifest is a JSON object of a TD network, of format
-    version 1, with exactly its fields, the encoding and a dtype this code knows,
-    shapes that make a 196-H-5 network, and a provenance it can read; then the
-    weights' SHA-256; then the archive's four arrays, their dtype and their shapes.
+    version 1 or 2, with exactly the fields of its version, the encoding and a dtype
+    this code knows, shapes that make a 196-H-5 network, a provenance it can read and,
+    in version 2, a gating summary; then the weights' SHA-256; then the archive's four
+    arrays, their dtype and their shapes.
 
     :param folder: The model's folder.
     :return: The model, its network in float64.
     :raises ModelFormatError: If a file is missing or anything breaks the format.
-    :raises ModelVersionError: If the format version is not 1.
+    :raises ModelVersionError: If the format version is neither 1 nor 2.
     :raises ModelShapeError: If the shapes make no 196-H-5 network, or an array's
         differs from the manifest's.
     :raises ModelChecksumError: If the weights' SHA-256 is not the manifest's.
@@ -264,6 +477,7 @@ def load_model(folder: Path) -> Model:
     dtype = _dtype(manifest["dtype"])
     shapes = _shapes(manifest["shapes"])
     provenance = _provenance(manifest["provenance"])
+    gating = _gating(manifest["gating"]) if "gating" in manifest else None
     expected = manifest["weights_sha256"]
     if not isinstance(expected, str) or not _SHA256.fullmatch(expected):
         msg = (
@@ -285,7 +499,18 @@ def load_model(folder: Path) -> Model:
     except InvalidNetworkError as error:
         msg = f"{WEIGHTS_FILE}: {error}"
         raise ModelFormatError(msg) from error
-    return Model(network, provenance, dtype)
+    return Model(network, provenance, dtype, gating)
+
+
+def _stored_arrays(model: Model) -> dict[str, npt.NDArray[np.generic]]:
+    """Return the network's four arrays in the model's dtype, by name."""
+    network = model.network
+    return {
+        "hidden_weights": network.hidden_weights.astype(model.dtype),
+        "hidden_biases": network.hidden_biases.astype(model.dtype),
+        "output_weights": network.output_weights.astype(model.dtype),
+        "output_biases": network.output_biases.astype(model.dtype),
+    }
 
 
 def _archive(arrays: Mapping[str, npt.NDArray[np.generic]]) -> bytes:
@@ -332,17 +557,21 @@ def _read_manifest(folder: Path) -> dict[str, object]:
         msg = f"{MANIFEST_FILE}: no format_version"
         raise ModelFormatError(msg)
     version = fields["format_version"]
-    if type(version) is not int or version != FORMAT_VERSION:
+    if type(version) is not int or version not in {
+        FORMAT_VERSION,
+        GATED_FORMAT_VERSION,
+    }:
         msg = (
-            f"{MANIFEST_FILE}: format version {version!r}: this code reads version "
-            f"{FORMAT_VERSION} only"
+            f"{MANIFEST_FILE}: format version {version!r}: this code reads versions "
+            f"{FORMAT_VERSION} and {GATED_FORMAT_VERSION} only"
         )
         raise ModelVersionError(msg)
-    missing = [name for name in _FIELDS if name not in fields]
+    expected = _FIELDS if version == FORMAT_VERSION else _GATED_FIELDS
+    missing = [name for name in expected if name not in fields]
     if missing:
         msg = f"{MANIFEST_FILE}: missing {', '.join(missing)}"
         raise ModelFormatError(msg)
-    extra = sorted(set(fields) - set(_FIELDS))
+    extra = sorted(set(fields) - set(expected))
     if extra:
         msg = f"{MANIFEST_FILE}: unexpected {', '.join(extra)}"
         raise ModelFormatError(msg)
@@ -418,6 +647,57 @@ def _provenance(value: object) -> Provenance:
     msg = (
         f"{MANIFEST_FILE}: provenance: an object of {', '.join(_PROVENANCE_FIELDS)}: "
         "a text, two whole numbers and an object"
+    )
+    raise ModelFormatError(msg)
+
+
+def _gating(value: object) -> GatingSummary:
+    """Return the manifest's gating summary, if it has its fields, of their types."""
+    fields = value if isinstance(value, dict) else {}
+    if sorted(fields) == sorted(_GATING_FIELDS):
+        (
+            opponent,
+            sha,
+            games,
+            seed,
+            mean,
+            low,
+            high,
+            rate,
+            gammons,
+            backgammons,
+            commit,
+        ) = (fields[name] for name in _GATING_FIELDS)
+        if (
+            isinstance(opponent, str)
+            and (sha is None or isinstance(sha, str))
+            and all(type(count) is int for count in (games, seed, gammons, backgammons))
+            and all(
+                isinstance(number, int | float) and not isinstance(number, bool)
+                for number in (mean, low, high, rate)
+            )
+            and isinstance(commit, str)
+        ):
+            try:
+                return GatingSummary(
+                    cast("Opponent", opponent),
+                    sha,
+                    games,
+                    seed,
+                    mean,
+                    low,
+                    high,
+                    rate,
+                    gammons,
+                    backgammons,
+                    commit,
+                )
+            except InvalidNetworkError as error:
+                msg = f"{MANIFEST_FILE}: gating: {error}"
+                raise ModelFormatError(msg) from error
+    msg = (
+        f"{MANIFEST_FILE}: gating: an object of {', '.join(_GATING_FIELDS)}: texts, "
+        "whole numbers and numbers, the hash a text or null"
     )
     raise ModelFormatError(msg)
 

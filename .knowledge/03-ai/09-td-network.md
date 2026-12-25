@@ -1,16 +1,26 @@
 # TD Network
 
-The TD-Gammon network is the M4 rung of the [bot ladder](03-bot-ladder.md): a neural network that learns to value positions by playing against itself, and plays through the [n-ply search](08-search.md). This page describes what the bots need to use it, which BG-53 built in `backgammon_ai.td`: how a position becomes the network's 196 inputs, what the network computes, what its five outputs mean and how they become the search's equity, how a model travels in two files, and the evaluator the search plays on. Training it is the [TD training](11-td-training.md)'s, BG-54's, in a package of its own that the server never installs. The decisions are recorded in ADR-013, `.knowledge/artifacts/architecture/ADR-013-numpy-td-training.md`, and the design in the BG-53 spec, `.knowledge/artifacts/tickets/BG-53/spec.md`.
+The TD-Gammon network is the M4 rung of the [bot ladder](03-bot-ladder.md): a neural network that learns to value positions by playing against itself, and plays through the [n-ply search](08-search.md). This page describes what the bots need to use it, which BG-53 built in `backgammon_ai.td`: how a position becomes the network's 196 inputs, what the network computes, what its five outputs mean and how they become the search's equity, how a model travels in two files, and the evaluator the search plays on. Training it is the [TD training](11-td-training.md)'s, BG-54's, in a package of its own that the server never installs; gating it and committing the first champion is the [champion](12-td-champion.md)'s, BG-55's. The decisions are recorded in ADR-013, `.knowledge/artifacts/architecture/ADR-013-numpy-td-training.md`, and the design in the BG-53 spec, `.knowledge/artifacts/tickets/BG-53/spec.md`.
 
 ## Using it
 
-There is no trained network yet: BG-55 commits the first champion. Until then a network drawn from a seed stands in for it, in the tests and in the benchmark.
+The first trained network, the champion, is committed in the package (BG-55: see the [champion](12-td-champion.md)) and loads in one call. A network drawn from a seed stands in for it in the tests that need no strength and in the benchmark.
 
 ```python
 from pathlib import Path
 
 from backgammon_ai.search import SearchPolicy
-from backgammon_ai.td import Model, Provenance, TDEvaluator, random_network, save_model
+from backgammon_ai.td import (
+    Model,
+    Provenance,
+    TDEvaluator,
+    load_champion,
+    random_network,
+    save_model,
+)
+
+champion = load_champion()  # the committed one, with the summary of the gate it passed
+greedy = SearchPolicy(TDEvaluator(champion.network), plies=0)
 
 network = random_network(seed=53)  # untrained: every weight drawn in [-0.1, 0.1]
 save_model(Model(network, Provenance("seeded", games=0, seed=53)), Path("model"))
@@ -127,10 +137,10 @@ The equity is the search's scale (BG-47): the points per game the side on roll e
 
 ## The model files
 
-A model is a folder of two files, in format `backgammon-td-network`, version 1:
+A model is a folder of two files, in format `backgammon-td-network`, version 1 or 2:
 
 - **`weights.npz`**: an uncompressed ZIP archive of the four arrays, `hidden_weights`, `hidden_biases`, `output_weights` and `output_biases`, each a `.npy` member, in the model's dtype. Every member carries the same date, mode and system, so the same weights always give the same bytes, and so the same SHA-256, whenever and wherever they are written. numpy's own `np.savez` stamps the time of writing into the archive, which would give every save a new hash.
-- **`manifest.json`**: what the loader needs to read the weights, and where they come from. The seeded stand-in's:
+- **`manifest.json`**: what the loader needs to read the weights, and where they come from. Version 1 has seven fields; version 2 adds one, `gating`, after them (below). The seeded stand-in's, of version 1:
 
 ```json
 {
@@ -166,11 +176,30 @@ A model is a folder of two files, in format `backgammon-td-network`, version 1:
 }
 ```
 
-`save_model(model, folder)` writes the weights, then the manifest, and returns the weights' SHA-256; `load_model(folder)` returns a `Model`: the network (in float64), its `Provenance` and its dtype.
+`save_model(model, folder)` writes the weights, then the manifest, and returns the weights' SHA-256; `load_model(folder)` returns a `Model`: the network (in float64), its `Provenance`, its dtype and its gating summary, if it has one. `weights_digest(model)` gives the hash `save_model` would write, and `stored_network(model)` the network as the file holds it (rounded to float32 for a float32 model), both without writing: the gate plays that network, and names the file by that hash.
 
 - **The dtype.** A champion is stored in float32: 65,638 bytes for the weights, the blueprint's "about 65 KB", far under the 500 KB limit of the repository's large-file hook. A learner's checkpoints may be stored in float64, 130,298 bytes, so that a run resumed from one continues exactly (BG-54). float32 to float64 and back is exact, so a champion saved again is byte for byte the same file.
 - **The provenance**: the run's id, the self-play games the weights learned from, the run's seed, and its hyperparameters (flags, finite numbers or texts, by name), which the learner fills.
 - **A hidden layer of another size** is read from the shapes, so a training campaign may try one without a new format.
+- **The gating summary** (format 2, BG-55). A model written with a `GatingSummary` is of version 2, and a model without one is still version 1, byte for byte as before: a learner's checkpoints stay version 1, a champion is version 2. The summary is the gate's report in a few fields:
+
+```json
+  "gating": {
+    "opponent": "pubeval",
+    "opponent_sha256": null,
+    "games": 10000,
+    "seed": 0,
+    "points_per_game": 0.25,
+    "points_low": 0.2,
+    "points_high": 0.3,
+    "win_rate": 0.56,
+    "gammons": 1000,
+    "backgammons": 30,
+    "commit": "0123456789abcdef0123456789abcdef01234567"
+  }
+```
+
+  The opponent is `pubeval` or the `champion` that reigned, whose weights' SHA-256 the summary then names; the interval is the 95% one over the pairs of games. The loader checks the summary's shape and ranges, not that it was a pass: it reads models, and the gate decides. `load_champion(folder)` loads the committed champion and refuses a model with no summary.
 
 ### What the loader refuses
 
@@ -179,14 +208,14 @@ The loader refuses anything it does not understand, before it computes a value, 
 | The files | Error |
 |---|---|
 | a missing file, a manifest that is not JSON or not an object, not a TD network's (`format`) | `ModelFormatError` |
-| a format version other than 1, checked before any other field | `ModelVersionError` |
-| a field missing, an extra one, an unknown encoding or dtype, a provenance or a hash of the wrong form | `ModelFormatError` |
+| a format version other than 1 or 2, checked before any other field | `ModelVersionError` |
+| a field missing, an extra one (a `gating` in version 1 is one; version 2 without it is a missing one), an unknown encoding or dtype, a provenance, a gating summary or a hash of the wrong form | `ModelFormatError` |
 | shapes that make no 196-H-5 network | `ModelShapeError` |
 | weights whose SHA-256 is not the manifest's | `ModelChecksumError` |
 | an archive that is not ZIP, or does not hold exactly the four arrays, in the manifest's dtype, of finite numbers; a member that is not an array or holds objects | `ModelFormatError` |
 | an array whose shape is not the manifest's | `ModelShapeError` |
 
-All four are `ModelFileError`s, a branch of the AI package's `AiError`. A network with other inputs gets a new encoding id and a new format version; a new field, such as the gate's summary that BG-55's promotion writes, gets a new format version, which the loader then reads beside version 1. Nothing changes silently.
+All four are `ModelFileError`s, a branch of the AI package's `AiError`. A network with other inputs gets a new encoding id and a new format version; a new field gets a new format version, which the loader then reads beside the old ones: the gate's summary did, with version 2. Nothing changes silently.
 
 ## The evaluator
 
@@ -222,7 +251,7 @@ td           300     40,314    1,124,826          0.9
 - **The encoding**: hand-written vectors for the starting position, a checker on the bar, a point of 7 and a bear-off; every unit boundary (0 to 5 and 15 checkers on a point), the bar and the tray for 0 to 15 checkers, and the input each lone checker lights. Properties on drawn positions of any variant: 196 finite inputs equal to a pure-Python reference written from Tesauro's description; binary units that never rise and a fourth unit only above three checkers; inputs that count every checker and decode back to the position; standard positions within their ranges; the halves swap with the other side on roll; the colours do not matter; a batch is its rows; counts outside 0 to 255 refused.
 - **The network**: the forward pass against a pure-Python reference that runs it neuron by neuron with `math.exp`, on random networks of 1 to 8 hidden units and on the seeded 80-unit one, within 1e-12 (the ticket asks for 1e-6); a row of a batch equals the row alone within 1e-12; huge activations saturate without a warning; the shapes and the finiteness checked, the arrays copied and read-only, a pickled network read-only too; `random_network` reproducible and within its scale.
 - **The outputs**: the clamp on each constraint it enforces, consistent outputs unchanged, and clamped outputs always consistent; the equity of each certain result, and the batch equity equal to the probabilities' to the last bit; `Probabilities`' checks and its flip.
-- **The files**: the round trip in float32 (the weights rounded once) and in float64 (exact); the files' contents; the same model always the same bytes; the stand-in's size; every refusal of the table above, each with its error and message.
+- **The files**: the round trip in float32 (the weights rounded once) and in float64 (exact); the files' contents; the same model always the same bytes; the stand-in's size; every refusal of the table above, each with its error and message; format 2: a gated model written as version 2 and an ungated one as version 1, both read, the summary's every refusal, and the digest and the stored network against what saving and loading give.
 - **The evaluator**: values within −3..+3 as floats, equal to the probabilities' equities; the same value in any batch, shuffled or alone, within 1e-12; no state between calls; loaded once from a folder; pickled; the search's reference check and a whole game against the random bot; a spawned worker deciding as the policy does in-process.
 - **The imports**: in a fresh interpreter, importing the package root, the search, the evaluators and the arena leaves numpy unimported.
 - **The benchmark**: its one-game smoke run prints the evaluator table.
@@ -236,7 +265,7 @@ td           300     40,314    1,124,826          0.9
   - checkpoints in float64 resume exactly; the champion is stored in float32;
   - `Provenance` takes plain Python values: a numpy integer for the games is refused, since JSON cannot write it;
   - the training package declares numpy itself, and joins the import contract that names numpy's allowed importers.
-- **The gate and the champion (BG-55)**: the same weights always give the same SHA-256, so a gating report names its candidate by the hash of its `weights.npz`; the gate's summary in the manifest needs format version 2, and a loader that reads 1 and 2.
-- **The TD bots (BG-56)**: `SearchPolicy(TDEvaluator.from_folder(champion), plies=...)`; a pickled evaluator carries its arrays to the worker with each decision; whether workers should rather load the network at their start-up is BG-56's measurement. On Linux, numpy's OpenBLAS may use several threads for a batch, and a pool of one process per core would then oversubscribe the machine: limit BLAS to one thread in the workers if the benchmark shows it.
+- **The gate and the champion (BG-55, built: see the [champion](12-td-champion.md))**: the same weights always give the same SHA-256, so a gating report names its candidate by the hash of its `weights.npz`; the gate's summary is in the manifest, which is of format version 2, and the loader reads 1 and 2.
+- **The TD bots (BG-56)**: `SearchPolicy(TDEvaluator(load_champion().network), plies=...)`; a pickled evaluator carries its arrays to the worker with each decision; whether workers should rather load the network at their start-up is BG-56's measurement. On Linux, numpy's OpenBLAS may use several threads for a batch, and a pool of one process per core would then oversubscribe the machine: limit BLAS to one thread in the workers if the benchmark shows it.
 - **The cube strategy (BG-58)** reads `TDEvaluator.probabilities`, and takes `Probabilities`, which it can build by hand in its tests; the doubled side's chances are `flipped()`.
 - **Position analysis (BG-64)** evaluates a page of replay frames in one `probabilities` call, and shows White's chances, flipping them when Black is on roll.

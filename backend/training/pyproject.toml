@@ -17,9 +17,13 @@ classifiers = [
 # package, and the server's image never installs it (ADR-002).
 dependencies = ["backgammon-ai", "backgammon-engine", "numpy==2.5.5"]
 
-# The offline learner (BG-54): `backgammon-train` starts or resumes a run.
+# The offline learner (BG-54): `backgammon-train` starts or resumes a run. The gate and the
+# promotion (BG-55): `backgammon-gate` plays a candidate against the champion or PubEval,
+# and `backgammon-promote` makes it the champion if its gating report allows.
 [project.scripts]
 backgammon-train = "backgammon_training.cli:main"
+backgammon-gate = "backgammon_training.gating_cli:gate_main"
+backgammon-promote = "backgammon_training.gating_cli:promote_main"
 
 [tool.uv.sources]
 backgammon-ai = { workspace = true }

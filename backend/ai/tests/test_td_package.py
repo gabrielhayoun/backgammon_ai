@@ -13,7 +13,7 @@ from importlib import import_module
 from typing import Final
 
 import pytest
-from ai_test_td import SEEDED_PROVENANCE, seeded_network
+from ai_test_td import SEEDED_GATING, SEEDED_PROVENANCE, seeded_network
 
 import backgammon_ai
 import backgammon_ai.evaluators
@@ -31,12 +31,21 @@ from backgammon_ai.td import (
     Probabilities,
 )
 
-MODULES: Final = ["encoding", "errors", "evaluator", "model", "network", "outputs"]
+MODULES: Final = [
+    "champion",
+    "encoding",
+    "errors",
+    "evaluator",
+    "model",
+    "network",
+    "outputs",
+]
 
 VALUE_OBJECTS: Final = [
     pytest.param(seeded_network(hidden_units=2), id="TDNetwork"),
     pytest.param(Probabilities(0.5, 0.0, 0.0, 0.0, 0.0), id="Probabilities"),
     pytest.param(SEEDED_PROVENANCE, id="Provenance"),
+    pytest.param(SEEDED_GATING, id="GatingSummary"),
     pytest.param(Model(seeded_network(hidden_units=2), SEEDED_PROVENANCE), id="Model"),
 ]
 

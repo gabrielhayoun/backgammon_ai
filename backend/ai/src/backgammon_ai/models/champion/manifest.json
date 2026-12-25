@@ -1,0 +1,51 @@
+{
+  "format": "backgammon-td-network",
+  "format_version": 2,
+  "encoding": "tesauro-196-v1",
+  "dtype": "float32",
+  "shapes": {
+    "hidden_weights": [
+      196,
+      80
+    ],
+    "hidden_biases": [
+      80
+    ],
+    "output_weights": [
+      80,
+      5
+    ],
+    "output_biases": [
+      5
+    ]
+  },
+  "weights_sha256": "b43149b47395f73d78771e6a03e815068cb9d63d57e4d587cb47c9eee225ffe7",
+  "provenance": {
+    "run_id": "champion-s1",
+    "games": 300000,
+    "seed": 1,
+    "hyperparameters": {
+      "algorithm": "td-lambda-greedy-0ply",
+      "hidden_units": 80,
+      "initial_scale": 0.1,
+      "planned_games": 300000,
+      "rate_end": 0.01,
+      "rate_start": 0.1,
+      "round_size": 1,
+      "trace_decay": 0.7
+    }
+  },
+  "gating": {
+    "opponent": "pubeval",
+    "opponent_sha256": null,
+    "games": 10000,
+    "seed": 0,
+    "points_per_game": 0.3866,
+    "points_low": 0.3609415063630809,
+    "points_high": 0.4122584936369191,
+    "win_rate": 0.6237,
+    "gammons": 1932,
+    "backgammons": 200,
+    "commit": "598b7d39dcdac88d799fc1c2276f81699b5ca468-dirty"
+  }
+}
