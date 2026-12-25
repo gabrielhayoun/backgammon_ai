@@ -32,11 +32,11 @@ from backgammon_ai.llm.anthropic_client import (
     AnthropicClaudeClient,
     anthropic_client,
 )
-from backgammon_ai.llm.client import ClaudeReply, ClaudeRequest, TokenUsage
-from backgammon_ai.llm.errors import ClaudeCallError, ClaudeTimeoutError
+from backgammon_ai.llm.client import LlmReply, LlmRequest, TokenUsage
+from backgammon_ai.llm.errors import LlmCallError, LlmTimeoutError
 from backgammon_ai.llm.prompt import reply_schema
 
-REQUEST = ClaudeRequest(
+REQUEST = LlmRequest(
     model="claude-opus-5-5",
     effort="low",
     max_tokens=8_000,
@@ -46,7 +46,7 @@ REQUEST = ClaudeRequest(
 )
 
 
-def ask(api: FakeMessagesApi, request: ClaudeRequest = REQUEST) -> ClaudeReply:
+def ask(api: FakeMessagesApi, request: LlmRequest = REQUEST) -> LlmReply:
     """Make one call through a client built by ``anthropic_client`` on ``api``."""
     client = anthropic_client(PLACEHOLDER_KEY, http_client=api.http_client())
     return asyncio.run(client.ask(request))
@@ -95,7 +95,7 @@ def test_the_answer_is_read_by_block_type() -> None:
 
     answer = ask(FakeMessagesApi(answering(body)))
 
-    assert answer == ClaudeReply(
+    assert answer == LlmReply(
         stop_reason="end_turn",
         text=answer_text(3),
         model="claude-opus-5-5",
@@ -143,8 +143,8 @@ def test_after_a_fallback_the_serving_models_answer_and_all_attempts_count() -> 
     assert answer.usage == TokenUsage(
         input_tokens=1_700,
         output_tokens=260,
-        cache_creation_input_tokens=1_260,
-        cache_read_input_tokens=860,
+        cache_write_tokens=1_260,
+        cache_read_tokens=860,
     )
 
 
@@ -175,7 +175,7 @@ def test_a_missing_stop_reason_and_missing_cache_counts_read_as_nothing() -> Non
 def test_a_timeout_is_retried_once_then_reported() -> None:
     api = FakeMessagesApi(timing_out, timing_out)
 
-    with pytest.raises(ClaudeTimeoutError, match="timed out") as raised:
+    with pytest.raises(LlmTimeoutError, match="timed out") as raised:
         ask(api)
 
     assert len(api.requests) == 1 + RETRIES
@@ -210,10 +210,10 @@ def test_any_other_failure_is_reported_after_the_sdks_retries(
 ) -> None:
     api = FakeMessagesApi(*steps)
 
-    with pytest.raises(ClaudeCallError, match=re.escape(message_part)) as raised:
+    with pytest.raises(LlmCallError, match=re.escape(message_part)) as raised:
         ask(api)
 
-    assert not isinstance(raised.value, ClaudeTimeoutError)
+    assert not isinstance(raised.value, LlmTimeoutError)
     assert len(api.requests) == attempts
     assert PLACEHOLDER_KEY not in str(raised.value)
 
@@ -227,3 +227,23 @@ def test_a_call_that_fails_once_succeeds_on_its_retry() -> None:
     assert answer.text == answer_text(1)
     assert len(api.requests) == 2
     assert api.body(0) == api.body(1)
+
+
+def test_a_haiku_request_carries_no_server_side_fallback() -> None:
+    api = FakeMessagesApi(answering(message(text_block(answer_text(3)))))
+    haiku = LlmRequest(
+        model="claude-haiku-5-5",
+        effort="low",
+        max_tokens=8_000,
+        instructions="The instructions.",
+        message="One decision.",
+        schema=reply_schema(),
+    )
+
+    ask(api, haiku)
+
+    (sent,) = api.requests
+    body = api.body()
+    assert isinstance(body, dict)
+    assert "fallbacks" not in body
+    assert "anthropic-beta" not in sent.headers

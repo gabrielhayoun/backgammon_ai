@@ -4,6 +4,7 @@
 
     backgammon-arena roundrobin BOT BOT... [--matches N] [--length L] [--cube]
         [--max-cube M] [--seed S] [--duplicate] [--workers K] [--json PATH]
+        [--env-file PATH] [--record DIR] [--max-spend-usd N] [--spend-ledger PATH]
 
 Each pair of the listed bots plays N matches (20 by default) to L points (5 by
 default), over K worker processes (one per processor by default). The report goes to
@@ -11,22 +12,39 @@ standard output, and the same arguments and seed always print the same text, and
 write the same JSON, whatever the number of workers. The timing goes to standard
 error.
 
+LLM bots may play (BG-82). A model cannot repeat from a seed, so the same arguments
+give the same dice and the same schedule but not the same report, and the units of
+the schedule run on K threads (four by default) instead of processes. ``--env-file``
+loads the API keys from a dotenv file, ``--record DIR`` writes each pair's games to
+``DIR/FIRST-vs-SECOND-NNN.jsonl.gz`` (:mod:`~backgammon_ai.arena.recording`), and
+``--max-spend-usd`` and ``--spend-ledger`` guard the spend
+(:mod:`~backgammon_ai.arena.spend`): no unit starts once the largest so far would pass
+the cap, which counts the other runs of the same UTC day, and a match in progress stops
+before the call that would. What was spent goes to standard error. The ``ratings``
+command rates the log of such a run only with ``--pubeval-games 0``: it would otherwise
+play the LLM bots against PubEval, which it refuses.
+
 Ctrl-C stops the run and reports the matches finished, a prefix of the schedule,
-with status 130. The exit status is 0 when the run ends and 2 for a usage error.
+with status 130, and the spend cap stops it the same way with status 3. The exit
+status is 0 when the run ends and 2 for a usage error.
 """
 
 import argparse
 import time
 from collections.abc import Sequence
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from typing import Final, TextIO
 
+from backgammon_ai.arena.kit import make_ledger, spend_line, uses_llm
 from backgammon_ai.arena.match_report import matches_json
 from backgammon_ai.arena.options import (
     MATCHES,
     Arguments,
+    add_llm_options,
     add_options,
     draw_seed,
+    load_env,
     positive,
     rules_from,
     save_json,
@@ -43,6 +61,9 @@ __all__ = ["main"]
 
 LENGTH: Final = 5
 """The length of a round-robin's matches unless told."""
+
+SPEND_LIMIT: Final = 3
+"""The exit status of a run that the spend cap stopped."""
 
 _INTERRUPTED: Final = 130
 """The exit status after Ctrl-C, as shells report a process stopped by SIGINT."""
@@ -85,22 +106,40 @@ def main(
             plan = _plan(arguments, parser)
     except SystemExit as stop:
         return int(stop.code or 0)
+    failed = load_env(arguments, stderr, _PROGRAM)
+    if failed is not None:
+        return failed
     workers = arguments.workers
     if workers is None and registry is not REGISTRY:
         workers = 1
     started = time.perf_counter()
+    ledger = None
     try:
-        result = play_round_robin(plan, registry=registry, workers=workers)
+        if uses_llm(registry, plan.names):
+            ledger = make_ledger(arguments)
+        result = play_round_robin(
+            plan,
+            registry=registry,
+            workers=workers,
+            record=None if arguments.record is None else Path(arguments.record),
+            ledger=ledger,
+        )
     except InvalidConfigurationError as error:
         stderr.write(f"{_PROGRAM}: error: {error}\n")
         return _USAGE_ERROR
+    finally:
+        if ledger is not None:
+            ledger.close()
     elapsed = time.perf_counter() - started
     total = len(plan.pairs) * plan.matches
     played = len(result.log.played)
-    if result.interrupted:
+    if result.interrupted or result.spend_stop is not None:
         stdout.write(f"Stopped after {played:,} of {total:,} matches.\n")
     stdout.write(f"{format_round_robin(plan, result.log)}\n")
     status = _INTERRUPTED if result.interrupted else 0
+    if result.spend_stop is not None:
+        stderr.write(f"{_PROGRAM}: stopped by the spend cap: {result.spend_stop}\n")
+        status = SPEND_LIMIT
     if arguments.json is not None:
         saved = save_json(arguments.json, matches_json(result.log), stderr, _PROGRAM)
         status = saved or status
@@ -108,6 +147,8 @@ def main(
         stdout.flush()
         games = sum(len(match.record.games) for match in result.log.played)
         stderr.write(_timing(played, games, elapsed, result.workers))
+    if ledger is not None:
+        stderr.write(spend_line(ledger, result.calls))
     return status
 
 
@@ -140,8 +181,10 @@ def _parser(registry: Registry) -> argparse.ArgumentParser:
         type=positive,
         metavar="K",
         help="how many processes play (default: one per processor, at most one per "
-        "unit of the schedule); never changes the report",
+        "unit of the schedule); never changes the report; with an LLM bot, how many "
+        "threads (default: 4)",
     )
+    add_llm_options(parser)
     return parser
 
 

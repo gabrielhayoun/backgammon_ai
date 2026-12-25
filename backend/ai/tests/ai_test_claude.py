@@ -19,12 +19,12 @@ import httpx2
 
 from backgammon_ai.decisions import Action, DecisionRequest, pending_decision
 from backgammon_ai.llm.client import (
-    ClaudeClient,
-    ClaudeReply,
-    ClaudeRequest,
+    LlmClient,
+    LlmReply,
+    LlmRequest,
     TokenUsage,
 )
-from backgammon_ai.llm.errors import ClaudeError, ClaudeTimeoutError
+from backgammon_ai.llm.errors import LlmError, LlmTimeoutError
 from backgammon_ai.llm.settings import DEFAULT_MODEL
 from backgammon_engine import (
     Board,
@@ -43,8 +43,8 @@ ARENA: Final = MatchSettings(length=None, crawford=False, jacoby=False, max_cube
 USAGE: Final = TokenUsage(
     input_tokens=420,
     output_tokens=180,
-    cache_creation_input_tokens=0,
-    cache_read_input_tokens=860,
+    cache_write_tokens=0,
+    cache_read_tokens=860,
 )
 """The tokens a fake call reports: the system prompt read from the cache."""
 
@@ -86,9 +86,9 @@ def reply(
     model: str = DEFAULT_MODEL,
     usage: TokenUsage = USAGE,
     refusal_category: str | None = None,
-) -> ClaudeReply:
+) -> LlmReply:
     """Build what a call brings back: a complete answer, unless told otherwise."""
-    return ClaudeReply(
+    return LlmReply(
         stop_reason=stop_reason,
         text=text,
         model=model,
@@ -103,7 +103,7 @@ def listed_plays(message: str) -> list[str]:
     return lines[lines.index("Legal plays:") + 1 :]
 
 
-class ScriptedClaude(ClaudeClient):
+class ScriptedClaude(LlmClient):
     """Answers each call with the next step of its script: a reply, or an error.
 
     It records every request it is asked, so a test can tell how many calls were
@@ -112,22 +112,22 @@ class ScriptedClaude(ClaudeClient):
     :param script: The replies to return and the errors to raise, in order.
     """
 
-    def __init__(self, *script: ClaudeReply | ClaudeError) -> None:
+    def __init__(self, *script: LlmReply | LlmError) -> None:
         """Keep the script; no call made yet."""
         self.script = list(script)
-        self.requests: list[ClaudeRequest] = []
+        self.requests: list[LlmRequest] = []
 
     @override
-    async def ask(self, request: ClaudeRequest) -> ClaudeReply:
+    async def ask(self, request: LlmRequest) -> LlmReply:
         """Record the request, then play the next step of the script."""
         self.requests.append(request)
         step = self.script.pop(0)
-        if isinstance(step, ClaudeError):
+        if isinstance(step, LlmError):
             raise step
         return step
 
 
-class LastPlayClaude(ClaudeClient):
+class LastPlayClaude(LlmClient):
     """Chooses the last play of every message; every few calls, it times out.
 
     :param time_out_every: Every this many calls, the call times out instead of
@@ -137,16 +137,16 @@ class LastPlayClaude(ClaudeClient):
     def __init__(self, *, time_out_every: int | None = None) -> None:
         """Keep the timing-out rhythm; no call made yet."""
         self.time_out_every = time_out_every
-        self.requests: list[ClaudeRequest] = []
+        self.requests: list[LlmRequest] = []
 
     @override
-    async def ask(self, request: ClaudeRequest) -> ClaudeReply:
+    async def ask(self, request: LlmRequest) -> LlmReply:
         """Record the request; time out, or choose the last play listed."""
         self.requests.append(request)
         every = self.time_out_every
         if every is not None and len(self.requests) % every == 0:
             msg = "the fake call timed out, after its retry"
-            raise ClaudeTimeoutError(msg)
+            raise LlmTimeoutError(msg)
         last = len(listed_plays(request.message)) - 1
         return reply(answer_text(last, "Last but not least."))
 
@@ -233,8 +233,8 @@ def message(
     tokens = usage or {
         "input_tokens": USAGE.input_tokens,
         "output_tokens": USAGE.output_tokens,
-        "cache_creation_input_tokens": USAGE.cache_creation_input_tokens,
-        "cache_read_input_tokens": USAGE.cache_read_input_tokens,
+        "cache_creation_input_tokens": USAGE.cache_write_tokens,
+        "cache_read_input_tokens": USAGE.cache_read_tokens,
     }
     return {
         "id": "msg_fake",

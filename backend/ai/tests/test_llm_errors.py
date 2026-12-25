@@ -4,27 +4,25 @@ import pytest
 
 from backgammon_ai.errors import AiError
 from backgammon_ai.llm.errors import (
-    ClaudeCallError,
-    ClaudeError,
-    ClaudeTimeoutError,
     InvalidReplyError,
+    LlmCallError,
+    LlmError,
+    LlmTimeoutError,
 )
 
 
-@pytest.mark.parametrize(
-    "error", [ClaudeCallError, ClaudeTimeoutError, InvalidReplyError]
-)
+@pytest.mark.parametrize("error", [LlmCallError, LlmTimeoutError, InvalidReplyError])
 def test_every_error_is_a_claude_error_and_an_ai_error(
-    error: type[ClaudeError],
+    error: type[LlmError],
 ) -> None:
-    assert issubclass(error, ClaudeError)
+    assert issubclass(error, LlmError)
     assert issubclass(error, AiError)
 
 
 def test_a_timeout_is_a_failed_call() -> None:
-    assert issubclass(ClaudeTimeoutError, ClaudeCallError)
+    assert issubclass(LlmTimeoutError, LlmCallError)
 
 
 def test_an_invalid_reply_is_a_value_error_like_the_packages_invalid_values() -> None:
     assert issubclass(InvalidReplyError, ValueError)
-    assert not issubclass(ClaudeCallError, ValueError)
+    assert not issubclass(LlmCallError, ValueError)

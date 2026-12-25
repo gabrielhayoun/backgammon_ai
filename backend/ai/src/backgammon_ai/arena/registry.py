@@ -18,9 +18,13 @@ The names ``human``, ``roundrobin`` and ``ratings`` are reserved: on the command
 ``human`` seats a person at the terminal instead of a bot, ``roundrobin`` starts the
 round-robin command and ``ratings`` the command that rates a round-robin's matches.
 
-The Claude bot, ``claude``, is registered only when the ``llm`` extra is installed
-(BG-34): its package, :mod:`backgammon_ai.llm`, is imported when the bot is built, so
-the arena runs without the Anthropic SDK, and loads it only when ``claude`` plays.
+The LLM bots (BG-34, BG-82) are registered only when the ``llm`` extra's SDKs are
+installed: ``claude``, one bot for each Claude model (``claude-opus-5-5``,
+``claude-sonnet-5-5``, ``claude-haiku-5-5``, ``claude-fable-5-2``), ``chatgpt`` and one
+bot for each GPT model (``gpt-6-3-astra``, ``gpt-6-luna``); see
+:mod:`~backgammon_ai.arena.llm_bots`. Their package, :mod:`backgammon_ai.llm`, is
+imported when one is built, so the arena runs without the SDKs, and loads them only
+when an LLM bot plays.
 
 The TD bots, ``td-0ply``, ``td-1ply`` and ``td-2ply`` (BG-56), play the n-ply search on
 the committed champion. Their package, :mod:`backgammon_ai.td`, imports numpy, so it is
@@ -32,17 +36,18 @@ measure it against.
 """
 
 import asyncio
-import importlib.util
-import os
 import random
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from functools import partial
 from types import MappingProxyType
 from typing import Final
 
 from backgammon_ai.agent import Agent
 from backgammon_ai.arena.errors import UnknownBotError
+from backgammon_ai.arena.instruments import Instruments
+from backgammon_ai.arena.llm_bots import SPECS, build_agent, installed
 from backgammon_ai.arena.seats import AgentSeat, PolicySeat, Seat
 from backgammon_ai.errors import InvalidConfigurationError
 from backgammon_ai.evaluators import HeuristicEvaluator
@@ -96,11 +101,15 @@ class AgentBot:
     :param name: The name to type on the command line.
     :param summary: One line that says how the bot plays, for ``--help``.
     :param build: Makes the agent from a seeded random source, once per run.
+    :param instrumented: Makes the agent from the source and a measured run's
+        :class:`~backgammon_ai.arena.instruments.Instruments`, which it reports its
+        calls to and is charged by; ``None`` for a bot that makes no billed call.
     """
 
     name: str
     summary: str
     build: Callable[[random.Random], Agent]
+    instrumented: Callable[[random.Random, Instruments], Agent] | None = None
 
 
 type Bot = PolicyBot | AgentBot
@@ -189,56 +198,42 @@ def _check_name(name: str) -> None:
         raise InvalidConfigurationError(msg)
 
 
-def bot_seat(bot: Bot, *, source: random.Random, runner: asyncio.Runner) -> Seat:
+def bot_seat(
+    bot: Bot,
+    *,
+    source: random.Random,
+    runner: asyncio.Runner,
+    instruments: Instruments | None = None,
+) -> Seat:
     """Build ``bot`` from ``source`` and return its seat.
 
     :param bot: The bot to seat.
     :param source: The seeded random source the bot is built from.
     :param runner: The runner on whose loop an agent decides; a policy never uses it.
+    :param instruments: The collector and ledger of a measured run; an agent bot that
+        takes them is built with them, and any other bot ignores them.
     :return: A :class:`~backgammon_ai.arena.seats.PolicySeat` for a policy bot, an
         :class:`~backgammon_ai.arena.seats.AgentSeat` for an agent bot.
     """
     if isinstance(bot, PolicyBot):
         return PolicySeat(bot.build(source))
+    if instruments is not None and bot.instrumented is not None:
+        return AgentSeat(bot.instrumented(source, instruments), runner)
     return AgentSeat(bot.build(source), runner)
 
 
-def _claude_bots() -> tuple[AgentBot, ...]:
-    """Return the Claude bot when the ``llm`` extra is installed, else no bot.
-
-    Finding the Anthropic SDK does not import it: :func:`_build_claude` does, when
-    the bot is built.
-    """
-    installed = importlib.util.find_spec("anthropic") is not None
-    summary = "Asks Claude to choose each play (needs BG_ANTHROPIC_API_KEY)."
-    claude = AgentBot(name="claude", summary=summary, build=_build_claude)
-    return (claude,) if installed else ()
-
-
-def _build_claude(_source: random.Random) -> Agent:
-    """Build the Claude agent from the environment, or say why it cannot play.
-
-    The arena refuses an unavailable Claude rather than let the heuristic bot play
-    under its name: a measurement must measure Claude.
-
-    :raises InvalidConfigurationError: If no API key is set, or the kill switch is
-        on; the message names the variable.
-    """
-    from backgammon_ai.llm import (  # noqa: PLC0415 - the optional llm extra
-        Availability,
-        claude_agent_from_environ,
+def _llm_bots() -> tuple[AgentBot, ...]:
+    """Return the LLM bots whose SDK is installed: none without the ``llm`` extra."""
+    return tuple(
+        AgentBot(
+            name=spec.name,
+            summary=spec.summary,
+            build=partial(build_agent, spec),
+            instrumented=partial(build_agent, spec),
+        )
+        for spec in SPECS
+        if installed(spec)
     )
-
-    agent = claude_agent_from_environ(os.environ)
-    match agent.availability:
-        case Availability.NO_API_KEY:
-            msg = "the claude bot needs an Anthropic API key: set BG_ANTHROPIC_API_KEY"
-            raise InvalidConfigurationError(msg)
-        case Availability.SWITCHED_OFF:
-            msg = "the claude bot is switched off: BG_CLAUDE_KILL_SWITCH is on"
-            raise InvalidConfigurationError(msg)
-        case _:
-            return agent
 
 
 def _build_td(plies: int, top_k: int, *, baseline: bool = False) -> Policy:
@@ -352,13 +347,13 @@ REGISTRY: Final = Registry(
             ),
             build=lambda _source: _build_td(1, DEFAULT_TOP_K, baseline=True),
         ),
-        *_claude_bots(),
+        *_llm_bots(),
     )
 )
 """The built-in bots: the random bot, the heuristic bot (BG-32), PubEval (BG-33), the
 search bots on the heuristic evaluator at 0 and 1 ply (BG-47) and at 2 plies with a
 top-4 filter (BG-48), the same search on the committed TD champion at 0, 1 and 2 plies
 (BG-56), which decide the cube by the cube strategy, two of them again with the
-baseline cube rule (BG-58), and the Claude bot (BG-34) when the ``llm`` extra is
+baseline cube rule (BG-58), and the LLM bots (BG-34, BG-82) when the ``llm`` extra is
 installed. The search bots search a fixed depth, so a seed always gives the same
 games."""

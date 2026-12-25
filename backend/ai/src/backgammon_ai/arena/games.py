@@ -13,6 +13,11 @@ When no seat owes a decision, the next opening roll is drawn, again after a tie.
 game ends with the decider's :class:`~backgammon_engine.GameWon` event, which says
 who won, at what level and for how many points.
 
+A :class:`Tape` hears every step with the command the decider ran, which is enough to
+replay the game with the engine (BG-82): the arena's recording is a tape. A run may
+also ask :func:`play_series` to ask ``more()`` before each game, which stops the series
+when it says no: the spend guard.
+
 The settings, :data:`ARENA_SETTINGS`, make every game a money game without the cube:
 gammons count double and backgammons triple, and nobody can double, so the arena
 measures how bots play their checkers. Other settings turn the cube on, with a
@@ -39,13 +44,20 @@ and the bots swap colours: each bot gets the rolls the other had.
 
 import random
 from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import cache
 from typing import Final, Protocol
 
 from backgammon_ai.arena.errors import EndlessGameError
 from backgammon_ai.arena.seats import Seat
-from backgammon_ai.decisions import forced_decision, pending_decision, to_command
+from backgammon_ai.decisions import (
+    Decision,
+    DecisionRequest,
+    forced_decision,
+    pending_decision,
+    to_command,
+)
 from backgammon_ai.errors import InvalidConfigurationError
 from backgammon_engine import (
     DIE_FACES,
@@ -70,12 +82,15 @@ __all__ = [
     "GameRecord",
     "Observer",
     "Series",
+    "Tape",
+    "Tapes",
     "bot_source",
     "dice_roller",
     "dice_source",
     "play_game",
     "play_series",
     "play_session",
+    "taped",
 ]
 
 ARENA_SETTINGS: Final = MatchSettings(
@@ -127,6 +142,62 @@ class Observer(Protocol):
         ...
 
 
+class Tape(Protocol):
+    """Records one game or match, step by step, such as the arena's recording."""
+
+    __slots__ = ()
+
+    def step(
+        self,
+        request: DecisionRequest | None,
+        decision: Decision | None,
+        command: Command,
+        events: Sequence[Event],
+    ) -> None:
+        """Hear one step of the session.
+
+        :param request: The decision the step answered, or ``None`` for an opening
+            roll, which no seat decides.
+        :param decision: The decision made, forced or a seat's; ``None`` with no
+            request.
+        :param command: The command the decider ran: the opening roll, the dice of a
+            roll, a play, a double or an answer.
+        :param events: The events the command made, in order.
+        """
+        ...
+
+    def finish(self, *, complete: bool) -> None:
+        """Hear that the session is over.
+
+        :param complete: Whether it ended by itself; ``False`` when it was stopped,
+            by the spend guard, Ctrl-C or an error, with the steps heard so far.
+        """
+        ...
+
+
+type Tapes = Callable[[int], Tape]
+"""Gives the tape of the game or match with the given index in its series."""
+
+
+@contextmanager
+def taped(tapes: Tapes | None, index: int) -> Iterator[Tape | None]:
+    """Open the tape of game or match ``index``, and finish it whatever happens.
+
+    :param tapes: Gives the tapes; ``None`` records nothing.
+    :param index: The game's or match's index in its series, from 0.
+    :return: The tape, or ``None``; it is finished as incomplete if the body of the
+        ``with`` raises, and as complete if it ends.
+    """
+    tape = None if tapes is None else tapes(index)
+    complete = False
+    try:
+        yield tape
+        complete = True
+    finally:
+        if tape is not None:
+            tape.finish(complete=complete)
+
+
 def dice_roller(source: random.Random) -> Callable[[], Dice]:
     """Return a function that draws two dice from ``source`` each time it is called.
 
@@ -151,6 +222,7 @@ def play_session(  # noqa: PLR0913 (a session's parts, all keyword-only)
     settings: MatchSettings,
     rolls: Callable[[int], Callable[[], Dice]],
     observer: Observer | None = None,
+    tape: Tape | None = None,
     most_steps: int = MOST_STEPS,
 ) -> tuple[GameWon, ...]:
     """Play a session between two seats, and return how each of its games was won.
@@ -165,6 +237,7 @@ def play_session(  # noqa: PLR0913 (a session's parts, all keyword-only)
         the dice of every roll of that game, openings included.
     :param observer: Hears every step's events, if given; the games' starts are not
         announced (:func:`play_series` does that).
+    :param tape: Hears every step with its command, if given; the caller finishes it.
     :param most_steps: How many steps one game may take; each is an opening roll or a
         decision.
     :return: The decider's event for each game won, in order: the winner, the level
@@ -184,6 +257,7 @@ def play_session(  # noqa: PLR0913 (a session's parts, all keyword-only)
         steps += 1
         request = pending_decision(state)
         command: Command
+        decision: Decision | None = None
         if request is None:
             command = StartGame(opening=roll())
         else:
@@ -193,6 +267,8 @@ def play_session(  # noqa: PLR0913 (a session's parts, all keyword-only)
             command = to_command(request, decision, roll=roll)
         events = _DECIDER.decide(state, command)
         state = _DECIDER.fold(events, state)
+        if tape is not None:
+            tape.step(request, decision, command, events)
         if observer is not None:
             observer.events_recorded(events, state)
         for event in events:
@@ -209,6 +285,7 @@ def play_game(  # noqa: PLR0913 (a game's parts, all keyword-only)
     *,
     roll: Callable[[], Dice],
     observer: Observer | None = None,
+    tape: Tape | None = None,
     most_steps: int = MOST_STEPS,
     settings: MatchSettings = ARENA_SETTINGS,
 ) -> GameWon:
@@ -218,6 +295,7 @@ def play_game(  # noqa: PLR0913 (a game's parts, all keyword-only)
     :param black: The seat that plays Black.
     :param roll: Draws the dice of every roll, openings included.
     :param observer: Hears every step's events, if given.
+    :param tape: Hears every step with its command, if given.
     :param most_steps: How many steps the game may take; each is an opening roll or
         a decision.
     :param settings: The rules of the money game; no cube by default. They must
@@ -231,6 +309,7 @@ def play_game(  # noqa: PLR0913 (a game's parts, all keyword-only)
         settings=settings,
         rolls=lambda _game: roll,
         observer=observer,
+        tape=tape,
         most_steps=most_steps,
     )
     return won
@@ -326,8 +405,14 @@ def bot_source(seed: int, position: int) -> random.Random:
     return random.Random(f"{seed}/bot/{position}")  # noqa: S311 - reproducible play
 
 
-def play_series(
-    first: Seat, second: Seat, series: Series, *, observer: Observer | None = None
+def play_series(  # noqa: PLR0913 (a series' hooks, all keyword-only)
+    first: Seat,
+    second: Seat,
+    series: Series,
+    *,
+    observer: Observer | None = None,
+    tapes: Tapes | None = None,
+    more: Callable[[], bool] | None = None,
 ) -> Iterator[GameRecord]:
     """Play the games of ``series`` one after the other, and yield each record.
 
@@ -338,18 +423,28 @@ def play_series(
     :param second: The second seat: the other colour.
     :param series: How many games, from which seed, with which dice.
     :param observer: Hears each game start, and every step's events, if given.
+    :param tapes: Gives the tape of each game by its index, if given.
+    :param more: Asked before each game: when it says no, the series ends there.
     :return: The records, in the order of the games.
     """
     for index in range(series.games):
+        if more is not None and not more():
+            return
         first_side = Side.WHITE if index % 2 == 0 else Side.BLACK
         white, black = (first, second) if first_side is Side.WHITE else (second, first)
         unit = index // 2 if series.duplicate else index
         if observer is not None:
             observer.game_started(index, first_side)
         roll = dice_roller(dice_source(series.seed, unit))
-        won = play_game(
-            white, black, roll=roll, observer=observer, settings=series.settings
-        )
+        with taped(tapes, index) as tape:
+            won = play_game(
+                white,
+                black,
+                roll=roll,
+                observer=observer,
+                tape=tape,
+                settings=series.settings,
+            )
         yield GameRecord(
             index=index,
             first=first_side,

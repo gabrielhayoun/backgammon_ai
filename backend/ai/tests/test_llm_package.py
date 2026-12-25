@@ -12,19 +12,19 @@ from backgammon_ai import llm
 from backgammon_ai.llm import (
     Choice,
     ClaudeAgent,
-    ClaudeCall,
-    ClaudeRequest,
     ClaudeSettings,
+    LlmCall,
+    LlmRequest,
     claude_agent_from_environ,
 )
 
 MODULES = ["agent", "anthropic_client", "client", "environment", "errors", "prompt"]
-MODULES += ["reply", "settings"]
+MODULES += ["openai_client", "pricing", "reply", "settings"]
 
 VALUE_OBJECTS = [
     pytest.param(ClaudeSettings(), id="ClaudeSettings"),
     pytest.param(
-        ClaudeRequest(
+        LlmRequest(
             model="claude-opus-5-5",
             effort="medium",
             max_tokens=8_000,
@@ -32,14 +32,14 @@ VALUE_OBJECTS = [
             message="M.",
             schema={},
         ),
-        id="ClaudeRequest",
+        id="LlmRequest",
     ),
-    pytest.param(reply("{}"), id="ClaudeReply"),
+    pytest.param(reply("{}"), id="LlmReply"),
     pytest.param(USAGE, id="TokenUsage"),
     pytest.param(Choice(play_id=0, comment=""), id="Choice"),
     pytest.param(
-        ClaudeCall(model="claude-opus-5-5", effort="medium", usage=None),
-        id="ClaudeCall",
+        LlmCall(model="claude-opus-5-5", effort="medium", usage=None),
+        id="LlmCall",
     ),
 ]
 
@@ -65,12 +65,14 @@ def test_the_package_root_leaves_the_claude_agent_to_its_package() -> None:
     assert not set(llm.__all__) & set(backgammon_ai.__all__)
 
 
-def test_the_llm_extra_brings_the_anthropic_sdk() -> None:
-    extras = [line for line in requires("backgammon-ai") or [] if "extra" in line]
+def test_the_llm_extra_brings_both_sdks_and_nothing_else() -> None:
+    extras = sorted(line for line in requires("backgammon-ai") or [] if "extra" in line)
 
-    assert len(extras) == 1
-    assert extras[0].startswith("anthropic>=2.19.0,<2.20")
-    assert "extra == 'llm'" in extras[0]
+    assert [line.split(" ")[0] for line in extras] == [
+        "anthropic>=2.19.0,<2.20",
+        "openai>=3.66.0,<3.67",
+    ]
+    assert all("extra == 'llm'" in line for line in extras)
 
 
 @pytest.mark.parametrize("value", VALUE_OBJECTS)
@@ -85,3 +87,10 @@ def test_value_objects_cannot_be_changed_in_place(value: object) -> None:
 @pytest.mark.parametrize("value", VALUE_OBJECTS)
 def test_value_objects_use_slots_instead_of_an_instance_dict(value: object) -> None:
     assert not hasattr(value, "__dict__")
+
+
+def test_the_package_loads_names_on_demand_and_refuses_others() -> None:
+    assert "cost_usd" in dir(llm)
+    assert dir(llm) == sorted(llm.__all__)
+    with pytest.raises(AttributeError, match="no attribute 'nothing'"):
+        _ = llm.nothing

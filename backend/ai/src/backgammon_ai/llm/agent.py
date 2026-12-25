@@ -1,9 +1,11 @@
-"""``ClaudeAgent``: the Claude opponent, as a seat (BG-34, ADR-014).
+"""``LlmAgent``: an LLM opponent, as a seat (BG-34, BG-82, ADR-014).
 
-The agent implements :class:`~backgammon_ai.agent.Agent` by asking Claude for each
+The agent implements :class:`~backgammon_ai.agent.Agent` by asking a model for each
 play with a real choice, in one call through its injected
-:class:`~backgammon_ai.llm.client.ClaudeClient`, and lets its fallback policy, the
-heuristic bot in production, decide everything else:
+:class:`~backgammon_ai.llm.client.LlmClient`, and lets its fallback policy, the
+heuristic bot in production, decide everything else. It serves both providers:
+:class:`ClaudeAgent` and :class:`OpenAIAgent` only name theirs, for the logs, and
+the prompt, the answer check and the fallbacks are the same for both:
 
 - a forced decision is made at once, with no call;
 - cube and resignation decisions are the fallback's, with no call: Claude is asked
@@ -15,17 +17,19 @@ heuristic bot in production, decide everything else:
   or invalid answer, a number out of range, a timeout or any other failed call, the
   fallback plays instead.
 
-Every call yields a :class:`ClaudeCall`, given to the ``on_call`` callback: the model
-that answered, the effort, the tokens, and Claude's play and comment or the reason it
-did not stand. The logs name the reason of every fallback, never the prompt, the
-answer or the key.
+Every call yields a :class:`LlmCall`, given to the ``on_call`` callback: the model
+that answered, the effort, the tokens, the latency, the cost, and the model's play and
+comment or the reason it did not stand. A ``before_call`` gate runs before every call
+and may stop it by raising: the arena's spend guard (BG-82). The logs name the reason
+of every fallback, never the prompt, the answer or the key.
 """
 
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Final, override
+from typing import ClassVar, Final, override
 
 from backgammon_ai.agent import Agent
 from backgammon_ai.decisions import (
@@ -36,23 +40,31 @@ from backgammon_ai.decisions import (
     forced_decision,
 )
 from backgammon_ai.llm.client import (
-    ClaudeClient,
-    ClaudeReply,
-    ClaudeRequest,
+    LlmClient,
+    LlmReply,
+    LlmRequest,
     TokenUsage,
 )
 from backgammon_ai.llm.errors import (
-    ClaudeCallError,
-    ClaudeTimeoutError,
     InvalidReplyError,
+    LlmCallError,
+    LlmTimeoutError,
 )
+from backgammon_ai.llm.pricing import UnknownPriceError, call_cost
 from backgammon_ai.llm.prompt import SYSTEM_PROMPT, decision_message, reply_schema
 from backgammon_ai.llm.reply import read_choice
-from backgammon_ai.llm.settings import ClaudeSettings, Effort
+from backgammon_ai.llm.settings import Effort, LlmSettings
 from backgammon_ai.policy import Policy, policy_decision
 from backgammon_engine import PlayId
 
-__all__ = ["Availability", "ClaudeAgent", "ClaudeCall", "FallbackReason"]
+__all__ = [
+    "Availability",
+    "ClaudeAgent",
+    "FallbackReason",
+    "LlmAgent",
+    "LlmCall",
+    "OpenAIAgent",
+]
 
 _LOGGER: Final = logging.getLogger(__name__)
 
@@ -63,7 +75,7 @@ _MAX_TOKENS: Final = "max_tokens"
 
 
 class Availability(Enum):
-    """Whether the Claude opponent can play, and if not, why.
+    """Whether an LLM opponent can play, and if not, why.
 
     The product hides the bot unless it is :attr:`AVAILABLE`.
     """
@@ -72,7 +84,8 @@ class Availability(Enum):
     """A client is configured and the kill switch is off."""
 
     NO_API_KEY = "no_api_key"
-    """No client: ``BG_ANTHROPIC_API_KEY`` is not set."""
+    """No client: the provider's API key (``BG_ANTHROPIC_API_KEY`` or
+    ``BG_OPENAI_API_KEY``) is not set."""
 
     SWITCHED_OFF = "switched_off"
     """The operator's kill switch is on, whatever the key."""
@@ -82,7 +95,8 @@ class FallbackReason(Enum):
     """Why Claude's play did not stand, so the fallback played instead."""
 
     REFUSAL = "refusal"
-    """The call was declined, after the server-side fallback too."""
+    """The call was declined, after the server-side fallback too (Claude), or the
+    answer is a refusal or was stopped by the content filter (ChatGPT)."""
 
     MAX_TOKENS = "max_tokens"
     """The answer reached the output cap before it was complete."""
@@ -101,8 +115,8 @@ class FallbackReason(Enum):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ClaudeCall:
-    """One call to Claude, as the caller sees it: what it cost, and what came of it.
+class LlmCall:
+    """One call to a model, as the caller sees it: what it cost, and what came of it.
 
     A call either stands, with a play and a comment, or falls back, with a reason;
     the agent builds it, so it is always one or the other.
@@ -110,9 +124,14 @@ class ClaudeCall:
     :param model: The model that answered, or the one asked when nothing came back.
     :param effort: The effort the call was made at.
     :param usage: The tokens of every attempt; ``None`` when nothing came back.
-    :param play_id: Claude's play, when it stands.
-    :param comment: Claude's one-line comment on its play, when it stands.
-    :param fallback: Why the fallback played, when Claude's play did not stand.
+    :param play_id: The model's play, when it stands.
+    :param comment: The model's one-line comment on its play, when it stands.
+    :param fallback: Why the fallback played, when the model's play did not stand.
+    :param latency: Seconds the client took to answer or fail, retries included.
+    :param cost_usd: What the tokens cost in US dollars, from the price table; ``None``
+        when nothing came back, or when neither the model asked nor the one that
+        answered has a price.
+    :param asked: The model asked, when it differs from ``model``.
     """
 
     model: str
@@ -121,14 +140,17 @@ class ClaudeCall:
     play_id: PlayId | None = None
     comment: str | None = None
     fallback: FallbackReason | None = None
+    latency: float | None = None
+    cost_usd: float | None = None
+    asked: str | None = None
 
 
-class ClaudeAgent(Agent):
-    """An agent that asks Claude for each play, and lets its fallback decide the rest.
+class LlmAgent(Agent):
+    """An agent that asks a model for each play, and lets its fallback decide the rest.
 
     It never stalls a match and never answers with an illegal decision: every path
-    that does not end in Claude's valid play ends in the fallback's decision, decided
-    in-process. The fallback must therefore be quick: the heuristic bot in
+    that does not end in the model's valid play ends in the fallback's decision,
+    decided in-process. The fallback must therefore be quick: the heuristic bot in
     production. Cancelling a call to :meth:`decide` cancels the call; nothing falls
     back.
 
@@ -139,27 +161,39 @@ class ClaudeAgent(Agent):
         configured, which makes the agent unavailable.
     :param settings: The model, the difficulty, the kill switch and the output cap.
         They are read at every decision.
-    :param fallback: The policy that decides whenever Claude does not: cube and
-        resignation decisions, and every play Claude cannot make.
-    :param on_call: Called with each call's :class:`ClaudeCall`; nothing is recorded
+    :param fallback: The policy that decides whenever the model does not: cube and
+        resignation decisions, and every play the model cannot make.
+    :param on_call: Called with each call's :class:`LlmCall`; nothing is recorded
         when it is ``None``.
+    :param before_call: Called before every call, which it stops by raising: the
+        exception is not caught, so it ends the decision and the game. Nothing is
+        called when it is ``None``.
+    :param clock: Reads the time in seconds, for the calls' latency; the monotonic
+        performance counter by default.
     """
 
-    __slots__ = ("client", "fallback", "on_call", "settings")
+    provider: ClassVar[str] = "LLM"
+    """What the logs call the provider: ``Claude`` or ``ChatGPT``."""
 
-    def __init__(
+    __slots__ = ("before_call", "client", "clock", "fallback", "on_call", "settings")
+
+    def __init__(  # noqa: PLR0913 (an agent's parts, all keyword-only)
         self,
-        client: ClaudeClient | None,
+        client: LlmClient | None,
         *,
-        settings: ClaudeSettings,
+        settings: LlmSettings,
         fallback: Policy,
-        on_call: Callable[[ClaudeCall], None] | None = None,
+        on_call: Callable[[LlmCall], None] | None = None,
+        before_call: Callable[[], None] | None = None,
+        clock: Callable[[], float] = time.perf_counter,
     ) -> None:
-        """Keep the client, the settings, the fallback and the callback."""
+        """Keep the client, the settings, the fallback and the callbacks."""
         self.client = client
         self.settings = settings
         self.fallback = fallback
         self.on_call = on_call
+        self.before_call = before_call
+        self.clock = clock
 
     @property
     def availability(self) -> Availability:
@@ -191,13 +225,14 @@ class ClaudeAgent(Agent):
         availability = self.availability
         if client is None or availability is not Availability.AVAILABLE:
             _LOGGER.warning(
-                "the Claude agent is unavailable (%s); %s plays instead",
+                "the %s agent is unavailable (%s); %s plays instead",
+                self.provider,
                 availability.value,
                 type(self.fallback).__name__,
             )
             return policy_decision(self.fallback, request)
         settings = self.settings
-        call = ClaudeRequest(
+        call = LlmRequest(
             model=settings.model,
             effort=settings.effort,
             max_tokens=settings.max_tokens,
@@ -205,20 +240,29 @@ class ClaudeAgent(Agent):
             message=decision_message(request),
             schema=reply_schema(),
         )
+        if self.before_call is not None:
+            self.before_call()
+        started = self.clock()
         try:
             answer = await client.ask(call)
-        except ClaudeTimeoutError as error:
+        except LlmTimeoutError as error:
             reason, detail = FallbackReason.TIMEOUT, str(error)
-        except ClaudeCallError as error:
+        except LlmCallError as error:
             reason, detail = FallbackReason.API_ERROR, str(error)
         else:
-            return self._answered(request, call, answer)
-        return self._fall_back(request, call, reason, detail)
+            return self._answered(request, call, answer, self.clock() - started)
+        return self._fall_back(
+            request, call, reason, detail, latency=self.clock() - started
+        )
 
     def _answered(
-        self, request: DecisionRequest, call: ClaudeRequest, answer: ClaudeReply
+        self,
+        request: DecisionRequest,
+        call: LlmRequest,
+        answer: LlmReply,
+        latency: float,
     ) -> Decision:
-        """Return Claude's play if its answer stands, else the fallback's decision."""
+        """Return the model's play if its answer stands, else the fallback's."""
         if answer.stop_reason == _REFUSAL:
             reason = FallbackReason.REFUSAL
             detail = f"category {answer.refusal_category or 'none given'}"
@@ -236,24 +280,29 @@ class ClaudeAgent(Agent):
             else:
                 decision = _play(choice.play_id, request)
                 if decision is not None:
-                    return self._stands(request, call, answer, decision, choice.comment)
+                    return self._stands(
+                        request, call, answer, decision, choice.comment, latency
+                    )
                 count = len(request.plays)
                 reason = FallbackReason.OUT_OF_RANGE
                 detail = (
                     f"play {choice.play_id} names none of the {count} plays, numbered "
                     f"0 to {count - 1}"
                 )
-        return self._fall_back(request, call, reason, detail, answer=answer)
+        return self._fall_back(
+            request, call, reason, detail, answer=answer, latency=latency
+        )
 
-    def _stands(
+    def _stands(  # noqa: PLR0913, PLR0917 (a call's parts, all needed to record it)
         self,
         request: DecisionRequest,
-        call: ClaudeRequest,
-        answer: ClaudeReply,
+        call: LlmRequest,
+        answer: LlmReply,
         decision: Decision,
         comment: str,
+        latency: float,
     ) -> Decision:
-        """Log and record Claude's play, then return it."""
+        """Log and record the model's play, then return it."""
         usage = answer.usage
         _LOGGER.info(
             "%s chose play %s of %d at effort %s; tokens: %d input, %d cache-write, "
@@ -263,31 +312,35 @@ class ClaudeAgent(Agent):
             len(request.plays),
             call.effort,
             usage.input_tokens,
-            usage.cache_creation_input_tokens,
-            usage.cache_read_input_tokens,
+            usage.cache_write_tokens,
+            usage.cache_read_tokens,
             usage.output_tokens,
         )
         self._record(
-            ClaudeCall(
+            LlmCall(
                 model=answer.model,
                 effort=call.effort,
                 usage=usage,
                 play_id=decision.play_id,
                 comment=comment,
+                latency=latency,
+                cost_usd=_cost(call, answer),
+                asked=_asked(call, answer),
             )
         )
         return decision
 
-    def _fall_back(
+    def _fall_back(  # noqa: PLR0913 (a call's parts, all needed to record it)
         self,
         request: DecisionRequest,
-        call: ClaudeRequest,
+        call: LlmRequest,
         reason: FallbackReason,
         detail: str,
         *,
-        answer: ClaudeReply | None = None,
+        latency: float,
+        answer: LlmReply | None = None,
     ) -> Decision:
-        """Log why Claude's play does not stand, record the call, then fall back.
+        """Log why the model's play does not stand, record the call, then fall back.
 
         Without an answer, nothing came back: the record names the model asked, and
         holds no usage.
@@ -302,14 +355,49 @@ class ClaudeAgent(Agent):
             type(self.fallback).__name__,
         )
         self._record(
-            ClaudeCall(model=model, effort=call.effort, usage=usage, fallback=reason)
+            LlmCall(
+                model=model,
+                effort=call.effort,
+                usage=usage,
+                fallback=reason,
+                latency=latency,
+                cost_usd=None if answer is None else _cost(call, answer),
+                asked=None if answer is None else _asked(call, answer),
+            )
         )
         return policy_decision(self.fallback, request)
 
-    def _record(self, call: ClaudeCall) -> None:
+    def _record(self, call: LlmCall) -> None:
         """Give the call to the callback, if there is one."""
         if self.on_call is not None:
             self.on_call(call)
+
+
+class ClaudeAgent(LlmAgent):
+    """The Claude opponent: an :class:`LlmAgent` whose logs say Claude."""
+
+    provider = "Claude"
+    __slots__ = ()
+
+
+class OpenAIAgent(LlmAgent):
+    """The ChatGPT opponent: an :class:`LlmAgent` whose logs say ChatGPT."""
+
+    provider = "ChatGPT"
+    __slots__ = ()
+
+
+def _cost(call: LlmRequest, answer: LlmReply) -> float | None:
+    """Return what the answer's tokens cost, or ``None`` when no price is set."""
+    try:
+        return call_cost(call.model, answer.usage, served=answer.model)
+    except UnknownPriceError:
+        return None
+
+
+def _asked(call: LlmRequest, answer: LlmReply) -> str | None:
+    """Return the model asked when another one answered, else ``None``."""
+    return call.model if answer.model != call.model else None
 
 
 def _play(play_id: int, request: DecisionRequest) -> Decision | None:

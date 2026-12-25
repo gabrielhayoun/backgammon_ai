@@ -541,7 +541,7 @@ def test_the_td_bots_are_registered_as_the_search_on_the_champion(
     assert isinstance(policy.cube, CubePlayer) is strategy
 
 
-def test_the_td_bots_follow_the_heuristic_bots_and_claude_stays_last() -> None:
+def test_the_td_bots_follow_the_heuristic_bots_and_the_llm_bots_come_last() -> None:
     names = REGISTRY.names
     start = names.index("heuristic-2ply") + 1
 
@@ -552,7 +552,8 @@ def test_the_td_bots_follow_the_heuristic_bots_and_claude_stays_last() -> None:
         "td-0ply-baseline",
         "td-1ply-baseline",
     )
-    assert names[-1] == "claude"
+    assert names[start + 5] == "claude"
+    assert names[-1] == "gpt-6-luna"
 
 
 def test_the_help_lists_the_td_bots() -> None:

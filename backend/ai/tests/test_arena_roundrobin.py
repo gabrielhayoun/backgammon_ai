@@ -235,15 +235,21 @@ def test_an_unknown_bot_is_refused_before_anything_is_played() -> None:
         play_round_robin(plan(("amy", "gnubg")), registry=TRIO)
 
 
-def test_a_bot_that_asks_a_remote_model_cannot_repeat_from_a_seed() -> None:
+def test_a_bot_that_asks_a_remote_model_plays_on_threads_with_any_registry() -> None:
     claude = AgentBot(
         name="claude",
         summary="Remote.",
         build=lambda source: InlineAgent(RandomPolicy(source)),
     )
 
-    with pytest.raises(InvalidConfigurationError, match="cannot repeat"):
-        play_round_robin(plan(("amy", "claude")), registry=TRIO.with_bot(claude))
+    result = play_round_robin(
+        plan(("amy", "claude")), registry=TRIO.with_bot(claude), workers=2
+    )
+
+    assert result.workers == 2
+    assert len(result.log.played) == plan(("amy", "claude")).matches
+    assert result.spend_stop is None
+    assert result.calls == 0
 
 
 def test_workers_are_chosen_within_what_the_run_can_use() -> None:

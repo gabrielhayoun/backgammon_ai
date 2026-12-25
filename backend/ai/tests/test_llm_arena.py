@@ -19,10 +19,10 @@ from backgammon_ai.arena.registry import REGISTRY, AgentBot, Registry
 from backgammon_ai.errors import InvalidConfigurationError
 from backgammon_ai.llm import (
     ClaudeAgent,
-    ClaudeCall,
-    ClaudeClient,
     ClaudeSettings,
     FallbackReason,
+    LlmCall,
+    LlmClient,
 )
 from backgammon_ai.policies import HeuristicPolicy
 
@@ -40,7 +40,7 @@ def run_cli(*argv: str, registry: Registry = REGISTRY) -> tuple[int, str, str]:
     return status, stdout.getvalue(), stderr.getvalue()
 
 
-def with_fake_claude(client: ClaudeClient, calls: list[ClaudeCall]) -> Registry:
+def with_fake_claude(client: LlmClient, calls: list[LlmCall]) -> Registry:
     """Return the built-in bots, with ``claude`` on ``client`` instead of the API."""
 
     def build(_source: random.Random) -> Agent:
@@ -73,11 +73,23 @@ POLICY_BOTS = (
 """The built-in policy bots, which come before Claude in the registry."""
 
 
-def test_claude_is_registered_last_as_an_agent_bot() -> None:
+LLM_BOTS = (
+    "claude",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+    "claude-fable-5-2",
+    "chatgpt",
+    "gpt-6-3-astra",
+    "gpt-6-luna",
+)
+"""The LLM bots, which come after the policy bots in the registry, `claude` first."""
+
+
+def test_claude_is_the_first_llm_bot_and_an_agent_bot_after_the_policy_bots() -> None:
     bot = REGISTRY.get("claude")
 
-    assert REGISTRY.names[-1] == "claude"
-    assert REGISTRY.names[: len(POLICY_BOTS)] == POLICY_BOTS
+    assert REGISTRY.names == (*POLICY_BOTS, *LLM_BOTS)
     assert isinstance(bot, AgentBot)
     assert "BG_ANTHROPIC_API_KEY" in bot.summary
 
@@ -129,7 +141,7 @@ def test_the_command_refuses_claude_without_a_key() -> None:
 
 def test_claude_plays_heuristic_through_the_command_line_on_a_fake_client() -> None:
     client = LastPlayClaude()
-    calls: list[ClaudeCall] = []
+    calls: list[LlmCall] = []
 
     status, output, _ = run_cli(
         "claude",
@@ -152,7 +164,7 @@ def test_claude_plays_heuristic_through_the_command_line_on_a_fake_client() -> N
 
 def test_a_run_goes_on_when_calls_time_out() -> None:
     client = LastPlayClaude(time_out_every=3)
-    calls: list[ClaudeCall] = []
+    calls: list[LlmCall] = []
 
     status, output, _ = run_cli(
         "claude",
@@ -183,4 +195,24 @@ def test_without_the_sdk_the_registry_imports_and_lists_no_claude() -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
 
-    assert tuple(finished.stdout.split()) == POLICY_BOTS
+    assert tuple(finished.stdout.split()) == (
+        *POLICY_BOTS,
+        "chatgpt",
+        "gpt-6-3-astra",
+        "gpt-6-luna",
+    )
+
+
+def test_without_the_openai_sdk_the_claude_bots_stay_and_the_gpt_bots_go() -> None:
+    code = (
+        "import sys\n"
+        "sys.modules['openai'] = None\n"
+        "from backgammon_ai.arena.registry import REGISTRY\n"
+        "print(' '.join(REGISTRY.names))\n"
+    )
+
+    finished = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+
+    assert tuple(finished.stdout.split()) == (*POLICY_BOTS, *LLM_BOTS[:5])

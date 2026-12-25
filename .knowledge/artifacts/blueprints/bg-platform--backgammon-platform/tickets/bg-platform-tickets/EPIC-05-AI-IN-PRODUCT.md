@@ -83,6 +83,8 @@ the live arena), then the screens that use them, then the end-to-end proof.
 | BG-70 | Win-probability chart in the replay viewer | Platform | Medium | `ft/BG-70-win-probability-chart` |
 | BG-71 | Arena and leaderboard pages | Platform | High | `ft/BG-71-arena-leaderboard-pages` |
 | BG-72 | M5 end-to-end tests and acceptance runs | Platform | Medium | `test/BG-72-m5-acceptance-e2e` |
+| BG-82 | ChatGPT player, one arena bot per LLM model, recorded games and a spend guard | Built-in AI | High | `ft/BG-82-llm-players-recorded-arena` |
+| BG-83 | Recorded tournament of the LLM models and the TD network, and the comparison report | Built-in AI | Medium | `test/BG-83-llm-tournament` |
 
 - [ ] **BG-63: Built-in bot catalogue: the ladder as server seats, with ratings**
 
@@ -1131,6 +1133,138 @@ money.
 - [ ] Documentation updated (how to run the suite with the fake endpoint; the README's feature
   tour)
 - [ ] No linter errors
+- [ ] Meets acceptance criteria
+
+---
+
+- [ ] **BG-82: ChatGPT player, one arena bot per LLM model, recorded games and a spend guard**
+
+**Issue Type:** Task
+
+**Summary:** ChatGPT player, one arena bot per LLM model, recorded games and a spend guard
+
+**Effort Estimate:** High (for reference only)
+
+**Labels:** m5, built-in-ai, backend, llm, arena, cost-controls
+
+**Parent Epic:** EPIC-05-AI-IN-PRODUCT (M5 AI in the Product)
+
+**Milestone / Lane:** M5 AI in the product / Built-in AI lane
+
+**Branch:** `ft/BG-82-llm-players-recorded-arena`
+
+**Description:**
+Prepare the comparison of the Claude models, the GPT models and the TD-Gammon network that the
+owner wants (BG-83). The Claude agent of BG-34 becomes one provider of two: a ChatGPT player
+joins it behind the same `llm` extra and the same seat contract. The arena gets one bot for each
+model, so that the models play each other and the TD bots; every game can be recorded, with the
+dice, each decision and each call's model, latency, tokens, cost and comment; and a price table
+and a spend guard stop a run before the owner's cap of 100 euros a day, read as 100 US dollars,
+is passed. The owner's keys sit in a git-ignored `.env` that no tool opens: the arena loads it
+with `--env-file`.
+
+**Acceptance Criteria:**
+- [ ] `OpenAIAgent` asks the OpenAI Responses API for each play with a real choice, with a strict
+  JSON schema and the difficulty as the reasoning effort; it reuses BG-34's prompt and answer
+  check, range-checks the play and falls back to the heuristic bot on a refusal, an incomplete or
+  invalid answer, an API error and a timeout; the SDK is pinned to a release at least 14 days old
+- [ ] The registry lists one bot for each model: Claude Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable
+  5.2, and a flagship and a small GPT model chosen from the models the key lists and OpenAI's
+  documentation; `claude` keeps working; a bot is refused without its key, with its kill switch
+  on, or with no price for its model
+- [ ] `--record DIR` on the series and round-robin commands writes every game as gzipped JSON
+  Lines under 500 KB a file, in a documented format; a test replays a record with the engine to
+  its final position
+- [ ] A price table holds each model's prices in USD per million tokens, dated and sourced;
+  `cost_usd(model, usage)` prices a call; `--max-spend-usd` (100 by default) and a daily ledger
+  stop new games and stop a game in progress cleanly; the records carry the running total
+- [ ] `--env-file` loads `BG_*` variables from a dotenv file without echoing them; no key reaches
+  a record, a log or an error
+- [ ] No test reaches a network; the AI package stays at 100% coverage
+- [ ] Two live games, recorded: Claude Haiku 5.5 and the small GPT model against the random bot,
+  under a spend cap of 2 dollars, with their cost and duration reported
+
+**Technical Details:**
+
+**Packages and Paths:**
+- `backend/ai/src/backgammon_ai/llm/` (`pricing`, `openai_client`, the neutral port), `backend/ai/src/backgammon_ai/arena/`
+  (`recording`, `spend`, `llm_bots`, `envfile`, the commands), the root `pyproject.toml`'s import
+  contracts, `.knowledge/03-ai/16-llm-players.md`
+
+**Dependencies:**
+- Blocks: BG-83; gives BG-65 the price table and the cost function
+- Is Blocked By: BG-34, BG-57, BG-59
+- Related To: BG-65 (the server's Claude seats and budget), BG-63
+
+**Testing Requirements:**
+- Unit Tests: the loader, the prices, both clients over fake transports, the agent, the ledger,
+  the record's round trip and replay
+- Integration Tests: the commands with fake LLM bots: a recorded series and round-robin, the guard
+  stopping them, the keys never in an output
+- Manual Testing: the two live games above
+
+**Implementation Notes:**
+- Spec and plan: `.knowledge/artifacts/tickets/BG-82/`. Standards: Y415, Z303, PY102, PY500.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-82/`
+- [ ] Code implemented test-first (Y415) and reviewed in a pull request from
+  `ft/BG-82-llm-players-recorded-arena`
+- [ ] `make check` passes; documentation updated (the LLM players page, the arena page, the AI
+  README, `AGENTS.md`)
+- [ ] No linter errors
+- [ ] Meets acceptance criteria
+
+---
+
+- [ ] **BG-83: Recorded tournament of the LLM models and the TD network, and the comparison report**
+
+**Issue Type:** Task
+
+**Summary:** Recorded tournament of the LLM models and the TD network, and the comparison report
+
+**Effort Estimate:** Medium (for reference only)
+
+**Labels:** m5, built-in-ai, llm, arena, report
+
+**Parent Epic:** EPIC-05-AI-IN-PRODUCT (M5 AI in the Product)
+
+**Milestone / Lane:** M5 AI in the product / Built-in AI lane
+
+**Branch:** `test/BG-83-llm-tournament`
+
+**Description:**
+Play the tournament that BG-82 prepares and report which models are better: the Claude models, the
+GPT models and the TD-Gammon bots, in recorded round-robins whose spend stays under the owner's
+cap, with their results, ratings, cost per game and latency side by side. The games are recorded
+and committed (each file under 500 KB), so the report can be checked against them.
+
+**Acceptance Criteria:**
+- [ ] A round-robin of the models and the TD bots, with duplicate dice and a fixed seed, is run
+  with `--record` and `--json` under the daily cap; every game is recorded
+- [ ] The report ranks the bots with their intervals and FIBS ratings (`ratings --pubeval-games 0`
+  on a separate report file, `models/ratings.json` untouched), and compares cost per game, cost per
+  match won, latency, fallbacks and tokens, from the records
+- [ ] The report says how it can be reproduced, which prices it used and what the run cost
+
+**Technical Details:**
+
+**Dependencies:**
+- Blocks: none
+- Is Blocked By: BG-82, BG-55, BG-56, BG-58, BG-59
+- Related To: BG-65
+
+**Testing Requirements:**
+- Unit Tests: the report's reading of a record
+- Manual Testing: the tournament itself, with the owner's keys and the owner's OK to spend
+
+**Implementation Notes:**
+- Commands and the cost and latency per game of each model: `.knowledge/03-ai/16-llm-players.md`.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-83/`
+- [ ] The report and its records reviewed in a pull request from `test/BG-83-llm-tournament`
+- [ ] `make check` passes
 - [ ] Meets acceptance criteria
 
 ---

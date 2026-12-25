@@ -19,7 +19,7 @@ The first real bot and every agent's fallback: its hand-written evaluation in pi
 Gerald Tesauro's published benchmark evaluation (1993) and the bot that plays by it: where its weights come from, how a position becomes 122 inputs, race or contact, how a play is chosen, how the code is checked against the compiled reference, its cube baseline, and its speed and strength in the arena.
 
 ## 07-claude.md - Claude Opponent
-The agent that asks Claude for each play behind the optional `llm` extra: one structured call per real choice with a cached system prompt, its settings and variables, every case in which the heuristic bot plays instead, availability and the cost controls of a guests-only product, the per-call records, and how it is tested without a network.
+The agent that asks Claude for each play behind the optional `llm` extra (shared with the ChatGPT player since BG-82): one structured call per real choice with a cached system prompt, its settings and variables, every case in which the heuristic bot plays instead, availability and the cost controls of a guests-only product, the per-call records, and how it is tested without a network.
 
 ## 08-search.md - n-ply Search
 The search rung of the ladder: the evaluator contract and its scale, a cubeless equity for the side on roll; how the heuristic's one-sided score became a calibrated two-sided equity, and why PubEval's scores cannot be searched; expectiminimax over the 21 rolls with its top-k filter; the fast search the bots play with (a chance node's positions in one batch, a transposition table, a time budget) and its benchmark; the search bots, their speed, the gate where 1-ply beats 0-ply, and the same search on the TD champion (BG-56): its rows in the benchmark, the batching gain and the server defaults.
@@ -44,3 +44,6 @@ The `CubeStrategy` port of the TD bots (BG-58): the cube's situation and the net
 
 ## 15-ratings.md - Ratings
 The FIBS ratings of the built-in bots (BG-59, ADR-011): the formula with the match length, the stake and the newcomer ramp counted in match points; the update in the order the round-robin played the matches; the `backgammon-arena ratings` command that rates a round-robin's JSON log and measures each bot's points per game against PubEval; the versioned ratings report, its history and its strict reader; the first committed report from a round-robin of the ladder, with its commands, sizes, durations and how stable it is; how the bots' own limits show in a rating (a bot that never wins, the order, the run's length); and what the catalogue and the leaderboard (BG-63, BG-71) must know.
+
+## 16-llm-players.md - LLM Players
+The ChatGPT player beside Claude and one arena bot for each LLM model (BG-82): which models and why, the Responses API call, the price table, the recording of every game as gzipped JSON Lines and its replay with the engine, the spend guard with its daily cap, the commands, what a recorded game cost, and how it is tested without a network or a key.

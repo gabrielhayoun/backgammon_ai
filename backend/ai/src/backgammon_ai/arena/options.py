@@ -10,28 +10,47 @@ engine's :class:`~backgammon_engine.MatchSettings`, the one description of rules
 - ``--duplicate``: play in pairs with the same dice and the sides swapped;
 - ``--length N``: matches to N points, with the Crawford rule;
 - ``--cube`` and ``--max-cube M``: let the bots double, up to M (64 by default);
-- ``--json PATH``: write every match to a JSON file.
+- ``--json PATH``: write every match to a JSON file;
+
+and the options of the runs that ask a model (BG-82, :func:`add_llm_options`):
+
+- ``--env-file PATH``: load the ``BG_*`` variables of a dotenv file, such as the API
+  keys, without echoing them;
+- ``--record DIR``: write every game to ``DIR`` as gzipped JSON Lines;
+- ``--max-spend-usd N``: the most the LLM bots may spend, 100 dollars by default (the
+  owner's 100 euros a day), counted with the other runs of the day;
+- ``--spend-ledger PATH``: the file that remembers each day's spend.
 
 Each parser adds what is its own: ``--jacoby`` for money games, ``--workers`` for the
 round-robin.
 """
 
 import argparse
+import os
 import secrets
 from pathlib import Path
 from typing import Final, TextIO
 
+from backgammon_ai.arena.envfile import load_env_file
+from backgammon_ai.errors import InvalidConfigurationError
 from backgammon_engine import DEFAULT_MAX_CUBE, MatchSettings, is_valid_cube_value
 
 __all__ = [
+    "DEFAULT_MAX_SPEND_USD",
     "MATCHES",
     "Arguments",
+    "add_llm_options",
     "add_options",
     "draw_seed",
+    "load_env",
     "positive",
     "rules_from",
     "save_json",
 ]
+
+DEFAULT_MAX_SPEND_USD: Final = 100.0
+"""The most the LLM bots may spend in a day unless told: the owner's cap of 100 euros
+a day, read as 100 dollars, since prices are in dollars and that stays within it."""
 
 MATCHES: Final = 20
 """How many matches a series, or each pair of a round-robin, plays unless told."""
@@ -56,6 +75,10 @@ class Arguments(argparse.Namespace):
     cube: bool
     max_cube: int | None
     json: str | None
+    env_file: str | None
+    record: str | None
+    max_spend_usd: float
+    spend_ledger: str | None
 
 
 def positive(text: str) -> int:
@@ -135,6 +158,73 @@ def add_options(parser: argparse.ArgumentParser, *, games_help: str) -> None:
         metavar="PATH",
         help="write every match to PATH as JSON, in the order it was played",
     )
+
+
+def _money(text: str) -> float:
+    """Read an amount of dollars, zero or more, for ``--max-spend-usd``.
+
+    :raises argparse.ArgumentTypeError: If ``text`` is not one.
+    """
+    try:
+        amount = float(text)
+    except ValueError:
+        amount = -1.0
+    if not amount >= 0:
+        msg = f"expected an amount of dollars, zero or more, not {text!r}"
+        raise argparse.ArgumentTypeError(msg)
+    return amount
+
+
+def add_llm_options(parser: argparse.ArgumentParser) -> None:
+    """Add the options of runs that record games and ask models to ``parser``."""
+    parser.add_argument(
+        "--env-file",
+        dest="env_file",
+        metavar="PATH",
+        help="load the BG_* variables of a dotenv file (the API keys, say) into the "
+        "environment, unless already set; their values are never shown",
+    )
+    parser.add_argument(
+        "--record",
+        metavar="DIR",
+        help="write every game to DIR as gzipped JSON Lines: the dice, each decision "
+        "and each LLM call's model, latency, tokens, cost and comment",
+    )
+    parser.add_argument(
+        "--max-spend-usd",
+        dest="max_spend_usd",
+        type=_money,
+        metavar="N",
+        default=DEFAULT_MAX_SPEND_USD,
+        help="the most the LLM bots may spend, in dollars, with the other runs of the "
+        f"same UTC day (default: {DEFAULT_MAX_SPEND_USD:g}, for the owner's 100 euros "
+        "a day); no new game starts once it would be passed",
+    )
+    parser.add_argument(
+        "--spend-ledger",
+        dest="spend_ledger",
+        metavar="PATH",
+        help="the file that remembers the spend of each day, shared by runs (default: "
+        "backgammon-ai/llm-spend.json in the user's cache folder)",
+    )
+
+
+def load_env(arguments: Arguments, errors: TextIO, program: str) -> int | None:
+    """Load ``--env-file`` into the process environment, if one is given.
+
+    :param arguments: The parsed arguments.
+    :param errors: Where an error is written.
+    :param program: The command's name, which starts the error line.
+    :return: ``None`` when the file loaded or none was given; 2 when it cannot be read.
+    """
+    if arguments.env_file is None:
+        return None
+    try:
+        load_env_file(arguments.env_file, os.environ)
+    except InvalidConfigurationError as error:
+        errors.write(f"{program}: error: {error}\n")
+        return _USAGE_ERROR
+    return None
 
 
 def rules_from(
