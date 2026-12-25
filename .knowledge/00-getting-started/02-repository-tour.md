@@ -1,6 +1,6 @@
 # Repository Tour
 
-The repository is a monorepo: a uv workspace of Python packages under `backend/` (and later `sdk/`), a React application under `frontend/`, and the documentation and knowledge base that describe them. This page shows what exists after M0, where new code goes, and what each later milestone adds.
+The repository is a monorepo: a uv workspace of Python packages under `backend/` and `sdk/` (the bot SDK; the MCP server follows), a React application under `frontend/`, and the documentation and knowledge base that describe them. This page shows what exists after M0, where new code goes, and what each later milestone adds.
 
 ## Layout after M0
 

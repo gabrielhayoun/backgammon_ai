@@ -3,7 +3,7 @@
 # so a package can only import what it declares (ADR-001, ADR-002).
 
 [tool.uv.workspace]
-members = ["backend/*"]
+members = ["backend/*", "sdk/*"]
 
 # New dependencies must have been released for at least two weeks. FastAPI (BG-23) needs
 # opentelemetry-api, whose 1.46.2 was not when it was added: drop this once it has.
@@ -49,6 +49,7 @@ line-length = 88 # PY406
 target-version = "py313"
 src = [
     "backend/engine/src", "backend/ai/src", "backend/protocol/src", "backend/server/src",
+    "sdk/python/src",
 ]
 extend-exclude = [".agents", ".claude", "docs/_build", "docs/knowledge", "frontend"]
 
@@ -80,7 +81,8 @@ enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "po
 plugins = ["pydantic.mypy"]
 # The protocol's tests import the engine's test helpers, as pytest's pythonpath allows.
 # The server's tests import the AI's test policies, which spawned workers can unpickle.
-mypy_path = ["backend/engine/tests", "backend/ai/tests"]
+# The SDK's tests import its example bot.
+mypy_path = ["backend/engine/tests", "backend/ai/tests", "sdk/python/examples"]
 
 [tool.pydantic-mypy]
 init_forbid_extra = true
@@ -90,7 +92,7 @@ warn_required_dynamic_aliases = true
 # --------------------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 minversion = "8.0"
-testpaths = ["backend"]
+testpaths = ["backend", "sdk"]
 # --doctest-modules runs the examples in the docstrings (Y413). It imports every module,
 # but Alembic's env.py runs the migrations when imported, so only Alembic may (BG-35).
 addopts = [
@@ -100,9 +102,10 @@ addopts = [
 # importlib mode keeps test folders off sys.path; this lets the engine's tests import
 # their shared Hypothesis strategies (`import strategies`).
 # The AI's helpers are named ai_test_*: spawned workers import its test policies by name.
+# The SDK's helpers are named sdk_*, and its example bot is imported by its tests (BG-51).
 pythonpath = [
     "backend/engine/tests", "backend/ai/tests", "backend/protocol/tests",
-    "backend/server/tests",
+    "backend/server/tests", "sdk/python/tests", "sdk/python/examples",
 ]
 xfail_strict = true
 filterwarnings = ["error"]
@@ -111,6 +114,7 @@ filterwarnings = ["error"]
 branch = true
 source_pkgs = [
     "backgammon_engine", "backgammon_ai", "backgammon_protocol", "backgammon_server",
+    "backgammon_bot",
 ]
 
 [tool.coverage.report]
@@ -124,6 +128,7 @@ exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError"]
 [tool.importlinter]
 root_packages = [
     "backgammon_engine", "backgammon_ai", "backgammon_protocol", "backgammon_server",
+    "backgammon_bot",
 ]
 include_external_packages = true
 
@@ -341,3 +346,53 @@ type = "forbidden"
 source_modules = ["backgammon_server"]
 forbidden_modules = ["websockets", "wsproto"]
 allow_indirect_imports = true
+
+# The bot SDK reaches the server only over the network (ADR-002, BG-51): it imports the
+# protocol's models and two client libraries, never the server, the engine, the AI package
+# or a server framework. The protocol imports the engine itself, so only the SDK's own
+# imports count.
+[[tool.importlinter.contracts]]
+name = "The bot SDK never imports the server, the engine or the AI package"
+type = "forbidden"
+source_modules = ["backgammon_bot"]
+forbidden_modules = [
+    "anthropic", "backgammon_ai", "backgammon_engine", "backgammon_mcp",
+    "backgammon_server", "backgammon_training", "fastapi", "sqlalchemy", "starlette",
+    "uvicorn",
+]
+allow_indirect_imports = true
+
+# The platform's packages never depend on the SDK, which sits above the protocol.
+[[tool.importlinter.contracts]]
+name = "The platform's packages never import the bot SDK"
+type = "forbidden"
+source_modules = [
+    "backgammon_engine", "backgammon_ai", "backgammon_protocol", "backgammon_server",
+]
+forbidden_modules = ["backgammon_bot"]
+allow_indirect_imports = true
+
+# One module speaks HTTP and one speaks WebSocket, so a change of library touches one
+# file each, and the runner, which holds the rules, knows only the ports.
+[[tool.importlinter.contracts]]
+name = "Only the SDK's client imports the HTTP library"
+type = "protected"
+protected_modules = ["httpx2"]
+allowed_importers = ["backgammon_bot.client"]
+
+[[tool.importlinter.contracts]]
+name = "Only the SDK's socket transport imports the WebSocket library"
+type = "protected"
+protected_modules = ["websockets"]
+allowed_importers = ["backgammon_bot.socket_transport"]
+
+# The SDK's layers: the runner on top, then the client, over the two transports, over the
+# ports and the bot protocol, over the errors every module raises.
+[[tool.importlinter.contracts]]
+name = "The bot SDK's layers: runner, client, transports, ports, then the leaves"
+type = "layers"
+containers = ["backgammon_bot"]
+layers = [
+    "runner", "client", "long_poll | socket_transport", "ports | bot", "backoff | ids",
+    "errors",
+]

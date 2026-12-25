@@ -5,8 +5,9 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 # Python workspace members that get type-checked and dependency-checked one by one.
-# The nightly run of .github/workflows/e2e.yml lists them too, one job per package.
-PY_PACKAGES := backend/engine backend/ai backend/protocol backend/server
+# The nightly run of .github/workflows/e2e.yml lists the backend's, one job per package;
+# the SDK's tests run in every other run of the suite.
+PY_PACKAGES := backend/engine backend/ai backend/protocol backend/server sdk/python
 FRONTEND := frontend
 NPM := npm --prefix $(FRONTEND)
 DOCS_OUT := docs/_build/html
@@ -95,9 +96,10 @@ api: ## Run the API on http://localhost:8000 with reload and development setting
 
 test: test-backend test-frontend ## Run all unit tests
 
-test-backend: ## Run the Python tests with branch coverage (fails under 90%, or the engine under 100%)
+test-backend: ## Run the Python tests with branch coverage (fails under 90%, or the engine and the bot SDK under 100%)
 	uv run pytest --cov --cov-report=term-missing
 	uv run coverage report --include='*/backgammon_engine/*' --fail-under=100
+	uv run coverage report --include='*/backgammon_bot/*' --fail-under=100
 
 # Coverage tracing roughly doubles the cost of the property tests, and it does not need
 # 2,000 examples per property to reach every branch. CI therefore checks coverage with
@@ -172,10 +174,11 @@ format: ## Auto-format and auto-fix Python and TypeScript code
 
 typecheck: typecheck-backend typecheck-frontend ## Type-check everything
 
-typecheck-backend: ## mypy --strict on each Python package (code, tests, benchmarks) and the shared test set-up
+typecheck-backend: ## mypy --strict on each Python package (code, tests, benchmarks, examples) and the shared test set-up
 	@for pkg in $(PY_PACKAGES); do \
 		echo "mypy $$pkg"; benchmarks=$$(test -d $$pkg/benchmarks && echo $$pkg/benchmarks); \
-		uv run mypy $$pkg/src $$pkg/tests $$benchmarks || exit 1; \
+		examples=$$(test -d $$pkg/examples && echo $$pkg/examples); \
+		uv run mypy $$pkg/src $$pkg/tests $$benchmarks $$examples || exit 1; \
 	done
 	uv run mypy backend/conftest.py
 

@@ -26,3 +26,6 @@ The search rung of the ladder: the evaluator contract and its scale, a cubeless 
 
 ## 09-td-network.md - TD Network
 What the bots need to use the TD-Gammon network: Tesauro's 196 inputs from the side on roll, the 196-80-5 network and its float64 forward pass, the five outputs with their clamp and the cubeless equity they give, the model files (`weights.npz` and a versioned, strictly read `manifest.json`), the `TDEvaluator` the search plays on, its speed on batches of 300, and what the learner, the gate, the TD bots, the cube strategy and the analysis must know.
+
+## 10-python-bot-sdk.md - Python Bot SDK
+The `backgammon_bot` package that lets a Python program play on the platform: a bot in twenty lines, the `Bot` protocol with its defaults, the REST client and its errors, the two transports and the close codes they map, the runner and the rules it keeps (each decision once, one command id for every resend, waiting as the server says, the end of a match), the limits it meets, how the token is kept secret, its tests, and what the MCP server builds on.
