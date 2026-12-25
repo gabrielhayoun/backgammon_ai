@@ -133,7 +133,7 @@ For matches, the sources are named by the unit (a match, or a pair of matches wi
 - `"{seed}/dice/{unit}/{game}"` for each game's dice;
 - `"{seed}/bot/{unit}/{position}"` for each bot, which is **built when its unit starts**.
 
-A unit's result therefore depends on the seed and the unit alone: not on the matches before it, nor on the process that plays it. BG-31's games keep building their bots once per run, so that its reports never changed. A bot whose `build` loads weights should cache them per process.
+A unit's result therefore depends on the seed and the unit alone: not on the matches before it, nor on the process that plays it. BG-31's games keep building their bots once per run, so that its reports never changed. A bot whose `build` loads weights should cache them per process: the TD bots do (BG-56), through `champion_evaluator()`, so a round-robin worker reads the champion once, however many units it plays.
 
 Policies are stateless (ADR-012), so a game depends only on its dice and its bots. Without `--seed`, the command draws a seed and prints it, so any run can be repeated. The same seed gives the same results for the same code: a change to a bot, or to the engine's states (whose text seeds the random bot's choices), changes them, so gates compare bots within one run.
 
@@ -256,6 +256,8 @@ PolicyBot(name="random", summary="...", build=RandomPolicy)
 PolicyBot(name="heuristic", summary="...", build=lambda _: HeuristicPolicy())
 AgentBot(name="claude", summary="...", build=lambda _: ClaudeAgent(...))
 ```
+
+The built-in entries, in the order `--help` lists them, are `random`, `heuristic`, `pubeval`, the search bots on the heuristic evaluator (`heuristic-0ply`, `heuristic-1ply`, `heuristic-2ply`), the same search on the committed TD champion (`td-0ply`, `td-1ply`, `td-2ply`, BG-56) and, when the `llm` extra is installed, `claude`, always last. The TD bots import numpy only when one is built, so the other bots never pay for it, and a champion that cannot be read is a usage error (status 2) that names the file.
 
 Adding one is a new entry: the game loop never changes. A series of matches and a round-robin build a bot for each unit, from that unit's source. The loop asks every bot through one synchronous interface, a **seat**:
 

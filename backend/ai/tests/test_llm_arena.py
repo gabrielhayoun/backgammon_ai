@@ -64,6 +64,9 @@ POLICY_BOTS = (
     "heuristic-0ply",
     "heuristic-1ply",
     "heuristic-2ply",
+    "td-0ply",
+    "td-1ply",
+    "td-2ply",
 )
 """The built-in policy bots, which come before Claude in the registry."""
 

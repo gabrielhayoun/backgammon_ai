@@ -32,6 +32,7 @@ from backgammon_ai.td import (
 )
 
 MODULES: Final = [
+    "bots",
     "champion",
     "encoding",
     "errors",

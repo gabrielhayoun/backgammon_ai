@@ -1,0 +1,77 @@
+"""The TD bots of the ladder: the champion's search, with its model loaded once.
+
+A TD bot is the n-ply search (:class:`~backgammon_ai.search.SearchPolicy`) over a
+:class:`~backgammon_ai.td.evaluator.TDEvaluator` on the committed champion (spec
+BG-56): :func:`td_policy` builds it, and :func:`champion_evaluator` loads the
+champion, once for the process, so that every bot, and every match of an arena run
+that builds its bots again, shares one network.
+
+A model that cannot be read is refused when the bot is built, never at its first
+decision. A pickled bot carries its network's arrays, about 130 KB, which a worker
+unpickles for every decision it makes; measured through a real pool, that adds about
+24 microseconds to a round trip of 270 (spec BG-56, Q003), so the bot stays a plain
+search policy that decides, pickled, exactly as the original (ADR-012).
+"""
+
+import functools
+from pathlib import Path
+from typing import Final
+
+from backgammon_ai.search.expectiminimax import DEFAULT_TOP_K
+from backgammon_ai.search.policy import SearchPolicy
+from backgammon_ai.td.champion import CHAMPION_FOLDER, load_champion
+from backgammon_ai.td.evaluator import TDEvaluator
+
+__all__ = ["DEADLINE_BUDGET", "champion_evaluator", "td_policy"]
+
+DEADLINE_BUDGET: Final = 4.0
+"""Seconds: the budget of a server seat's search, a second below the 5 s deadline of
+a built-in bot (ADR-012), for the pool and for the chance node the search stops at
+(spec BG-56, Q005)."""
+
+
+def champion_evaluator(folder: Path | None = None) -> TDEvaluator:
+    """Return the evaluator of the champion in ``folder``, loaded once per process.
+
+    The evaluator keeps no state, so every bot may share it. A folder that cannot be
+    loaded is not remembered: the next call tries it again.
+
+    :param folder: The champion's folder; the committed one when omitted.
+    :raises ~backgammon_ai.td.errors.ModelFileError: If the folder holds no champion
+        this code reads (see :func:`~backgammon_ai.td.champion.load_champion`).
+    """
+    return _evaluator(CHAMPION_FOLDER if folder is None else folder)
+
+
+@functools.cache
+def _evaluator(folder: Path) -> TDEvaluator:
+    """Load the champion in ``folder`` and return its evaluator; kept per folder."""
+    return TDEvaluator(load_champion(folder).network)
+
+
+def td_policy(
+    plies: int,
+    *,
+    top_k: int = DEFAULT_TOP_K,
+    budget: float | None = None,
+    folder: Path | None = None,
+) -> SearchPolicy:
+    """Return the TD bot that searches ``plies`` plies on the champion.
+
+    :param plies: How many plies to look past each play; 0 plays the network's
+        greedy choice (see :class:`~backgammon_ai.search.SearchPolicy`).
+    :param top_k: How many plays to search at each node searched 1 ply or more.
+    :param budget: The seconds a decision may take, for a server seat, or ``None``
+        for the fixed depth the arena plays, which repeats from a seed.
+    :param folder: The champion's folder; the committed one when omitted.
+    :raises ~backgammon_ai.td.errors.ModelFileError: If the champion cannot be loaded.
+    :raises ~backgammon_ai.errors.InvalidConfigurationError: If a setting is out of
+        range (see :class:`~backgammon_ai.search.SearchPolicy`).
+
+    >>> bot = td_policy(1)
+    >>> bot.plies, bot.top_k, bot.budget
+    (1, 8, None)
+    """
+    return SearchPolicy(
+        champion_evaluator(folder), plies=plies, top_k=top_k, budget=budget
+    )
