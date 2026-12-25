@@ -1,7 +1,7 @@
 # Backgammon AI: frontend
 
 The browser client of the backgammon platform. A guest starts a game against the
-Random bot or in hot-seat on the play page, plays it in the game room, and reviews
+bot of the server's catalogue or in hot-seat on the play page, plays it in the game room, and reviews
 finished games on the history page and in the replay viewer (see
 [App shell and routes](#app-shell-and-routes), [Playing locally](#playing-locally) and
 [History and replay](#history-and-replay)), over the session layer that talks to the server (see
@@ -323,7 +323,8 @@ trace of every failed test; the playground's config ignores the folder.
 | `duplicate-command.spec.ts` | A `roll` that arrives twice (its answer lost, then resent after the reconnect; or a frame doubled) is acknowledged once as a duplicate and applied once                                                                                                                            |
 | `keyboard.spec.ts`          | A turn from the play page to the bot's reply with the keyboard alone; Escape and U take a move back                                                                                                                                                                                |
 | `hot-seat.spec.ts`          | Two players take turns on one device, and a resignation the other side accepts ends a 1-point match                                                                                                                                                                                |
-| `accessibility.spec.ts`     | axe on the game room in six states, the play page, and (BG-46) the settings, the theme editor, the history and the replay: no violations                                                                                                                                           |
+| `accessibility.spec.ts`     | axe on the game room in six states, the play page with its bots listed, and (BG-46) the settings, the theme editor, the history and the replay: no violations                                                                                                                      |
+| `bot-picker.spec.ts`        | The play page lists the server's bots in its order, then hot-seat; a guest picks TD 0-ply by name, plays it and finds it chosen after a reload; the arrow keys move the choice; hot-seat starts when the list cannot load, and "Try again" brings the list back (BG-68)            |
 | `persistence.spec.ts`       | A guest keeps its match in the history and its theme on the board after a reload; a second browser starts as a new guest with an empty history and the default theme, and cannot open the first guest's replay                                                                     |
 | `replay.spec.ts`            | A finished match is replayed event by event to its final position, which is the room's board and the API's snapshot; End, Home and the arrow keys reach any event, and the address holds the moment; its win-probability chart (BG-70) is drawn and a click on it moves the replay |
 
@@ -370,7 +371,7 @@ make dev   # the frontend on http://localhost:3000
 ```
 
 Open <http://localhost:3000>, choose an opponent and a format, and press **Start the
-game**. The dev server (and `npm run preview`) forwards `/api` and `/ws` to the API, so
+game** (see [The new game and the bot picker](#the-new-game-and-the-bot-picker)). The dev server (and `npm run preview`) forwards `/api` and `/ws` to the API, so
 the page, its session cookie and its socket stay on port 3000, the origin the API's
 `BG_ALLOWED_ORIGINS` admits in development. `BG_DEV_API_URL` points the proxy elsewhere,
 such as `BG_DEV_API_URL=http://localhost:8001 npm run dev` (the Compose development stack points it at
@@ -381,6 +382,55 @@ the app's container).
   says "This match does not exist any more"; start a new game.
 - In development, React's StrictMode mounts the room twice, so the browser's console
   warns once that a socket was closed before it opened. Production mounts once.
+
+### The new game and the bot picker
+
+The play page (BG-26, BG-68) is `PlayPage`, which takes the page's `Preferences` and
+reports the new match's id; `NewGameForm` is its form. **Opponent** is a labelled group of
+native radios (TY720: the arrow keys, names and states come with the platform), built
+from `GET /api/v1/bots`:
+
+- **The list is data.** `BotPicker` lists the bots the server sends, in the server's order,
+  each by its name, with its summary and, when it has one, its rating as the radio's
+  description: `Rating 1459 (won 150 of 300 rated matches). Against PubEval: +0.19 points a
+game (95% range +0.12 to +0.26).` One caption under the list says what the ratings
+  are: relative, between these bots only, from N-point matches with the cube, from a
+  1500 start, with the run's size. A bot is listed even when it is not available (it is
+  disabled and says so), and the order never follows a rating. Nothing in the frontend
+  names a bot or a model: the page never decides whether Claude exists, it shows what the
+  catalogue lists (ADR-003's spirit), so a later model (the GPT models of BG-82) appears
+  by itself.
+- **Difficulty.** A bot whose entry lists `difficulties` (Claude's models, with the
+  server's key, kill switch and daily budget allowing) reveals **Difficulty** (Easy,
+  Medium, Hard) under its entry while it is selected, at the entry's `default_difficulty`
+  until the guest chooses. The request always carries `difficulty`: the level in force,
+  or `null` for a bot without levels and for hot-seat.
+- **Hot-seat** is the last entry of the same group, after a separator, so the guest has
+  one tab stop and one selection.
+- **Loading and failure.** A skeleton while the list loads; if it fails, an alert with
+  **Try again** (the list is never retried by itself, and never refetched when the window
+  gets the focus, so it cannot change under the guest). Hot-seat can be chosen and
+  started in both states. **Start the game** is off while no opponent is in force.
+- **Refusals** are shown in an alert, in words. `BOT_UNAVAILABLE` (the bot was switched
+  off, or the day's budget is spent) also asks for the list again, and the selection falls
+  back to the first available bot; `LIMIT_REACHED` says there are too many matches in
+  progress (a guest may have a few against bots, and one against Claude).
+- **Memory.** After a match starts, the opponent, difficulty, format, length and Jacoby
+  choice are saved in `Preferences.newGame` and restored on the next visit. A stored bot
+  that the catalogue no longer lists, or lists as unavailable, falls back to the first
+  available one (the first rung); a stored difficulty the bot does not offer falls back to
+  its default. A refused start remembers nothing.
+- **Structure.** The form owns what the guest chose in a reducer (`newGameReducer`, TY715)
+  and derives the opponent in force from it and the catalogue at every render
+  (`chosenOpponent`, TY713). `BotPicker`, `BotOption` and `DifficultyChoice` take data and
+  callbacks and know neither the request nor hot-seat (`extra` takes it), so the arena's
+  pages can render pickers of their own.
+- **Tests.** Testing Library with MSW serves the catalogue (`catalogueHandler`, with the
+  builders of `src/test/bot-catalogue.ts`: the ladder, and the ladder with three Claude
+  entries) and checks each state, the requests, the refusals, the memory and axe in jsdom.
+  The stack spec `e2e/stack/bot-picker.spec.ts` checks it against a real server. The
+  visual baselines the ticket asked for are not committed: they are made only in the Linux
+  image (`make e2e-update`), which was off when this was written.
 
 ## App shell and routes
 
@@ -395,15 +445,15 @@ and `App` renders the theme the player chose (see
 is light and Midnight when dark, until they choose), `QueryClientProvider`,
 `ApiClientProvider` and `RouterProvider`.
 
-| Route                              | What it shows                                                                                                |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `/`                                | The play page (`features/play`): the new-game form beside the board in the opening position                  |
-| `/matches/$matchId`                | The game room (`features/game`), after its loader has loaded the guest and the match, and opened its session |
-| `/history`                         | The guest's matches (`features/history`), newest first                                                       |
-| `/matches/$matchId/replay?frame=N` | A match's replay (`features/replay`), at the event numbered `N`                                              |
-| `/settings`                        | The settings page (`features/settings`): the theme picker, the animation speed and the sound                 |
-| `/settings/theme`                  | The theme editor (`features/settings`); `#theme=v1.…` in the address opens a shared theme                    |
-| anything else                      | "Page not found", with a link to a new game                                                                  |
+| Route                              | What it shows                                                                                                  |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `/`                                | The play page (`features/play`): the new-game form and its bot picker beside the board in the opening position |
+| `/matches/$matchId`                | The game room (`features/game`), after its loader has loaded the guest and the match, and opened its session   |
+| `/history`                         | The guest's matches (`features/history`), newest first                                                         |
+| `/matches/$matchId/replay?frame=N` | A match's replay (`features/replay`), at the event numbered `N`                                                |
+| `/settings`                        | The settings page (`features/settings`): the theme picker, the animation speed and the sound                   |
+| `/settings/theme`                  | The theme editor (`features/settings`); `#theme=v1.…` in the address opens a shared theme                      |
+| anything else                      | "Page not found", with a link to a new game                                                                    |
 
 - **The guest session is created on first use**: starting a match or opening a room
   posts `/api/v1/guest-sessions` once, and TanStack Query keeps the user. A REST call
@@ -432,7 +482,10 @@ cast into shape.
 `ensureGuest`, `renewGuest` and `withGuest`. Every failure is an `ApiError` whose
 `failure` is `refused` (the server's `ErrorResponse`, with its code), `unreachable` or
 `invalid-response`; `describeApiError` says it in a sentence, and `describeErrorCode`
-gives every error code of the contract its own sentence.
+gives every error code of the contract its own sentence. `loadBotCatalogue` and
+`botCatalogueOptions` (BG-68) read `GET /api/v1/bots`, which needs no session, and map it to
+`BotCatalogue` (`src/shared/match`): the mapper refuses a list with a repeated id, rungs out
+of order, or a bot whose levels and default level disagree.
 
 Hey API types the `queryFn` of its Query options as optional, which `queryClient.query`
 and `useQuery` refuse under `exactOptionalPropertyTypes`: wrap generated options in
@@ -815,9 +868,10 @@ its methods change:
 | `customTheme` | The `ThemeV1` the player designed and saved, or `null`; kept while a preset is chosen | `saveCustomTheme(theme)` |
 | `speed`       | `slow`, `normal` or `fast` (BG-28)                                                    | `setSpeed(speed)`        |
 | `sound`       | Whether the sound effects play (BG-28)                                                | `setSound(sound)`        |
+| `newGame`     | The last opponent, difficulty and format of a new game (BG-68)                        | `setNewGame(newGame)`    |
 
 - **Storage.** After each change the state is written to `localStorage` under
-  `bg.preferences.v1` as `{ version: 1, theme, customTheme, speed, sound }`. Another
+  `bg.preferences.v1` as `{ version: 1, theme, customTheme, speed, sound, newGame }`. Another
   browser, or a cleared site, starts from the defaults; nothing goes to the server. The
   older `bg.feel.v1` is not read.
 - **Reading is parsing** (TY405). The envelope is read with Zod, the choice with

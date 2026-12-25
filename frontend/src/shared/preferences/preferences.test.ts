@@ -5,6 +5,7 @@ import { getThemePreset, parseThemeOrThrow } from "../../domain/theme";
 import { buildThemeInput } from "../../test/builders/theme";
 import { setPrefersReducedMotion } from "../../test/match-media";
 import { MemoryStorage } from "../../test/memory-storage";
+import { DEFAULT_NEW_GAME, parseNewGame } from "./new-game";
 import {
   DEFAULT_PREFERENCES,
   Preferences,
@@ -33,6 +34,7 @@ describe("Preferences when nothing is stored", () => {
       customTheme: null,
       speed: "normal",
       sound: true,
+      newGame: DEFAULT_NEW_GAME,
     });
     expect(DEFAULT_PREFERENCES).toEqual(new Preferences(null).store.getState());
   });
@@ -59,6 +61,7 @@ describe("Preferences reading what is stored", () => {
       customTheme: null,
       speed: "fast",
       sound: false,
+      newGame: DEFAULT_NEW_GAME,
     });
   });
 
@@ -107,6 +110,7 @@ describe("Preferences reading what is stored", () => {
       customTheme: null,
       speed: "slow",
       sound: false,
+      newGame: DEFAULT_NEW_GAME,
     });
   });
 
@@ -162,6 +166,7 @@ describe("Preferences reading what is stored", () => {
     expect(new Preferences(storage).store.getState()).toEqual({
       theme: { kind: "preset", id: "midnight" },
       customTheme: null,
+      newGame: DEFAULT_NEW_GAME,
       ...expected,
     });
   });
@@ -201,6 +206,7 @@ describe("Preferences changing", () => {
       customTheme: null,
       speed: "fast",
       sound: false,
+      newGame: DEFAULT_NEW_GAME,
     });
     expect(storedJson(storage)).toEqual({
       version: 1,
@@ -208,6 +214,7 @@ describe("Preferences changing", () => {
       customTheme: null,
       speed: "fast",
       sound: false,
+      newGame: DEFAULT_NEW_GAME,
     });
     expect(new Preferences(storage).store.getState()).toEqual(
       preferences.store.getState(),
@@ -302,5 +309,115 @@ describe("reduced motion", () => {
 
     expect(result.current).toBe(true);
     expect(prefersReducedMotion()).toBe(true);
+  });
+});
+
+describe("the new game's memory (BG-68)", () => {
+  const LAST = {
+    opponent: { kind: "bot", id: "bot-td-1ply" },
+    difficulty: "hard",
+    format: "money",
+    length: 9,
+    jacoby: true,
+  } as const;
+
+  it("starts with a 5-point match and no opponent chosen yet", () => {
+    expect(new Preferences(null).store.getState().newGame).toEqual({
+      opponent: null,
+      difficulty: null,
+      format: "match",
+      length: 5,
+      jacoby: false,
+    });
+  });
+
+  it("keeps the last game in storage, and reads it back in a new page", () => {
+    const storage = new MemoryStorage();
+    new Preferences(storage).setNewGame(LAST);
+
+    expect(storedJson(storage)).toMatchObject({ version: 1, newGame: LAST });
+    expect(new Preferences(storage).store.getState().newGame).toEqual(LAST);
+  });
+
+  it("keeps hot-seat as the last opponent, and leaves the other preferences alone", () => {
+    const storage = new MemoryStorage();
+    const preferences = new Preferences(storage);
+    preferences.setSpeed("fast");
+    preferences.setNewGame({ ...LAST, opponent: { kind: "hot_seat" } });
+
+    const reopened = new Preferences(storage).store.getState();
+    expect(reopened.newGame.opponent).toEqual({ kind: "hot_seat" });
+    expect(reopened.speed).toBe("fast");
+  });
+
+  it("reads a storage written before the new game was remembered", () => {
+    const storage = stored({ version: 1, speed: "slow", sound: false });
+
+    expect(new Preferences(storage).store.getState()).toMatchObject({
+      speed: "slow",
+      sound: false,
+      newGame: DEFAULT_NEW_GAME,
+    });
+  });
+
+  it("tells subscribers about a new game, and works on without a writable storage", () => {
+    const storage = new MemoryStorage();
+    storage.failingWrites = true;
+    const preferences = new Preferences(storage);
+    const seen: unknown[] = [];
+    preferences.store.subscribe((state) => seen.push(state.newGame));
+
+    preferences.setNewGame(LAST);
+
+    expect(seen).toEqual([LAST]);
+    expect(preferences.store.getState().newGame).toEqual(LAST);
+  });
+});
+
+describe("parseNewGame", () => {
+  it("reads a whole valid choice", () => {
+    expect(
+      parseNewGame({
+        opponent: { kind: "bot", id: "bot-random" },
+        difficulty: "easy",
+        format: "match",
+        length: 64,
+        jacoby: false,
+      }),
+    ).toEqual({
+      opponent: { kind: "bot", id: "bot-random" },
+      difficulty: "easy",
+      format: "match",
+      length: 64,
+      jacoby: false,
+    });
+  });
+
+  it.each([null, "text", 3, [], undefined])("takes the defaults for %j", (value) => {
+    expect(parseNewGame(value)).toEqual(DEFAULT_NEW_GAME);
+  });
+
+  it("drops each bad part on its own and keeps the others", () => {
+    expect(
+      parseNewGame({
+        opponent: { kind: "bot", id: "" },
+        difficulty: "impossible",
+        format: "money",
+        length: 65,
+        jacoby: "yes",
+      }),
+    ).toEqual({ ...DEFAULT_NEW_GAME, format: "money" });
+    expect(
+      parseNewGame({ opponent: { kind: "robot" }, length: 2.5, jacoby: true }),
+    ).toEqual({
+      ...DEFAULT_NEW_GAME,
+      jacoby: true,
+    });
+  });
+
+  it("accepts no opponent and no difficulty as stored nulls", () => {
+    expect(parseNewGame({ opponent: null, difficulty: null })).toEqual(
+      DEFAULT_NEW_GAME,
+    );
   });
 });

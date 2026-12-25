@@ -21,7 +21,11 @@ describe("describeErrorCode", () => {
     { code: "WRONG_SIDE", text: "It is not your turn." },
     {
       code: "BOT_UNAVAILABLE",
-      text: "That opponent is not available right now: choose another one.",
+      text: "That opponent is not available any more: the list has been updated, choose another one.",
+    },
+    {
+      code: "LIMIT_REACHED",
+      text: "Too many requests, or too many matches in progress: finish or resign one of your matches, or wait a moment, then try again.",
     },
     {
       code: "UNSUPPORTED_PROTOCOL_VERSION",

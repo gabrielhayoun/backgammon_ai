@@ -9,7 +9,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /** How a new game is set up on the play page. */
 export interface NewGame {
-  /** The Random bot, or two players on this device. */
+  /**
+   * The Random bot, the first of the ladder and the one the page chooses until told
+   * otherwise (BG-68), or two players on this device.
+   */
   readonly opponent?: "random" | "hot-seat";
   /** The match's length in points; the form's own default (5) when left out. */
   readonly points?: number;
@@ -31,7 +34,8 @@ const MOST_ROLLS_FOR_A_PLAY = 12;
  * Opens the play page and starts a game with the form's choices.
  *
  * @param page - A fresh page.
- * @param game - The choices; a match of 5 points against the Random bot by default.
+ * @param game - The choices; a match of 5 points against the first bot (Random) by
+ *   default. The button is off until the bots are listed, which the click waits for.
  * @returns The game room that opened.
  */
 export async function startGame(page: Page, game: NewGame = {}): Promise<GameRoom> {

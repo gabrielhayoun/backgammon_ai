@@ -9,6 +9,7 @@ import {
   type ThemeV1,
 } from "../../domain/theme";
 import type { ReadonlyStore } from "../store/readonly-store";
+import { DEFAULT_NEW_GAME, type NewGamePreferences, parseNewGame } from "./new-game";
 
 /** How fast the board animates (BG-28): a factor of the base durations. */
 export type AnimationSpeed = "slow" | "normal" | "fast";
@@ -22,7 +23,7 @@ export const ANIMATION_SPEEDS: readonly AnimationSpeed[] = Object.freeze([
 
 /**
  * What the player prefers on this device (BG-42): the theme, the animation speed and
- * whether sound effects play.
+ * whether sound effects play; and (BG-68) what the new-game page remembers.
  */
 export interface PreferencesState {
   /** The theme the player chose: the system's default, a preset or their own. */
@@ -34,14 +35,17 @@ export interface PreferencesState {
   readonly customTheme: ThemeV1 | null;
   readonly speed: AnimationSpeed;
   readonly sound: boolean;
+  /** The last opponent, difficulty and format of a new game (BG-68). */
+  readonly newGame: NewGamePreferences;
 }
 
-/** Follow the system's theme, at normal speed, with sound. */
+/** Follow the system's theme, at normal speed, with sound, and the first new game. */
 export const DEFAULT_PREFERENCES: PreferencesState = Object.freeze({
   theme: SYSTEM_THEME_CHOICE,
   customTheme: null,
   speed: "normal",
   sound: true,
+  newGame: DEFAULT_NEW_GAME,
 });
 
 /** Where the preferences are kept, in the browser's `localStorage` (ADR-010). */
@@ -70,6 +74,7 @@ const STORED_ENVELOPE = z.object({
   customTheme: z.unknown().optional(),
   speed: z.unknown().optional(),
   sound: z.unknown().optional(),
+  newGame: z.unknown().optional(),
 });
 const STORED_SPEED = z.enum(["slow", "normal", "fast"]);
 const STORED_SOUND = z.boolean();
@@ -89,7 +94,7 @@ function parseStored(text: string): PreferencesState {
   if (!envelope.success) {
     return DEFAULT_PREFERENCES;
   }
-  const { theme, customTheme, speed, sound } = envelope.data;
+  const { theme, customTheme, speed, sound, newGame } = envelope.data;
   const parsedTheme =
     customTheme === null || customTheme === undefined
       ? undefined
@@ -104,6 +109,7 @@ function parseStored(text: string): PreferencesState {
     customTheme: saved,
     speed: speedResult.success ? speedResult.data : DEFAULT_PREFERENCES.speed,
     sound: soundResult.success ? soundResult.data : DEFAULT_PREFERENCES.sound,
+    newGame: parseNewGame(newGame),
   };
 }
 
@@ -118,8 +124,8 @@ function readPreferences(storage: KeyValueStorage | null): PreferencesState {
 }
 
 /**
- * The player's preferences on this device (BG-42): the theme, the animation speed and
- * the sound, in a Zustand vanilla store (TY712) kept in `localStorage`. Nothing goes to
+ * The player's preferences on this device (BG-42): the theme, the animation speed, the
+ * sound and the last new game (BG-68), in a Zustand vanilla store (TY712) kept in `localStorage`. Nothing goes to
  * the server (ADR-010): another browser, or a cleared site, starts from the defaults.
  * What the storage holds is parsed (TY405), each part on its own, with the theme going
  * through `parseTheme`; a storage that is missing, blocked or full is ignored, and the
@@ -179,6 +185,15 @@ export class Preferences {
    */
   setSound(sound: boolean): void {
     this.#save({ ...this.#store.getState(), sound });
+  }
+
+  /**
+   * Remembers what the last game was played with.
+   *
+   * @param newGame - The opponent, difficulty and format of a game that started.
+   */
+  setNewGame(newGame: NewGamePreferences): void {
+    this.#save({ ...this.#store.getState(), newGame });
   }
 
   #save(state: PreferencesState): void {
