@@ -392,3 +392,5 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 - ADR-013: numpy TD training (built-in AI lane, M4)
 - ADR-015: Docs stack (M6)
 - ADR-016: Deployment (M6)
+- ADR-017: Live arena and watch-only connections (M5)
+- ADR-018: Observability (M6)
