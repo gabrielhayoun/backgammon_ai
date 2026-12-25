@@ -6,9 +6,11 @@ issues. The SDK does the plumbing, so a bot only decides:
 - :class:`Bot`: what a bot author writes, one asynchronous method for each kind of
   decision, with defaults for all but :meth:`Bot.choose_play`;
 - :class:`BotClient`: the Bot API's REST routes (:meth:`~BotClient.me`,
-  :meth:`~BotClient.start_match`, :meth:`~BotClient.match`, :meth:`~BotClient.poll`,
-  :meth:`~BotClient.send`), and the two transports to play through: the bot socket
-  (:meth:`~BotClient.socket`) and the REST long-poll (:meth:`~BotClient.long_poll`);
+  :meth:`~BotClient.start_match`, :meth:`~BotClient.match`,
+  :meth:`~BotClient.list_matches`, :meth:`~BotClient.match_detail`,
+  :meth:`~BotClient.poll`, :meth:`~BotClient.send`), and the two transports to play
+  through: the bot socket (:meth:`~BotClient.socket`) and the REST long-poll
+  (:meth:`~BotClient.long_poll`);
 - :class:`BotRunner`: it joins a bot to a transport, and keeps the rules that the Bot
   API asks of a client: it answers each decision once, gives each command a UUIDv7
   ``cmd_id`` and sends it again with the same id when an answer is lost, reconnects with
@@ -79,7 +81,10 @@ from backgammon_bot.runner import BotRunner, MatchResult, SeenTurns
 from backgammon_bot.socket_transport import PROTOCOL_VERSION, SocketTransport
 from backgammon_protocol import (
     BotDecision,
+    BotMatchDetail,
+    BotMatches,
     BotMatchRequest,
+    BotMatchSummary,
     MatchFormat,
     MatchSnapshot,
     MatchToPoints,
@@ -94,7 +99,10 @@ __all__ = [
     "BotApi",
     "BotClient",
     "BotDecision",
+    "BotMatchDetail",
     "BotMatchRequest",
+    "BotMatchSummary",
+    "BotMatches",
     "BotRunner",
     "BotSdkError",
     "CommandRefusedError",

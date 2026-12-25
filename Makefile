@@ -6,8 +6,8 @@ SHELL := /bin/bash
 
 # Python workspace members that get type-checked and dependency-checked one by one.
 # The nightly run of .github/workflows/e2e.yml lists the backend's, one job per package;
-# the SDK's tests run in every other run of the suite.
-PY_PACKAGES := backend/engine backend/ai backend/protocol backend/server backend/training sdk/python
+# the SDK's and the MCP server's tests run in every other run of the suite.
+PY_PACKAGES := backend/engine backend/ai backend/protocol backend/server backend/training sdk/python sdk/mcp
 FRONTEND := frontend
 NPM := npm --prefix $(FRONTEND)
 DOCS_OUT := docs/_build/html
@@ -96,10 +96,11 @@ api: ## Run the API on http://localhost:8000 with reload and development setting
 
 test: test-backend test-frontend ## Run all unit tests
 
-test-backend: ## Run the Python tests with branch coverage (fails under 90%, or the engine and the bot SDK under 100%)
+test-backend: ## Run the Python tests with branch coverage (fails under 90%, or the engine, the bot SDK and the MCP server under 100%)
 	uv run pytest --cov --cov-report=term-missing
 	uv run coverage report --include='*/backgammon_engine/*' --fail-under=100
 	uv run coverage report --include='*/backgammon_bot/*' --fail-under=100
+	uv run coverage report --include='*/backgammon_mcp/*' --fail-under=100
 
 # Coverage tracing roughly doubles the cost of the property tests, and it does not need
 # 2,000 examples per property to reach every branch. CI therefore checks coverage with

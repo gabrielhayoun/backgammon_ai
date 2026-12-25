@@ -1,0 +1,39 @@
+[project]
+name = "backgammon-mcp"
+version = "0.1.0"
+description = "The MCP server of the backgammon platform: an LLM client plays a match through tools that call the Bot API."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Gabriel Hayoun" }]
+requires-python = ">=3.13"
+classifiers = [
+    "Framework :: AsyncIO",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment :: Board Games",
+    "Typing :: Typed",
+]
+# The server reaches the platform only through the Bot API (ADR-002): the Python SDK's
+# client makes the calls, and the protocol's models read the replies and write the
+# commands. Pydantic writes the views the tools return. The MCP SDK is pinned: its second
+# major version renamed FastMCP to MCPServer (RISK-11), so a change of version is a
+# decision, not an upgrade. New dependencies must have been released for at least two
+# weeks: mcp 2.3.0 came out on 2026-10-02.
+dependencies = [
+    "backgammon-bot",
+    "backgammon-protocol",
+    "mcp==2.3.0",
+    "pydantic>=2.14",
+]
+
+[tool.uv.sources]
+backgammon-bot = { workspace = true }
+backgammon-protocol = { workspace = true }
+
+# `uv run backgammon-mcp` is what an MCP client registers (BG-61): it serves MCP over
+# standard input and output.
+[project.scripts]
+backgammon-mcp = "backgammon_mcp.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"

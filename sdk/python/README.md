@@ -88,6 +88,8 @@ Pass either to `BotRunner(bot, client, transport)`. The rules are the same on bo
 - It stops, with the error raised, when something cannot be mended: a revoked token (`TokenRejectedError`), a server that does not speak protocol version 2 (`UnsupportedVersionError`), a refused command (`CommandRefusedError`), or a bot that raises or answers with a play that is not among the legal ones.
 - `await runner.run()` plays whatever the server sends until `runner.stop()`; `await runner.play_matches(request, count=3, concurrency=1)` starts matches against a built-in bot and returns a `MatchResult` for each when it is over.
 
+A program that is not a bot, such as the MCP server in `sdk/mcp`, uses the client without the runner: `me()`, `start_match()`, `list_matches()` and `match_detail()` (the bot's own matches and what it owes in one), `poll()` and `send()`. The client never retries: send the same command object again, with its `cmd_id`, after a `ConnectionLostError`.
+
 The reference is the SDK's page in the knowledge base, `.knowledge/03-ai/10-python-bot-sdk.md`, and the Bot API's, `.knowledge/02-protocol/06-bot-api.md`.
 
 ## Tests

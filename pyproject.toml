@@ -1,5 +1,5 @@
 # Workspace root: no package of its own, only the members and the shared tooling config.
-# Each package (engine, protocol, ai, training, server, sdk) has its own pyproject.toml,
+# Each package (engine, protocol, ai, training, server, sdk, mcp) has its own pyproject.toml,
 # so a package can only import what it declares (ADR-001, ADR-002).
 
 [tool.uv.workspace]
@@ -8,9 +8,14 @@ members = ["backend/*", "sdk/*"]
 # New dependencies must have been released for at least two weeks. FastAPI (BG-23) needs
 # opentelemetry-api, whose 1.46.2 was not when it was added: drop this once it has.
 # testcontainers' Docker client (BG-35) needs urllib3, whose 2.8.1 was not either, and
-# the Anthropic SDK (BG-34) needs jiter, whose 0.20 and 0.21 were not either.
+# the Anthropic SDK (BG-34) needs jiter, whose 0.20 and 0.21 were not either. The MCP SDK
+# (BG-61) needs python-multipart, rpds-py (through jsonschema) and sse-starlette, whose
+# latest releases of 2026-12-15 to 2026-12-24 were not either: drop these when they are.
 [tool.uv]
-constraint-dependencies = ["jiter<0.20", "opentelemetry-api<1.46.2", "urllib3<2.8.1"]
+constraint-dependencies = [
+    "jiter<0.20", "opentelemetry-api<1.46.2", "python-multipart<0.0.35",
+    "rpds-py<2026.9.2", "sse-starlette<3.7.2", "urllib3<2.8.1",
+]
 
 # The development environment installs the AI package with its llm extra, so that the
 # Claude agent's tests run (BG-34).
@@ -50,7 +55,7 @@ target-version = "py313"
 src = [
     "backend/engine/src", "backend/ai/src", "backend/protocol/src", "backend/server/src",
     "backend/training/src",
-    "sdk/python/src",
+    "sdk/python/src", "sdk/mcp/src",
 ]
 extend-exclude = [".agents", ".claude", "docs/_build", "docs/knowledge", "frontend"]
 
@@ -82,8 +87,11 @@ enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "po
 plugins = ["pydantic.mypy"]
 # The protocol's tests import the engine's test helpers, as pytest's pythonpath allows.
 # The server's tests import the AI's test policies, which spawned workers can unpickle.
-# The SDK's tests import its example bot.
-mypy_path = ["backend/engine/tests", "backend/ai/tests", "sdk/python/examples"]
+# The SDK's tests import its example bot, and the MCP server's end-to-end tests the SDK's
+# real-server helper.
+mypy_path = [
+    "backend/engine/tests", "backend/ai/tests", "sdk/python/examples", "sdk/python/tests",
+]
 
 [tool.pydantic-mypy]
 init_forbid_extra = true
@@ -104,10 +112,12 @@ addopts = [
 # their shared Hypothesis strategies (`import strategies`).
 # The AI's helpers are named ai_test_*: spawned workers import its test policies by name.
 # The SDK's helpers are named sdk_*, and its example bot is imported by its tests (BG-51).
+# The MCP server's are named mcp_*, and its end-to-end tests serve the real app with the
+# SDK's helper (BG-61).
 pythonpath = [
     "backend/engine/tests", "backend/ai/tests", "backend/protocol/tests",
     "backend/server/tests", "backend/training/tests", "sdk/python/tests",
-    "sdk/python/examples",
+    "sdk/python/examples", "sdk/mcp/tests",
 ]
 xfail_strict = true
 filterwarnings = ["error"]
@@ -116,7 +126,7 @@ filterwarnings = ["error"]
 branch = true
 source_pkgs = [
     "backgammon_engine", "backgammon_ai", "backgammon_protocol", "backgammon_server",
-    "backgammon_bot",
+    "backgammon_bot", "backgammon_mcp",
     "backgammon_training",
 ]
 
@@ -131,7 +141,7 @@ exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError"]
 [tool.importlinter]
 root_packages = [
     "backgammon_engine", "backgammon_ai", "backgammon_protocol", "backgammon_server",
-    "backgammon_bot",
+    "backgammon_bot", "backgammon_mcp",
     "backgammon_training",
 ]
 include_external_packages = true
@@ -385,6 +395,47 @@ source_modules = [
 ]
 forbidden_modules = ["backgammon_bot"]
 allow_indirect_imports = true
+
+# The MCP server (BG-61) is a client of the Bot API like the SDK it builds on: it imports
+# the SDK and the protocol's models, and reaches the server only over the network
+# (ADR-002), so never the server, the engine or the AI package, nor a server framework.
+# The protocol imports the engine itself, so only the package's own imports count.
+[[tool.importlinter.contracts]]
+name = "The MCP server never imports the platform's server, the engine or the AI package"
+type = "forbidden"
+source_modules = ["backgammon_mcp"]
+forbidden_modules = [
+    "anthropic", "backgammon_ai", "backgammon_engine", "backgammon_server",
+    "backgammon_training", "fastapi", "sqlalchemy", "uvicorn",
+]
+allow_indirect_imports = true
+
+# It is an end point, started by an MCP client: nothing imports it.
+[[tool.importlinter.contracts]]
+name = "Nothing imports the MCP server: it is a program an MCP client starts"
+type = "protected"
+protected_modules = ["backgammon_mcp"]
+allowed_importers = []
+
+# One module builds the MCP server, so a change of MCP SDK touches that file alone: the
+# tool logic, the texts and the entry point know only the protocol's models and the SDK.
+[[tool.importlinter.contracts]]
+name = "Only the MCP server's builder imports the MCP SDK"
+type = "protected"
+protected_modules = ["mcp"]
+allowed_importers = ["backgammon_mcp.server"]
+
+# The MCP server's layers: the entry point on top, then the server that registers the
+# tools, the player that does what a tool says, the views built from the protocol and
+# the texts written from them, then the leaves.
+[[tool.importlinter.contracts]]
+name = "The MCP server's layers: cli, server, player, describe and render, then the leaves"
+type = "layers"
+containers = ["backgammon_mcp"]
+layers = [
+    "cli", "server", "player", "describe | render", "views | notation",
+    "ports | rules | settings", "errors",
+]
 
 # One module speaks HTTP and one speaks WebSocket, so a change of library touches one
 # file each, and the runner, which holds the rules, knows only the ports.

@@ -86,7 +86,7 @@ flowchart TB
 | AI | `backend/ai` (`backgammon_ai`) | Policies from random to TD-Gammon, n-ply search, the TD network's inference (encoding, forward pass, model files and evaluator, in numpy: [ADR-013](ADR-013-numpy-td-training.md)), cube strategy, agents, the Claude opponent, the arena. |
 | Training | `backend/training` (`backgammon_training`) | Offline TD(λ) self-play in numpy (the `backgammon-train` command, BG-54), then gating and promotion of a champion network (`backgammon-gate` and `backgammon-promote`, BG-55). Nothing imports it, and it is never deployed. |
 | Bot SDK | `sdk/python` (`backgammon_bot`) | `BotClient`, a `Bot` protocol and `BotRunner`, which handles reconnects and command ids for external bots; it speaks the Bot API over the network with the protocol's models (BG-51). |
-| MCP server | `sdk/mcp` (`backgammon_mcp`) | MCP tools that let an LLM client find a game, read it and act, with an ordinary bot token. |
+| MCP server | `sdk/mcp` (`backgammon_mcp`) | A stdio MCP server whose tools let an LLM client read a match and act in it (BG-61), then find a game (BG-62), through the Bot API with an ordinary bot token. |
 | Database | PostgreSQL 17 or later (from M3) | Guests and their sessions, bots and their tokens, the append-only `match_events` log, match snapshots, bots' ratings. |
 | Contracts | `contracts/` (fixtures from M1, OpenAPI from M2) | The generated OpenAPI document, and the golden fixtures shared by pytest and Vitest. |
 
@@ -353,7 +353,31 @@ flowchart TB
 - **Secrets.** The token is sent in the `Authorization` header and kept in a private slot: it is in no URL, message, log line or `repr`.
 - **Tests.** The ports have in-memory fakes; the client runs against an `httpx2` mock transport, the socket against a real scripted WebSocket server; a Hypothesis test injects faults (a command lost before the server, an applied command whose answer is lost, a dropped link) and checks that each command is applied once; and the example bot plays whole matches against the Random bot on the real server, served by uvicorn inside the test, over each transport, with a proxy that cuts the connection after the server has applied a command.
 
-The MCP server (`sdk/mcp`, M4) builds on `BotClient`; the SDK's page in the AI chapter (`.knowledge/03-ai/10-python-bot-sdk.md`) is its reference.
+The MCP server (`sdk/mcp`, below) builds on `BotClient`; the SDK's page in the AI chapter (`.knowledge/03-ai/10-python-bot-sdk.md`) is its reference.
+
+## The MCP server
+
+`sdk/mcp` (`backgammon_mcp`, BG-61) lets an LLM client such as Claude Code or Claude Desktop play a match. It is a stdio MCP server built on the MCP Python SDK (version 2, pinned: `MCPServer` is what FastMCP became), and a client of the Bot API like the bot SDK: it uses the SDK's `BotClient` with an ordinary operator-issued bot token and has no other way in, so a model gets no access that a bot does not have. It depends on `backgammon_bot`, `backgammon_protocol`, Pydantic and the MCP SDK; import-linter forbids it to import the server, the engine or the AI package, forbids anything to import it, and lets only `server.py` import the MCP SDK. Its modules form layers that import-linter keeps too:
+
+```mermaid
+flowchart TB
+    cli["cli: the backgammon-mcp command, the token check"]
+    server["server: MCPServer, the tools and the rules resource (the only user of the MCP SDK)"]
+    player["player: what each tool does, over the BotGateway port"]
+    views["describe, render: the views a model reads, and their text"]
+    leaves["views, notation: the views, and plays in notation"]
+    ports["ports, rules, settings"]
+    errors["errors: one hierarchy"]
+    cli --> server --> player --> views --> leaves --> ports --> errors
+```
+
+- **Tools a model can use blind.** Four tools read (`get_match_state`, `list_legal_plays`, `wait_for_turn`, `list_matches`) and seven act, one Bot API command each (`roll_dice`, `make_play`, `offer_double`, `respond_to_double`, `offer_resignation`, `respond_to_resignation`, `ready_for_next_game`). The resource `backgammon://rules` is the rules text written for a model. Every result is a text and the same facts as structured content, from the bot's seat: `you` and `opponent`, every point on the bot's own numbering, the numbering of the legal plays.
+- **The server stays the authority.** The package never works out a legal play: a model chooses among the numbered plays the Bot API lists (by id or by notation), and any other choice is refused by the Player or the server and applied by no one (ADR-003). Each action carries the `turn_id` of the decision the model was shown, so one that answers a decision that has passed is refused as stale.
+- **The Player keeps the rules the Bot API asks of a client.** A command gets a UUIDv7 `cmd_id` and, when no answer comes, is sent again as the same object a few times, so it is applied once; a 429 becomes a tool error naming the wait, never a retry loop; `wait_for_turn` takes a lock (a token has one waiting poll) and polls `/decisions` in short slices, reading the match's detail between them, because there is no per-match wait and a match that ends on the opponent's move wakes no poll. A refusal always says why and what the model owes.
+- **Secrets and stdout.** The token is read once, held by the client in a private slot and sent in the `Authorization` header only; no module of the package reads it again, and a test searches every result, log and stream of a scenario that provokes each failure for it. Standard output carries only MCP frames; a start that cannot work (the token missing, refused or revoked, the platform not answering) is one line on standard error and status 1.
+- **Tests.** A fake of the `BotGateway` port that models the platform's turn rule and injects faults; an in-memory MCP client session over the SDK's real client and an in-memory fake of the Bot API's routes; and, on the real app served in-process, whole matches against the Random bot through the tools (in memory, and over stdio in a real subprocess), with mistakes, a stale turn and a lost answer. The package has 100% line and branch coverage.
+
+The page `.knowledge/03-ai/13-mcp-server.md` is the tool reference and the owner's guide to registering the server, which the owner approves and does, never an agent.
 
 ## Runtime and deployment view
 
