@@ -30,9 +30,11 @@ it (spec BG-63, Q004). Every replacement executor's workers run it too.
 import asyncio
 import logging
 import multiprocessing
+import os
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
+from dataclasses import dataclass
 from types import TracebackType
 from typing import Final, Self
 
@@ -47,12 +49,26 @@ from backgammon_ai.errors import (
 )
 from backgammon_ai.policy import Policy, policy_decision
 
-__all__ = ["PolicyPool"]
+__all__ = ["PolicyPool", "PoolLoad"]
 
 _START_METHOD: Final = "spawn"
 """Workers start from a fresh interpreter, the same way on every platform."""
 
 _LOGGER: Final = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class PoolLoad:
+    """How loaded a pool is at one moment.
+
+    :param workers: How many worker processes the pool runs decisions in.
+    :param busy: How many of them run a decision.
+    :param queued: How many decisions wait for a worker.
+    """
+
+    workers: int
+    busy: int
+    queued: int
 
 
 class PolicyPool:
@@ -76,7 +92,14 @@ class PolicyPool:
     :raises InvalidConfigurationError: If ``workers`` is below 1.
     """
 
-    __slots__ = ("_closed", "_context", "_executor", "_initializer", "workers")
+    __slots__ = (
+        "_closed",
+        "_context",
+        "_executor",
+        "_in_flight",
+        "_initializer",
+        "workers",
+    )
 
     def __init__(
         self,
@@ -93,6 +116,19 @@ class PolicyPool:
         self._context = multiprocessing.get_context(_START_METHOD)
         self._executor = self._new_executor()
         self._closed = False
+        self._in_flight = 0
+
+    def load(self) -> PoolLoad:
+        """Return how many workers there are, how many run a decision, how many wait.
+
+        A decision is in flight from the moment :meth:`decide` takes it until it is
+        answered, fails or is dropped; the workers run as many as there are of them
+        and the others wait in the executor's queue. It is the pool's own count, read
+        without a lock, for the server's metrics (BG-74).
+        """
+        workers = self.workers if self.workers is not None else _processors()
+        busy = min(self._in_flight, workers)
+        return PoolLoad(workers=workers, busy=busy, queued=self._in_flight - busy)
 
     async def decide(
         self, policy: Policy, request: DecisionRequest, *, deadline: float
@@ -113,6 +149,7 @@ class PolicyPool:
             msg = "the pool is closed: it runs no more decisions"
             raise PoolClosedError(msg)
         executor = self._executor
+        self._in_flight += 1
         try:
             return await self._run(executor, policy, request, deadline)
         except PolicyPoolError:
@@ -124,6 +161,8 @@ class PolicyPool:
         except Exception as error:  # the policy's own failure: the pool runs any code
             msg = f"the policy failed in its worker: {error!r}"
             raise PolicyFailedError(msg) from error
+        finally:
+            self._in_flight -= 1
 
     def close(self) -> None:
         """Stop every worker: the pool runs no more decisions.
@@ -187,6 +226,11 @@ class PolicyPool:
             mp_context=self._context,
             initializer=self._initializer,
         )
+
+
+def _processors() -> int:
+    """Return the processors this process may use: an executor's default size."""
+    return os.process_cpu_count() or 1
 
 
 def _stop(executor: ProcessPoolExecutor) -> None:

@@ -243,6 +243,7 @@ def test_the_runtime_dependencies_are_the_ones_the_layers_need() -> None:
         "backgammon-engine",
         "backgammon-protocol",
         "fastapi",
+        "prometheus-client",
         "psycopg",
         "pydantic",
         "sqlalchemy",

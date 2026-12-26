@@ -56,27 +56,38 @@ process pool of the arena's own, each paced (``BG_ARENA_PACE``), and the guests'
 as before. The arena's limits and the same guards as a match against Claude bound what
 it costs; anyone with a session watches an exhibition on its match's socket, as a
 watcher that cannot act.
+
+The metrics (BG-74, ADR-018) are built here too, and only when ``BG_METRICS_ENABLED``
+says so: one :class:`~backgammon_server.infrastructure.metrics.PrometheusMetrics`, which
+the use cases, the match sessions, the seatings (:class:`~backgammon_server.
+infrastructure.timed.TimedSeating`) and the delivery layer record to through the
+application's port, and which ``GET /metrics`` serves. What is a level and not an event,
+the pools' load, the live sessions, the database and the day's spend, is read at each
+scrape by :func:`server_sampler`. Off, every part records to
+:data:`~backgammon_server.application.metrics.NO_METRICS` and the route does not exist.
 """
 
+import asyncio
 import logging
 import os
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Final
+from typing import Final, Literal
 
 from fastapi import FastAPI
 
 from backgammon_ai.agent import Agent
 from backgammon_ai.llm.agent import ClaudeAgent, LlmCall
 from backgammon_ai.llm.client import LlmClient
-from backgammon_ai.llm.pricing import TokenUsage, cost_usd
+from backgammon_ai.llm.pricing import PRICES, TokenUsage, cost_usd
 from backgammon_ai.llm.settings import MAX_TOKENS, ClaudeSettings, Difficulty
 from backgammon_ai.policies import HeuristicPolicy
 from backgammon_ai.pool import PolicyPool
 from backgammon_ai.td import warm_champion
 from backgammon_server.api import (
+    DATABASE_TIMEOUT,
     BotChannels,
     DatabaseProbe,
     MatchChannels,
@@ -87,6 +98,7 @@ from backgammon_server.api import (
 from backgammon_server.application import (
     CALL_OUTCOMES,
     DIFFICULTIES,
+    BotSeating,
     CallOutcome,
     Catalogue,
     CatchUp,
@@ -142,6 +154,14 @@ from backgammon_server.application import (
     VerifyBotToken,
 )
 from backgammon_server.application.logs import event
+from backgammon_server.application.metrics import (
+    NO_METRICS,
+    Metrics,
+    MetricsExposition,
+    PoolSample,
+    Sample,
+    Sampler,
+)
 from backgammon_server.infrastructure.analysis import champion_analyser
 from backgammon_server.infrastructure.arena import ArenaSeating, PacedSeating
 from backgammon_server.infrastructure.catalogue import (
@@ -170,6 +190,7 @@ from backgammon_server.infrastructure.llm import (
 )
 from backgammon_server.infrastructure.logs import configure_logging
 from backgammon_server.infrastructure.memory import InMemoryDatabase
+from backgammon_server.infrastructure.metrics import PrometheusMetrics
 from backgammon_server.infrastructure.postgres import (
     InvalidDatabaseUrlError,
     PostgresDatabase,
@@ -177,6 +198,7 @@ from backgammon_server.infrastructure.postgres import (
 )
 from backgammon_server.infrastructure.ratings import Ratings, read_ratings
 from backgammon_server.infrastructure.settings import Settings, SettingsError
+from backgammon_server.infrastructure.timed import TimedSeating
 from backgammon_server.infrastructure.tokens import (
     RandomTokenSource,
     Sha256SessionHasher,
@@ -203,6 +225,7 @@ __all__ = [
     "built_in_agents",
     "built_in_bots",
     "call_bound",
+    "catalogue_bot_ids",
     "claude_client_from",
     "claude_entries",
     "close_operator",
@@ -211,6 +234,7 @@ __all__ = [
     "database_probe",
     "log_notice",
     "seed_users",
+    "server_sampler",
     "session_policy",
     "shutdown_application",
     "standby_entries",
@@ -526,6 +550,79 @@ def built_in_agents(
     return catalogue.agents(pool, BotTuning() if tuning is None else tuning)
 
 
+def catalogue_bot_ids() -> frozenset[str]:
+    """Return the ids of the built-in bots: the only bots a metric's label names.
+
+    They are the ladder and the Claude bots (BG-63, BG-65). The metrics count every
+    other bot as ``external`` (ADR-018): an outside bot's id is its operator's choice,
+    and a label never takes one.
+    """
+    return frozenset(
+        {str(entry.id) for entry in ladder_entries()}
+        | {str(model.bot_id) for model in CLAUDE_MODELS}
+    )
+
+
+def server_sampler(
+    *,
+    database: Database,
+    sessions: MatchSessions,
+    pools: Mapping[Literal["guests", "arena"], PolicyPool],
+    budget: DailyBudget,
+) -> Sampler:
+    """Return what reads the server's levels each time the metrics are scraped (BG-74).
+
+    :param database: The store, which :func:`database_probe` asks as the health
+        check does.
+    :param sessions: The match sessions, which know how many are live.
+    :param pools: The process pools, by whose they are.
+    :param budget: The day's budget, which knows what the paid calls have cost.
+    :return: A sampler: it asks the database within the health check's time, and reads
+        the day's spend, leaving it out when the store cannot give it.
+    """
+    probe = database_probe(database)
+    storage: Literal["memory", "postgresql"] = (
+        "postgresql" if isinstance(database, PostgresDatabase) else "memory"
+    )
+
+    async def database_answers() -> bool:
+        """Ask the database as the health check does: too slow is down."""
+        if probe is None:
+            return True
+        try:
+            async with asyncio.timeout(DATABASE_TIMEOUT):
+                return await probe()
+        except TimeoutError:
+            return False
+
+    async def spent() -> float | None:
+        """Read the day's spend; ``None`` when the store cannot give it."""
+        try:
+            return await budget.spent_today()
+        except Exception:  # the budget fails closed and logs it; a gauge is left out
+            return None
+
+    async def sample() -> Sample:
+        """Read the levels now."""
+        loads = {kind: pool.load() for kind, pool in pools.items()}
+        return Sample(
+            storage=storage,
+            database_up=await database_answers(),
+            sessions=len(sessions.active),
+            exhibitions=sessions.exhibitions_running,
+            pools=tuple(
+                PoolSample(
+                    kind=kind, workers=load.workers, busy=load.busy, queued=load.queued
+                )
+                for kind, load in loads.items()
+            ),
+            llm_budget_usd=budget.limit_usd,
+            llm_spent_usd=await spent(),
+        )
+
+    return sample
+
+
 def database_for(settings: Settings) -> Database:
     """Return the store the settings name: PostgreSQL, or a new in-memory database.
 
@@ -637,6 +734,11 @@ class Application:
         there, so a show never queues a guest's decision (BG-67).
     :param database: Where the server keeps its data.
     :param bots: The built-in bots, which :func:`start_application` seeds.
+    :param metrics: What the server records its requests, sockets, commands, decisions,
+        paid calls and exhibitions to; nothing when ``BG_METRICS_ENABLED`` is off
+        (BG-74).
+    :param exposition: Serves what ``metrics`` recorded at ``GET /metrics``; ``None``
+        when the metrics are off.
     """
 
     create_guest: CreateGuest
@@ -673,6 +775,8 @@ class Application:
     arena_pool: PolicyPool
     database: Database
     bots: tuple[User, ...]
+    metrics: Metrics
+    exposition: MetricsExposition | None
 
 
 def build_application(  # noqa: PLR0913
@@ -688,6 +792,7 @@ def build_application(  # noqa: PLR0913
     ratings: Ratings | None = None,
     claude_client: LlmClient | None = None,
     notices: NoticeSink | None = None,
+    metrics: PrometheusMetrics | None = None,
 ) -> Application:
     """Build the server over a store: the adapters, then the use cases.
 
@@ -720,6 +825,9 @@ def build_application(  # noqa: PLR0913
         no Claude bot and stand-ins play the stored Claude matches (BG-65).
     :param notices: Takes the notice of a paid model's seat that falls back for a whole
         match; logged unless given (:func:`log_notice`).
+    :param metrics: The metrics the server records to and serves; when none is given, a
+        new one if the settings turn them on (``BG_METRICS_ENABLED``), and no metrics
+        at all otherwise (BG-74).
     :return: Every use case, wired to the same database and buses. The built-in bots a
         match may be started against are the catalogue's: the whole ladder, and the
         Claude bots when a client is given.
@@ -733,10 +841,17 @@ def build_application(  # noqa: PLR0913
     the_ids = RandomIdSource() if ids is None else ids
     the_tokens = RandomTokenSource() if tokens is None else tokens
     the_analyser = champion_analyser() if analyser is None else analyser
+    if metrics is None and the_settings.metrics_enabled:
+        metrics = PrometheusMetrics(bots=catalogue_bot_ids(), models=PRICES)
+    recording: Metrics = NO_METRICS if metrics is None else metrics
     events = LocalEventBus()
     unit_of_work = the_database.unit_of_work
     handle_turn_command = HandleTurnCommand(
-        unit_of_work=unit_of_work, publisher=events, dice=the_dice, clock=the_clock
+        unit_of_work=unit_of_work,
+        publisher=events,
+        dice=the_dice,
+        clock=the_clock,
+        metrics=recording,
     )
     decisions = LocalDecisionBus()
     pool = PolicyPool(workers=the_settings.pool_workers, initializer=warm_champion)
@@ -757,7 +872,9 @@ def build_application(  # noqa: PLR0913
         ),
         budget=budget,
     )
-    recorder = UsageRecorder(usage=the_database.llm_usage, budget=budget)
+    recorder = UsageRecorder(
+        usage=the_database.llm_usage, budget=budget, metrics=recording
+    )
     claude = (
         ()
         if claude_client is None
@@ -781,13 +898,18 @@ def build_application(  # noqa: PLR0913
         deadline=the_settings.bot_deadline, budget=the_settings.bot_budget
     )
     seated = (*catalogue.entries, *standby)
-    guests_seating = (
+
+    def timed(seating: BotSeating) -> BotSeating:
+        """Time the decisions of the seating's agents, when the metrics are on."""
+        return seating if metrics is None else TimedSeating(seating, metrics=metrics)
+
+    guests_seating = timed(
         CatalogueSeating(seated, pool=pool, tuning=tuning)
         if agents is None
         else FixedSeating(agents)
     )
     arena_seating = (
-        CatalogueSeating(seated, pool=arena_pool, tuning=tuning)
+        timed(CatalogueSeating(seated, pool=arena_pool, tuning=tuning))
         if agents is None
         else guests_seating
     )
@@ -801,9 +923,19 @@ def build_application(  # noqa: PLR0913
             unit_of_work=unit_of_work,
             notifier=decisions,
             ids=the_ids,
+            metrics=recording,
         ),
         agents=the_agents,
     )
+    if metrics is not None:
+        metrics.sample_with(
+            server_sampler(
+                database=the_database,
+                sessions=match_sessions,
+                pools={"guests": pool, "arena": arena_pool},
+                budget=budget,
+            )
+        )
     return Application(
         create_guest=CreateGuest(
             unit_of_work=unit_of_work,
@@ -875,6 +1007,7 @@ def build_application(  # noqa: PLR0913
                 matches=the_settings.arena_matches,
                 paid=the_settings.arena_paid_matches,
             ),
+            metrics=recording,
         ),
         list_exhibitions=ListExhibitions(
             unit_of_work=unit_of_work, catalogue=catalogue
@@ -895,6 +1028,8 @@ def build_application(  # noqa: PLR0913
         arena_pool=arena_pool,
         database=the_database,
         bots=users_of(seated, the_clock.now()),
+        metrics=recording,
+        exposition=metrics,
     )
 
 
@@ -1114,11 +1249,12 @@ def create_app(
     API over its use cases, with the matches' live channels, which listen to the
     application's event and decision buses and admit the pages of the settings' allowed
     origins, the Bot API's channels, which listen to the decision bus (BG-50), and a
-    health check that asks the database (:func:`database_probe`). The same allowed
-    origins guard the cookie routes' unsafe requests (BG-52). The session cookie is
-    Secure unless the settings turn that off for local development; ``random``
-    names the built-in Random bot. When ``BG_STATIC_DIR`` names a build of the
-    frontend, the same app serves it too, with the fallback its routes need
+    health check that asks the database (:func:`database_probe`), and ``GET /metrics``
+    when ``BG_METRICS_ENABLED`` is on, behind the ``BG_METRICS_TOKEN`` if one is set.
+    The same allowed origins guard the cookie routes' unsafe requests (BG-52). The
+    session cookie is Secure unless the settings turn that off for local development;
+    ``random`` names the built-in Random bot. When ``BG_STATIC_DIR`` names a build of
+    the frontend, the same app serves it too, with the fallback its routes need
     (:func:`~backgammon_server.api.mount_single_page_app`).
 
     The app's lifespan starts the server before it takes requests
@@ -1158,8 +1294,10 @@ def create_app(
         served,
         allowed_origins=settings.allowed_origins,
         watching=served.get_watching,
+        metrics=served.metrics,
     )
-    bots = BotChannels(served)
+    bots = BotChannels(served, metrics=served.metrics)
+    token = settings.metrics_token
     served.events.add_listener(channels)
     served.decisions.add_listener(channels)
     served.decisions.add_listener(bots)
@@ -1186,6 +1324,9 @@ def create_app(
         lifespan=lifespan,
         database_probe=database_probe(served.database),
         correlation_ids=RandomIdSource().new_correlation_id,
+        metrics=served.metrics,
+        exposition=served.exposition if settings.metrics_enabled else None,
+        metrics_token=None if token is None else token.get_secret_value(),
     )
     if settings.static_dir is not None:
         try:

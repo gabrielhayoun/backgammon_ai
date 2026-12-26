@@ -86,6 +86,7 @@ from backgammon_server.application.ids import MatchId, UserId
 from backgammon_server.application.match_session import SessionPorts
 from backgammon_server.application.match_sessions import MatchSessions
 from backgammon_server.application.matches import MatchRecord, Seats
+from backgammon_server.application.metrics import NO_METRICS, Metrics
 from backgammon_server.application.participation import GetParticipation
 from backgammon_server.application.ports import DiceSource
 from backgammon_server.application.start_match import StartMatch
@@ -112,6 +113,8 @@ class SocketRig:
     :param agents: The agents of bot users; none by default, so every seat is a client.
     :param allowed_origins: The origins whose pages may open a socket.
     :param queue_limit: How many items each connection's queue holds.
+    :param metrics: What the use cases, the sessions and the sockets record to;
+        nothing by default.
     """
 
     def __init__(
@@ -121,6 +124,7 @@ class SocketRig:
         agents: Mapping[UserId, Agent] | None = None,
         allowed_origins: Iterable[str] = (BROWSER,),
         queue_limit: int = SEND_QUEUE_LIMIT,
+        metrics: Metrics = NO_METRICS,
     ) -> None:
         self.harness = Harness(dice=dice)
         harness = self.harness
@@ -147,6 +151,7 @@ class SocketRig:
             publisher=self.events,
             dice=harness.dice,
             clock=harness.clock,
+            metrics=metrics,
         )
         self.get_participation = GetParticipation(unit_of_work=harness.unit_of_work)
         self.catch_up = CatchUp(unit_of_work=harness.unit_of_work)
@@ -156,11 +161,15 @@ class SocketRig:
                 unit_of_work=harness.unit_of_work,
                 notifier=self.decisions,
                 ids=harness.ids,
+                metrics=metrics,
             ),
             agents=dict(agents or {}),
         )
         self.channels = MatchChannels(
-            self, allowed_origins=allowed_origins, queue_limit=queue_limit
+            self,
+            allowed_origins=allowed_origins,
+            queue_limit=queue_limit,
+            metrics=metrics,
         )
         self.events.add_listener(self.channels)
         self.decisions.add_listener(self.channels)
@@ -170,6 +179,7 @@ class SocketRig:
             random_bot_id=RANDOM.id,
             channels=self.channels,
             lifespan=self._lifespan,
+            metrics=metrics,
         )
 
     def client(self) -> TestClient:

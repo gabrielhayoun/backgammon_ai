@@ -278,6 +278,18 @@ docker-down: ## Stop and remove the Compose stack's containers; the database's d
 docker-logs: ## Follow the Compose stack's logs (the last 100 lines first)
 	docker compose logs --follow --tail 100
 
+# The observability profile (BG-74, ADR-018): Prometheus with the alert rules, and Grafana
+# with one dashboard, on 127.0.0.1 only. It is a profile of compose.yaml, so `make
+# docker-up` never starts it; this target starts the whole stack with it. Stopping it
+# stops only the two services: the stack, the database and every data volume stay.
+.PHONY: observability-up observability-down
+observability-up: ## Start the Compose stack with Prometheus (http://localhost:9090) and Grafana (http://localhost:3300), and wait until they run
+	docker compose --profile observability up --build --detach --wait --remove-orphans
+	@echo 'The stack is up with its metrics: Prometheus on http://localhost:9090 (the alert rules at /alerts), Grafana on http://localhost:3300 (BG_PROMETHEUS_PORT and BG_GRAFANA_PORT change them). Stop them with make observability-down.'
+
+observability-down: ## Stop Prometheus and Grafana; the rest of the stack and every data volume stay
+	docker compose --profile observability stop prometheus grafana
+
 validate-context: ## Validate the .claude/context coding-standards packs (needs xmllint)
 	uv run python .claude/tools/context/validate_context.py
 

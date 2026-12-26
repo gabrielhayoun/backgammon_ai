@@ -36,6 +36,7 @@ dev = [
     "pre-commit-hooks>=6",
     "pytest>=8.4",
     "pytest-cov>=7",
+    "pyyaml>=6.0.2",
     "ruff>=0.14",
     "testcontainers>=4.15.0,<4.16",
 ]
@@ -215,6 +216,15 @@ type = "forbidden"
 source_modules = ["backgammon_server.application"]
 forbidden_modules = ["random", "secrets", "time", "uuid"]
 allow_indirect_imports = true
+
+# The metrics library is the Prometheus adapter's alone (BG-74, ADR-002): the use cases and the
+# delivery layer record through the application's port, and the composition root builds the
+# adapter.
+[[tool.importlinter.contracts]]
+name = "Only the server's metrics adapter imports the Prometheus client"
+type = "protected"
+protected_modules = ["prometheus_client"]
+allowed_importers = ["backgammon_server.infrastructure.metrics"]
 
 # The AI package depends on the engine (and numpy, for the TD network: BG-53), never on
 # the server's stack (ADR-002, ADR-012). The Anthropic and OpenAI SDKs arrive through the

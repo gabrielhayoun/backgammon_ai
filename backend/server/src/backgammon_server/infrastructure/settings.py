@@ -10,6 +10,12 @@ settings are:
   in any case (BG-73, ADR-018).
 - ``BG_LOG_LEVEL``: the least severe level that is logged, ``INFO`` by default:
   ``DEBUG``, ``INFO``, ``WARNING``, ``ERROR`` or ``CRITICAL``, in any case.
+- ``BG_METRICS_ENABLED``: whether ``GET /metrics`` serves the Prometheus metrics: on in
+  development and off in production, unless told (BG-74, ADR-018);
+- ``BG_METRICS_TOKEN``: the Bearer token that ``/metrics`` needs, at least 16
+  characters. It is a secret: it never appears in a ``repr``, a log line or an error
+  message. When it is set the endpoint always asks for it; without it development serves
+  the metrics to anyone, and production refuses to start with the metrics on.
 - ``BG_COOKIE_SECURE``: whether the session cookie carries the ``Secure`` attribute,
   ``true`` by default. Some browsers refuse a Secure cookie over ``http://localhost``,
   so local development may turn it off, and only local development: production
@@ -118,6 +124,9 @@ server, whose proxy forwards the browser's ``Origin`` to the API."""
 
 _HOURS_A_DAY: Final = 24
 
+_SECRET_FIELDS: Final = frozenset({"database_url", "metrics_token"})
+"""The settings whose values an error message never repeats."""
+
 _DEFAULT_PORTS: Final = {"http": 80, "https": 443}
 """The schemes an allowed origin may have, and the port each implies."""
 
@@ -149,6 +158,15 @@ class Settings(BaseModel):
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     """``BG_LOG_LEVEL``: the least severe level that is logged; ``INFO`` by default."""
+
+    metrics_enabled: bool = False
+    """``BG_METRICS_ENABLED``: whether ``GET /metrics`` serves the metrics; on in
+    development and off in production, unless told."""
+
+    metrics_token: SecretStr | None = Field(default=None, min_length=16)
+    """``BG_METRICS_TOKEN``: the Bearer token ``/metrics`` needs, a secret of at least
+    16 characters; none by default, which only development accepts with the metrics
+    on."""
 
     cookie_secure: bool = True
     """``BG_COOKIE_SECURE``: whether browsers send the session cookie on HTTPS only."""
@@ -245,6 +263,8 @@ class Settings(BaseModel):
             defaults["allowed_origins"] = DEVELOPMENT_ORIGINS if development else ()
         if "log_format" not in data:
             defaults["log_format"] = "text" if development else "json"
+        if "metrics_enabled" not in data:
+            defaults["metrics_enabled"] = development
         return {**data, **defaults}
 
     @field_validator("log_format", mode="before")
@@ -286,6 +306,22 @@ class Settings(BaseModel):
             msg = (
                 "BG_COOKIE_SECURE=false is only for local development: set "
                 "BG_ENV=development as well, or keep secure cookies"
+            )
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def _metrics_are_never_open_in_production(self) -> Self:
+        """Refuse metrics served to anyone outside development: they need a token."""
+        if (
+            self.metrics_enabled
+            and self.metrics_token is None
+            and (self.env != "development")
+        ):
+            msg = (
+                "BG_METRICS_TOKEN: the metrics are served outside development only "
+                "with a token (at least 16 characters), so set it, or leave "
+                "BG_METRICS_ENABLED off"
             )
             raise ValueError(msg)
         return self
@@ -375,15 +411,19 @@ def _not_an_origin(origin: str) -> ValueError:
 
 
 def _describe(error: ValidationError, values: Mapping[str, str]) -> str:
-    """Say what is wrong with the settings, in the words of their variables."""
+    """Say what is wrong with the settings, in the words of their variables.
+
+    A secret's value is never repeated: it may be a real one, mistyped.
+    """
     problems: list[str] = []
     for detail in error.errors():
         if detail["loc"]:
             field = str(detail["loc"][0])
-            got = values.get(field)
-            problems.append(
-                f"{ENV_PREFIX}{field.upper()}: {detail['msg']} (got {got!r})"
-            )
+            variable = f"{ENV_PREFIX}{field.upper()}: {detail['msg']}"
+            if field in _SECRET_FIELDS:
+                problems.append(variable)
+            else:
+                problems.append(f"{variable} (got {values.get(field)!r})")
         else:
             problems.append(str(detail.get("ctx", {}).get("error", detail["msg"])))
     return "the server cannot run with these settings: " + "; ".join(problems)

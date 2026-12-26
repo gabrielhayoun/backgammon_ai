@@ -38,6 +38,7 @@ from backgammon_server.application.ids import CmdId, MatchId, TurnId
 from backgammon_server.application.list_my_matches import ListMyMatches
 from backgammon_server.application.loading import load_match
 from backgammon_server.application.matches import MatchRecord, RecordedEvent
+from backgammon_server.application.metrics import NO_METRICS, Metrics
 from backgammon_server.application.ports import (
     DiceSource,
     PositionAnalyser,
@@ -77,6 +78,7 @@ class Harness:
     :param most_bot_matches: How many matches against bots a guest may have in
         progress; so many by default that a test never meets the limit by accident.
     :param catalogue: The built-in bots; the Random bot alone by default.
+    :param metrics: What the use cases record to; nothing by default (BG-74).
     """
 
     def __init__(  # noqa: PLR0913 (the harness's knobs, all keyword-only)
@@ -92,7 +94,9 @@ class Harness:
         analyser: PositionAnalyser | None = None,
         most_bot_matches: int = GENEROUS,
         catalogue: FakeCatalogue | None = None,
+        metrics: Metrics = NO_METRICS,
     ) -> None:
+        self.metrics = metrics
         self.database = InMemoryDatabase(users=USERS)
         self.clock = ManualClock(NOW)
         self.ids = CountingIds()
@@ -140,6 +144,7 @@ class Harness:
             publisher=self.publisher,
             dice=self.dice,
             clock=self.clock,
+            metrics=metrics,
         )
         self.get_match_snapshot = GetMatchSnapshot(unit_of_work=self.unit_of_work)
         self.list_my_matches = ListMyMatches(unit_of_work=self.unit_of_work)

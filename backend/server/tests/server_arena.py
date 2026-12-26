@@ -37,6 +37,7 @@ from backgammon_server.application import (
     UserKind,
 )
 from backgammon_server.application.identity import Principal, User
+from backgammon_server.application.metrics import NO_METRICS, Metrics
 from backgammon_server.application.ports import DiceSource
 from backgammon_server.infrastructure.dice import SeededDiceSource
 
@@ -123,9 +124,10 @@ class ArenaRig:
     :param dice: The dice source; seeded dice by default, which the first command of a
         match, the opening roll, needs.
     :param catalogue: The catalogue, if a test needs another than the four bots'.
+    :param metrics: What the use cases and the sessions record to; nothing by default.
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 (the rig's knobs, all keyword-only)
         self,
         *,
         agents: Mapping[UserId, Agent] | BotSeating | None = None,
@@ -133,6 +135,7 @@ class ArenaRig:
         unavailable: tuple[UserId, ...] = (),
         dice: DiceSource | None = None,
         catalogue: FakeCatalogue | None = None,
+        metrics: Metrics = NO_METRICS,
     ) -> None:
         catalogue = catalogue or FakeCatalogue(
             RANDOM.id,
@@ -143,9 +146,12 @@ class ArenaRig:
             unavailable=unavailable,
         )
         self.harness = Harness(
-            catalogue=catalogue, dice=SeededDiceSource(1) if dice is None else dice
+            catalogue=catalogue,
+            dice=SeededDiceSource(1) if dice is None else dice,
+            metrics=metrics,
         )
         harness = self.harness
+        self.metrics = metrics
         self.notifier = RecordingNotifier()
         self.sessions = MatchSessions(
             ports=SessionPorts(
@@ -153,6 +159,7 @@ class ArenaRig:
                 unit_of_work=harness.unit_of_work,
                 notifier=self.notifier,
                 ids=harness.ids,
+                metrics=metrics,
             ),
             agents={} if agents is None else agents,
         )
@@ -164,6 +171,7 @@ class ArenaRig:
             sessions=self.sessions,
             catalogue=catalogue,
             limits=limits,
+            metrics=metrics,
         )
         self.list = ListExhibitions(
             unit_of_work=harness.unit_of_work, catalogue=catalogue
@@ -189,6 +197,7 @@ class ArenaRig:
                 unit_of_work=self.harness.unit_of_work,
                 notifier=self.notifier,
                 ids=self.harness.ids,
+                metrics=self.metrics,
             ),
             agents=agents,
         )

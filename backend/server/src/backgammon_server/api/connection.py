@@ -77,6 +77,7 @@ from backgammon_server.application import (
     UserId,
 )
 from backgammon_server.application.logs import bind, event
+from backgammon_server.application.metrics import NO_METRICS, Metrics, SocketKind
 
 __all__ = [
     "ABNORMAL_CLOSE",
@@ -214,6 +215,7 @@ class SocketConnection[Item](ABC):
 
     :param socket: The accepted socket.
     :param queue_limit: How many items the queue holds.
+    :param metrics: Counts the socket open, and closed with its code (BG-74).
     """
 
     __slots__ = (
@@ -221,13 +223,21 @@ class SocketConnection[Item](ABC):
         "_aborted",
         "_closed_with",
         "_closing",
+        "_metrics",
         "_outbox",
         "_socket",
     )
 
-    def __init__(self, socket: FrameSocket, *, queue_limit: int) -> None:
+    def __init__(
+        self,
+        socket: FrameSocket,
+        *,
+        queue_limit: int,
+        metrics: Metrics = NO_METRICS,
+    ) -> None:
         """Keep the socket; nothing runs until :meth:`serve`."""
         self._socket = socket
+        self._metrics = metrics
         self._outbox: asyncio.Queue[Item | _Ready | _Close] = asyncio.Queue(
             maxsize=queue_limit
         )
@@ -265,10 +275,12 @@ class SocketConnection[Item](ABC):
             label,
             extra=event("socket.connected", kind=self._kind(), user_id=self._user()),
         )
+        self._metrics.socket_opened(self._kind())
         try:
             await self._run(label)
         finally:
             code, reason = self._closed_with or (ABNORMAL_CLOSE, "cancelled")
+            self._metrics.socket_closed(self._kind(), code)
             _LOGGER.info(
                 "%s closed with %d (%s)",
                 label,
@@ -337,7 +349,7 @@ class SocketConnection[Item](ABC):
         """Name the connection in logs and in its tasks' names."""
 
     @abstractmethod
-    def _kind(self) -> str:
+    def _kind(self) -> SocketKind:
         """Say what the socket is: ``player``, ``watcher`` or ``bot``."""
 
     @abstractmethod
@@ -468,12 +480,14 @@ class ConnectionPorts:
     :param sessions: The match sessions every command goes through.
     :param catch_up: Reads what a client missed.
     :param queue_limit: How many items a connection's queue holds.
+    :param metrics: Counts the sockets and the commands they refuse (BG-74).
     """
 
     hub: ChannelHub
     sessions: MatchSessions
     catch_up: CatchUp
     queue_limit: int = SEND_QUEUE_LIMIT
+    metrics: Metrics = NO_METRICS
 
 
 class Connection(SocketConnection[_CatchUp | _Published | _Decision]):
@@ -496,7 +510,7 @@ class Connection(SocketConnection[_CatchUp | _Published | _Decision]):
         ports: ConnectionPorts,
     ) -> None:
         """Keep the collaborators; nothing runs until :meth:`serve`."""
-        super().__init__(socket, queue_limit=ports.queue_limit)
+        super().__init__(socket, queue_limit=ports.queue_limit, metrics=ports.metrics)
         self._principal = principal
         self.participation = participation
         self._ports = ports
@@ -603,6 +617,7 @@ class Connection(SocketConnection[_CatchUp | _Published | _Decision]):
             return False
         except Exception as error:  # every refusal goes back to the command's sender
             refusal = refusal_for(error)
+            self._ports.metrics.command_refused(refusal.error.code)
             if refusal.is_failure:
                 _LOGGER.error(
                     "match %s: a command of %s failed",
@@ -652,7 +667,7 @@ class Connection(SocketConnection[_CatchUp | _Published | _Decision]):
         """Name the connection: its match and its user."""
         return f"match {self.match_id}: the connection of {self.user_id}"
 
-    def _kind(self) -> str:
+    def _kind(self) -> SocketKind:
         """Say whether the socket plays or only watches."""
         return "watcher" if self.watching else "player"
 

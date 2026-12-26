@@ -18,6 +18,7 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make docker-up` | Builds the images and starts the Docker Compose stack, then waits until it is healthy: PostgreSQL, the migrations and the app, with Vite on `http://localhost:3000` (see "Running the stack in Docker") |
 | `make docker-down` | Stops the stack and removes its containers; the database's data volume stays |
 | `make docker-logs` | Follows the stack's logs, the last 100 lines first |
+| `make observability-up` | Starts the stack with the optional Prometheus (`http://localhost:9090`, the alert rules) and Grafana (`http://localhost:3300`, one dashboard), on `127.0.0.1` only; `make observability-down` stops the two (see "Reading the Metrics") |
 | `make test` | Runs all the unit tests, backend and frontend |
 | `make test-backend` | Runs pytest with branch coverage, and fails under 90% overall or under 100% for the engine; the PostgreSQL tests need Docker (see "The database and its tests") |
 | `make test-properties` | Runs pytest at the `ci` Hypothesis profile (2,000 examples per property) without coverage; CI runs it after `make test-backend`. `PYTEST_ARGS` adds pytest arguments, such as one package's folder |

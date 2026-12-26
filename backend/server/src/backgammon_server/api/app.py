@@ -29,6 +29,7 @@ from backgammon_server.api.health import DatabaseProbe, health_router
 from backgammon_server.api.history import history_router
 from backgammon_server.api.identity import identity_router
 from backgammon_server.api.matches import matches_router
+from backgammon_server.api.metrics import metrics_router
 from backgammon_server.api.origins import origin_dependency
 from backgammon_server.api.paths import DOCS_URL, OPENAPI_URL
 from backgammon_server.api.renewal import SessionRenewal
@@ -50,6 +51,11 @@ from backgammon_server.application import (
     StartExhibition,
     StartMatch,
     UserId,
+)
+from backgammon_server.application.metrics import (
+    NO_METRICS,
+    Metrics,
+    MetricsExposition,
 )
 
 __all__ = ["API_TITLE", "ArenaUseCases", "RestUseCases", "create_api"]
@@ -107,9 +113,16 @@ class _ObservedApi(FastAPI):
     correlation_ids: IdFactory
     """Makes the ids of requests and connections; set by :func:`create_api`."""
 
+    metrics: Metrics
+    """Counts and times the requests; set by :func:`create_api`."""
+
     def build_middleware_stack(self) -> ASGIApp:
         """Build the stack, and wrap it in the request log."""
-        return RequestLog(super().build_middleware_stack(), new_id=self.correlation_ids)
+        return RequestLog(
+            super().build_middleware_stack(),
+            new_id=self.correlation_ids,
+            metrics=self.metrics,
+        )
 
 
 class RestUseCases(Protocol):
@@ -192,6 +205,9 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
     database_probe: DatabaseProbe | None = None,
     correlation_ids: IdFactory | None = None,
+    metrics: Metrics = NO_METRICS,
+    exposition: MetricsExposition | None = None,
+    metrics_token: str | None = None,
 ) -> FastAPI:
     """Build the API over the use cases: REST, the live channels, and the Bot API.
 
@@ -218,6 +234,11 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
         none when the server keeps its data in memory.
     :param correlation_ids: Makes the ids of requests and socket connections for the
         logs (BG-73); counting ids by default, the composition root gives random ones.
+    :param metrics: Counts and times each request (BG-74); nothing by default.
+    :param exposition: Serves the metrics at ``GET /metrics``, outside the API's prefix
+        and the OpenAPI document; without it the route does not exist (BG-74).
+    :param metrics_token: The Bearer token ``/metrics`` asks for; none lets anyone read,
+        which the settings allow in development only.
     :return: The app; its OpenAPI document is at ``/api/v1/openapi.json`` and its
         browsable documentation at ``/api/v1/docs``.
     """
@@ -241,6 +262,7 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
     app.correlation_ids = (
         sequential_ids() if correlation_ids is None else correlation_ids
     )
+    app.metrics = metrics
     add_error_handlers(app)
     app.add_middleware(SessionRenewal, cookie=session_cookie)
     origin_check = origin_dependency(allowed_origins)
@@ -289,6 +311,8 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
                 origin_check=origin_check,
             )
         )
+    if exposition is not None:
+        app.include_router(metrics_router(exposition, token=metrics_token))
     if channels is not None:
         app.include_router(match_channel_router(channels))
     if bots is not None:

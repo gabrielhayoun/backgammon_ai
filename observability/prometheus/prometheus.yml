@@ -1,0 +1,22 @@
+# Prometheus for the observability profile (BG-74, ADR-018): it scrapes the app's
+# /metrics every 15 seconds and loads the alert rules. There is no alert manager: an
+# alert shows in Prometheus's own interface (http://localhost:9090/alerts) and nowhere else.
+#
+# The stack is the development one, so the app (BG_ENV=development) serves /metrics to
+# anyone on the Compose network. A stack that runs BG_ENV=production asks for a token
+# (BG_METRICS_TOKEN): put it in a file next to this one, mount the file into the
+# container, and uncomment the `authorization` block below.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: backgammon
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["app:8000"]
+    # authorization:
+    #   credentials_file: /etc/prometheus/metrics_token

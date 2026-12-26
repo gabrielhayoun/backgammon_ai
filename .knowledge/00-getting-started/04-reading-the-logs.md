@@ -61,7 +61,7 @@ To follow one request, take its `request_id` from the response's `X-Request-ID` 
 
 ## How much it writes
 
-At `INFO` a quiet server writes only its start-up lines and, for each socket, a connect and a close. Play adds one line for each command and each bot decision, which a person or the arena's pace limits; nothing writes a line for each event of a match, of a replay or of a catch-up. The health check's request line, which the Compose health check makes every ten seconds, is `DEBUG` unless it fails. Libraries that would write a line for each call (`httpx`, `anthropic`, `openai`) stay at `WARNING`.
+At `INFO` a quiet server writes only its start-up lines and, for each socket, a connect and a close. Play adds one line for each command and each bot decision, which a person or the arena's pace limits; nothing writes a line for each event of a match, of a replay or of a catch-up. The health check's request line, which the Compose health check makes every ten seconds, and the metrics scrape's (`/metrics`), which Prometheus makes every fifteen, are `DEBUG` unless the request fails or is refused (a wrong token is an `INFO` line with `error_code` `NOT_AUTHENTICATED`). Libraries that would write a line for each call (`httpx`, `anthropic`, `openai`) stay at `WARNING`.
 
 ## The events
 
@@ -82,7 +82,7 @@ The levels are the usual ones: `INFO` for what happened, `WARNING` for what the 
 
 | Event | Level | When | Fields |
 |---|---|---|---|
-| `http.request` | `INFO`; `DEBUG` for the health check; `WARNING` for a 5xx | One for each request, when the response is done | `method`, `route` (the template, such as `/api/v1/matches/{match_id}`; `unmatched` when no route took it), `status`, `duration_ms`, and for a refusal `error_code` |
+| `http.request` | `INFO`; `DEBUG` for the health check and the metrics scrape, unless refused; `WARNING` for a 5xx | One for each request, when the response is done | `method`, `route` (the template, such as `/api/v1/matches/{match_id}`; `unmatched` when no route took it), `status`, `duration_ms`, and for a refusal `error_code` |
 | `http.failed` | `ERROR` | A request raised an exception that nothing handled, or a use case failed: logged here once, with `exc_type` and `exception` | `method`, `route` |
 | `http.origin_refused` | `WARNING` | A page whose origin is not on `BG_ALLOWED_ORIGINS` tried to change something | `method`, `origin` |
 
@@ -121,6 +121,12 @@ The REST commands of the Bot API are not logged as `command.refused`: their requ
 | `arena.started` | `INFO` | A guest started an exhibition | `user_id`, `white`, `black`, `paid` |
 
 A refused exhibition is an HTTP refusal: read `error_code` on its `http.request` line.
+
+### Metrics
+
+| Event | Level | When | Fields |
+|---|---|---|---|
+| `metrics.sample_failed` | `WARNING` | The levels that `/metrics` reads when it is scraped (database, sessions, pools, the day's spend) could not be read; the scrape is served without them. Read the numbers themselves in `05-reading-the-metrics.md` | `exc_type`, `exception` |
 
 ### Paid models
 

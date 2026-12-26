@@ -474,3 +474,8 @@ def test_an_arena_setting_out_of_range_is_refused_naming_its_variable(
 ) -> None:
     with pytest.raises(SettingsError, match=variable):
         Settings.from_environ({variable: value})
+
+
+def test_a_value_that_is_no_mapping_is_refused_by_the_validation_itself() -> None:
+    with pytest.raises(ValidationError):
+        Settings.model_validate(["BG_ENV", "development"])

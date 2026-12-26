@@ -62,7 +62,7 @@ from backgammon_server.api.bearer import bot_dependency
 from backgammon_server.api.bot_channels import BotChannels
 from backgammon_server.api.commands import bot_ack_message, turn_command
 from backgammon_server.api.cursors import checked_cursor, decode_cursor
-from backgammon_server.api.errors import documented_refusal
+from backgammon_server.api.errors import documented_refusal, refusal_for
 from backgammon_server.api.paths import BOT_CHANNEL_PATH, BOT_PREFIX, bot_match_path
 from backgammon_server.api.views import (
     bot_decision_view,
@@ -403,9 +403,13 @@ def bot_router(channels: BotChannels) -> APIRouter:
     ) -> Response:
         """Send the command through its match's session, and answer its ``ack``."""
         match = MatchId(match_id)
-        outcome = await use_cases.match_sessions.submit(
-            caller.principal, turn_command(match, command)
-        )
+        try:
+            outcome = await use_cases.match_sessions.submit(
+                caller.principal, turn_command(match, command)
+            )
+        except Exception as error:  # counted here, answered by the error handlers
+            channels.metrics.command_refused(refusal_for(error).error.code)
+            raise
         return wire_response(bot_ack_message(match, command.cmd_id, outcome))
 
     router = APIRouter()

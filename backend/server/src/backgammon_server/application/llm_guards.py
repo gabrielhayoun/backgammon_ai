@@ -33,6 +33,7 @@ from typing import Final, Literal
 from backgammon_server.application.ids import MatchId, UserId
 from backgammon_server.application.llm_usage import LLM_KILL_SWITCH, LlmUsage
 from backgammon_server.application.logs import event
+from backgammon_server.application.metrics import NO_METRICS, Metrics
 from backgammon_server.application.ports import (
     Clock,
     LlmUsageStore,
@@ -398,14 +399,22 @@ class UsageRecorder:
 
     :param usage: The record of the calls.
     :param budget: The day's budget, which counts each call.
+    :param metrics: Counts each call, its tokens and its cost (BG-74).
     """
 
-    __slots__ = ("_budget", "_tasks", "_usage")
+    __slots__ = ("_budget", "_metrics", "_tasks", "_usage")
 
-    def __init__(self, *, usage: LlmUsageStore, budget: DailyBudget) -> None:
+    def __init__(
+        self,
+        *,
+        usage: LlmUsageStore,
+        budget: DailyBudget,
+        metrics: Metrics = NO_METRICS,
+    ) -> None:
         """Keep the store and the budget; nothing is being written yet."""
         self._usage = usage
         self._budget = budget
+        self._metrics = metrics
         self._tasks: set[asyncio.Task[None]] = set()
 
     @property
@@ -421,6 +430,7 @@ class UsageRecorder:
         :param usage: The call's record.
         """
         self._budget.add(usage)
+        self._metrics.llm_call(usage)
         _log_call(usage)
         task = asyncio.get_running_loop().create_task(
             self._write(usage), name=f"usage record of {usage.model}"

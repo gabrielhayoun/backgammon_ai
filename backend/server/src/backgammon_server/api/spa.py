@@ -11,8 +11,9 @@ follows:
   ``/matches/<id>``: it gets ``index.html``, and the router of the page takes over;
 - a path with an extension that is not a file, such as a script that a release removed,
   is a 404, rather than a page of HTML where JavaScript was expected;
-- ``/api`` and ``/ws`` belong to the server: what the API does not serve there is a 404
-  in its own JSON error, never the app.
+- ``/api``, ``/metrics`` and ``/ws`` belong to the server: what the API does not serve
+  there is a 404 in its own JSON error, never the app; with the metrics off,
+  ``/metrics`` is one of them (BG-74).
 
 The app is mounted last, so every route of the API wins over it. A socket that no
 route of the API takes is refused, like any other unknown socket.
@@ -37,8 +38,9 @@ INDEX: Final = "index.html"
 ASSETS_DIRECTORY: Final = "assets"
 """Where Vite writes the files whose names carry their content's hash."""
 
-_SERVER_PATHS: Final = frozenset({"api", "ws"})
-"""The first segments of the paths that belong to the API and its sockets."""
+_SERVER_PATHS: Final = frozenset({"api", "metrics", "ws"})
+"""The first segments of the paths that belong to the API, its metrics and its
+sockets."""
 
 _IMMUTABLE: Final = "public, max-age=31536000, immutable"
 _REVALIDATE: Final = "no-cache"
