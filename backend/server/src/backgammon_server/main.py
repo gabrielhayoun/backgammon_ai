@@ -308,6 +308,7 @@ def standby_entries(notices: NoticeSink) -> tuple[CatalogueEntry, ...]:
             available=_never,
             metered=True,
             hidden_when_unavailable=True,
+            commentary="comment",
         )
 
     return tuple(entry(model) for model in CLAUDE_MODELS)
@@ -499,6 +500,7 @@ def claude_entries(  # noqa: PLR0913 (the guards and the settings, all keyword-o
             default_difficulty=settings.claude_difficulty,
             metered=True,
             hidden_when_unavailable=True,
+            commentary="comment",
         )
 
     return tuple(entry(model) for model in CLAUDE_MODELS)

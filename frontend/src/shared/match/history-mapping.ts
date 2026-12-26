@@ -18,6 +18,7 @@ import type {
   ReplayFrame as WireReplayFrame,
 } from "../api/generated/types.gen";
 import {
+  toEventCommentary,
   toMatchEvent,
   toMatchState,
   toSettings,
@@ -114,9 +115,11 @@ function toAnalysis(analysis: WirePositionAnalysis): PositionAnalysis {
  * Maps one frame of a replay.
  *
  * @param frame - A `ReplayFrame` from the wire.
- * @returns The frame: its `seq`, its event, the match after it and the network's
- *   analysis of its position (BG-64), or `null` when it has none.
- * @throws WireMappingError when the match's board or cube is not a valid value.
+ * @returns The frame: its `seq`, its event, the match after it, the network's analysis
+ *   of its position (BG-64), or `null` when it has none, and what a bot said with the
+ *   event (BG-66).
+ * @throws WireMappingError when the match's board or cube is not a valid value, or a
+ *   line of commentary is not the frame's own.
  */
 export function toReplayFrame(frame: WireReplayFrame): ReplayFrame {
   return {
@@ -124,6 +127,7 @@ export function toReplayFrame(frame: WireReplayFrame): ReplayFrame {
     event: within("event", () => toMatchEvent(frame.event)),
     state: within("state", () => toMatchState(frame.state)),
     analysis: frame.analysis === null ? null : toAnalysis(frame.analysis),
+    commentary: toEventCommentary(frame.commentary, frame.seq),
   };
 }
 

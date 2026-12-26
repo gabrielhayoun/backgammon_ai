@@ -31,6 +31,7 @@ export function ladderBot(
     rating: null,
     difficulties: [],
     default_difficulty: null,
+    commentary: "none",
     ...overrides,
   };
 }
@@ -44,6 +45,7 @@ export function leveledBot(
   return ladderBot(id, rung, {
     difficulties: [...LEVELS],
     default_difficulty: "medium",
+    commentary: "comment",
     ...overrides,
   });
 }
@@ -100,10 +102,12 @@ export function ladderCatalogue(): BotCatalogue {
         display_name: "TD 0-ply",
         summary: "The TD-Gammon network, looking at the position only.",
         rating: rating(1620, 300, 240),
+        commentary: "analysis",
       }),
       ladderBot("bot-td-1ply", 4, {
         display_name: "TD 1-ply",
         summary: "The TD-Gammon network, looking one roll ahead.",
+        commentary: "analysis",
       }),
     ],
     ratings_run: { ...RATINGS_RUN },

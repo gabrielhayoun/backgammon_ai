@@ -22,6 +22,7 @@ from typing import Final, Self
 from pydantic import Field, model_validator
 
 from backgammon_protocol.base import WireModel
+from backgammon_protocol.commentary import BotCommentary
 from backgammon_protocol.vocabulary import Difficulty, Identifier
 
 __all__ = [
@@ -150,6 +151,12 @@ class CatalogueBot(WireModel):
     default_difficulty: Difficulty | None
     """The difficulty the bot plays at when the request chooses none; ``null`` for a bot
     without levels."""
+
+    commentary: BotCommentary
+    """How the bot talks about its plays (spec BG-69): ``comment`` (a line on why it
+    played, such as Claude), ``analysis`` (its own numbers after each play, such as the
+    network bots) or ``none`` (it says nothing). A client tells a guest that a bot does
+    not comment from this, never from the bot's id."""
 
 
 class BotCatalogue(WireModel):

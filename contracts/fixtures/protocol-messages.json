@@ -2704,7 +2704,8 @@
             "available": true,
             "rating": null,
             "difficulties": [],
-            "default_difficulty": null
+            "default_difficulty": null,
+            "commentary": "none"
           },
           {
             "id": "bot-td-1ply",
@@ -2724,7 +2725,8 @@
               }
             },
             "difficulties": [],
-            "default_difficulty": null
+            "default_difficulty": null,
+            "commentary": "analysis"
           },
           {
             "id": "bot-td-2ply",
@@ -2734,7 +2736,8 @@
             "available": false,
             "rating": null,
             "difficulties": [],
-            "default_difficulty": null
+            "default_difficulty": null,
+            "commentary": "analysis"
           },
           {
             "id": "bot-claude-opus-5-5",
@@ -2744,7 +2747,8 @@
             "available": true,
             "rating": null,
             "difficulties": ["easy", "medium", "hard"],
-            "default_difficulty": "medium"
+            "default_difficulty": "medium",
+            "commentary": "comment"
           }
         ],
         "ratings_run": {

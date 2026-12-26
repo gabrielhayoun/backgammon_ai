@@ -29,6 +29,7 @@ __all__ = [
     "MAX_COMMENTARY_LENGTH",
     "MAX_EVENT_COMMENTARY",
     "MAX_SNAPSHOT_COMMENTARY",
+    "BotCommentary",
     "CommentaryKind",
     "CommentaryText",
     "CommentaryView",
@@ -48,6 +49,14 @@ MAX_SNAPSHOT_COMMENTARY: Final = 20
 type CommentaryKind = Literal["comment", "analysis", "notice"]
 """What a line is: the model's ``comment`` on its play, a network's ``analysis`` of the
 position its play leaves, or the seat's ``notice`` that it fell back to another bot."""
+
+type BotCommentary = Literal["none", "comment", "analysis"]
+"""How a catalogue bot talks about its plays (spec BG-69, Q005): ``comment`` for a bot
+that says in a line why it played (Claude), ``analysis`` for one that says its own
+numbers after each play (the network bots), ``none`` for one that says nothing. It
+tells a client which kind of line to expect, so that a panel can say plainly that a bot
+does not comment without knowing any bot by its id. A ``notice`` is not part of it: any
+metered bot may fall back, and the line says so itself."""
 
 _NO_CONTROLS: Final = r"^[^\x00-\x1f\x7f-\x9f]+$"
 """Every character but those of the C0 and C1 control blocks, line breaks included."""

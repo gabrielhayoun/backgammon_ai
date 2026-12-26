@@ -158,8 +158,9 @@ async def test_with_a_client_the_three_claude_bots_follow_the_ladder() -> None:
     ]
     assert [bot.rung for bot in claude] == [8, 9, 10]
     assert {
-        (bot.difficulties, bot.default_difficulty, bot.available) for bot in claude
-    } == {(("easy", "medium", "hard"), "medium", True)}
+        (bot.difficulties, bot.default_difficulty, bot.available, bot.commentary)
+        for bot in claude
+    } == {(("easy", "medium", "hard"), "medium", True, "comment")}
     assert [user.id for user in rig.app.bots][-3:] == list(CLAUDE_IDS)
     await rig.stop()
 

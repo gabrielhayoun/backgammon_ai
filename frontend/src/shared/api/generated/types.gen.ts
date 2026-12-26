@@ -103,6 +103,8 @@ export type BotCommandMessage = {
     type: 'command';
 };
 
+export type BotCommentary = 'none' | 'comment' | 'analysis';
+
 /**
  * BotDecision
  *
@@ -453,6 +455,13 @@ export type CatalogueBot = {
      * not available is refused with ``BOT_UNAVAILABLE``.
      */
     available: boolean;
+    /**
+     * How the bot talks about its plays (spec BG-69): ``comment`` (a line on why it
+     * played, such as Claude), ``analysis`` (its own numbers after each play, such as the
+     * network bots) or ``none`` (it says nothing). A client tells a guest that a bot does
+     * not comment from this, never from the bot's id.
+     */
+    commentary: BotCommentary;
     /**
      * The difficulty the bot plays at when the request chooses none; ``null`` for a bot
      * without levels.

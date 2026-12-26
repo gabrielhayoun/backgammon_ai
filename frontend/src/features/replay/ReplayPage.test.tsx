@@ -46,6 +46,7 @@ function Harness({ initial, onFrame }: HarnessProps) {
   return (
     <main>
       <ReplayPage
+        bots={null}
         matchId={MATCH}
         frame={frame}
         onFrameChange={(next) => {

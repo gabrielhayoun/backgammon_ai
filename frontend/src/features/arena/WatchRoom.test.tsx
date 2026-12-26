@@ -18,6 +18,7 @@ import {
 } from "../../test/protocol-frames";
 import { renderWithProviders } from "../../test/render-app";
 import { createTestWatch } from "../../test/watch-sessions";
+import type { BotCatalogue } from "../../shared/match";
 import { WatchRoom, type WatchLinks } from "./WatchRoom";
 
 // The view knows no routes: plain anchors stand for the app's links.
@@ -29,18 +30,26 @@ const LINKS: WatchLinks = {
 interface RoomOptions {
   /** Whether the board animates; updates are instant by default. */
   readonly motion?: boolean;
+  /** The bot catalogue, which says which bot comments (BG-69); not loaded by default. */
+  readonly bots?: BotCatalogue | null;
 }
 
 function renderWatch(
   snapshot: WireSnapshot = botMatchSnapshot(1),
-  { motion = false }: RoomOptions = {},
+  { motion = false, bots = null }: RoomOptions = {},
 ) {
   setPrefersReducedMotion(!motion);
   const test = createTestWatch(snapshot);
   const feel = createTestFeel(test.session, test.scheduler, null);
   const onReload = vi.fn<() => void>();
   const view = renderWithProviders(
-    <WatchRoom session={test.session} feel={feel} onReload={onReload} links={LINKS} />,
+    <WatchRoom
+      session={test.session}
+      feel={feel}
+      bots={bots}
+      onReload={onReload}
+      links={LINKS}
+    />,
   );
   return { ...test, feel, onReload, view };
 }

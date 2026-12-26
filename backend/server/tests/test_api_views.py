@@ -479,6 +479,15 @@ def test_the_catalogue_view_keeps_the_order_and_writes_each_rating_or_null() -> 
             rung=3,
             available=False,
             rating=rating,
+            commentary="analysis",
+        ),
+        CatalogueBot(
+            id=UserId("bot-claude-opus-5-5"),
+            display_name="Claude Opus 5.5",
+            summary="Says why.",
+            rung=4,
+            available=True,
+            commentary="comment",
         ),
     )
 
@@ -488,6 +497,13 @@ def test_the_catalogue_view_keeps_the_order_and_writes_each_rating_or_null() -> 
         ("bot-random", 1, True),
         ("bot-pubeval", 2, True),
         ("bot-td-1ply", 3, False),
+        ("bot-claude-opus-5-5", 4, True),
+    ]
+    assert [bot.commentary for bot in view.bots] == [
+        "none",
+        "none",
+        "analysis",
+        "comment",
     ]
     assert view.bots[0].rating is None
     assert view.bots[1].rating == wire.BotRating(

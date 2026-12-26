@@ -21,6 +21,7 @@ describe("ReplayViewer", () => {
   it("says so when a match has no events to replay", () => {
     renderWithProviders(
       <ReplayViewer
+        bots={null}
         replay={{ ...REPLAY, frames: [] }}
         me={ALICE}
         frame={null}
@@ -36,6 +37,7 @@ describe("ReplayViewer", () => {
   it("turns the board to the guest's seat: Black at the bottom for Black's guest", () => {
     renderWithProviders(
       <ReplayViewer
+        bots={null}
         replay={REPLAY}
         me={REPLAY.seats.black}
         frame={5}
@@ -58,6 +60,7 @@ describe("ReplayViewer", () => {
       renderWithProviders(
         <main>
           <ReplayViewer
+            bots={null}
             replay={ANALYSED}
             me={ALICE}
             frame={frame}
@@ -83,6 +86,7 @@ describe("ReplayViewer", () => {
     it("draws the chart for the guest's side: Black's guest sees Black's chance", () => {
       renderWithProviders(
         <ReplayViewer
+          bots={null}
           replay={ANALYSED}
           me={ANALYSED.seats.black}
           frame={null}
@@ -99,6 +103,7 @@ describe("ReplayViewer", () => {
     it("names the side in hot-seat, where one guest holds both and White is shown", () => {
       renderWithProviders(
         <ReplayViewer
+          bots={null}
           replay={{ ...ANALYSED, seats: { white: ALICE, black: ALICE } }}
           me={ALICE}
           frame={null}
@@ -164,6 +169,7 @@ describe("ReplayViewer", () => {
     it("shows no chart, says why, and leaves the live region as it was", () => {
       renderWithProviders(
         <ReplayViewer
+          bots={null}
           replay={REPLAY}
           me={ALICE}
           frame={11}

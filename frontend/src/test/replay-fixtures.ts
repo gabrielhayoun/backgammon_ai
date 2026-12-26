@@ -28,6 +28,14 @@ export const FINISHED_REPLAY: WireReplay = zMatchReplay.parse(
   fixtureValue("match-replay-finished"),
 );
 
+/**
+ * Alice against Claude Opus 5.5, ten frames so far (BG-66): Claude commented on its plays
+ * at frames 6 and 10.
+ */
+export const COMMENTED_REPLAY: WireReplay = zMatchReplay.parse(
+  fixtureValue("match-replay-commented"),
+);
+
 /** The match as `GET /api/v1/matches/{id}` serves it once it is over. */
 export const FINAL_SNAPSHOT = zMatchSnapshot.parse(
   fixtureValue("match-snapshot-finished"),

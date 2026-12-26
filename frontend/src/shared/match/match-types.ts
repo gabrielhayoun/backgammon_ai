@@ -12,6 +12,7 @@ import type { BoardPosition, CubeState, DieValue, Side } from "../../domain/boar
 import type { CommandId, MatchId, PlayId, TurnId, UserId } from "../api/wire-ids";
 import type {
   CommandType,
+  CommentaryKind,
   CrawfordStatus,
   DecisionKind,
   Difficulty,
@@ -27,6 +28,7 @@ import type {
 
 export type {
   CommandType,
+  CommentaryKind,
   CrawfordStatus,
   DecisionKind,
   DoubleResponse,
@@ -228,15 +230,39 @@ export type Decision =
       readonly kind: Exclude<DecisionKind, "play">;
     });
 
+/**
+ * A line a bot said with an event of the match (BG-66, BG-69): Claude's comment on its
+ * play, a network bot's analysis of the position its play leaves, or the seat's notice
+ * that it fell back to the heuristic bot. The text is untrusted: it is shown as text and
+ * never as markup (TZ103).
+ */
+export interface CommentaryLine {
+  /** The event it was said with: the first event its command recorded. */
+  readonly seq: number;
+  /** The bot that said it; the same bot may hold both seats, so `side` names the seat. */
+  readonly author: UserId;
+  readonly side: Side;
+  readonly kind: CommentaryKind;
+  /** 1 to 200 characters of plain text, with no control characters. */
+  readonly text: string;
+}
+
 /** A message of the match socket, once parsed and mapped. */
 export type ServerMessage =
-  | { readonly type: "snapshot"; readonly snapshot: MatchSnapshot }
+  | {
+      readonly type: "snapshot";
+      readonly snapshot: MatchSnapshot;
+      /** The most recent lines, oldest first, some of which the client may hold. */
+      readonly commentary: readonly CommentaryLine[];
+    }
   | {
       readonly type: "event";
       readonly seq: number;
       readonly event: MatchEvent;
       /** The match after the event. */
       readonly state: MatchState;
+      /** What the bot said with the event: up to three lines, all with its `seq`. */
+      readonly commentary: readonly CommentaryLine[];
     }
   | { readonly type: "ack"; readonly cmdId: CommandId; readonly duplicate: boolean }
   | {
@@ -347,6 +373,8 @@ export interface ReplayFrame {
   readonly state: MatchState;
   /** The network's chances in the position shown, or `null` when it has none (BG-64). */
   readonly analysis: PositionAnalysis | null;
+  /** What a bot said with the event (BG-66): up to three lines, all with this `seq`. */
+  readonly commentary: readonly CommentaryLine[];
 }
 
 /** A match's replay: who played, how, and every frame of its log. */

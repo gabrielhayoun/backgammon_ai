@@ -117,6 +117,8 @@ describe("App", () => {
       "POST /api/v1/guest-sessions",
       "POST /api/v1/matches",
       "GET /api/v1/matches/m-42",
+      // The room asks which bot comments (BG-69).
+      "GET /api/v1/bots",
     ]);
     expect(server.last.url).toBe("ws://localhost:3000/ws/matches/m-42");
     act(() => {
@@ -125,6 +127,17 @@ describe("App", () => {
     expect(server.last.sent).toEqual([
       { type: "hello", protocol_version: 2, last_seq: 9 },
     ]);
+  });
+
+  it("tells in the room, from the catalogue, that Random does not comment (BG-69)", async () => {
+    renderApp("/matches/m-42");
+    await roomHeading();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Commentary" }));
+
+    expect(
+      await screen.findByText("Random does not comment on its plays."),
+    ).toBeVisible();
   });
 
   it("starts a game against the bot chosen, and finds it chosen again on the play page", async () => {
@@ -177,6 +190,7 @@ describe("App", () => {
     expect(api.calls()).toEqual([
       "POST /api/v1/guest-sessions",
       "GET /api/v1/matches/m-42",
+      "GET /api/v1/bots",
       "POST /api/v1/guest-sessions",
     ]);
     expect(server.connections).toHaveLength(2);

@@ -57,6 +57,7 @@ RATED: Final[dict[str, object]] = {
     "rating": RATING,
     "difficulties": [],
     "default_difficulty": None,
+    "commentary": "analysis",
 }
 UNRATED: Final[dict[str, object]] = {
     "id": "bot-random",
@@ -67,6 +68,7 @@ UNRATED: Final[dict[str, object]] = {
     "rating": None,
     "difficulties": [],
     "default_difficulty": None,
+    "commentary": "none",
 }
 WITH_LEVELS: Final[dict[str, object]] = {
     "id": "bot-claude-opus-5-5",
@@ -77,6 +79,7 @@ WITH_LEVELS: Final[dict[str, object]] = {
     "rating": None,
     "difficulties": ["easy", "medium", "hard"],
     "default_difficulty": "medium",
+    "commentary": "comment",
 }
 """A bot with levels, such as a Claude bot (spec BG-65)."""
 
@@ -105,6 +108,30 @@ def test_a_catalogue_bot_reads_and_writes_the_same_json(
 def test_a_difficulty_is_easy_medium_or_hard(body: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         CatalogueBot.model_validate_json(json.dumps(body))
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        changed(UNRATED, "commentary", "notice"),
+        changed(UNRATED, "commentary", "comments"),
+        changed(UNRATED, "commentary", None),
+        without(UNRATED, "commentary"),
+    ],
+    ids=["a-line-kind-is-not-a-way-of-talking", "unknown", "null", "no-key"],
+)
+def test_a_bot_comments_analyses_or_says_nothing(body: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        CatalogueBot.model_validate_json(json.dumps(body))
+
+
+@pytest.mark.parametrize("way", ["none", "comment", "analysis"])
+def test_every_way_of_talking_is_accepted(way: str) -> None:
+    bot = CatalogueBot.model_validate_json(
+        json.dumps(changed(UNRATED, "commentary", way))
+    )
+
+    assert bot.commentary == way
 
 
 def test_a_catalogue_holds_its_bots_in_order_and_the_run_behind_their_ratings() -> None:

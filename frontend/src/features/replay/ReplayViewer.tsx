@@ -10,9 +10,16 @@ import {
 } from "../../domain/replay";
 import type { MatchId } from "../../shared/api";
 import { Board } from "../../shared/board";
-import { type Replay, type User, viewerOf } from "../../shared/match";
+import {
+  type BotCatalogue,
+  type Replay,
+  speakersOf,
+  type User,
+  viewerOf,
+} from "../../shared/match";
 import { matchTitle, PANEL, PlayerCards, ScoreBoard } from "../../shared/match-ui";
 import { chanceNow, chartFramesOf, chartOwner } from "./chart-view";
+import { ReplayCommentary } from "./ReplayCommentary";
 import { ReplayControls } from "./ReplayControls";
 import { ReplayMoveList } from "./ReplayMoveList";
 import {
@@ -40,6 +47,11 @@ export interface ReplayViewerProps {
   readonly replay: Replay;
   /** The guest this page plays as: its seat is at the bottom of the board. */
   readonly me: User;
+  /**
+   * The bot catalogue, which says which bot comments (BG-69); `null` while it loads or
+   * when it could not be read.
+   */
+  readonly bots: BotCatalogue | null;
   /** The `seq` of the event the URL names, if any. */
   readonly frame: number | null;
   /** The viewer moved: the app writes the new `seq` in the URL. */
@@ -51,7 +63,7 @@ export interface ReplayViewerProps {
  * The replay viewer (BG-45): the match's title, score (with the Crawford badge) and
  * players; the board, read-only, at the frame shown, with its dice and cube; the current
  * event in words, in a live region, followed by the viewer's chance to win there when the
- * server analysed it; the controls and the list of events; and the win-probability chart
+ * server analysed it; what the bots said with that event (BG-69); the controls and the list of events; and the win-probability chart
  * (BG-70), a view of the same frame that moves the viewer through the same callback. The
  * frame shown is the URL's (`frame`), so the viewer keeps no position of its own (TY710):
  * every control asks the app to move it. Everything drawn is the frame's own state, as the
@@ -60,6 +72,7 @@ export interface ReplayViewerProps {
 export function ReplayViewer({
   replay,
   me,
+  bots,
   frame,
   onFrameChange,
   links,
@@ -109,6 +122,11 @@ export function ReplayViewer({
         />
       </header>
       <Board view={boardViewOfFrame(current)} viewer={side} label="Replay board" />
+      <ReplayCommentary
+        frame={current}
+        seats={replay.seats}
+        speakers={speakersOf(replay.seats, bots)}
+      />
       <section aria-label="Replay controls" className={PANEL}>
         <p role="status" aria-label="Current event" className="font-semibold">
           {announcement(current, frames.length)}

@@ -8,9 +8,9 @@
  */
 
 import type { UserId } from "../api/wire-ids";
-import type { Difficulty } from "../api/generated/types.gen";
+import type { BotCommentary, Difficulty } from "../api/generated/types.gen";
 
-export type { Difficulty };
+export type { BotCommentary, Difficulty };
 
 /** A bot's results against PubEval in single money games without the cube. */
 export interface PubEvalRecord {
@@ -62,6 +62,12 @@ export interface BotEntry {
   readonly difficulties: readonly Difficulty[];
   /** The level the bot plays at when none is chosen; `null` for a bot without levels. */
   readonly defaultDifficulty: Difficulty | null;
+  /**
+   * How the bot talks about its plays (BG-69): `comment` says why in a line, `analysis`
+   * says its own numbers, `none` says nothing. The server sets it, so that no page needs
+   * to know a bot by its id.
+   */
+  readonly commentary: BotCommentary;
   readonly rating: BotRating | null;
 }
 

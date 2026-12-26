@@ -917,6 +917,7 @@ def rest_fixtures() -> list[dict[str, object]]:
                         rating=None,
                         difficulties=(),
                         default_difficulty=None,
+                        commentary="none",
                     ),
                     CatalogueBot(
                         id="bot-td-1ply",
@@ -937,6 +938,7 @@ def rest_fixtures() -> list[dict[str, object]]:
                         ),
                         difficulties=(),
                         default_difficulty=None,
+                        commentary="analysis",
                     ),
                     CatalogueBot(
                         id="bot-td-2ply",
@@ -947,6 +949,7 @@ def rest_fixtures() -> list[dict[str, object]]:
                         rating=None,
                         difficulties=(),
                         default_difficulty=None,
+                        commentary="analysis",
                     ),
                     CatalogueBot(
                         id="bot-claude-opus-5-5",
@@ -957,6 +960,7 @@ def rest_fixtures() -> list[dict[str, object]]:
                         rating=None,
                         difficulties=("easy", "medium", "hard"),
                         default_difficulty="medium",
+                        commentary="comment",
                     ),
                 ),
                 ratings_run=RatingsRun(

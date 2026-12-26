@@ -3,6 +3,12 @@
 
 import * as z from 'zod';
 
+export const zBotCommentary = z.enum([
+    'none',
+    'comment',
+    'analysis'
+]);
+
 /**
  * BotHelloMessage
  *
@@ -347,6 +353,7 @@ export const zBotRating = z.object({
  */
 export const zCatalogueBot = z.object({
     available: z.boolean(),
+    commentary: zBotCommentary,
     default_difficulty: zDifficulty.nullable(),
     difficulties: z.array(zDifficulty),
     display_name: z.string().min(1).max(64),

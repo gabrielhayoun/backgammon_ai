@@ -28,6 +28,7 @@ describe("toBotCatalogue", () => {
       available: true,
       difficulties: [],
       defaultDifficulty: null,
+      commentary: "none",
       rating: {
         fibs: 1264,
         played: 300,
@@ -42,6 +43,18 @@ describe("toBotCatalogue", () => {
       matches: 1500,
       matchesPerPair: 100,
       cube: true,
+    });
+  });
+
+  it("maps how each bot talks about its plays, from the server's field", () => {
+    const catalogue = toBotCatalogue(claudeCatalogue());
+
+    expect(
+      Object.fromEntries(catalogue.bots.map((bot) => [bot.id, bot.commentary])),
+    ).toMatchObject({
+      "bot-random": "none",
+      "bot-td-0ply": "analysis",
+      "bot-claude-opus-5-5": "comment",
     });
   });
 

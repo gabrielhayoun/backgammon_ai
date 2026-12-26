@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { type MatchId, replayQueryOptions, useApiClient } from "../../shared/api";
+import type { BotCatalogue } from "../../shared/match";
 import { BUTTON, PANEL } from "../../shared/match-ui";
 import { type ReplayLinks, ReplayViewer } from "./ReplayViewer";
 import { describeReplayError } from "./replay-view";
@@ -10,6 +11,11 @@ export type { ReplayLinks } from "./ReplayViewer";
 /** Props of {@link ReplayPage}. */
 export interface ReplayPageProps {
   readonly matchId: MatchId;
+  /**
+   * The bot catalogue, which says which bot comments (BG-69); `null` while it loads or
+   * when it could not be read.
+   */
+  readonly bots: BotCatalogue | null;
   /** The `seq` of the event the URL names, if any. */
   readonly frame: number | null;
   /** The viewer moved to the event with this `seq`: the app writes it in the URL. */
@@ -24,7 +30,13 @@ export interface ReplayPageProps {
  * network or the server offers "Try again"), and then shows the viewer. The page knows
  * no routes: the frame and its changes belong to the app's URL.
  */
-export function ReplayPage({ matchId, frame, onFrameChange, links }: ReplayPageProps) {
+export function ReplayPage({
+  matchId,
+  bots,
+  frame,
+  onFrameChange,
+  links,
+}: ReplayPageProps) {
   const queryClient = useQueryClient();
   const api = useApiClient();
   const replay = useQuery(replayQueryOptions(queryClient, api, matchId));
@@ -57,6 +69,7 @@ export function ReplayPage({ matchId, frame, onFrameChange, links }: ReplayPageP
     <ReplayViewer
       replay={replay.data.value}
       me={replay.data.me}
+      bots={bots}
       frame={frame}
       onFrameChange={onFrameChange}
       links={links}

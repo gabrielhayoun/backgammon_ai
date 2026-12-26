@@ -2,12 +2,14 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 
 import type { Side } from "../../domain/board";
 import type { MatchId } from "../api/wire-ids";
+import { mergeCommentary } from "../match/commentary";
 import type {
-  MatchEvent,
+  CommentaryLine,
   MatchSnapshot,
   MatchState,
   Presence,
   Seats,
+  WatcherMessage,
 } from "../match/match-types";
 import type { ReadonlyStore } from "../store/readonly-store";
 import type { ConnectionState } from "../ws/match-link";
@@ -18,6 +20,8 @@ import {
   refusalNotice,
   type SessionNotice,
 } from "./session-notice";
+
+type EventMessage = Extract<WatcherMessage, { readonly type: "event" }>;
 
 /** The state of {@link WatchSession.store}. */
 export interface WatchState {
@@ -34,6 +38,11 @@ export interface WatchState {
   readonly lastEvent: AppliedEvent | null;
   /** The events applied since the session started or took its last snapshot. */
   readonly log: readonly AppliedEvent[];
+  /**
+   * What the bots said (BG-69), in `seq` order and once each, as a player's session
+   * keeps it: a watcher reads Claude against Claude here.
+   */
+  readonly commentary: readonly CommentaryLine[];
   /** Whether each seat's player is connected. */
   readonly presence: Presence | null;
   readonly notice: SessionNotice | null;
@@ -58,6 +67,7 @@ function initialState(matchId: MatchId): WatchState {
     match: null,
     lastEvent: null,
     log: [],
+    commentary: [],
     presence: null,
     notice: null,
   };
@@ -145,10 +155,10 @@ export class WatchSession {
         return;
       case "snapshot":
         this.#resyncPending = false;
-        this.#takeSnapshot(message.snapshot);
+        this.#takeSnapshot(message.snapshot, message.commentary);
         return;
       case "event":
-        this.#applyEvent(message.seq, message.event, message.state);
+        this.#applyEvent(message);
         return;
       case "presence":
         // The server sends the presence after every catch-up.
@@ -158,17 +168,22 @@ export class WatchSession {
     }
   }
 
-  #takeSnapshot(snapshot: MatchSnapshot): void {
+  #takeSnapshot(
+    snapshot: MatchSnapshot,
+    commentary: readonly CommentaryLine[] = [],
+  ): void {
     this.#update({
       seats: snapshot.seats,
       seq: snapshot.seq,
       match: snapshot.state,
       lastEvent: null,
       log: [],
+      // The recent lines may repeat lines already held: the merge keeps each once.
+      commentary: mergeCommentary(this.#store.getState().commentary, commentary),
     });
   }
 
-  #applyEvent(seq: number, event: MatchEvent, match: MatchState): void {
+  #applyEvent({ seq, event, state: match, commentary }: EventMessage): void {
     const state = this.#store.getState();
     if (seq <= state.seq) {
       return;
@@ -179,7 +194,13 @@ export class WatchSession {
     }
     this.#resyncPending = false;
     const applied: AppliedEvent = { seq, event };
-    this.#update({ seq, match, lastEvent: applied, log: [...state.log, applied] });
+    this.#update({
+      seq,
+      match,
+      lastEvent: applied,
+      log: [...state.log, applied],
+      commentary: mergeCommentary(state.commentary, commentary),
+    });
   }
 
   #resync(): void {

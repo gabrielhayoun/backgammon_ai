@@ -116,15 +116,15 @@ Outside bots do not use the cookie: they present a Bearer token that the operato
       "rating": { "fibs_rating": 2067.81, "matches_played": 500, "matches_won": 412,
                   "vs_pubeval": { "games": 1000, "points_per_game": 0.512, "low": 0.431, "high": 0.593 } } },
     { "id": "bot-td-2ply", "display_name": "TD 2-ply", "summary": "The same network, looking two rolls ahead; it may take a few seconds a move.", "rung": 7, "available": true, "rating": null,
-      "difficulties": [], "default_difficulty": null },
+      "difficulties": [], "default_difficulty": null, "commentary": "analysis" },
     { "id": "bot-claude-opus-5-5", "display_name": "Claude Opus 5.5", "summary": "Anthropic's strongest Claude here chooses each play and says why in one line; ...", "rung": 10, "available": true, "rating": null,
-      "difficulties": ["easy", "medium", "hard"], "default_difficulty": "medium" }
+      "difficulties": ["easy", "medium", "hard"], "default_difficulty": "medium", "commentary": "comment" }
   ],
   "ratings_run": { "as_of": "2026-12-25", "match_length": 5, "matches": 1500, "matches_per_pair": 100, "cube": true }
 }
 ```
 
-(Four of the bots, to show the shapes; every bot has `difficulties` and `default_difficulty`, left out of the first two lines here.)
+(Four of the bots, to show the shapes; every bot has `difficulties`, `default_difficulty` and `commentary`, left out of the first two lines here.)
 
 - **The ladder.** Seven bots, from the weakest: `bot-random`, `bot-heuristic`, `bot-pubeval`, `bot-heuristic-1ply`, `bot-td-0ply`, `bot-td-1ply` and `bot-td-2ply`. The bot ladder page, `.knowledge/03-ai/03-bot-ladder.md`, says how each plays and how they were measured. `rung` is the place in the list, from 1; the order is the one the server gives, and a client keeps it.
 - **Ratings.** `rating` is the bot's entry in the offline ratings report (BG-59): its FIBS rating, the matches it was rated on and won and, in `vs_pubeval`, its points per game against PubEval over duplicate-dice money games with the 95% interval (`null` for PubEval itself, the yardstick). It is `null` when the report has no entry for the bot (the TD 2-ply bot has none yet), and for every bot, with `ratings_run` `null` too, when the report is missing, damaged or of another version, which the server logs and goes on. The ratings are relative, and bots-only: every bot started at 1500 and the ratings say how the bots compare, not how strong any of them is. `ratings_run` says what they rest on, so a page can show it: the date of the last run, the length of the rated matches in points (`match_length`), how many matches the run rated and how many each pair played, and whether they were played with the cube.
@@ -132,6 +132,7 @@ Outside bots do not use the cookie: they present a Bearer token that the operato
 - **Availability.** `available` is false for a bot that cannot play now: the TD bots when the committed champion cannot be loaded. The list still names it, so a page can show it disabled, and a request for it is refused with 409 `BOT_UNAVAILABLE`.
 - **Claude** (BG-65). After the ladder come the three Claude bots, one per model: `bot-claude-haiku-5-5`, `bot-claude-sonnet-5-5` and `bot-claude-opus-5-5`, with no rating. They are listed only while the server can call Claude: an API key is set, the operator's kill switch is off and the day's budget allows a call; otherwise they are absent, and the others keep their rungs. A Claude bot that has become unavailable (the switch, the budget) is refused with 409 `BOT_UNAVAILABLE`; on a server without a key it does not exist, and is refused as unknown. The Claude page, `.knowledge/03-ai/07-claude.md`, describes the guards.
 - **Levels.** `difficulties` lists what a match may choose for a bot with levels (the Claude bots: `easy`, `medium` and `hard`, which set the effort of each call), and `default_difficulty` what it plays at when the request chooses none; a ladder bot has `[]` and `null`.
+- **Commentary** (BG-69). `commentary` says how the bot talks about its plays (the lines of BG-66's `commentary` arrays, which the [message reference](03-message-reference.md) describes): `"comment"` for a bot that says in a line why it played (the Claude bots), `"analysis"` for a bot that says its own numbers after each play (the three TD bots: win and gammon chances), and `"none"` for a bot that says nothing (Random, Heuristic, PubEval and Heuristic 1-ply). It is always present. The server sets it from the catalogue's own entry, so that a client says "this bot does not comment" without knowing any bot by its id (ADR-003: if the client needs a rule, the server is missing a field). It does not announce a `notice`: any metered bot may fall back to the heuristic bot, and the notice line says so itself when it happens. A bot that is no longer listed (Claude, while the switch or the budget hides it) has no entry to read: a client that holds a match against it shows the lines it receives and no more.
 
 ## Starting and loading a match
 

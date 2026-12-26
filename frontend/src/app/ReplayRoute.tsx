@@ -1,6 +1,7 @@
 import { getRouteApi, Link } from "@tanstack/react-router";
 
 import { type ReplayLinks, ReplayPage } from "../features/replay";
+import { useBotCatalogue } from "../shared/match-setup";
 import { LINK_CLASS } from "./links";
 
 // The route's typed API, without importing the router (no circular import, TZ200).
@@ -29,9 +30,12 @@ export function ReplayRoute() {
   const { matchId } = replayRoute.useParams();
   const { frame } = replayRoute.useSearch();
   const navigate = replayRoute.useNavigate();
+  // Which bot comments is the catalogue's to say (BG-69, spec Q004).
+  const { catalogue } = useBotCatalogue();
   return (
     <ReplayPage
       matchId={matchId}
+      bots={catalogue}
       frame={frame ?? null}
       onFrameChange={(next) => {
         void navigate({ search: { frame: next }, replace: true });

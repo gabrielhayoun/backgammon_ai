@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { welcomeFrame } from "../../test/arena-fixtures";
+import {
+  commentedEvent,
+  commentedSnapshot,
+  noticeLine,
+  wireLine,
+} from "../../test/commentary";
 import { replaceAt } from "../../test/json";
 import {
   decisionFrame,
@@ -36,6 +42,7 @@ describe("parseServerFrame on the golden fixtures", () => {
 
     expect(message).toEqual({
       type: "snapshot",
+      commentary: [],
       snapshot: {
         matchId: "m-01a2a7ec",
         seq: 7,
@@ -216,6 +223,102 @@ describe("parseServerFrame on the golden fixtures", () => {
 
     expect(parsedMessage(centred)).toMatchObject({
       snapshot: { state: { game: { cube: { value: 1, owner: "center" } } } },
+    });
+  });
+});
+
+describe("parseServerFrame on commentary (BG-66, BG-69)", () => {
+  it("maps what a bot said with an event", () => {
+    const message = parsedMessage(
+      commentedEvent(
+        10,
+        wireLine(10),
+        wireLine(10, { kind: "analysis", text: "TD: wins 51%, gammon 9%" }),
+      ),
+    );
+
+    expect(message).toMatchObject({
+      type: "event",
+      seq: 10,
+      commentary: [
+        { seq: 10, author: "bot-claude-opus-5-5", side: "black", kind: "comment" },
+        { seq: 10, kind: "analysis", text: "TD: wins 51%, gammon 9%" },
+      ],
+    });
+  });
+
+  it("maps an event that nobody commented on to no lines", () => {
+    expect(parsedMessage(fixtureValue("event-play-made"))).toMatchObject({
+      commentary: [],
+    });
+  });
+
+  it("maps a notice as a line of its own kind", () => {
+    const message = parsedMessage(commentedEvent(10, noticeLine(10)));
+
+    expect(message).toMatchObject({ commentary: [{ kind: "notice", side: "black" }] });
+  });
+
+  it("maps the recent lines of a snapshot, oldest first", () => {
+    const message = parsedMessage(commentedSnapshot(10, wireLine(6), wireLine(10)));
+
+    expect(message).toMatchObject({
+      type: "snapshot",
+      commentary: [{ seq: 6 }, { seq: 10 }],
+    });
+  });
+
+  it("keeps the markup of a line as the characters it is", () => {
+    const text = '<img src=x onerror="alert(1)"> **bold** &amp;';
+
+    const message = parsedMessage(commentedEvent(10, wireLine(10, { text })));
+
+    expect(message).toMatchObject({ commentary: [{ text }] });
+  });
+
+  it("refuses a line that was said with another event, at the line's seq", () => {
+    const result = parseServerFrame(JSON.stringify(commentedEvent(10, wireLine(9))));
+
+    expect(result).toEqual({
+      ok: false,
+      issues: [
+        {
+          path: "commentary[0].seq",
+          message: "a line is said with its event, 10, not 9",
+        },
+      ],
+    });
+  });
+
+  it("refuses a snapshot's line from after the snapshot", () => {
+    const result = parseServerFrame(
+      JSON.stringify(commentedSnapshot(10, wireLine(6), wireLine(11))),
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      issues: [{ path: "commentary[1].seq" }],
+    });
+  });
+
+  it("refuses an event with no commentary field, and a line with a control character", () => {
+    // JSON leaves out a key whose value is undefined: the frame has no commentary.
+    const bare = { ...commentedEvent(10), commentary: undefined };
+
+    expect(parseServerFrame(JSON.stringify(bare)).ok).toBe(false);
+    expect(
+      parseServerFrame(
+        JSON.stringify(commentedEvent(10, wireLine(10, { text: "two\nlines" }))),
+      ).ok,
+    ).toBe(false);
+  });
+
+  it("reads the commentary of a watcher's event as a player's", () => {
+    const result = parseWatcherFrame(JSON.stringify(commentedEvent(10, wireLine(10))));
+
+    expect(result).toMatchObject({
+      ok: true,
+      message: { type: "event", commentary: [{ seq: 10 }] },
     });
   });
 });

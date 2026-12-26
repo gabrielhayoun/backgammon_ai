@@ -349,7 +349,7 @@ The routes, their statuses and the session cookie are on the [REST API](04-rest-
 | Body | Fields | Used by |
 |---|---|---|
 | `BotCatalogue` | `bots`: the `CatalogueBot` values, weakest first; `ratings_run`: the `RatingsRun` they rest on, or `null` | `GET /api/v1/bots` |
-| `CatalogueBot` | `id`, `display_name` (1 to 64 characters), `summary` (1 to 300), `rung` (from 1), `available`, `rating`: a `BotRating` or `null` | The bots of a `BotCatalogue` |
+| `CatalogueBot` | `id`, `display_name` (1 to 64 characters), `summary` (1 to 300), `rung` (from 1), `available`, `rating`: a `BotRating` or `null`, `difficulties`, `default_difficulty` and `commentary` (a `BotCommentary`, BG-69) | The bots of a `BotCatalogue` |
 | `BotRating` | `fibs_rating`, `matches_played`, `matches_won`, and `vs_pubeval`: a `PubEvalRecord` or `null` | `CatalogueBot.rating` |
 | `PubEvalRecord` | `games`, `points_per_game` against PubEval, and its 95% interval `low` to `high` | `BotRating.vs_pubeval` |
 | `RatingsRun` | `as_of`, the date of the last rating run; `match_length` in points; `matches`, over all pairs; `matches_per_pair`; `cube` | `BotCatalogue.ratings_run` |
@@ -395,6 +395,7 @@ Each is a named type of the JSON Schema, and of the generated TypeScript.
 | `CrawfordStatus` | `none`, `crawford`, `post_crawford` |
 | `DecisionKind` | `turn`, `play`, `double`, `resignation`, `next_game` |
 | `CommentaryKind` | `comment`, `analysis`, `notice` |
+| `BotCommentary` | `none`, `comment`, `analysis`: how a catalogue bot talks about its plays (BG-69) |
 | `CommandType` | `roll`, `submit_play`, `offer_double`, `respond_double`, `offer_resign`, `respond_resign`, `ready` |
 | `DoubleResponse` | `take`, `drop` |
 | `PresenceStatus` | `online`, `offline` |

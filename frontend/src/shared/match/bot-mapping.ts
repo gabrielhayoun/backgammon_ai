@@ -65,6 +65,7 @@ function toEntry(bot: WireBot, index: number): BotEntry {
     available: bot.available,
     difficulties,
     defaultDifficulty: fallback,
+    commentary: bot.commentary,
     rating: bot.rating === null ? null : toRating(bot.rating),
   };
 }
