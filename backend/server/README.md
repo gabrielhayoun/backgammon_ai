@@ -53,6 +53,16 @@ The package follows the layers of ADR-002:
   WebSocket unions included, and writes `contracts/openapi.json`, from which
   `make gen-types` generates the TypeScript client.
 
+`scripts/record_landing_match.py` (BG-76) is not part of the package: it records the match
+that the landing page's hero replays. It builds the composition root over an in-memory
+database with seeded dice, a fixed clock and fixed ids, puts the real app over it
+(`create_app`), starts an exhibition through the arena's route with FastAPI's test client
+(two free built-in bots deciding in-process at a fixed depth, so a seed names one match),
+and writes the replay endpoint's answer, one frame to a line, to
+`frontend/src/features/landing/landing-match.json`. `make record-landing` runs it with the
+committed pair (TD 2-ply against TD 0-ply) and seed (2); `ARGS="--check"` compares only.
+Its tests are in `tests/test_record_landing_match.py`.
+
 Each command is one unit of work: load the match's snapshot and newer events, decide with
 the engine, append the events with the expected version together with the new snapshot,
 commit, and only then publish. Dice are drawn from the dice source and committed as events

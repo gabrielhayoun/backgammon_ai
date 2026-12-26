@@ -39,7 +39,7 @@ const MOST_ROLLS_FOR_A_PLAY = 12;
  * @returns The game room that opened.
  */
 export async function startGame(page: Page, game: NewGame = {}): Promise<GameRoom> {
-  await page.goto("/");
+  await page.goto("/play");
   if (game.opponent === "hot-seat") {
     await page.getByRole("radio", { name: /hot-seat/ }).check();
   }

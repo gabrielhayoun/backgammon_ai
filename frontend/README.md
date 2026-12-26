@@ -326,6 +326,7 @@ trace of every failed test; the playground's config ignores the folder.
 | `accessibility.spec.ts`     | axe on the game room in six states, the play page with its bots listed, and (BG-46) the settings, the theme editor, the history and the replay: no violations                                                                                                                                                                      |
 | `bot-picker.spec.ts`        | The play page lists the server's bots in its order, then hot-seat; a guest picks TD 0-ply by name, plays it and finds it chosen after a reload; the arrow keys move the choice; hot-seat starts when the list cannot load, and "Try again" brings the list back (BG-68)                                                            |
 | `arena.spec.ts`             | A guest starts TD 0-ply against Random in the arena and watches them play with nothing to press, finds the match on the arena's list, and a second guest watches it too; a game someone plays cannot be watched, and the guest's own opens its room; the leaderboard sorts by keyboard; both pages fit a 390 px phone; axe (BG-71) |
+| `landing.spec.ts`           | The landing page's hero plays the recorded match by itself, pauses and plays again from the keyboard, takes no focus and announces nothing, and plays with the API down and no call to it; with reduced motion it waits as a still position for Play; the three ways in and the two links; axe, and a 390 px phone (BG-76)         |
 | `persistence.spec.ts`       | A guest keeps its match in the history and its theme on the board after a reload; a second browser starts as a new guest with an empty history and the default theme, and cannot open the first guest's replay                                                                                                                     |
 | `replay.spec.ts`            | A finished match is replayed event by event to its final position, which is the room's board and the API's snapshot; End, Home and the arrow keys reach any event, and the address holds the moment; its win-probability chart (BG-70) is drawn and a click on it moves the replay                                                 |
 
@@ -371,8 +372,10 @@ make api   # the API on http://localhost:8000, with reload and the development s
 make dev   # the frontend on http://localhost:3000
 ```
 
-Open <http://localhost:3000>, choose an opponent and a format, and press **Start the
-game** (see [The new game and the bot picker](#the-new-game-and-the-bot-picker)). The dev server (and `npm run preview`) forwards `/api` and `/ws` to the API, so
+Open <http://localhost:3000>: the landing page (see [The landing page](#the-landing-page)).
+**Play a bot**, or **Play** in the header, opens <http://localhost:3000/play>: choose an
+opponent and a format, and press **Start the game** (see
+[The new game and the bot picker](#the-new-game-and-the-bot-picker)). The dev server (and `npm run preview`) forwards `/api` and `/ws` to the API, so
 the page, its session cookie and its socket stay on port 3000, the origin the API's
 `BG_ALLOWED_ORIGINS` admits in development. `BG_DEV_API_URL` points the proxy elsewhere,
 such as `BG_DEV_API_URL=http://localhost:8001 npm run dev` (the Compose development stack points it at
@@ -386,7 +389,7 @@ the app's container).
 
 ### The new game and the bot picker
 
-The play page (BG-26, BG-68) is `PlayPage`, which takes the page's `Preferences` and
+The play page (BG-26, BG-68), at `/play` since BG-76, is `PlayPage`, which takes the page's `Preferences` and
 reports the new match's id; `NewGameForm` is its form. **Opponent** is a labelled group of
 native radios (TY720: the arrow keys, names and states come with the platform), built
 from `GET /api/v1/bots`:
@@ -493,6 +496,73 @@ finished one, the refusals, the close codes and the leaderboard's sorting, with 
 jsdom; `e2e/stack/arena.spec.ts` runs it against a real server. The visual baselines the
 ticket asked for are not committed (the Linux image was off when this was written).
 
+### The landing page
+
+The landing page (BG-76, FR-411, US-31) is the app's front door, at `/`. `LandingPage`
+(`features/landing`) shows, in this reading order, a statement of what the project is,
+three ways in (**Play a bot**, **Watch the arena**, **See the leaderboard**, links the app
+builds as `LandingLinks`: the feature knows no routes), the links to the documentation and
+the repository, and the **hero**: the game's own `Board`, read-only, replaying a recorded
+match between two bots on a loop, in the guest's theme. It is a column beside the hero from
+`lg` up, and above it on a phone.
+
+- **The recording** is `src/features/landing/landing-match.json`: the replay endpoint's
+  `MatchReplay` of a finished one-point match, TD 2-ply (White) against TD 0-ply (Black),
+  88 frames, 50 KB (about 3 KB gzipped), one frame to a line (Prettier leaves it alone:
+  `.prettierignore`). It lives in the feature and not in `src/fixtures` because that folder
+  may never reach the bundle. `loadRecording` reads it with a dynamic `import()`, so it is
+  a chunk of its own that the hero requests from an effect, after the first paint, through
+  TanStack Query (`staleTime: Infinity`, no retry); `readReplay` (`shared/api`) parses it
+  with the generated `zMatchReplay` and the replay mapper, as any replay. Until it arrives
+  the hero is the opening board with a disabled button; if it cannot be read, the figure
+  says so and the page goes on.
+- **The player.** `HeroSession` is a local, read-only store with the fields the game
+  room's `AnimationQueue` follows: `show(i)` applies the frame after the one shown as an
+  event (the queue animates its dice and hops, at the guest's speed) and any other frame
+  as a jump. `hero-player.ts` holds the pure parts (TY715): the reducer (`play`, `pause`,
+  `tick`, looping from the last frame to the first), `dwellMs` (how long a frame stays: the
+  animation the queue plays plus a beat, 4 s on the last position) and `stillIndex`. The
+  clock is one timer per frame, through the app's `Scheduler`. The queue is built by the
+  app's context without sounds (`animate(session, null, { silent: true })`): the hero never
+  makes a noise.
+- **Accessibility.** The board sits in an `inert` wrapper inside a `figure` named by its
+  caption ("A recorded game of backgammon between TD 2-ply (White) and TD 0-ply (Black),
+  replayed on a loop..."): the 27 buttons of a board that is not the visitor's add no tab
+  stop, and the caption is the text alternative. It is static, so nothing is announced.
+  **Pause the replay** / **Play the replay** is a native button (WCAG 2.2.2); nothing takes
+  focus. With reduced motion the hero starts paused on a still position (the first play
+  made after frame 24) and waits for **Play**; then every position stays 1.5 s and nothing
+  moves between them.
+- **Offline.** The route has no loader and the hero calls no server: with the API down the
+  page opens and the hero plays; the ways in are links, and the pages they open say what
+  failed.
+
+**Recording it again.** `backend/server/scripts/record_landing_match.py` plays an
+exhibition on the real server in memory (the composition root over an in-memory database,
+`POST /api/v1/arena/matches` through FastAPI's test client, seeded dice, no pace, the two
+bots deciding in-process at a fixed depth) and writes its replay. From the repository's
+root, with the committed pair and seed (2; about half a minute):
+
+```bash
+uv run python backend/server/scripts/record_landing_match.py \
+    --out frontend/src/features/landing/landing-match.json
+```
+
+`make record-landing` runs the same command (`ARGS="--check"` passes options).
+
+`--seed`, `--white`, `--black` (`bot-td-0ply`, `bot-td-1ply` or `bot-td-2ply`: free bots
+only) and `--length` change the match; `--check` records again and exits 1 if the file
+differs, which tells that a bot, the engine or the protocol has changed the match. Run it
+again, and commit the file, when the board or the bots change.
+
+Tests: the reducer, `dwellMs`, `HeroSession` and the committed recording (schema,
+numbering, a finished match of two bots, size); Testing Library with a manual clock for the
+hero (it plays, loops, pauses by keyboard, waits with reduced motion, says what it is) and
+the page (links, axe in jsdom in the six presets); `app/landing-routes.test.tsx` for the
+route, offline; `e2e/stack/landing.spec.ts` in Chromium. The visual baselines the ticket
+asked for (the first frame, reduced motion) are not committed: the Linux image was off
+when this was written (BG-76 spec, Q012).
+
 ## App shell and routes
 
 `src/app` is the composition root (TY712). `createAppContext(platform)` builds the
@@ -506,18 +576,19 @@ and `App` renders the theme the player chose (see
 is light and Midnight when dark, until they choose), `QueryClientProvider`,
 `ApiClientProvider` and `RouterProvider`.
 
-| Route                              | What it shows                                                                                                  |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `/`                                | The play page (`features/play`): the new-game form and its bot picker beside the board in the opening position |
-| `/matches/$matchId`                | The game room (`features/game`), after its loader has loaded the guest and the match, and opened its session   |
-| `/history`                         | The guest's matches (`features/history`), newest first                                                         |
-| `/matches/$matchId/replay?frame=N` | A match's replay (`features/replay`), at the event numbered `N`                                                |
-| `/arena`                           | The arena (`features/arena`): two bot pickers, the format, and the live and recent matches between bots        |
-| `/arena/$matchId`                  | The watch view (`features/arena`), read-only and live, after its loader has opened a watcher session           |
-| `/leaderboard`                     | The bots ranked by rating, with their points per game against PubEval (`features/bots`)                        |
-| `/settings`                        | The settings page (`features/settings`): the theme picker, the animation speed and the sound                   |
-| `/settings/theme`                  | The theme editor (`features/settings`); `#theme=v1.…` in the address opens a shared theme                      |
-| anything else                      | "Page not found", with a link to a new game                                                                    |
+| Route                              | What it shows                                                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                                | The landing page (`features/landing`): what the project is, three ways in, and the hero, a board that replays a recorded match |
+| `/play`                            | The play page (`features/play`): the new-game form and its bot picker beside the board in the opening position                 |
+| `/matches/$matchId`                | The game room (`features/game`), after its loader has loaded the guest and the match, and opened its session                   |
+| `/history`                         | The guest's matches (`features/history`), newest first                                                                         |
+| `/matches/$matchId/replay?frame=N` | A match's replay (`features/replay`), at the event numbered `N`                                                                |
+| `/arena`                           | The arena (`features/arena`): two bot pickers, the format, and the live and recent matches between bots                        |
+| `/arena/$matchId`                  | The watch view (`features/arena`), read-only and live, after its loader has opened a watcher session                           |
+| `/leaderboard`                     | The bots ranked by rating, with their points per game against PubEval (`features/bots`)                                        |
+| `/settings`                        | The settings page (`features/settings`): the theme picker, the animation speed and the sound                                   |
+| `/settings/theme`                  | The theme editor (`features/settings`); `#theme=v1.…` in the address opens a shared theme                                      |
+| anything else                      | "Page not found", with a link to a new game (`/play`)                                                                          |
 
 - **The guest session is created on first use**: starting a match or opening a room
   posts `/api/v1/guest-sessions` once, and TanStack Query keeps the user. A REST call
@@ -849,6 +920,8 @@ Tests fake only the network and the clock (TY741), with helpers in `src/test`:
   target size need a browser and are left to the manual run and the Playwright suite).
 - `arena-fixtures.ts` and `watch-sessions.ts` (BG-71): the exhibitions and the watcher's
   welcome from the golden fixtures, and a `WatchSession` over the fake socket.
+- `hero-feel.ts` (BG-76): the landing hero's animation queue on a manual clock, with the
+  motion setting and the speed a test chooses.
 - `render-app.tsx` renders a component with a fresh `QueryClient` (no retries), the API
   client and a theme; `game-sessions.ts` creates a session over the fake socket.
 - `setup.ts` also replaces jsdom's `window.scrollTo`, which logs "not implemented" when

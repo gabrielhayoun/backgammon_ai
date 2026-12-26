@@ -26,7 +26,7 @@ const LINKS: HistoryLinks = {
     </Link>
   ),
   play: (content) => (
-    <Link to="/" className={LINK_CLASS}>
+    <Link to="/play" className={LINK_CLASS}>
       {content}
     </Link>
   ),

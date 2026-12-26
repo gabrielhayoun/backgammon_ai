@@ -311,6 +311,7 @@ make docker-up         # build and start the Compose stack (dev override: Vite o
 make docker-down       # stop it; the database volume stays (docker compose down --volumes deletes it)
 make docker-logs       # follow its logs
 make bench             # move-generation benchmark: reference vs fast generator
+make record-landing    # record the landing page's hero match again (TD 2-ply against TD 0-ply, seed 2, about half a minute, no paid model); ARGS="--check" only compares with the committed file (BG-76)
 make e2e               # Playwright browser suite here (screenshots compare only in the image)
 make e2e-docker        # the whole browser suite in the Linux image, screenshots included
 make e2e-update        # regenerate the visual baselines in the Linux image

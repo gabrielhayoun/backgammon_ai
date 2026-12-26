@@ -57,7 +57,7 @@ async function eventLine() {
 
 describe("the history and replay routes", () => {
   it("opens the history from the link in the header", async () => {
-    const { router } = renderApp("/");
+    const { router } = renderApp("/play");
     await screen.findByRole("heading", { level: 1, name: "Play backgammon" });
 
     await userEvent.click(
@@ -179,7 +179,7 @@ describe("the history and replay routes", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Play backgammon" }),
     ).toBeVisible();
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.pathname).toBe("/play");
   });
 
   it("links the replay of a match in progress to its game room", async () => {

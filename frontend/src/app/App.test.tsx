@@ -77,8 +77,8 @@ async function roomHeading() {
 }
 
 describe("App", () => {
-  it("opens on the play page, under a link home", async () => {
-    renderApp("/");
+  it("opens the play page at /play, under a link home", async () => {
+    renderApp("/play");
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Play backgammon" }),
@@ -92,7 +92,7 @@ describe("App", () => {
   });
 
   it("wears Classic Tournament when the system is light, Midnight when it is dark", async () => {
-    renderApp("/");
+    renderApp("/play");
     await screen.findByRole("heading", { level: 1, name: "Play backgammon" });
     const root = expectThemeApplied(getThemePreset("classic-tournament").theme);
 
@@ -104,7 +104,7 @@ describe("App", () => {
   });
 
   it("starts a game and opens its room, which loads the match and connects", async () => {
-    const { server, router } = renderApp("/");
+    const { server, router } = renderApp("/play");
 
     await userEvent.click(
       await screen.findByRole("button", { name: "Start the game" }),
@@ -129,14 +129,14 @@ describe("App", () => {
 
   it("starts a game against the bot chosen, and finds it chosen again on the play page", async () => {
     const storage = new MemoryStorage();
-    const { router } = renderApp("/", storage);
+    const { router } = renderApp("/play", storage);
 
     await userEvent.click(await screen.findByRole("radio", { name: "TD 0-ply" }));
     await userEvent.click(screen.getByRole("button", { name: "Start the game" }));
     await screen.findByRole("heading", { level: 1, name: /match/ });
     expect(await api.requests[2]?.json()).toMatchObject({ opponent: "bot-td-0ply" });
     await act(async () => {
-      await router.navigate({ to: "/" });
+      await router.navigate({ to: "/play" });
     });
 
     expect(await screen.findByRole("radio", { name: "TD 0-ply" })).toBeChecked();
@@ -152,7 +152,10 @@ describe("App", () => {
     });
 
     expect(screen.getByRole("group", { name: "Backgammon board" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "New game" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "New game" })).toHaveAttribute(
+      "href",
+      "/play",
+    );
   });
 
   it("renews the guest session when the socket says it expired", async () => {
@@ -203,7 +206,7 @@ describe("App", () => {
       ).toBeVisible();
       expect(screen.getByText(text)).toBeVisible();
       await userEvent.click(screen.getByRole("link", { name: "Start a new game" }));
-      expect(router.state.location.pathname).toBe("/");
+      expect(router.state.location.pathname).toBe("/play");
     },
   );
 
@@ -241,7 +244,7 @@ describe("App", () => {
     expect(notFound).toBeVisible();
     expect(
       within(screen.getByRole("main")).getByRole("link", { name: "Start a new game" }),
-    ).toHaveAttribute("href", "/");
+    ).toHaveAttribute("href", "/play");
   });
 
   it("wears the theme the player chose, whatever the system says", async () => {
@@ -251,7 +254,7 @@ describe("App", () => {
     cleanup();
 
     // A new page over the same storage is a reload (BG-42 S002).
-    renderApp("/", storage);
+    renderApp("/play", storage);
     await screen.findByRole("heading", { level: 1, name: "Play backgammon" });
 
     expectThemeApplied(getThemePreset("midnight").theme);
@@ -261,14 +264,14 @@ describe("App", () => {
     const storage = new MemoryStorage();
     storage.items.set(PREFERENCES_STORAGE_KEY, "{broken");
 
-    renderApp("/", storage);
+    renderApp("/play", storage);
     await screen.findByRole("heading", { level: 1, name: "Play backgammon" });
 
     expectThemeApplied(getThemePreset("classic-tournament").theme);
   });
 
   it("opens the settings page from the header", async () => {
-    renderApp("/");
+    renderApp("/play");
 
     await userEvent.click(await screen.findByRole("link", { name: "Settings" }));
 

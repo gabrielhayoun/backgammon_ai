@@ -18,7 +18,7 @@ import {
 test("a turn is played with the keyboard alone, and the bot answers it", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/play");
   await tabTo(page, page.getByRole("button", { name: "Start the game" }));
   await page.keyboard.press("Enter");
   const room = new GameRoom(page);
@@ -40,7 +40,7 @@ test("a turn is played with the keyboard alone, and the bot answers it", async (
 test("a checker picked up is put back with Escape, and a move is undone with U", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/play");
   await tabTo(page, page.getByRole("button", { name: "Start the game" }));
   await page.keyboard.press("Enter");
   const room = new GameRoom(page);

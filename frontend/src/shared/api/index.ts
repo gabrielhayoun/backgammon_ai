@@ -49,6 +49,7 @@ export {
   replayQueryOptions,
 } from "./history";
 export { PROTOCOL_VERSION } from "./protocol-version";
+export { readReplay } from "./recorded-replay";
 export { definedQueryOptions } from "./query-options";
 export { useApiClient } from "./use-api-client";
 
