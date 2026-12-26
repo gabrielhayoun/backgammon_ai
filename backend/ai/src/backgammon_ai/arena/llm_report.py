@@ -19,7 +19,13 @@ points and its steps. The summaries then answer one question each:
   (:mod:`~backgammon_ai.arena.llm_judge`): the **equity lost** against the best play,
   the blunders and the plays equal to the judge's own;
 - :func:`rating_log`: the games as a log of 1-point matches that
-  ``backgammon-arena ratings`` can rate by the FIBS formula.
+  ``backgammon-arena ratings`` can rate by the FIBS formula;
+- :func:`compare_strategies` (BG-86): a bot that read strategy notes against the same
+  bot without them, over the same opponent and the same dice.
+
+A record whose header names a strategy (``rag`` or ``primer``) is read with its
+model bots labelled ``MODEL [STRATEGY]``, so the report lists a bot with and without
+notes side by side, as two bots.
 
 :func:`build_report` gathers them, and :func:`format_markdown` and :func:`report_json`
 write them for the page and for other programs.
@@ -60,12 +66,15 @@ __all__ = [
     "Game",
     "Mistake",
     "PairResult",
+    "QualityComparison",
     "QualityResult",
+    "StrategyComparison",
     "TournamentReport",
     "bot_names",
     "bot_results",
     "build_report",
     "common_results",
+    "compare_strategies",
     "cost_results",
     "format_markdown",
     "judge_games",
@@ -89,6 +98,12 @@ _FEWEST_UNITS: Final = 2
 
 _TWO: Final = 2
 """A record file holds the games of two bots."""
+
+_NO_STRATEGY: Final = "none"
+"""The strategy of a record whose header names none."""
+
+_VARIANT: Final = re.compile(r"(?P<bot>.+) \[(?P<strategy>[^\]]+)\]")
+"""A bot label with a strategy: ``claude-haiku-5-5 [rag]``."""
 
 _Z95: Final = statistics.NormalDist().inv_cdf(0.975)
 """The normal quantile of a 95% interval."""
@@ -120,6 +135,11 @@ class Game:
     :param level: How it was won (``single``, ``gammon`` or ``backgammon``).
     :param points: The points it was worth.
     :param lines: The session's lines, as recorded.
+    :param strategy: The strategy notes the model bots read (``none``, ``rag`` or
+        ``primer``): the record's header names it, and a game of a strategy run has its
+        model bots labelled ``MODEL [STRATEGY]`` (BG-86).
+    :param slot: Which unit of its pair of bots it belongs to: the same slot of two runs
+        of the same seed holds the same dice.
     """
 
     id: str
@@ -133,6 +153,8 @@ class Game:
     level: str | None
     points: int
     lines: tuple[Mapping[str, object], ...]
+    strategy: str = "none"
+    slot: int = 0
 
     def points_for(self, bot: str) -> int:
         """Return the points ``bot`` won, or minus those it lost; 0 if incomplete."""
@@ -197,10 +219,21 @@ def _games(
     if not isinstance(bots, list) or len(bots) != _TWO:
         msg = f"the record {path} does not name its two bots"
         raise InvalidRecordError(msg)
-    pair = (str(bots[0]), str(bots[1]))
-    for session, lines in sessions:
+    strategy = _strategy(path, header)
+    held = list(sessions)
+    labels = (
+        {}
+        if strategy == _NO_STRATEGY
+        else {name: f"{name} [{strategy}]" for name in _callers(held)}
+    )
+    pair = (
+        labels.get(str(bots[0]), str(bots[0])),
+        labels.get(str(bots[1]), str(bots[1])),
+    )
+    for session, lines in held:
         index = _whole(session, "index")
-        white, black = str(session["white"]), str(session["black"])
+        white = labels.get(str(session["white"]), str(session["white"]))
+        black = labels.get(str(session["black"]), str(session["black"]))
         won = [line for line in lines if line["type"] == "won"]
         complete = lines[-1].get("complete") is True
         if complete and not won:
@@ -224,7 +257,32 @@ def _games(
             level=level,
             points=points,
             lines=lines,
+            strategy=strategy,
+            slot=index // 2 if duplicate else index,
         )
+
+
+def _strategy(path: Path, header: Mapping[str, object]) -> str:
+    """Return the strategy a record's header names; ``none`` when it names none."""
+    strategy = header.get("strategy", _NO_STRATEGY)
+    if not isinstance(strategy, str):
+        msg = f"the record {path} names a strategy that is not a text"
+        raise InvalidRecordError(msg)
+    return strategy
+
+
+def _callers(
+    sessions: Iterable[tuple[Mapping[str, object], tuple[Mapping[str, object], ...]]],
+) -> set[str]:
+    """Return the bots that made a call to a model in any of the sessions."""
+    callers: set[str] = set()
+    for session, lines in sessions:
+        for line in lines:
+            if line["type"] == "step" and line.get("calls"):
+                callers.add(
+                    str(session["white" if line.get("side") == "white" else "black"])
+                )
+    return callers
 
 
 def _whole(line: Mapping[str, object], key: str) -> int:
@@ -482,6 +540,8 @@ class QualityResult:
     :param best: The judged plays as good as the judge's best.
     :param hits: The judged plays that hit a blot.
     :param judge_hits: The judged decisions in which the judge's best play hits one.
+    :param loss_se: The standard error of the mean loss, over the games; ``None`` with
+        fewer than two games. The interval is it times the normal quantile, cut at zero.
     """
 
     bot: str
@@ -494,6 +554,7 @@ class QualityResult:
     best: int
     hits: int
     judge_hits: int
+    loss_se: float | None = None
 
     @property
     def hit_rate(self) -> float:
@@ -555,6 +616,7 @@ def _quality(bot: str, items: Sequence[Judgement]) -> QualityResult:
         judged=len(stood),
         mean_loss=statistics.fmean(item.loss for item in stood) if stood else 0.0,
         loss_interval=_ratio_interval(list(per_game.values())),
+        loss_se=_ratio_error(list(per_game.values())),
         blunders=sum(item.loss > BLUNDER for item in stood),
         best=sum(item.is_best for item in stood),
         hits=sum(_HIT in item.chosen for item in stood),
@@ -562,8 +624,8 @@ def _quality(bot: str, items: Sequence[Judgement]) -> QualityResult:
     )
 
 
-def _ratio_interval(groups: Sequence[Sequence[float]]) -> Interval | None:
-    """Return the 95% interval of the mean over all values, the groups being clusters.
+def _ratio_error(groups: Sequence[Sequence[float]]) -> float | None:
+    """Return the standard error of the mean over all values, the groups being clusters.
 
     The mean is total over count; its variance is the clusters' residuals around it,
     summed, over the count squared, with the usual small-sample factor. ``None`` with
@@ -575,8 +637,17 @@ def _ratio_interval(groups: Sequence[Sequence[float]]) -> Interval | None:
     mean = sum(sum(group) for group in groups) / count
     residuals = sum((sum(group) - mean * len(group)) ** 2 for group in groups)
     clusters = len(groups)
-    variance = clusters / (clusters - 1) * residuals / count**2
-    margin = _Z95 * math.sqrt(variance)
+    return math.sqrt(clusters / (clusters - 1) * residuals / count**2)
+
+
+def _ratio_interval(groups: Sequence[Sequence[float]]) -> Interval | None:
+    """Return the 95% interval of that mean, cut at zero: ``None`` with one cluster."""
+    error = _ratio_error(groups)
+    if error is None:
+        return None
+    count = sum(len(group) for group in groups)
+    mean = sum(sum(group) for group in groups) / count
+    margin = _Z95 * error
     return Interval(low=max(0.0, mean - margin), high=mean + margin)
 
 
@@ -679,6 +750,66 @@ def judge_games(
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class QualityComparison:
+    """A bot's play quality beside its baseline's, as the judge measured both (BG-86).
+
+    :param loss: The bot's mean equity lost per judged play, in points.
+    :param baseline_loss: The baseline's.
+    :param difference: The bot's mean loss less the baseline's: below zero is better.
+    :param interval: Its 95% interval from the two standard errors, which are over
+        different games; ``None`` when either has none.
+    :param blunder_rate: The share of the bot's judged plays that were blunders.
+    :param baseline_blunder_rate: The baseline's.
+    :param hit_rate: The share of the bot's judged plays that hit.
+    :param baseline_hit_rate: The baseline's.
+    :param judge_hit_rate: The share of the bot's judged decisions in which the judge's
+        best play hits.
+    """
+
+    loss: float
+    baseline_loss: float
+    difference: float
+    interval: Interval | None
+    blunder_rate: float
+    baseline_blunder_rate: float
+    hit_rate: float
+    baseline_hit_rate: float
+    judge_hit_rate: float
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StrategyComparison:
+    """A bot that read strategy notes, against the same bot without them (BG-86).
+
+    Both played the same opponent from the same seed, so the same slot of the two runs
+    holds the same dice; the points are compared over the slots both completed.
+
+    :param bot: The bot with the strategy, labelled ``MODEL [STRATEGY]``.
+    :param baseline: The same model without it.
+    :param strategy: The strategy.
+    :param opponent: The opponent both played.
+    :param units: The slots, of one game or of a duplicate pair, that both completed.
+    :param points: The bot's points per game over those slots.
+    :param baseline_points: The baseline's, over the same slots.
+    :param difference: The mean over the slots of the bot's points less the baseline's.
+    :param interval: Its 95% interval over the slots; ``None`` with fewer than two.
+    :param quality: The judge's view of the two bots' plays (all the plays each
+        judged); ``None`` unless the judge ran on both.
+    """
+
+    bot: str
+    baseline: str
+    strategy: str
+    opponent: str
+    units: int
+    points: float
+    baseline_points: float
+    difference: float
+    interval: Interval | None
+    quality: QualityComparison | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Mistake:
     """One play that gave away a lot of equity, with what the model said of it.
 
@@ -715,6 +846,8 @@ class TournamentReport:
         compared on: the opponents that make the models' points per game comparable.
     :param common: Each model's results against those benchmarks pooled, best
         first; empty unless there are at least two such benchmarks.
+    :param comparisons: Each bot that read strategy notes against the same bot without
+        them (BG-86); empty when no record names a strategy.
     """
 
     games: tuple[Game, ...]
@@ -726,6 +859,7 @@ class TournamentReport:
     judge: str
     common_benchmarks: tuple[str, ...] = ()
     common: tuple[BotResult, ...] = ()
+    comparisons: tuple[StrategyComparison, ...] = ()
 
     @property
     def total_cost(self) -> float:
@@ -772,6 +906,98 @@ def common_results(
     return common, tuple(sorted(results, key=lambda result: -result.points_per_game))
 
 
+def compare_strategies(
+    games: Iterable[Game], quality: Iterable[QualityResult] = ()
+) -> tuple[StrategyComparison, ...]:
+    """Compare each bot labelled with a strategy with the same bot without one.
+
+    For each such bot and each opponent that both it and its baseline met, the
+    points per game over the slots both completed, as a paired difference, and, when
+    the judge ran, the difference of the two bots' equity lost per play (all the plays
+    each judged), blunder and hit rates.
+
+    :param games: The games, from :func:`load_games`, of both runs.
+    :param quality: Each bot's play quality, from :func:`quality_results`.
+    :return: One comparison for each bot and opponent, in the order the bots appear.
+    """
+    played = _played(games)
+    judged = {item.bot: item for item in quality}
+    comparisons: list[StrategyComparison] = []
+    for label in bot_names(played):
+        variant = _VARIANT.fullmatch(label)
+        if variant is None:
+            continue
+        baseline = variant["bot"]
+        opponents = dict.fromkeys(
+            other
+            for game in played
+            if label in game.pair
+            for other in game.pair
+            if other != label
+        )
+        for opponent in opponents:
+            mine = _slots(played, label, opponent)
+            theirs = _slots(played, baseline, opponent)
+            shared = sorted(mine.keys() & theirs.keys())
+            if not shared:
+                continue
+            differences = [mine[slot] - theirs[slot] for slot in shared]
+            comparisons.append(
+                StrategyComparison(
+                    bot=label,
+                    baseline=baseline,
+                    strategy=variant["strategy"],
+                    opponent=opponent,
+                    units=len(shared),
+                    points=statistics.fmean(mine[slot] for slot in shared),
+                    baseline_points=statistics.fmean(theirs[slot] for slot in shared),
+                    difference=statistics.fmean(differences),
+                    interval=(
+                        mean_interval(differences)
+                        if len(differences) >= _FEWEST_UNITS
+                        else None
+                    ),
+                    quality=_quality_difference(
+                        judged.get(label), judged.get(baseline)
+                    ),
+                )
+            )
+    return tuple(comparisons)
+
+
+def _slots(games: Sequence[Game], bot: str, opponent: str) -> dict[int, float]:
+    """Return ``bot``'s points per game against ``opponent``, by slot."""
+    by_slot: dict[int, list[int]] = defaultdict(list)
+    for game in games:
+        if set(game.pair) == {bot, opponent}:
+            by_slot[game.slot].append(game.points_for(bot))
+    return {slot: statistics.fmean(points) for slot, points in by_slot.items()}
+
+
+def _quality_difference(
+    bot: QualityResult | None, baseline: QualityResult | None
+) -> QualityComparison | None:
+    """Return the two bots' quality side by side; ``None`` unless both were judged."""
+    if bot is None or baseline is None:
+        return None
+    difference = bot.mean_loss - baseline.mean_loss
+    interval = None
+    if bot.loss_se is not None and baseline.loss_se is not None:
+        margin = _Z95 * math.hypot(bot.loss_se, baseline.loss_se)
+        interval = Interval(low=difference - margin, high=difference + margin)
+    return QualityComparison(
+        loss=bot.mean_loss,
+        baseline_loss=baseline.mean_loss,
+        difference=difference,
+        interval=interval,
+        blunder_rate=bot.blunder_rate,
+        baseline_blunder_rate=baseline.blunder_rate,
+        hit_rate=bot.hit_rate,
+        baseline_hit_rate=baseline.hit_rate,
+        judge_hit_rate=bot.judge_hit_rate,
+    )
+
+
 def build_report(
     games: Sequence[Game],
     judgements: Sequence[Judgement] = (),
@@ -813,16 +1039,18 @@ def build_report(
     common_benchmarks, common = common_results(
         games, [cost.bot for cost in costs], [r.bot for r in bots if r.bot not in asked]
     )
+    quality = quality_results(judgements)
     return TournamentReport(
         games=tuple(games),
         bots=bots,
         pairs=pair_results(games),
         costs=costs,
-        quality=quality_results(judgements),
+        quality=quality,
         mistakes=tuple(mistakes),
         judge=judge,
         common_benchmarks=common_benchmarks,
         common=common,
+        comparisons=compare_strategies(games, quality),
     )
 
 
@@ -872,6 +1100,14 @@ def format_markdown(report: TournamentReport) -> str:
     ]
     if report.quality:
         sections.append(["### Move quality", "", *_quality_table(report)])
+    if report.comparisons:
+        sections.append(
+            [
+                "### Against the same model without strategy notes",
+                "",
+                *_comparisons_table(report),
+            ]
+        )
     if report.mistakes:
         sections.append(["### Largest mistakes", "", *_mistakes_list(report)])
     return "\n\n".join("\n".join(lines) for lines in sections)
@@ -1054,6 +1290,60 @@ def _quality_table(report: TournamentReport) -> list[str]:
     ]
 
 
+def _comparisons_table(report: TournamentReport) -> list[str]:
+    """Write each strategy bot beside its baseline, over the same dice."""
+    rows = [
+        (
+            f"`{item.bot}`",
+            f"`{item.opponent}`",
+            str(item.units),
+            f"{_signed(item.baseline_points)} to {_signed(item.points)}",
+            f"{_signed(item.difference)} ({_span(item.interval)})",
+            *_loss_cells(item),
+        )
+        for item in report.comparisons
+    ]
+    return _table(
+        (
+            "Bot",
+            "Opponent",
+            "Units",
+            "Points per game, without to with",
+            "Paired difference (95% interval)",
+            "Equity lost per play, mp, without to with",
+            "Difference, mp (95% interval)",
+            "Blunders, without to with",
+            "Plays that hit, without to with (judge's)",
+        ),
+        rows,
+    )
+
+
+def _loss_cells(item: StrategyComparison) -> tuple[str, str, str, str]:
+    """Write the quality cells of a comparison: blank when the judge did not run."""
+    quality = item.quality
+    if quality is None:
+        return ("", "", "", "")
+    interval = quality.interval
+    span = (
+        ""
+        if interval is None
+        else " ("
+        + _span(
+            Interval(low=interval.low * _MILLI, high=interval.high * _MILLI), fmt=".1f"
+        )
+        + ")"
+    )
+    return (
+        f"{quality.baseline_loss * _MILLI:.1f} to {quality.loss * _MILLI:.1f}",
+        f"{quality.difference * _MILLI:+.1f}{span}",
+        f"{_percent(quality.baseline_blunder_rate)} to "
+        f"{_percent(quality.blunder_rate)}",
+        f"{_percent(quality.baseline_hit_rate)} to {_percent(quality.hit_rate)} "
+        f"({_percent(quality.judge_hit_rate)})",
+    )
+
+
 def _mistakes_list(report: TournamentReport) -> list[str]:
     """Write each model's largest mistakes, with its comment."""
     lines: list[str] = []
@@ -1087,6 +1377,7 @@ def report_json(report: TournamentReport) -> str:
         ],
         "costs": [_cost_json(cost) for cost in report.costs],
         "quality": [_quality_json(quality) for quality in report.quality],
+        "strategy_comparisons": [_comparison_json(item) for item in report.comparisons],
         "mistakes": [
             {
                 "bot": mistake.bot,
@@ -1140,6 +1431,37 @@ def _cost_json(cost: CostResult) -> dict[str, object]:
         "latency_mean": cost.latency_mean,
         "latency_median": cost.latency_median,
         "latency_p90": cost.latency_p90,
+    }
+
+
+def _comparison_json(item: StrategyComparison) -> dict[str, object]:
+    """Write a strategy bot's comparison with its baseline."""
+    quality = item.quality
+    return {
+        "bot": item.bot,
+        "baseline": item.baseline,
+        "strategy": item.strategy,
+        "opponent": item.opponent,
+        "units": item.units,
+        "points": round(item.points, 4),
+        "baseline_points": round(item.baseline_points, 4),
+        "difference": round(item.difference, 4),
+        "interval": _interval_json(item.interval),
+        "quality": (
+            None
+            if quality is None
+            else {
+                "loss": round(quality.loss, 6),
+                "baseline_loss": round(quality.baseline_loss, 6),
+                "difference": round(quality.difference, 6),
+                "interval": _interval_json(quality.interval),
+                "blunder_rate": round(quality.blunder_rate, 4),
+                "baseline_blunder_rate": round(quality.baseline_blunder_rate, 4),
+                "hit_rate": round(quality.hit_rate, 4),
+                "baseline_hit_rate": round(quality.baseline_hit_rate, 4),
+                "judge_hit_rate": round(quality.judge_hit_rate, 4),
+            }
+        ),
     }
 
 

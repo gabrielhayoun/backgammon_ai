@@ -19,7 +19,7 @@ from backgammon_ai.llm import (
 )
 
 MODULES = ["agent", "anthropic_client", "client", "environment", "errors", "prompt"]
-MODULES += ["openai_client", "pricing", "reply", "settings"]
+MODULES += ["openai_client", "pricing", "reply", "settings", "strategy"]
 
 VALUE_OBJECTS = [
     pytest.param(ClaudeSettings(), id="ClaudeSettings"),

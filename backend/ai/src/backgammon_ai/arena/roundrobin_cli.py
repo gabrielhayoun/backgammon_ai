@@ -5,6 +5,7 @@
     backgammon-arena roundrobin BOT BOT... [--matches N] [--length L | --money]
         [--cube] [--max-cube M] [--seed S] [--duplicate] [--workers K] [--json PATH]
         [--env-file PATH] [--record DIR] [--max-spend-usd N] [--spend-ledger PATH]
+        [--strategy none|rag|primer]
 
 Each pair of the listed bots plays N matches (20 by default) to L points (5 by
 default), over K worker processes (one per processor by default). With ``--money``
@@ -24,7 +25,10 @@ loads the API keys from a dotenv file, ``--record DIR`` writes each pair's games
 the cap, which counts the other runs of the same UTC day, and a match in progress stops
 before the call that would. What was spent goes to standard error. The ``ratings``
 command rates the log of such a run only with ``--pubeval-games 0``: it would otherwise
-play the LLM bots against PubEval, which it refuses.
+play the LLM bots against PubEval, which it refuses. ``--strategy rag`` or ``primer``
+gives the LLM bots strategy notes to read (BG-86); it changes neither the dice nor the
+schedule, so the games pair with those of the same seed played with ``none``, and the
+records name the strategy.
 
 Ctrl-C stops the run and reports the matches finished, a prefix of the schedule,
 with status 130, and the spend cap stops it the same way with status 3. The exit
@@ -126,6 +130,7 @@ def main(
             workers=workers,
             record=None if arguments.record is None else Path(arguments.record),
             ledger=ledger,
+            strategy=arguments.strategy,
         )
     except InvalidConfigurationError as error:
         stderr.write(f"{_PROGRAM}: error: {error}\n")

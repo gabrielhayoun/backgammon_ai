@@ -158,6 +158,9 @@ def build_agent(
     except llm.UnknownPriceError as error:
         msg = f"the {spec.name} bot cannot run: {error}"
         raise InvalidConfigurationError(msg) from error
+    strategy = llm.parse_strategy(
+        "none" if instruments is None else instruments.strategy
+    )
     on_call = None if instruments is None else _recorder(instruments)
     before_call = (
         None
@@ -166,11 +169,19 @@ def build_agent(
     )
     agent = (
         llm.claude_agent_from_environ(
-            variables, on_call=on_call, before_call=before_call, model=spec.model
+            variables,
+            on_call=on_call,
+            before_call=before_call,
+            model=spec.model,
+            strategy=strategy,
         )
         if claude
         else llm.openai_agent_from_environ(
-            variables, on_call=on_call, before_call=before_call, model=spec.model
+            variables,
+            on_call=on_call,
+            before_call=before_call,
+            model=spec.model,
+            strategy=strategy,
         )
     )
     key, switch = (

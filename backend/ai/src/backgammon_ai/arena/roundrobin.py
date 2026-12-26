@@ -71,6 +71,7 @@ from backgammon_ai.arena.recording import (
     Line,
     RecordWriter,
     settings_to_json,
+    strategy_header,
 )
 from backgammon_ai.arena.registry import REGISTRY, AgentBot, Registry, bot_seat
 from backgammon_ai.arena.report import format_table, rules_text
@@ -275,6 +276,7 @@ def run_fixture(
     *,
     record: bool = False,
     ledger: SpendLedger | None = None,
+    strategy: str = "none",
 ) -> FixtureResult:
     """Play one fixture: its bots are built from the unit's sources, and nothing else.
 
@@ -283,6 +285,7 @@ def run_fixture(
     :param record: Whether to record the matches.
     :param ledger: The run's ledger, which the LLM bots are charged to and stopped by;
         ``None`` when the run guards no spend.
+    :param strategy: The strategy notes the LLM bots read (BG-86).
     :return: The records of its matches, their recordings if asked, and their cost.
     :raises UnknownBotError: If a name is not registered.
     :raises FixtureStoppedError: If the ledger stopped a match.
@@ -291,7 +294,7 @@ def run_fixture(
     bots = (registry.get(fixture.first), registry.get(fixture.second))
     seed = fixture.series.seed
     collector = CallCollector()
-    instruments = Instruments(collector=collector, ledger=ledger)
+    instruments = Instruments(collector=collector, ledger=ledger, strategy=strategy)
     sessions: list[list[Line]] = []
 
     def tape(index: int) -> GameTape:
@@ -421,13 +424,14 @@ def choose_thread_workers(requested: int | None, tasks: int) -> int:
     return max(1, min(LLM_WORKERS if requested is None else requested, tasks))
 
 
-def play_round_robin(
+def play_round_robin(  # noqa: PLR0913 (a run's parts, all keyword-only)
     plan: RoundRobin,
     *,
     registry: Registry = REGISTRY,
     workers: int | None = 1,
     record: Path | None = None,
     ledger: SpendLedger | None = None,
+    strategy: str = "none",
 ) -> RoundRobinResult:
     """Play a round-robin, and return its matches in schedule order.
 
@@ -443,6 +447,9 @@ def play_round_robin(
     :param record: The folder to write each pair's games to, if any.
     :param ledger: The run's ledger, which the LLM bots are charged to and stopped by;
         a unit is scheduled only while it has room.
+    :param strategy: The strategy notes the LLM bots read (BG-86): ``none``, ``rag`` or
+        ``primer``. It changes neither the dice nor the schedule, and the records
+        note it unless it is ``none``; a run without an LLM bot ignores it.
     :return: The plan, the log, whether the run was interrupted and why the cap
         stopped it, if it did.
     :raises UnknownBotError: If a name is not registered.
@@ -456,10 +463,27 @@ def play_round_robin(
     writers = (
         {}
         if record is None
-        else {pair: _pair_writer(plan, pair, record) for pair in plan.pairs}
+        else {
+            pair: _pair_writer(
+                plan,
+                pair,
+                record,
+                # A pair of policies reads no notes: its header names no strategy.
+                strategy
+                if any(isinstance(registry.get(name), AgentBot) for name in pair)
+                else "none",
+            )
+            for pair in plan.pairs
+        }
     )
     results = _play_all(
-        fixtures, registry, count, llm=llm, record=record is not None, ledger=ledger
+        fixtures,
+        registry,
+        count,
+        llm=llm,
+        record=record is not None,
+        ledger=ledger,
+        strategy=strategy,
     )
     units: list[tuple[MatchRecord, ...]] = []
     calls = 0
@@ -551,7 +575,9 @@ def _log(
     )
 
 
-def _pair_writer(plan: RoundRobin, pair: tuple[str, str], folder: Path) -> RecordWriter:
+def _pair_writer(
+    plan: RoundRobin, pair: tuple[str, str], folder: Path, strategy: str
+) -> RecordWriter:
     """Return the writer of a pair's recording: one file series of its own."""
     first, second = pair
     return RecordWriter(
@@ -564,6 +590,7 @@ def _pair_writer(plan: RoundRobin, pair: tuple[str, str], folder: Path) -> Recor
             "run_seed": plan.seed,
             "duplicate": plan.duplicate,
             "settings": settings_to_json(plan.settings),
+            **strategy_header(strategy),
         },
     )
 
@@ -576,10 +603,17 @@ def _play_all(  # noqa: PLR0913 (a run's parts, all keyword-only)
     llm: bool,
     record: bool,
     ledger: SpendLedger | None,
+    strategy: str,
 ) -> Generator[FixtureResult]:
     """Yield each fixture's result in schedule order: threads for LLM bots, else not."""
     if llm:
-        work = partial(run_fixture, registry=registry, record=record, ledger=ledger)
+        work = partial(
+            run_fixture,
+            registry=registry,
+            record=record,
+            ledger=ledger,
+            strategy=strategy,
+        )
         return ordered_thread_results(
             work,
             fixtures,

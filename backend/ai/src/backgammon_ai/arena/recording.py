@@ -9,7 +9,8 @@ r"""Recorded games: what a run writes, and how a record is read back and replaye
   :data:`MAX_FILE_BYTES` long, so each stays under 500 KB), ``kind`` (``series`` or
   ``roundrobin``), ``bots`` (their names, the first seat first), ``seed``,
   ``duplicate`` and ``settings`` (``length``, ``crawford``, ``jacoby``,
-  ``max_cube``);
+  ``max_cube``), and ``strategy`` (``rag`` or ``primer``) when the LLM bots of the run
+  read strategy notes (BG-86); a record without one was made with ``none``;
 - ``session``, one for each game of a series or match of a round-robin: ``index``,
   ``white`` and ``black`` (the bots' names), ``seed`` and, in a round-robin, ``pair``;
 - ``step``, one for each decision or opening roll of the session: ``n``, ``side``
@@ -85,6 +86,7 @@ __all__ = [
     "replay_session",
     "settings_from_json",
     "settings_to_json",
+    "strategy_header",
     "walk_session",
 ]
 
@@ -261,6 +263,17 @@ class CallCollector:
 
 
 _STEP_KINDS: Final = "opening"
+
+
+def strategy_header(strategy: str) -> Line:
+    """Return what a record's header adds for a strategy (BG-86).
+
+    :param strategy: ``none``, ``rag`` or ``primer``: the strategy notes the LLM bots
+        of the run read.
+    :return: Nothing for ``none``, so a record made without a strategy is the bytes it
+        was before the option existed; else ``{"strategy": ...}``.
+    """
+    return {} if strategy == "none" else {"strategy": strategy}
 
 
 def settings_to_json(settings: MatchSettings) -> Line:

@@ -5,6 +5,7 @@
     backgammon-arena FIRST SECOND [--games N] [--seed S] [--duplicate]
         [--length L] [--cube] [--max-cube M] [--jacoby] [--json PATH]
         [--env-file PATH] [--record DIR] [--max-spend-usd N] [--spend-ledger PATH]
+        [--strategy none|rag|primer]
     backgammon-arena roundrobin BOT BOT... (see roundrobin_cli)
     backgammon-arena ratings LOG (see ratings_cli)
     backgammon-arena llm-report PATH... (see llm_report_cli)
@@ -35,6 +36,9 @@ dotenv file, ``--record`` writes every game to a folder
 dollars by default for the owner's 100 euros a day, counts the other runs of the same
 UTC day, no game starts once the largest so far would pass it, and a game in progress
 stops before the call that would. The spend is written to standard error.
+``--strategy rag`` or ``primer`` gives the LLM bots strategy notes to read (BG-86,
+:mod:`backgammon_ai.llm.strategy`); ``none``, the default, is the prompt as it was, and
+the records name the strategy.
 """
 
 import argparse
@@ -241,6 +245,7 @@ def _kit(
         duplicate=series.duplicate,
         ledger=make_ledger(arguments) if billed else None,
         record=None if arguments.record is None else Path(arguments.record),
+        strategy=arguments.strategy if billed else "none",
     )
 
 

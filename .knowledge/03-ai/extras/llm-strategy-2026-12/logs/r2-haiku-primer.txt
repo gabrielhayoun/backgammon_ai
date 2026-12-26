@@ -1,0 +1,16 @@
+Round-robin of claude-haiku-5-5 and td-1ply: 100 games for each of 1 pair, from seed 20261225.
+Single money games without the cube; in each pair the first-named bot plays White in even games and Black in odd ones.
+Each pair of games has the same dice, with the sides swapped.
+Each round plays every pair once, in an order the seed shuffles.
+
+Results by pair, from the first-named bot's side
+Pair                        Games won  Win rate  95% interval    Points per game  95% interval      Games
+claude-haiku-5-5 v td-1ply  17 of 100     17.0%  10.9% to 25.5%           -1.210  -1.456 to -0.964    100
+
+Ranking by share of games won, all pairs pooled
+#  Bot               Games won  Win rate  95% interval    Points per game  95% interval
+1  td-1ply           83 of 100     83.0%  74.5% to 89.1%           +1.210  +0.964 to +1.456
+2  claude-haiku-5-5  17 of 100     17.0%  10.9% to 25.5%           -1.210  -1.456 to -0.964
+
+Win-rate intervals: Wilson score over the games. Points per game: the points each bot won less the points it lost, a gammon counting 2 and a backgammon 3; its intervals are the normal approximation over the games, or over the pairs of games with duplicate dice.
+A ranking row pools a bot's games against every opponent. Bots whose intervals overlap are not separated by this run.

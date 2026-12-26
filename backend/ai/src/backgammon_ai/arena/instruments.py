@@ -24,7 +24,10 @@ class Instruments:
     :param collector: Holds the unit's calls for its tape, and adds up their cost.
     :param ledger: The run's ledger, shared by every unit; ``None`` when the run does
         not guard its spend.
+    :param strategy: The strategy notes the LLM bots read (BG-86): ``none``, ``rag``
+        or ``primer``.
     """
 
     collector: CallCollector
     ledger: SpendLedger | None = None
+    strategy: str = "none"

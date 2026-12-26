@@ -15,8 +15,10 @@ LLM bots (:mod:`backgammon_ai.arena.llm_bots`) import it, and inside it only
   (:class:`Difficulty`), the kill switch and the output cap, read from ``BG_CLAUDE_*``
   and ``BG_OPENAI_*`` variables.
 - :mod:`~backgammon_ai.llm.prompt` writes what a call sends, the same for both: the
-  cached :data:`SYSTEM_PROMPT` and :func:`decision_message`; :func:`read_choice` reads
-  the answer.
+  cached :data:`SYSTEM_PROMPT` (:func:`system_prompt` adds the strategy's) and
+  :func:`decision_message`; :func:`read_choice` reads the answer.
+- :mod:`~backgammon_ai.llm.strategy` holds the strategy notes, the retriever and the
+  ``none``, ``rag`` and ``primer`` strategies of the agents (BG-86); it imports no SDK.
 - :class:`LlmClient` is the agent's port; :class:`AnthropicClaudeClient` and
   :class:`OpenAIResponsesClient` implement it on the SDKs, each with a 60 s timeout
   and one retry.
@@ -92,6 +94,7 @@ if TYPE_CHECKING:
         SYSTEM_PROMPT,
         decision_message,
         reply_schema,
+        system_prompt,
     )
     from backgammon_ai.llm.reply import MAX_COMMENT_LENGTH, Choice, read_choice
     from backgammon_ai.llm.settings import (
@@ -112,6 +115,7 @@ if TYPE_CHECKING:
         LlmSettings,
         OpenAISettings,
     )
+    from backgammon_ai.llm.strategy import STRATEGIES, Strategy, parse_strategy
 
 _HOME: Final = {
     "API_KEY_VARIABLE": "settings",
@@ -154,8 +158,10 @@ _HOME: Final = {
     "REFUSAL_FALLBACK_BETA": "anthropic_client",
     "RETRIES": "anthropic_client",
     "SCHEMA_NAME": "openai_client",
+    "STRATEGIES": "strategy",
     "SYSTEM_PROMPT": "prompt",
     "TIMEOUT": "anthropic_client",
+    "Strategy": "strategy",
     "TokenUsage": "client",
     "UnknownPriceError": "pricing",
     "anthropic_client": "anthropic_client",
@@ -167,9 +173,11 @@ _HOME: Final = {
     "openai_agent_from_environ": "environment",
     "openai_client": "openai_client",
     "openai_client_from_environ": "environment",
+    "parse_strategy": "strategy",
     "price_of": "pricing",
     "read_choice": "reply",
     "reply_schema": "prompt",
+    "system_prompt": "prompt",
 }
 """The module each public name lives in: names found by the first module that lists
 them, so ``RETRIES``, ``TIMEOUT`` and ``HttpClient`` are the Anthropic adapter's."""
@@ -209,6 +217,7 @@ __all__ = [
     "REFUSAL_FALLBACK_BETA",
     "RETRIES",
     "SCHEMA_NAME",
+    "STRATEGIES",
     "SYSTEM_PROMPT",
     "TIMEOUT",
     "AnthropicClaudeClient",
@@ -234,6 +243,7 @@ __all__ = [
     "OpenAIAgent",
     "OpenAIResponsesClient",
     "OpenAISettings",
+    "Strategy",
     "TokenUsage",
     "UnknownPriceError",
     "anthropic_client",
@@ -245,7 +255,9 @@ __all__ = [
     "openai_agent_from_environ",
     "openai_client",
     "openai_client_from_environ",
+    "parse_strategy",
     "price_of",
     "read_choice",
     "reply_schema",
+    "system_prompt",
 ]
