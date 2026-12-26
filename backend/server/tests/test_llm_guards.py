@@ -462,6 +462,50 @@ async def test_a_record_the_store_refuses_is_logged_and_still_counted(
 
 
 @run_async
+async def test_each_call_is_logged_with_its_outcome_and_tokens_and_nothing_else(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    usage = InMemoryLlmUsageStore()
+    recorder = UsageRecorder(usage=usage, budget=a_budget(usage))
+
+    with caplog.at_level(logging.INFO):
+        recorder.record(a_call(0.25))
+        await recorder.close()
+
+    (record,) = [r for r in caplog.records if getattr(r, "event", "") == "llm.call"]
+    assert record.levelno == logging.INFO
+    assert record.fields == {  # type: ignore[attr-defined]
+        "provider": "anthropic",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "outcome": "played",
+        "cost_usd": 0.25,
+        "duration_ms": 2100,
+        "input_tokens": 300,
+        "output_tokens": 100,
+        "cache_read_tokens": 1300,
+        "cache_write_tokens": 0,
+    }
+
+
+@run_async
+async def test_a_dropped_call_is_logged_without_tokens(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    dropped = dataclasses.replace(a_call(0.5), tokens=None, latency_ms=None)
+    usage = InMemoryLlmUsageStore()
+    recorder = UsageRecorder(usage=usage, budget=a_budget(usage))
+
+    with caplog.at_level(logging.INFO):
+        recorder.record(dropped)
+        await recorder.close()
+
+    (record,) = [r for r in caplog.records if getattr(r, "event", "") == "llm.call"]
+    assert record.fields["input_tokens"] is None  # type: ignore[attr-defined]
+    assert record.fields["duration_ms"] is None  # type: ignore[attr-defined]
+
+
+@run_async
 async def test_closing_waits_for_the_records_written_meanwhile() -> None:
     usage = InMemoryLlmUsageStore()
     recorder = UsageRecorder(usage=usage, budget=a_budget(usage))

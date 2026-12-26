@@ -108,14 +108,15 @@ FROM server-base AS server-dev
 COPY --from=venv-dev /opt/venv /opt/venv
 COPY backend/ backend/
 CMD ["uvicorn", "backgammon_server.main:create_app", "--factory", "--reload", \
-     "--reload-dir", "/app/backend", "--host", "0.0.0.0", "--port", "8000"]
+     "--reload-dir", "/app/backend", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
 
 # BG_STATIC_DIR makes the server serve the built app beside the API. The environment is
 # production's: secure cookies, no allowed origin until the deployment sets
 # BG_ALLOWED_ORIGINS, and no start without BG_DATABASE_URL (BG-37). For plain HTTP on a
-# developer's machine, BG_ENV and BG_COOKIE_SECURE are set as compose.yaml does.
+# developer's machine, BG_ENV and BG_COOKIE_SECURE are set as compose.yaml does. The server
+# logs each request itself (BG-73), so uvicorn's access log is off.
 FROM server-base AS server
 COPY --from=venv-release /opt/venv /opt/venv
 COPY --from=frontend-build /app/frontend/dist /app/static
 ENV BG_STATIC_DIR=/app/static
-CMD ["uvicorn", "backgammon_server.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "backgammon_server.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

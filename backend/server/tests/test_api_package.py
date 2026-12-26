@@ -29,6 +29,7 @@ MODULES = [
     "origins",
     "paths",
     "renewal",
+    "request_log",
     "sessions",
     "spa",
     "views",

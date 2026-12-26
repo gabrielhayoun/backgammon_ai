@@ -76,8 +76,10 @@ from backgammon_server.application import (
     RecordedEvent,
     UserId,
 )
+from backgammon_server.application.logs import bind, event
 
 __all__ = [
+    "ABNORMAL_CLOSE",
     "MAX_FRAME_SIZE",
     "SEND_QUEUE_LIMIT",
     "ChannelHub",
@@ -93,6 +95,10 @@ _LOGGER: Final = logging.getLogger(__name__)
 MAX_FRAME_SIZE: Final = 4096
 """The longest frame a client may send, in characters, or bytes for a binary frame; its
 longest message is under 200."""
+
+ABNORMAL_CLOSE: Final = 1006
+"""The code a ``socket.closed`` line carries when the task ended before any close was
+recorded: the connection was cancelled (WebSocket's reserved "closed abnormally")."""
 
 SEND_QUEUE_LIMIT: Final = 64
 """How many items a connection's queue holds before the connection is closed as too
@@ -210,7 +216,14 @@ class SocketConnection[Item](ABC):
     :param queue_limit: How many items the queue holds.
     """
 
-    __slots__ = ("_abort_code", "_aborted", "_closing", "_outbox", "_socket")
+    __slots__ = (
+        "_abort_code",
+        "_aborted",
+        "_closed_with",
+        "_closing",
+        "_outbox",
+        "_socket",
+    )
 
     def __init__(self, socket: FrameSocket, *, queue_limit: int) -> None:
         """Keep the socket; nothing runs until :meth:`serve`."""
@@ -220,6 +233,7 @@ class SocketConnection[Item](ABC):
         )
         self._aborted = asyncio.Event()
         self._abort_code: CloseCode | None = None
+        self._closed_with: tuple[int, str] | None = None
         self._closing = False
 
     def abort(self, code: CloseCode) -> None:
@@ -240,8 +254,37 @@ class SocketConnection[Item](ABC):
         stops, the queue overflows, a frame is too big), when the sender has closed the
         socket after a queued close, or when one of its tasks fails, which is logged
         and closes the socket with :attr:`CloseCode.INTERNAL_ERROR`.
+
+        Two lines frame it: ``socket.connected`` as it starts, and ``socket.closed`` as
+        it ends, with the close code and who ended it, even when the server cancels the
+        task (BG-73).
         """
         label = self._label()
+        _LOGGER.info(
+            "%s connected",
+            label,
+            extra=event("socket.connected", kind=self._kind(), user_id=self._user()),
+        )
+        try:
+            await self._run(label)
+        finally:
+            code, reason = self._closed_with or (ABNORMAL_CLOSE, "cancelled")
+            _LOGGER.info(
+                "%s closed with %d (%s)",
+                label,
+                code,
+                reason,
+                extra=event(
+                    "socket.closed",
+                    kind=self._kind(),
+                    user_id=self._user(),
+                    code=code,
+                    reason=reason,
+                ),
+            )
+
+    async def _run(self, label: str) -> None:
+        """Run the reader, the sender and the watchers until one of them ends."""
         reader = asyncio.create_task(self._read(), name=f"reader of {label}")
         sender = asyncio.create_task(self._send(), name=f"sender of {label}")
         watchers = tuple(
@@ -263,9 +306,16 @@ class SocketConnection[Item](ABC):
         await asyncio.wait(tasks)
         failure = _failure(finished)
         if failure is not None:
-            _LOGGER.error("%s failed", label, exc_info=failure)
+            _LOGGER.error(
+                "%s failed",
+                label,
+                exc_info=failure,
+                extra=event("socket.failed", kind=self._kind(), user_id=self._user()),
+            )
+            self._record_close(CloseCode.INTERNAL_ERROR, "failed")
             await self._close(CloseCode.INTERNAL_ERROR)
         elif self._abort_code is not None:
+            self._record_close(self._abort_code, "server_closed")
             await self._close(self._abort_code)
 
     # --------------------------------------------------------------------- hooks
@@ -285,6 +335,14 @@ class SocketConnection[Item](ABC):
     @abstractmethod
     def _label(self) -> str:
         """Name the connection in logs and in its tasks' names."""
+
+    @abstractmethod
+    def _kind(self) -> str:
+        """Say what the socket is: ``player``, ``watcher`` or ``bot``."""
+
+    @abstractmethod
+    def _user(self) -> str:
+        """Return the user the socket serves, for the ``socket.*`` events."""
 
     def _watchers(self) -> tuple[Coroutine[object, object, None], ...]:
         """Return the coroutines to run beside the reader and the sender; none here."""
@@ -308,6 +366,11 @@ class SocketConnection[Item](ABC):
         self._put(_Close(code))
         self._closing = True
 
+    def _record_close(self, code: int, reason: str) -> None:
+        """Remember how the socket closed and who closed it; the first answer stands."""
+        if self._closed_with is None:
+            self._closed_with = (code, reason)
+
     def _put(self, item: Item | _Ready | _Close) -> None:
         """Queue an item, or close the connection if its queue is full."""
         if self._aborted.is_set():
@@ -320,6 +383,12 @@ class SocketConnection[Item](ABC):
                 "reconnects",
                 self._label(),
                 self._outbox.maxsize,
+                extra=event(
+                    "socket.slow",
+                    kind=self._kind(),
+                    user_id=self._user(),
+                    limit=self._outbox.maxsize,
+                ),
             )
             self.abort(CloseCode.TRY_AGAIN_LATER)
 
@@ -332,6 +401,9 @@ class SocketConnection[Item](ABC):
         while True:
             message = await self._socket.receive()
             if message["type"] == "websocket.disconnect":
+                code = message.get("code")
+                client_code = code if isinstance(code, int) else 1005
+                self._record_close(client_code, "client_left")
                 return
             if self._closing:
                 continue
@@ -347,6 +419,7 @@ class SocketConnection[Item](ABC):
         while True:
             item = await self._outbox.get()
             if isinstance(item, _Close):
+                self._record_close(item.code, "server_closed")
                 await self._socket.close(item.code, self._reason(item.code))
                 return
             messages: Sequence[WireModel]
@@ -516,6 +589,11 @@ class Connection(SocketConnection[_CatchUp | _Published | _Decision]):
         if self.watching:
             self._say(watcher_command_message(command.cmd_id))
             return True
+        with bind(command_id=str(command.cmd_id)):
+            return await self._submit(command)
+
+    async def _submit(self, command: CommandMessage) -> bool:
+        """Send the command through the session, inside the command's correlation."""
         try:
             outcome = await self._ports.sessions.submit(
                 self._principal, turn_command(self.match_id, command)
@@ -531,6 +609,19 @@ class Connection(SocketConnection[_CatchUp | _Published | _Decision]):
                     self.match_id,
                     self.user_id,
                     exc_info=error,
+                    extra=event("command.failed", user_id=self.user_id),
+                )
+            else:
+                _LOGGER.info(
+                    "match %s: a command of %s was refused: %s",
+                    self.match_id,
+                    self.user_id,
+                    refusal.error.code,
+                    extra=event(
+                        "command.refused",
+                        user_id=self.user_id,
+                        error_code=refusal.error.code,
+                    ),
                 )
             self._say(error_message(command.cmd_id, refusal))
             return True
@@ -560,6 +651,14 @@ class Connection(SocketConnection[_CatchUp | _Published | _Decision]):
     def _label(self) -> str:
         """Name the connection: its match and its user."""
         return f"match {self.match_id}: the connection of {self.user_id}"
+
+    def _kind(self) -> str:
+        """Say whether the socket plays or only watches."""
+        return "watcher" if self.watching else "player"
+
+    def _user(self) -> str:
+        """Return the user the socket serves."""
+        return self.user_id
 
 
 def _frame(message: Mapping[str, object]) -> str | bytes:

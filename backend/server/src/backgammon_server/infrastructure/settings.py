@@ -5,6 +5,11 @@ The composition root reads them once, when uvicorn builds the app
 settings are:
 
 - ``BG_ENV``: ``production`` (the default) or ``development``;
+- ``BG_LOG_FORMAT``: how a log line is written: ``json`` (one JSON object per line, the
+  default in production) or ``text`` (one readable line, the default in development),
+  in any case (BG-73, ADR-018).
+- ``BG_LOG_LEVEL``: the least severe level that is logged, ``INFO`` by default:
+  ``DEBUG``, ``INFO``, ``WARNING``, ``ERROR`` or ``CRITICAL``, in any case.
 - ``BG_COOKIE_SECURE``: whether the session cookie carries the ``Secure`` attribute,
   ``true`` by default. Some browsers refuse a Secure cookie over ``http://localhost``,
   so local development may turn it off, and only local development: production
@@ -138,6 +143,13 @@ class Settings(BaseModel):
     env: Environment = "production"
     """``BG_ENV``: ``production``, unless the server runs on a developer's machine."""
 
+    log_format: Literal["json", "text"] = "json"
+    """``BG_LOG_FORMAT``: ``json`` in production and ``text`` in development, unless
+    told."""
+
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    """``BG_LOG_LEVEL``: the least severe level that is logged; ``INFO`` by default."""
+
     cookie_secure: bool = True
     """``BG_COOKIE_SECURE``: whether browsers send the session cookie on HTTPS only."""
 
@@ -219,13 +231,33 @@ class Settings(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _default_origins_by_environment(cls, data: object) -> object:
-        """Allow the frontend's development server in development, unless told."""
-        if isinstance(data, dict) and "allowed_origins" not in data:
-            development = data.get("env") == "development"
-            origins = DEVELOPMENT_ORIGINS if development else ()
-            return {**data, "allowed_origins": origins}
-        return data
+    def _default_by_environment(cls, data: object) -> object:
+        """Default the origins and the log format to the environment's, unless told.
+
+        Development allows the frontend's development server and writes readable text;
+        production allows no origin until told, and writes JSON.
+        """
+        if not isinstance(data, dict):
+            return data
+        development = data.get("env") == "development"
+        defaults: dict[str, object] = {}
+        if "allowed_origins" not in data:
+            defaults["allowed_origins"] = DEVELOPMENT_ORIGINS if development else ()
+        if "log_format" not in data:
+            defaults["log_format"] = "text" if development else "json"
+        return {**data, **defaults}
+
+    @field_validator("log_format", mode="before")
+    @classmethod
+    def _log_format_in_any_case(cls, value: object) -> object:
+        """Read a log format in any case, as ``BG_LOG_FORMAT`` allows."""
+        return value.lower() if isinstance(value, str) else value
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _log_level_in_any_case(cls, value: object) -> object:
+        """Read a log level in any case, as ``BG_LOG_LEVEL`` allows."""
+        return value.upper() if isinstance(value, str) else value
 
     @field_validator("claude_difficulty", mode="before")
     @classmethod

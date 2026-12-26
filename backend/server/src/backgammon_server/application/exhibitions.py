@@ -21,6 +21,7 @@ silent one is dead and must not hold a place.
 """
 
 import asyncio
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final
@@ -37,6 +38,7 @@ from backgammon_server.application.history import HistoryEntry
 from backgammon_server.application.identity import Principal, UserKind
 from backgammon_server.application.ids import UserId
 from backgammon_server.application.loading import load_players
+from backgammon_server.application.logs import bind, event
 from backgammon_server.application.match_sessions import MatchSessions
 from backgammon_server.application.matches import MatchRecord, Player, Seats
 from backgammon_server.application.ports import (
@@ -50,6 +52,8 @@ from backgammon_server.application.start_match import (
     record_new_match,
     seat_difficulty,
 )
+
+_LOGGER: Final = logging.getLogger(__name__)
 
 __all__ = [
     "DEFAULT_ARENA_MATCHES",
@@ -276,6 +280,21 @@ class StartExhibition:
                 exhibition_by=principal.user_id,
             )
             await uow.commit()
+        with bind(match_id=str(snapshot.match_id)):
+            _LOGGER.info(
+                "%s started the exhibition %s: %s against %s",
+                principal.user_id,
+                snapshot.match_id,
+                white.user_id,
+                black.user_id,
+                extra=event(
+                    "arena.started",
+                    user_id=principal.user_id,
+                    white=white.user_id,
+                    black=black.user_id,
+                    paid=paid,
+                ),
+            )
         await self._publisher.publish(snapshot.match_id, recorded)
         await self._sessions.session(snapshot.match_id)
         return Exhibition(

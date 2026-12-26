@@ -36,6 +36,7 @@ from backgammon_server.application.catalogue import (
     PubEvalRecord,
     RatingsRun,
 )
+from backgammon_server.application.logs import event
 
 __all__ = ["RATINGS_FILE", "Ratings", "read_ratings"]
 
@@ -68,12 +69,22 @@ def read_ratings(path: Path = RATINGS_FILE) -> Ratings:
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as error:
-        _LOGGER.warning("the ratings report %s cannot be read: %s", path, error)
+        _LOGGER.warning(
+            "the ratings report %s cannot be read: %s",
+            path,
+            error,
+            extra=event("ratings.unreadable", path=str(path)),
+        )
         return Ratings()
     try:
         report = read_report(text)
     except InvalidRatingsError as error:
-        _LOGGER.warning("the ratings report %s is not a valid report: %s", path, error)
+        _LOGGER.warning(
+            "the ratings report %s is not a valid report: %s",
+            path,
+            error,
+            extra=event("ratings.invalid", path=str(path)),
+        )
         return Ratings()
     return _ratings_of(report, path)
 
@@ -81,7 +92,11 @@ def read_ratings(path: Path = RATINGS_FILE) -> Ratings:
 def _ratings_of(report: RatingsReport, path: Path) -> Ratings:
     """Return the catalogue's view of a valid report."""
     if not report.runs:
-        _LOGGER.warning("the ratings report %s holds no run: no ratings", path)
+        _LOGGER.warning(
+            "the ratings report %s holds no run: no ratings",
+            path,
+            extra=event("ratings.invalid", path=str(path)),
+        )
         return Ratings()
     last = report.runs[-1]
     run = RatingsRun(
@@ -116,6 +131,7 @@ def _rating(bot: ReportedRating, path: Path) -> BotRating:
                 "points per game against PubEval: that result is left out",
                 path,
                 bot.name,
+                extra=event("ratings.inconsistent", path=str(path), bot_id=bot.name),
             )
     return BotRating(
         fibs_rating=bot.rating,

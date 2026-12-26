@@ -17,7 +17,10 @@ from backgammon_server.application.ids import (
     UserId,
 )
 
-__all__ = ["SESSION_ID_BYTES", "RandomIdSource"]
+__all__ = ["CORRELATION_ID_BYTES", "SESSION_ID_BYTES", "RandomIdSource"]
+
+CORRELATION_ID_BYTES: Final = 8
+"""The randomness of a request or connection id in the logs: 64 bits."""
 
 SESSION_ID_BYTES: Final = 32
 """The randomness of a session id, in bytes: 256 bits, 43 URL-safe characters."""
@@ -49,6 +52,13 @@ class RandomIdSource:
     def new_session_id(self) -> SessionId:
         """Return a new session id: 256 random bits from :mod:`secrets`, URL-safe."""
         return SessionId(secrets.token_urlsafe(SESSION_ID_BYTES))
+
+    def new_correlation_id(self) -> str:
+        """Return an id for the logs, of a request or a socket: 16 random hex digits.
+
+        It is not a credential and names no entity: it only ties log lines together.
+        """
+        return secrets.token_hex(CORRELATION_ID_BYTES)
 
     def new_cmd_id(self) -> CmdId:
         """Return a new command id: a UUID version 7, as a client's command ids are.

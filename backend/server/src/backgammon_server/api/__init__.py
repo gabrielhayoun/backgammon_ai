@@ -10,6 +10,8 @@ role, and the routes hold no rule.
 - :mod:`~backgammon_server.api.sessions`: the session cookie, and the principal behind
   it, counted against the user's rate; :mod:`~backgammon_server.api.renewal`, the
   middleware that writes the cookie again when a session slides;
+  :mod:`~backgammon_server.api.request_log`, the outermost layer, which gives each
+  request and socket its ids and writes the request line (BG-73);
 - :mod:`~backgammon_server.api.origins` and :mod:`~backgammon_server.api.limits`: the
   pages that may change something with a guest's cookie, and the abuse limits (BG-52);
 - :mod:`~backgammon_server.api.errors`: every error to a status and a stable code;
@@ -98,6 +100,7 @@ from backgammon_server.api.commands import (
     welcome_message,
 )
 from backgammon_server.api.connection import (
+    ABNORMAL_CLOSE,
     MAX_FRAME_SIZE,
     SEND_QUEUE_LIMIT,
     ChannelHub,
@@ -132,6 +135,7 @@ from backgammon_server.api.identity import identity_router
 from backgammon_server.api.limits import UNKNOWN_CLIENT, admit, client_key
 from backgammon_server.api.matches import matches_router
 from backgammon_server.api.origins import (
+    MAX_LOGGED_ORIGIN,
     UNSAFE_METHODS,
     OriginCheck,
     admits_origin,
@@ -150,6 +154,15 @@ from backgammon_server.api.paths import (
     match_path,
 )
 from backgammon_server.api.renewal import SessionRenewal
+from backgammon_server.api.request_log import (
+    ERROR_CODE_STATE_KEY,
+    QUIET_ROUTES,
+    REQUEST_ID_HEADER,
+    IdFactory,
+    RequestLog,
+    accepted_request_id,
+    sequential_ids,
+)
 from backgammon_server.api.sessions import (
     GRANT_STATE_KEY,
     SESSION_COOKIE_NAME,
@@ -196,6 +209,7 @@ from backgammon_server.api.views import (
 )
 
 __all__ = [
+    "ABNORMAL_CLOSE",
     "API_PREFIX",
     "API_TITLE",
     "ASSETS_DIRECTORY",
@@ -206,6 +220,7 @@ __all__ = [
     "CROSS_SITE",
     "DATABASE_TIMEOUT",
     "DOCS_URL",
+    "ERROR_CODE_STATE_KEY",
     "GRANT_STATE_KEY",
     "GUEST_SESSIONS_PATH",
     "HOT_SEAT",
@@ -216,13 +231,16 @@ __all__ = [
     "MATCH_CHANNEL_PATH",
     "MATCH_RESULTS",
     "MAX_FRAME_SIZE",
+    "MAX_LOGGED_ORIGIN",
     "MAX_WAIT",
     "MAX_WATCHERS_PER_CLIENT",
     "MAX_WATCHERS_PER_MATCH",
     "NO_SESSION",
     "OPENAPI_URL",
+    "QUIET_ROUTES",
     "REFUSED_BOT_REASON",
     "REPLAY_LIMIT",
+    "REQUEST_ID_HEADER",
     "SEND_QUEUE_LIMIT",
     "SESSION_COOKIE_NAME",
     "SESSION_SCHEME",
@@ -245,17 +263,20 @@ __all__ = [
     "DatabaseProbe",
     "DecisionSubscriber",
     "FrameSocket",
+    "IdFactory",
     "MatchChannels",
     "MatchFeed",
     "OptionalPrincipalDependency",
     "OriginCheck",
     "PrincipalDependency",
     "Refusal",
+    "RequestLog",
     "RestUseCases",
     "SessionCookie",
     "SessionRenewal",
     "SinglePageApp",
     "SocketConnection",
+    "accepted_request_id",
     "ack_message",
     "add_error_handlers",
     "admit",
@@ -313,6 +334,7 @@ __all__ = [
     "renew_session",
     "replay_view",
     "retry_after_seconds",
+    "sequential_ids",
     "snapshot_view",
     "summary_view",
     "turn_command",

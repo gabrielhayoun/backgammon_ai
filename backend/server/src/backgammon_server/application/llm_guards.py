@@ -32,6 +32,7 @@ from typing import Final, Literal
 
 from backgammon_server.application.ids import MatchId, UserId
 from backgammon_server.application.llm_usage import LLM_KILL_SWITCH, LlmUsage
+from backgammon_server.application.logs import event
 from backgammon_server.application.ports import (
     Clock,
     LlmUsageStore,
@@ -147,6 +148,7 @@ class KillSwitch:
             _LOGGER.exception(
                 "the kill switch cannot be read; it stays %s",
                 "on" if self._on else "off",
+                extra=event("llm.switch_unreadable"),
             )
             return self._on
         if setting is None:
@@ -157,6 +159,7 @@ class KillSwitch:
             _LOGGER.warning(
                 "the kill switch holds %r, neither true nor false: it counts as on",
                 setting.value,
+                extra=event("llm.switch_invalid"),
             )
             self._on = True
         return self._on
@@ -326,7 +329,10 @@ class LlmGuard:
         try:
             allowed = await self.budget.allows(bound_usd)
         except Exception:  # any store failure: no call starts until the spend is known
-            _LOGGER.exception("the day's spend cannot be read; no paid call starts")
+            _LOGGER.exception(
+                "the day's spend cannot be read; no paid call starts",
+                extra=event("llm.spend_unreadable"),
+            )
             return "budget_spent"
         return None if allowed else "budget_spent"
 
@@ -339,7 +345,10 @@ class LlmGuard:
         try:
             await self.budget.spent_today()
         except Exception:  # any store failure: no call starts until the spend is known
-            _LOGGER.exception("the day's spend cannot be read; no paid call starts")
+            _LOGGER.exception(
+                "the day's spend cannot be read; no paid call starts",
+                extra=event("llm.spend_unreadable"),
+            )
 
     def permit(self, bound_usd: float) -> Reservation | GuardRefusal:
         """Let a call start now, holding its bound, or say why it may not.
@@ -412,6 +421,7 @@ class UsageRecorder:
         :param usage: The call's record.
         """
         self._budget.add(usage)
+        _log_call(usage)
         task = asyncio.get_running_loop().create_task(
             self._write(usage), name=f"usage record of {usage.model}"
         )
@@ -437,4 +447,31 @@ class UsageRecorder:
                 "the record of a call to %s could not be stored; the day's spend "
                 "still counts its cost",
                 usage.model,
+                extra=event(
+                    "llm.record_failed", provider=usage.provider, model=usage.model
+                ),
             )
+
+
+def _log_call(usage: LlmUsage) -> None:
+    """Say how a paid call ended and what it used: never its prompt, answer or key."""
+    tokens = usage.tokens
+    _LOGGER.info(
+        "a call to %s ended: %s, $%.4f",
+        usage.model,
+        usage.outcome,
+        usage.cost_usd,
+        extra=event(
+            "llm.call",
+            provider=usage.provider,
+            model=usage.model,
+            effort=usage.effort,
+            outcome=usage.outcome,
+            cost_usd=round(usage.cost_usd, 6),
+            duration_ms=usage.latency_ms,
+            input_tokens=None if tokens is None else tokens.input,
+            output_tokens=None if tokens is None else tokens.output,
+            cache_read_tokens=None if tokens is None else tokens.cache_read,
+            cache_write_tokens=None if tokens is None else tokens.cache_write,
+        ),
+    )

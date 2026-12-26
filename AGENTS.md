@@ -108,6 +108,7 @@ make api     # backend API on http://localhost:8000, with reload and development
 
 **Environment variables:** the server reads its settings from variables with the `BG_` prefix; none is required, and an unset or empty one takes its default:
 - `BG_ENV`: `production` (the default) or `development`;
+- `BG_LOG_FORMAT`: how the server writes a log line, `json` (one JSON object per line, the default in production) or `text` (one readable line, the default in development); `BG_LOG_LEVEL`: the least severe level logged, `DEBUG`, `INFO` (the default), `WARNING`, `ERROR` or `CRITICAL`. Every line has a stable `event` and the request, connection, match and command ids that apply, and never a secret; read them as `.knowledge/00-getting-started/04-reading-the-logs.md` says (BG-73, ADR-018);
 - `BG_COOKIE_SECURE`: whether the session cookie is `Secure`; `true` by default, and `false` is refused unless `BG_ENV` is `development` (`make api` sets both for local development);
 - `BG_ALLOWED_ORIGINS`: the origins whose pages may open a match's WebSocket and change something with a guest's cookie (a `POST`, `PUT`, `PATCH` or `DELETE` of the REST API), separated by commas; by default the frontend's development server in development, and none in production, which must name its own;
 - `BG_DATABASE_URL`: the PostgreSQL database, a secret never logged. The server keeps its data there. Without it, development keeps everything in memory and warns at startup that nothing survives a restart, and production (`BG_ENV` unset or `production`) refuses to start (BG-37). `make db-migrate` (`backgammon-db`) migrates it, and `make db-up` starts the Compose database and prints its URL;
@@ -135,6 +136,7 @@ Keep secrets out of committed files: the server reads only its process environme
 
 **Compose variables** (BG-29): `compose.yaml` reads these from the environment, or from a git-ignored `.env` beside it, and each has a safe default for a developer's machine; none is baked into an image:
 - `BG_PORT`: the port the app is published on, on `127.0.0.1` only; `8000` by default;
+- `BG_LOG_FORMAT` and `BG_LOG_LEVEL`: passed to the app; the format is `json` by default here, so that `docker compose logs --no-log-prefix app | jq` reads the logs (BG-73);
 - `BG_ENV` and `BG_COOKIE_SECURE`: `development` and `false` by default, because the stack speaks plain HTTP on a developer's machine (the image itself defaults to `production` with secure cookies); behind TLS set `BG_ENV=production BG_COOKIE_SECURE=true`;
 - `BG_ALLOWED_ORIGINS`: the pages that may open a socket; by default the published port's page on `localhost` and `127.0.0.1`, and the development override adds port 3000;
 - `BG_DATABASE_PASSWORD`: the database's password, `backgammon` by default, for development only; the data volume keeps the password it was created with;
@@ -287,7 +289,7 @@ Prerequisites and the commands that get a working environment
 make help              # list every target
 make setup             # install dependencies and git hooks
 make dev               # frontend dev server (http://localhost:3000)
-make api               # backend API with reload (http://localhost:8000, docs at /api/v1/docs)
+make api               # backend API with reload (http://localhost:8000, docs at /api/v1/docs); BG_LOG_FORMAT=json make api 2>&1 | jq -R 'fromjson?' reads its logs
 set -a; . ./.env; set +a; make api   # the same, with the git-ignored .env's BG_ANTHROPIC_API_KEY: the Claude bots play (BG-65)
 make check             # lint, types, tests, context, contract drift (CI also runs make test-properties)
 make test              # all unit tests (make test-backend / make test-frontend)

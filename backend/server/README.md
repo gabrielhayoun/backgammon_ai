@@ -36,6 +36,14 @@ The package follows the layers of ADR-002:
   starts matches against the built-in bots, lists its own matches and reads one in
   detail (BG-60), and meets abuse limits kept by a rate limiter behind a port
   (`.knowledge/02-protocol/06-bot-api.md`).
+- Logs (BG-73, ADR-018): every line the server writes is one event with a stable name and
+  stable fields (`BG_LOG_FORMAT` is `json` in production and `text` in development,
+  `BG_LOG_LEVEL` is `INFO`). `application/logs.py` holds the event names, the `event()`
+  helper and the context variables that carry the request, connection, match and command
+  ids; `infrastructure/logs.py` the JSON and text formatters and the redactor that masks
+  secrets; `api/request_log.py` the outermost layer, which gives each request and socket
+  its id, echoes `X-Request-ID` and writes the one request line, with uvicorn's access
+  log off. The events and fields are in `.knowledge/00-getting-started/04-reading-the-logs.md`.
 - `main.py`: the composition root, wired by hand; `create_app()` is the factory uvicorn
   serves (`make api` runs it on port 8000). The server keeps its data in the PostgreSQL
   database `BG_DATABASE_URL` names, or in memory without it, and says so at startup;

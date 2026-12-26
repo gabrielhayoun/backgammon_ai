@@ -61,6 +61,7 @@ from backgammon_server.application.catalogue import (
 )
 from backgammon_server.application.identity import Role, User, UserKind
 from backgammon_server.application.ids import UserId
+from backgammon_server.application.logs import event
 from backgammon_server.infrastructure.ratings import Ratings
 
 __all__ = [
@@ -176,6 +177,7 @@ class ChampionCheck:
                     "unavailable: %s",
                     CHAMPION_FOLDER,
                     error,
+                    extra=event("catalogue.unavailable"),
                 )
                 self._answer = False
             else:

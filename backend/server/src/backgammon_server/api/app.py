@@ -16,6 +16,7 @@ from contextlib import AbstractAsyncContextManager
 from typing import Final, Protocol
 
 from fastapi import FastAPI
+from starlette.types import ASGIApp
 
 from backgammon_server import __version__
 from backgammon_server.api.arena import arena_router
@@ -31,6 +32,7 @@ from backgammon_server.api.matches import matches_router
 from backgammon_server.api.origins import origin_dependency
 from backgammon_server.api.paths import DOCS_URL, OPENAPI_URL
 from backgammon_server.api.renewal import SessionRenewal
+from backgammon_server.api.request_log import IdFactory, RequestLog, sequential_ids
 from backgammon_server.api.sessions import (
     SessionCookie,
     optional_principal_dependency,
@@ -91,6 +93,23 @@ _BOT_TAG: Final = {
         "their decisions, send commands and start matches against built-in bots."
     ),
 }
+
+
+class _ObservedApi(FastAPI):
+    """The API's app, with the request log outside Starlette's error middleware.
+
+    ``add_middleware`` puts a middleware inside the error middleware, which sends the
+    500 of an unhandled exception and raises it again: only a layer around it sees that
+    answer, and logs the exception once (:class:`~backgammon_server.api.request_log.
+    RequestLog`, BG-73).
+    """
+
+    correlation_ids: IdFactory
+    """Makes the ids of requests and connections; set by :func:`create_api`."""
+
+    def build_middleware_stack(self) -> ASGIApp:
+        """Build the stack, and wrap it in the request log."""
+        return RequestLog(super().build_middleware_stack(), new_id=self.correlation_ids)
 
 
 class RestUseCases(Protocol):
@@ -172,6 +191,7 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
     arena: ArenaUseCases | None = None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
     database_probe: DatabaseProbe | None = None,
+    correlation_ids: IdFactory | None = None,
 ) -> FastAPI:
     """Build the API over the use cases: REST, the live channels, and the Bot API.
 
@@ -196,6 +216,8 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
         shuts the application down.
     :param database_probe: Tells whether the database answers, for the health check;
         none when the server keeps its data in memory.
+    :param correlation_ids: Makes the ids of requests and socket connections for the
+        logs (BG-73); counting ids by default, the composition root gives random ones.
     :return: The app; its OpenAPI document is at ``/api/v1/openapi.json`` and its
         browsable documentation at ``/api/v1/docs``.
     """
@@ -204,7 +226,7 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
         tags.append(_ARENA_TAG)
     if bots is not None:
         tags.append(_BOT_TAG)
-    app = FastAPI(
+    app = _ObservedApi(
         title=API_TITLE,
         version=__version__,
         description=_DESCRIPTION,
@@ -215,6 +237,9 @@ def create_api(  # noqa: PLR0913 (the composition root's parts, all keyword-only
         swagger_ui_oauth2_redirect_url=None,
         separate_input_output_schemas=False,
         lifespan=lifespan,
+    )
+    app.correlation_ids = (
+        sequential_ids() if correlation_ids is None else correlation_ids
     )
     add_error_handlers(app)
     app.add_middleware(SessionRenewal, cookie=session_cookie)

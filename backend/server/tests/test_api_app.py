@@ -122,13 +122,25 @@ def test_an_unexpected_exception_answers_500_without_revealing_it() -> None:
     assert "Alice" not in response.text
 
 
-def test_an_unexpected_exception_is_raised_again_for_the_server_to_log() -> None:
+def test_an_unexpected_exception_is_answered_with_500_and_logged_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     harness = broken_harness()
     client = client_for(api_for(harness))
     sign_in(harness, ALICE, client)
 
-    with pytest.raises(RuntimeError, match="on fire"):
-        client.get("/api/v1/matches/match-1")
+    with caplog.at_level(logging.ERROR):
+        response = client.get("/api/v1/matches/match-1")
+
+    assert response.status_code == 500
+    assert response.json() == FAILURE
+    (record,) = caplog.records
+    assert record.name == "backgammon_server.api.request_log"
+    assert record.getMessage() == (
+        "GET /api/v1/matches/{match_id} failed with RuntimeError"
+    )
+    assert isinstance(record.exc_info, tuple)
+    assert record.exc_info[0] is RuntimeError
 
 
 def test_corrupt_data_answers_500_and_is_logged_with_its_traceback(
@@ -148,7 +160,7 @@ def test_corrupt_data_answers_500_and_is_logged_with_its_traceback(
     assert "ghost" not in response.text
     (record,) = caplog.records
     assert record.getMessage() == (
-        "GET /api/v1/matches/match-1 failed with UserNotFoundError"
+        "GET /api/v1/matches/{match_id} failed with UserNotFoundError"
     )
     assert isinstance(record.exc_info, tuple)
     assert record.exc_info[0] is UserNotFoundError

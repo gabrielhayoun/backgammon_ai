@@ -52,7 +52,7 @@ from backgammon_server.api.connection import (
 )
 from backgammon_server.api.errors import refusal_for
 from backgammon_server.api.limits import client_key
-from backgammon_server.api.origins import admits_origin
+from backgammon_server.api.origins import MAX_LOGGED_ORIGIN, admits_origin
 from backgammon_server.api.paths import MATCH_CHANNEL_PATH
 from backgammon_server.api.sessions import SESSION_COOKIE_NAME, authenticate
 from backgammon_server.application import (
@@ -71,6 +71,7 @@ from backgammon_server.application import (
     UserId,
     UserKind,
 )
+from backgammon_server.application.logs import bind, event
 
 __all__ = [
     "MAX_WATCHERS_PER_CLIENT",
@@ -248,6 +249,13 @@ class MatchChannels:
             _LOGGER.warning(
                 "a socket from origin %r was refused: it is not on BG_ALLOWED_ORIGINS",
                 origin,
+                extra=event(
+                    "socket.refused",
+                    kind="player",
+                    code=CloseCode.FORBIDDEN,
+                    reason="origin",
+                    origin=(origin or "")[:MAX_LOGGED_ORIGIN],
+                ),
             )
             await websocket.close(CloseCode.FORBIDDEN)
             return
@@ -256,11 +264,13 @@ class MatchChannels:
         if self.closed:
             admitted = CloseCode.SERVICE_RESTART
         if isinstance(admitted, CloseCode):
+            _refused(admitted, reason="admission")
             await websocket.close(admitted, admitted.reason)
             return
         principal, participation = admitted
         client = client_key(None if websocket.client is None else websocket.client.host)
         if participation.is_watcher and self._too_many_watchers(participation, client):
+            _refused(CloseCode.LIMIT_REACHED, reason="watchers")
             await websocket.close(CloseCode.LIMIT_REACHED, TOO_MANY_WATCHERS)
             return
         connection = Connection(
@@ -273,7 +283,8 @@ class MatchChannels:
         if participation.is_watcher:
             self._watchers[connection] = client
         try:
-            await connection.serve()
+            with bind(match_id=participation.match_id):
+                await connection.serve()
         finally:
             self._connections.discard(connection)
             self._watchers.pop(connection, None)
@@ -429,6 +440,20 @@ def _close_code(error: Exception) -> CloseCode:
     """Return the close code of a refused handshake; log a failure."""
     code = _CLOSE_CODES.get(refusal_for(error).error.code)
     if code is None:
-        _LOGGER.error("a socket could not be admitted", exc_info=error)
+        _LOGGER.error(
+            "a socket could not be admitted",
+            exc_info=error,
+            extra=event("socket.failed", kind="player", reason="admission"),
+        )
         return CloseCode.INTERNAL_ERROR
     return code
+
+
+def _refused(code: CloseCode, *, reason: str) -> None:
+    """Log a socket that was refused after its handshake, with the code it closes by."""
+    _LOGGER.info(
+        "a socket was refused with %d (%s)",
+        code,
+        reason,
+        extra=event("socket.refused", kind="player", code=code, reason=reason),
+    )

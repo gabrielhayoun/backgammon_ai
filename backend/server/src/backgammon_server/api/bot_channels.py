@@ -45,6 +45,7 @@ from backgammon_server.application import (
     StartBotMatch,
     VerifyBotToken,
 )
+from backgammon_server.application.logs import event
 
 __all__ = ["BotChannels", "BotUseCases"]
 
@@ -154,6 +155,13 @@ class BotChannels:
                 if admitted is CloseCode.NOT_AUTHENTICATED
                 else admitted.reason
             )
+            _LOGGER.info(
+                "a bot socket was refused with %d",
+                admitted,
+                extra=event(
+                    "socket.refused", kind="bot", code=admitted, reason="admission"
+                ),
+            )
             await websocket.close(admitted, reason)
             return
         caller, token = admitted
@@ -188,7 +196,10 @@ class BotChannels:
         except RateLimitedError:
             return CloseCode.LIMIT_REACHED
         except Exception:  # every failure closes the socket, and is logged
-            _LOGGER.exception("a bot socket could not be admitted")
+            _LOGGER.exception(
+                "a bot socket could not be admitted",
+                extra=event("socket.failed", kind="bot", reason="admission"),
+            )
             return CloseCode.INTERNAL_ERROR
         # authenticate_bot refused a missing token, so the token is there.
         return caller, presented or ""

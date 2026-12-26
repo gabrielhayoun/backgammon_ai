@@ -38,6 +38,7 @@ from typing import Final, override
 
 from backgammon_ai.agent import Agent
 from backgammon_ai.decisions import Comment, Decision, DecisionRequest
+from backgammon_ai.fallbacks import report_fallback
 from backgammon_ai.policies import HeuristicPolicy
 from backgammon_ai.policy import Policy, policy_decision
 from backgammon_server.application.ids import MatchId, UserId
@@ -51,6 +52,7 @@ from backgammon_server.application.llm_guards import (
     UsageRecorder,
 )
 from backgammon_server.application.llm_usage import CallOutcome, LlmUsage
+from backgammon_server.application.logs import event
 from backgammon_server.application.ports import Clock
 
 __all__ = [
@@ -257,7 +259,12 @@ class MeteredSeat(Agent):
             await self._guard.refresh()
         except Exception:  # a guard that fails must not stall the match
             _LOGGER.exception(
-                "match %s: the guard of %s cannot be read", self._match_id, self._model
+                "match %s: the guard of %s cannot be read",
+                self._match_id,
+                self._model,
+                extra=event(
+                    "llm.guard_failed", provider=self._provider, model=self._model
+                ),
             )
         permits: list[Reservation] = []
 
@@ -273,6 +280,7 @@ class MeteredSeat(Agent):
             async with asyncio.timeout(self._deadline):
                 return await self._agent_for(gate).decide(request)
         except _Refused as refused:
+            report_fallback(refused.reason)
             notice = self._notice(refused.reason)
         except TimeoutError:
             _LOGGER.warning(
@@ -280,7 +288,14 @@ class MeteredSeat(Agent):
                 self._match_id,
                 self._model,
                 self._deadline,
+                extra=event(
+                    "llm.timeout",
+                    provider=self._provider,
+                    model=self._model,
+                    duration_ms=self._deadline * 1000,
+                ),
             )
+            report_fallback("deadline")
             self._record_dropped(permits, "deadline")
         except asyncio.CancelledError:
             self._record_dropped(permits, "cancelled")
@@ -290,7 +305,11 @@ class MeteredSeat(Agent):
                 "match %s: the agent of %s failed; the heuristic bot plays",
                 self._match_id,
                 self._model,
+                extra=event(
+                    "llm.agent_failed", provider=self._provider, model=self._model
+                ),
             )
+            report_fallback("agent_failed")
         finally:
             for permit in permits:
                 self._guard.release(permit)
@@ -365,6 +384,7 @@ class StandbySeat(Agent):
 
         :param request: The decision the match awaits from this seat.
         """
+        report_fallback("not_configured")
         decision = policy_decision(self._fallback, request)
         if self._noticed:
             return decision

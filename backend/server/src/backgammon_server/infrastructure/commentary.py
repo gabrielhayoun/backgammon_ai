@@ -27,6 +27,7 @@ from backgammon_engine import MatchDecider, MatchState, SubmitPlay
 from backgammon_server.application.analysis import analyse_state
 from backgammon_server.application.catalogue import SeatOptions
 from backgammon_server.application.commentary import analysis_line
+from backgammon_server.application.logs import event
 from backgammon_server.application.ports import PositionAnalyser
 from backgammon_server.infrastructure.catalogue import (
     BotTuning,
@@ -85,6 +86,7 @@ class AnalysingSeat(Agent):
             _LOGGER.exception(
                 "%s: the position after its play cannot be analysed; it says nothing",
                 self._name,
+                extra=event("commentary.failed"),
             )
             return decision
         if analysis is None:
