@@ -7,9 +7,12 @@ them. They are pure, so each mapping is tested on its own:
 - :func:`user_view`: a principal or a seat's player, as a ``UserView``;
 - :func:`snapshot_view`: the application's match snapshot, as the protocol's, whose
   ``seq`` is the match's version;
+- :func:`commentary_views`: what the bots said with events, as the protocol's
+  ``CommentaryView`` lines, which the match socket and the replay carry (BG-66);
 - :func:`summary_view`, :func:`history_view` and :func:`replay_view`: a line of a
   guest's history, a page of it, and a page of a replay (BG-44), whose frames carry
-  the network's analysis, which :func:`analysis_view` writes (BG-64);
+  the network's analysis, which :func:`analysis_view` writes (BG-64), and what the bots
+  said with their events (BG-66);
 - :func:`new_match`: a ``CreateMatchRequest``, as the application's ``NewMatch``; its
   opponent is ``hot_seat``, ``random`` (the Random bot, as before the catalogue) or a
   bot's id (BG-63);
@@ -32,7 +35,7 @@ and FastAPI neither validates it again nor serialises it a second time; the rout
 name the model as their ``response_model``, for the OpenAPI document.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from http import HTTPStatus
 from types import MappingProxyType
 from typing import Final
@@ -49,6 +52,7 @@ from backgammon_server.application import (
     BotMatchReport,
     BotRating,
     CatalogueListing,
+    Commentary,
     Exhibition,
     ExhibitionSeat,
     HistoryEntry,
@@ -83,6 +87,7 @@ __all__ = [
     "bot_matches_view",
     "bot_new_match",
     "catalogue_view",
+    "commentary_views",
     "exhibition_view",
     "exhibitions_view",
     "history_view",
@@ -144,6 +149,25 @@ def snapshot_view(snapshot: MatchSnapshot) -> wire.MatchSnapshot:
     )
     return wire.match_snapshot(
         snapshot.match_id, snapshot.version, seats, snapshot.state
+    )
+
+
+def commentary_views(lines: Iterable[Commentary]) -> tuple[wire.CommentaryView, ...]:
+    """Return what the bots said as the wire carries it, in the order given.
+
+    :param lines: The commentary of an event, or the recent commentary of a match.
+    :return: Each line with the event it belongs to, its author, the side the author
+        played, its kind and its plain text.
+    """
+    return tuple(
+        wire.CommentaryView(
+            seq=line.seq,
+            author=line.author,
+            side=wire.SIDES[line.side],
+            kind=line.kind,
+            text=line.text,
+        )
+        for line in lines
     )
 
 
@@ -240,6 +264,7 @@ def replay_view(replay: MatchReplay) -> wire.MatchReplay:
                 frame.recorded.event,
                 frame.state,
                 _analysis_of(replay, frame.recorded.seq),
+                commentary_views(frame.recorded.commentary),
             )
             for frame in replay.frames
         ),

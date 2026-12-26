@@ -13,14 +13,21 @@ timeout is reached only when a test fails.
 
 import asyncio
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import TracebackType
 from typing import Final, Self, override
 
 from server_harness import Harness, Wrap
 
 from backgammon_ai.agent import Agent
-from backgammon_ai.decisions import Action, Decision, DecisionRequest, pending_decision
+from backgammon_ai.decisions import (
+    Action,
+    Comment,
+    CommentKind,
+    Decision,
+    DecisionRequest,
+    pending_decision,
+)
 from backgammon_ai.policy import Policy, policy_decision
 from backgammon_engine import Phase, PlayId, WinLevel
 from backgammon_server.application.actions import (
@@ -134,6 +141,27 @@ class InstantAgent(Agent):
         """Return the policy's decision, and write the request down."""
         self.requests.append(request)
         return policy_decision(self.policy, request)
+
+
+class SayingAgent(Agent):
+    """Decides as :class:`InstantAgent` does, and says a line with each play (BG-66).
+
+    :param policy: The policy that decides.
+    :param kind: What its lines are.
+    """
+
+    def __init__(self, policy: Policy, kind: CommentKind = "comment") -> None:
+        self.policy = policy
+        self.kind: CommentKind = kind
+
+    @override
+    async def decide(self, request: DecisionRequest) -> Decision:
+        """Return the policy's decision; a play comes with a line naming it."""
+        decision = policy_decision(self.policy, request)
+        if decision.play_id is None:
+            return decision
+        text = f"I choose play {decision.play_id} of {len(request.plays)}."
+        return replace(decision, comment=Comment(kind=self.kind, text=text))
 
 
 class GatedAgent(Agent):

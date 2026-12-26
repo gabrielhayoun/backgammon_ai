@@ -159,7 +159,21 @@ The three bots are listed only while the server can call Claude: the `llm` extra
 | Deadline | `BG_LLM_DEADLINE`, 45 seconds by default: past it the call is dropped and the heuristic bot plays. Measured: one decision per model at `medium` took 1.9 to 2.9 s (the smoke run below), so the deadline leaves room for `hard` and long positions while cutting a stuck call well before the SDK's two-minute worst case. |
 | One match at a time | a guest, or an outside bot, has at most one Claude match in progress (unfinished and written within the hour), across the three models: 409 `LIMIT_REACHED`. Exhibitions have their own limit, below. |
 
-When the switch or the budget stops a running match's Claude, its next play is the heuristic bot's, and the seat emits one notice (`FallbackNotice`), which the server logs and BG-66 will show; it plays Claude again once the guard lets it. A single call that fails stays quiet, as before.
+When the switch or the budget stops a running match's Claude, its next play is the heuristic bot's, and the seat emits one notice (`FallbackNotice`), which the server logs and says in the match (see [What Claude says](#what-claude-says)); it plays Claude again once the guard lets it. A single call that fails stays quiet, as before.
+
+### What Claude says
+
+BG-66 carries what Claude says from the agent to the screen. The agent's comment on a play is the `comment` of its decision (`Decision.comment`, a `Comment` of kind `comment`), the match session sends it with the bot's command, and `HandleTurnCommand` stores it, cleaned, beside the play's event in the `match_commentary` table, in the unit of work that appends the event. From there it travels with the event: on the match socket (to the players, and to the watchers of an exhibition), in the replay's frames, in the events a reconnect replays and in the tail of a snapshot (see the commentary section of the message reference, `.knowledge/02-protocol/03-message-reference.md`). It is plain text of at most 200 characters, never markup and never an engine event: a match replays the same without it.
+
+The seat's notice is said the same way. The first time a Claude seat falls back for the switch or the budget, the heuristic bot's play comes with a `notice` line, stored beside that play, and the seat says it again only after Claude has played in between:
+
+| Reason | Line |
+|---|---|
+| Kill switch | `Claude Opus 5.5 is switched off by the operator: the heuristic bot plays for now.` |
+| Budget spent | `Claude Opus 5.5 is resting: the day's budget is spent. The heuristic bot plays until it recovers.` |
+| No key or no `llm` extra (a stored Claude match) | `Claude Opus 5.5 cannot be called on this server: the heuristic bot plays.` |
+
+A call that fails for another reason (a timeout, a refusal) falls back quietly, with no notice, as before. The network bots say their own chances in a fixed template and the other built-in bots say nothing: see the [TD champion](12-td-champion.md) page.
 
 ### Claude against other bots: exhibitions
 
@@ -197,6 +211,7 @@ No test reaches the network, and none needs a key:
 - **The agent** is tested with in-memory clients: forced moves and cube and resignation decisions make no call, a real choice makes exactly one with the cached instructions, the decision, the schema and the difficulty's effort, and each fallback branch plays the fallback's move, records its reason and logs no part of the prompt. A property checks, on drawn positions, that any number Claude answers gives a legal decision: Claude's play exactly when the number names one.
 - **The SDK adapter** runs the real SDK over a fake transport (`httpx2.MockTransport`): the body of the request that would go on the wire, the beta header, the answer read by block type after a fallback switch, the tokens summed over attempts, and the SDK's own retry: twice on a timeout or a server error, once on a bad request.
 - **The prompt**: the opening's message word for word, each game and cube line, and a property that every play is listed with its number and every checker in the mover's numbering.
+- **Commentary** (BG-66): whole matches against Claude over a fake client store one `comment` line for each of Claude's plays, and the replay and an exhibition's socket carry them; the switch flipped mid-match and a spent budget each store one `notice`, at the play where the heuristic bot took over; the same lines are refused to a stranger.
 - **The arena**: `backgammon-arena claude heuristic --games 2 --seed 1` runs with a fake client, once answering every call and once timing out every third; without a key the command exits with status 2; and in an interpreter without the SDK, the registry imports and lists no `claude`.
 - **The safety net**: every AI test runs without `BG_ANTHROPIC_API_KEY`, even on a machine that sets it, and with the SDK pointed at a local port where nothing listens.
 - **The product** (BG-65), in the server's tests with fake clients and a manual clock: the switch read live and cached, the budget's UTC day, reservations and refusals, the record written off the decision's path; the seat's gate, deadline, cancellation and notices; whole matches against Claude through the match sessions with a record per call, the switch flipped and the budget spent mid-match, a restart that keeps the difficulty, and a stored match finished by the stand-in without a client; the stores' contract in memory and in PostgreSQL; the REST routes and the operator's command.

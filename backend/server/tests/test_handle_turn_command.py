@@ -26,6 +26,7 @@ from server_builders import (
 from server_fakes import ScriptedDice
 from server_harness import Harness
 
+from backgammon_ai.decisions import Comment
 from backgammon_engine import (
     CubeDropped,
     CubeOffered,
@@ -60,10 +61,12 @@ from backgammon_server.application.actions import (
     StartNextGame,
     TurnAction,
 )
+from backgammon_server.application.commentary import Commentary
 from backgammon_server.application.errors import (
     MatchNotFoundError,
     NotAParticipantError,
     RoleRequiredError,
+    StaleTurnError,
 )
 from backgammon_server.application.ids import MatchId
 
@@ -351,3 +354,152 @@ async def test_an_unknown_match_is_refused() -> None:
 
     with pytest.raises(MatchNotFoundError, match="no match has id match-9"):
         await harness.act(ALICE_PLAYS, MatchId("match-9"), RollDice(), turn_id=1)
+
+
+# ------------------------------------------------------------------- commentary
+
+
+async def bot_on_roll(harness: Harness) -> MatchId:
+    """A match against the Random bot, which has White: Alice opened and Black plays."""
+    match = await harness.against_bot(side=WHITE)
+    await harness.act(ALICE_PLAYS, match, StartNextGame())
+    return match
+
+
+CLAUDE_SAYS = Comment(kind="comment", text="Making my five-point.")
+BOT_SAID = Commentary(
+    seq=4, author=RANDOM.id, side=BLACK, kind="comment", text="Making my five-point."
+)
+
+
+@run_async
+async def test_what_a_bot_says_with_its_play_is_stored_and_published_with_it() -> None:
+    harness = Harness(dice=ScriptedDice((1, 6)))
+    match = await bot_on_roll(harness)
+
+    outcome = await harness.act(
+        BOT_PLAYS, match, ChoosePlay(play_id=PlayId(0)), comment=CLAUDE_SAYS
+    )
+
+    assert [event.seq for event in outcome.events] == [4]
+    assert outcome.events[0].commentary == (BOT_SAID,)
+    assert (await harness.log(match))[-1] == outcome.events[0]
+    assert harness.publisher.published[-1] == (match, outcome.events)
+    assert harness.publisher.published[-1][1][0].commentary == (BOT_SAID,)
+
+
+@run_async
+async def test_commentary_sits_on_the_first_event_of_a_command_of_several() -> None:
+    harness = Harness(dice=ScriptedDice((3, 1), (4, 4), (2, 2)))
+    match = await harness.hot_seat()
+
+    outcome = await harness.act(
+        ALICE_PLAYS, match, StartNextGame(), comment=Comment(kind="notice", text="Hi.")
+    )
+
+    assert len(outcome.events) > 1
+    assert [bool(event.commentary) for event in outcome.events] == [True] + [False] * (
+        len(outcome.events) - 1
+    )
+    assert outcome.events[0].commentary[0].seq == outcome.events[0].seq
+
+
+@run_async
+async def test_a_comment_is_cleaned_before_it_is_stored() -> None:
+    harness = Harness(dice=ScriptedDice((1, 6)))
+    match = await bot_on_roll(harness)
+    messy = Comment(kind="comment", text="  Making\n my\u200b five-point.  ")
+
+    outcome = await harness.act(
+        BOT_PLAYS, match, ChoosePlay(play_id=PlayId(0)), comment=messy
+    )
+
+    assert outcome.events[0].commentary == (BOT_SAID,)
+
+
+@run_async
+async def test_a_comment_that_is_empty_once_cleaned_is_not_stored() -> None:
+    harness = Harness(dice=ScriptedDice((1, 6)))
+    match = await bot_on_roll(harness)
+
+    outcome = await harness.act(
+        BOT_PLAYS,
+        match,
+        ChoosePlay(play_id=PlayId(0)),
+        comment=Comment(kind="comment", text=" \u200b\n "),
+    )
+
+    assert outcome.events[0].commentary == ()
+
+
+@run_async
+async def test_a_command_without_a_comment_records_no_commentary() -> None:
+    harness = Harness(dice=ScriptedDice((1, 6)))
+    match = await bot_on_roll(harness)
+
+    outcome = await harness.act(BOT_PLAYS, match, ChoosePlay(play_id=PlayId(0)))
+
+    assert all(event.commentary == () for event in outcome.events)
+    async with harness.database.unit_of_work() as uow:
+        assert await uow.matches.recent_commentary(match, limit=9) == ()
+
+
+@run_async
+async def test_a_duplicate_command_adds_no_commentary_and_publishes_nothing() -> None:
+    harness = Harness(dice=ScriptedDice((1, 6)))
+    match = await bot_on_roll(harness)
+    first = await harness.act(
+        BOT_PLAYS,
+        match,
+        ChoosePlay(play_id=PlayId(0)),
+        cmd_id="c-bot",
+        comment=CLAUDE_SAYS,
+    )
+    published = len(harness.publisher.published)
+
+    again = await harness.act(
+        BOT_PLAYS,
+        match,
+        ChoosePlay(play_id=PlayId(0)),
+        cmd_id="c-bot",
+        turn_id=first.version - 1,
+        comment=Comment(kind="comment", text="A different line."),
+    )
+
+    assert again.duplicate
+    assert again.events == first.events
+    assert len(harness.publisher.published) == published
+    async with harness.database.unit_of_work() as uow:
+        assert await uow.matches.recent_commentary(match, limit=9) == (BOT_SAID,)
+
+
+@run_async
+async def test_a_stale_command_stores_no_commentary() -> None:
+    harness = Harness(dice=ScriptedDice((1, 6)))
+    match = await bot_on_roll(harness)
+
+    with pytest.raises(StaleTurnError):
+        await harness.act(
+            BOT_PLAYS,
+            match,
+            ChoosePlay(play_id=PlayId(0)),
+            turn_id=1,
+            comment=CLAUDE_SAYS,
+        )
+
+    async with harness.database.unit_of_work() as uow:
+        assert await uow.matches.recent_commentary(match, limit=9) == ()
+
+
+@run_async
+async def test_a_command_the_engine_refuses_stores_no_commentary() -> None:
+    harness = Harness(dice=ScriptedDice((1, 6)))
+    match = await bot_on_roll(harness)
+
+    with pytest.raises(UnknownPlayError):
+        await harness.act(
+            BOT_PLAYS, match, ChoosePlay(play_id=PlayId(99)), comment=CLAUDE_SAYS
+        )
+
+    async with harness.database.unit_of_work() as uow:
+        assert await uow.matches.recent_commentary(match, limit=9) == ()

@@ -44,6 +44,12 @@ from pydantic import (
 )
 
 from backgammon_protocol.base import WireModel
+from backgammon_protocol.commentary import (
+    MAX_EVENT_COMMENTARY,
+    MAX_SNAPSHOT_COMMENTARY,
+    CommentaryView,
+    check_commentary_seqs,
+)
 from backgammon_protocol.errors import InvalidMessageError
 from backgammon_protocol.events import MatchEvent
 from backgammon_protocol.graph import PlayGraphView
@@ -212,6 +218,21 @@ class SnapshotMessage(WireModel):
     snapshot: MatchSnapshot
     """The match, at the ``seq`` it names."""
 
+    commentary: tuple[CommentaryView, ...] = Field(max_length=MAX_SNAPSHOT_COMMENTARY)
+    """The most recent lines the bots said (at most 20), oldest first, so that a client
+    that skipped events still sees what was just said (spec BG-66). Always written;
+    empty when nothing was said."""
+
+    @model_validator(mode="after")
+    def _check_commentary(self) -> Self:
+        """Refuse a line from after the snapshot, or out of order."""
+        check_commentary_seqs(self.commentary, seq=self.snapshot.seq, exact=False)
+        seqs = [line.seq for line in self.commentary]
+        if seqs != sorted(seqs):
+            msg = "the commentary of a snapshot comes in the order of the log"
+            raise ValueError(msg)
+        return self
+
 
 class EventMessage(WireModel):
     """One event of the match's log, and the match after it."""
@@ -225,6 +246,17 @@ class EventMessage(WireModel):
 
     state: MatchView
     """The match after the event: the client shows it as it is (Q006)."""
+
+    commentary: tuple[CommentaryView, ...] = Field(max_length=MAX_EVENT_COMMENTARY)
+    """What the bot that caused the event said with it (spec BG-66): plain text, to be
+    rendered as text. Always written, and empty for most events. A client that
+    reconnects receives the commentary of the events it missed with those events."""
+
+    @model_validator(mode="after")
+    def _check_commentary(self) -> Self:
+        """Refuse a line that belongs to another event."""
+        check_commentary_seqs(self.commentary, seq=self.seq, exact=True)
+        return self
 
 
 class AckMessage(WireModel):

@@ -30,7 +30,7 @@ from ai_test_openai import (
     text_item,
 )
 
-from backgammon_ai.decisions import Action, Decision
+from backgammon_ai.decisions import Action, Comment
 from backgammon_ai.llm.agent import Availability, FallbackReason, LlmCall
 from backgammon_ai.llm.anthropic_client import AnthropicClaudeClient
 from backgammon_ai.llm.environment import (
@@ -115,7 +115,8 @@ def test_end_to_end_the_wire_carries_the_cached_prompt_and_the_effort() -> None:
 
     decision = asyncio.run(agent.decide(OPENING))
 
-    assert decision == Decision(action=Action.PLAY, play_id=PlayId(7))
+    assert (decision.action, decision.play_id) == (Action.PLAY, PlayId(7))
+    assert decision.comment == Comment(kind="comment", text="Bar point made.")
     sent = api.body()
     assert isinstance(sent, dict)
     assert sent["system"] == [
@@ -214,7 +215,8 @@ def test_end_to_end_chatgpt_asks_the_responses_api_and_its_play_stands() -> None
 
     decision = asyncio.run(agent.decide(OPENING))
 
-    assert decision == Decision(action=Action.PLAY, play_id=PlayId(7))
+    assert (decision.action, decision.play_id) == (Action.PLAY, PlayId(7))
+    assert decision.comment == Comment(kind="comment", text="Bar point made.")
     sent = api.body()
     assert isinstance(sent, dict)
     assert sent["model"] == "gpt-6-luna"

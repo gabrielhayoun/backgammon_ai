@@ -74,6 +74,7 @@ MODULES = [
     "catch_up",
     "chances",
     "clean_up_guests",
+    "commentary",
     "create_guest",
     "errors",
     "exhibitions",

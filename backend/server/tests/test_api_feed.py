@@ -8,6 +8,7 @@ from server_builders import ALICE, MONEY_JACOBY, principal, run_async
 from server_harness import Harness
 from server_sockets import first_choice, play_on
 
+from backgammon_ai.decisions import Comment
 from backgammon_engine import MatchState, Side
 from backgammon_protocol import (
     DecisionRequiredMessage,
@@ -18,7 +19,9 @@ from backgammon_protocol import (
     event_message,
 )
 from backgammon_server.api.feed import REPLAY_LIMIT, MatchFeed
+from backgammon_server.api.views import commentary_views
 from backgammon_server.application import (
+    RECENT_COMMENTARY,
     CatchUp,
     MatchId,
     PendingDecision,
@@ -192,4 +195,88 @@ async def test_a_decision_ahead_of_the_stream_comes_after_the_events_it_follows(
     assert messages[:-1] == await expected_events(harness, match, before)
     assert messages[-1] == decision_message(
         decision.state, decision.side, turn_id=decision.turn_id
+    )
+
+
+# ------------------------------------------------------------------- commentary
+
+SAID = Comment(kind="comment", text="Making my five-point.")
+
+
+async def a_commented_match(events: int) -> tuple[Harness, MatchId, MatchFeed]:
+    """A match whose every command said a line, and a feed of Alice's."""
+    harness = Harness(dice=SeededDiceSource(7))
+    match = await harness.hot_seat(MONEY_JACOBY)
+    await play_on(harness, match, until=events, comment=SAID)
+    feed = MatchFeed(
+        catch_up=CatchUp(unit_of_work=harness.unit_of_work),
+        principal=principal(ALICE),
+        match_id=match,
+    )
+    return harness, match, feed
+
+
+@run_async
+async def test_a_catch_up_sends_each_event_with_the_commentary_stored_beside_it() -> (
+    None
+):
+    harness, match, feed = await a_commented_match(12)
+    log = await harness.log(match)
+
+    messages = await feed.catch_up(1)
+
+    assert [m.commentary for m in messages if isinstance(m, EventMessage)] == [
+        commentary_views(event.commentary) for event in log[1:]
+    ]
+    said = [m for m in messages if isinstance(m, EventMessage) and m.commentary]
+    assert said
+    assert all(line.text == SAID.text for m in said for line in m.commentary)
+    assert all(line.seq == m.seq for m in said for line in m.commentary)
+
+
+@run_async
+async def test_live_events_carry_their_commentary_once_and_never_again() -> None:
+    harness, match, feed = await a_commented_match(6)
+    _, before = await harness.current(match)
+    await feed.catch_up(before)
+    await play_on(harness, match, until=before + 3, comment=SAID)
+    new = (await harness.log(match))[before:]
+
+    live = await feed.events(new)
+    again = await feed.events(new)
+
+    assert [m.commentary for m in live if isinstance(m, EventMessage)] == [
+        commentary_views(event.commentary) for event in new
+    ]
+    assert any(m.commentary for m in live if isinstance(m, EventMessage))
+    assert again == []
+
+
+@run_async
+async def test_a_snapshot_carries_the_most_recent_commentary() -> None:
+    harness, match, feed = await a_commented_match(REPLAY_LIMIT + 2)
+    log = await harness.log(match)
+    lines = [line for event in log for line in event.commentary]
+
+    (snapshot,) = await feed.catch_up(0)
+
+    assert isinstance(snapshot, SnapshotMessage)
+    assert snapshot.commentary == commentary_views(lines[-RECENT_COMMENTARY:])
+    assert len(snapshot.commentary) == RECENT_COMMENTARY
+    assert all(line.seq <= snapshot.snapshot.seq for line in snapshot.commentary)
+
+
+@run_async
+async def test_a_match_that_said_nothing_sends_empty_commentary_everywhere() -> None:
+    _, _, feed = await a_match(REPLAY_LIMIT + 2)
+
+    (snapshot,) = await feed.catch_up(0)
+    events = await feed.catch_up(REPLAY_LIMIT - 3)
+
+    assert isinstance(snapshot, SnapshotMessage)
+    assert snapshot.commentary == ()
+    assert all(
+        message.commentary == ()
+        for message in events
+        if isinstance(message, EventMessage)
     )

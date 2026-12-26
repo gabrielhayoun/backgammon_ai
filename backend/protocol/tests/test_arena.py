@@ -112,6 +112,7 @@ def test_a_watcher_reads_the_snapshots_events_and_errors_of_the_players_union() 
             "seats": SEATS,
             "state": AWAITING_WHITES_OPENING,
         },
+        "commentary": [],
     }
     error = {
         "type": "error",

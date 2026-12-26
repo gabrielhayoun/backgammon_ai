@@ -40,6 +40,7 @@ from typing import Protocol, Self
 from backgammon_engine import Dice, Event
 from backgammon_server.application.bot_tokens import BotToken, NewToken
 from backgammon_server.application.chances import AnalysisPosition, PositionAnalysis
+from backgammon_server.application.commentary import Commentary, Remark
 from backgammon_server.application.history import HistoryCursor, HistoryEntry
 from backgammon_server.application.identity import RemovedGuests, Session, User
 from backgammon_server.application.ids import (
@@ -106,7 +107,7 @@ class MatchRepository(Protocol):
         :raises MatchNotFoundError: If the match does not exist.
         """
 
-    async def append(
+    async def append(  # noqa: PLR0913 (a log's append: all keyword-only but two)
         self,
         match_id: MatchId,
         events: Sequence[Event],
@@ -114,16 +115,25 @@ class MatchRepository(Protocol):
         expected_version: int,
         cmd_id: CmdId | None,
         recorded_at: datetime,
+        remarks: Sequence[Remark] = (),
     ) -> tuple[RecordedEvent, ...]:
         """Append events to a match's log, right after the version the caller saw.
+
+        What the seat said with the command (BG-66) is stored in the same unit of work,
+        as commentary of the first event: a side record, which no check on the log
+        looks at.
 
         :param match_id: The match; its row must exist.
         :param events: The events, in order; at least one.
         :param expected_version: The match's version the events were decided on.
         :param cmd_id: The command that caused them; ``None`` for ``MatchCreated``.
         :param recorded_at: When they are recorded.
-        :return: The events as recorded, numbered from ``expected_version + 1``.
-        :raises ValueError: If ``events`` is empty.
+        :param remarks: What the seat said, if anything; at most one of each author and
+            kind.
+        :return: The events as recorded, numbered from ``expected_version + 1``; the
+            first carries the commentary.
+        :raises ValueError: If ``events`` is empty, or two remarks have the same author
+            and kind.
         :raises MatchNotFoundError: If the match does not exist.
         :raises VersionConflictError: If the match's version is not
             ``expected_version``, now or when the unit of work commits.
@@ -134,7 +144,7 @@ class MatchRepository(Protocol):
     async def events(
         self, match_id: MatchId, *, after: int = 0
     ) -> tuple[RecordedEvent, ...]:
-        """Return a match's events after ``seq`` ``after``, in order.
+        """Return a match's events after ``seq`` ``after``, in order, with commentary.
 
         :param match_id: The match; an unknown match has no events.
         :param after: The last ``seq`` the caller has; 0 for the whole log.
@@ -143,11 +153,23 @@ class MatchRepository(Protocol):
     async def command_events(
         self, match_id: MatchId, cmd_id: CmdId
     ) -> tuple[RecordedEvent, ...]:
-        """Return the events a command recorded in a match, in order.
+        """Return the events a command recorded in a match, in order, with commentary.
 
         :param match_id: The match.
         :param cmd_id: The command.
         :return: Its events; none if the match has not recorded it.
+        """
+
+    async def recent_commentary(
+        self, match_id: MatchId, *, limit: int
+    ) -> tuple[Commentary, ...]:
+        """Return a match's latest commentary, oldest first, for a snapshot (BG-66).
+
+        :param match_id: The match; an unknown match has none.
+        :param limit: The most lines to return; at least 1.
+        :return: The last ``limit`` lines in the order of the log; fewer when the match
+            has said less. The unit of work's own staged lines count.
+        :raises ValueError: If ``limit`` is below 1.
         """
 
     async def unfinished(self, *, user_id: UserId | None = None) -> tuple[MatchId, ...]:

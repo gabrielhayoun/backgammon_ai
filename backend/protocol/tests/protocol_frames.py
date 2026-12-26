@@ -207,12 +207,13 @@ CLIENT_FRAMES: Final[dict[str, dict[str, object]]] = {
 """One frame per client message type."""
 
 SERVER_FRAMES: Final[dict[str, dict[str, object]]] = {
-    "snapshot": {"type": "snapshot", "snapshot": SNAPSHOT},
+    "snapshot": {"type": "snapshot", "snapshot": SNAPSHOT, "commentary": []},
     "event": {
         "type": "event",
         "seq": 4,
         "event": EVENTS["opening_rolled"],
         "state": AWAITING_WHITES_OPENING,
+        "commentary": [],
     },
     "ack": {"type": "ack", "cmd_id": COMMAND_ID, "duplicate": False},
     "error": {

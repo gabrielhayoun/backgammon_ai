@@ -5,7 +5,8 @@ Policies and agents share one vocabulary:
 - a :class:`DecisionRequest` asks one side for one decision: its kind
   (:class:`DecisionKind`), the actions allowed now, and for a play the legal plays,
   numbered by their play ids (ADR-003);
-- a :class:`Decision` answers it: one :class:`Action`, with a play id when it plays.
+- a :class:`Decision` answers it: one :class:`Action`, with a play id when it plays, and
+  optionally a :class:`Comment`: what the seat says about its decision (BG-66).
 
 :func:`pending_decision` builds the request a match awaits, asking the engine for the
 legal plays and for whether the cube may be turned, so no rule is written twice.
@@ -30,7 +31,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from types import MappingProxyType
-from typing import Final
+from typing import Final, Literal
 
 from backgammon_ai.errors import InvalidDecisionError, InvalidRequestError
 from backgammon_engine import (
@@ -56,6 +57,8 @@ from backgammon_engine import (
 
 __all__ = [
     "Action",
+    "Comment",
+    "CommentKind",
     "Decision",
     "DecisionKind",
     "DecisionRequest",
@@ -134,6 +137,27 @@ _ACTIONS: Final = MappingProxyType(
 )
 
 
+type CommentKind = Literal["comment", "analysis", "notice"]
+"""What a comment is: a model's own ``comment`` on its play, a network's ``analysis`` of
+the position its play leaves, or the seat's ``notice`` that it fell back (BG-66)."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Comment:
+    """What a seat says about its decision, in one line of plain text (BG-66).
+
+    The text is whatever the agent produced, so it is untrusted: the server cleans and
+    bounds it before it stores or sends it. It is never part of the rules: a decision
+    means the same with or without it.
+
+    :param kind: What the line is.
+    :param text: The line.
+    """
+
+    kind: CommentKind
+    text: str
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Decision:
     """What a side decides: an action, and the play's id when it plays.
@@ -143,17 +167,21 @@ class Decision:
         plays, which is also its index in
         :func:`~backgammon_engine.movegen.fast.legal_plays`. ``None`` for every other
         action.
+    :param comment: What the seat says about the decision, if anything: Claude's
+        comment on its play, a network's analysis, the seat's notice. No policy sets
+        it, and it never changes what the decision means (ADR-012, BG-66).
     :raises InvalidDecisionError: If a play has no play id or a negative one, or
         another action has one.
 
     >>> Decision(action=Action.PLAY, play_id=PlayId(2))
-    Decision(action=<Action.PLAY: 'play'>, play_id=2)
+    Decision(action=<Action.PLAY: 'play'>, play_id=2, comment=None)
     >>> Decision(action=Action.TAKE).play_id is None
     True
     """
 
     action: Action
     play_id: PlayId | None = None
+    comment: Comment | None = None
 
     def __post_init__(self) -> None:
         """Refuse a play without a valid play id, and a play id on anything else."""

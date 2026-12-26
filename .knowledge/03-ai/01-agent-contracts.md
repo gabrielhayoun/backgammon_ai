@@ -28,7 +28,7 @@ A match awaits a seat's decision in four of its six phases, one kind of decision
 The names mirror the client messages of the real-time protocol (ADR-005).
 
 - **`DecisionRequest`** holds the match state, the actions allowed now (`options`) and, for a play, the legal plays in the order of `legal_plays()`, so that a play's id is its index (ADR-003). Its `kind`, its `side` and its `game` come from the state, so they cannot contradict it. Building one checks that the match has a game in progress, that its phase awaits a seat, that the options fit the kind (a roll request may leave out `double`, nothing else), and that only a play request lists plays.
-- **`Decision`** is one action, with a play id exactly when it plays.
+- **`Decision`** is one action, with a play id exactly when it plays, and optionally a `Comment` (BG-66): one line of plain text of a kind (`comment`, `analysis` or `notice`) that the seat says about its decision. No policy sets it: the Claude agent fills it from its call, a seat wrapper adds a network bot's analysis or a metered seat's notice, and the server cleans, stores and shows it. It never changes what the decision means.
 - **`request.allows(decision)`** tells whether a decision answers a request, and `check_decision` raises `InvalidDecisionError` with a message that says what was allowed.
 
 Every decision stands for one command of the match decider, which checks it again (ADR-004):

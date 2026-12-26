@@ -11,12 +11,17 @@ Both bodies are bounded: a page lists at most :data:`MAX_HISTORY_PAGE` matches a
 replay holds at most :data:`MAX_REPLAY_PAGE` frames, however long the match.
 """
 
-from typing import Annotated, Final
+from typing import Annotated, Final, Self
 
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, model_validator
 
 from backgammon_protocol.analysis import PositionAnalysis
 from backgammon_protocol.base import WireModel
+from backgammon_protocol.commentary import (
+    MAX_EVENT_COMMENTARY,
+    CommentaryView,
+    check_commentary_seqs,
+)
 from backgammon_protocol.events import MatchEvent
 from backgammon_protocol.rest import MatchFormat
 from backgammon_protocol.snapshot import (
@@ -116,6 +121,17 @@ class ReplayFrame(WireModel):
     of a game carries its exact result. ``null`` when the frame has no position (before
     a game starts, a forfeit), or when the server has no network to ask. Like every key
     of the protocol it is always written, so a client reads one shape."""
+
+    commentary: tuple[CommentaryView, ...] = Field(max_length=MAX_EVENT_COMMENTARY)
+    """What the bot that caused the event said with it (spec BG-66): the same lines the
+    live ``event`` message carried, plain text to be rendered as text. Always written,
+    and empty for most events."""
+
+    @model_validator(mode="after")
+    def _check_commentary(self) -> Self:
+        """Refuse a line that belongs to another event."""
+        check_commentary_seqs(self.commentary, seq=self.seq, exact=True)
+        return self
 
 
 class MatchReplay(WireModel):

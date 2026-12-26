@@ -25,7 +25,10 @@ report. The composition root appends the Claude entries (BG-65): each offers
 difficulties, is *metered* (its plays are paid calls) and is *hidden* while it is
 unavailable, so the catalogue lists it only while the operator's guards let it play,
 and still finds it, to refuse it as unavailable. :class:`CatalogueSeating` builds the
-agent of each bot's seat, per match, from the entries' seat factories.
+agent of each bot's seat, per match, from the entries' seat factories. The entries of
+the network bots are marked ``analysed``: the composition root wraps their seats so that
+they say their own chances after each play (BG-66,
+:mod:`~backgammon_server.infrastructure.commentary`).
 """
 
 import logging
@@ -67,6 +70,7 @@ __all__ = [
     "CatalogueEntry",
     "CatalogueSeating",
     "ChampionCheck",
+    "SeatFactory",
     "ladder_entries",
     "policy_seat",
     "users_of",
@@ -123,6 +127,8 @@ class CatalogueEntry:
     :param metered: Whether each of its plays is a paid call.
     :param hidden_when_unavailable: Whether the catalogue lists it only while it is
         available.
+    :param analysed: Whether the bot says the network's chances after each play, as the
+        TD bots do (BG-66); the composition root wraps its seat when it has the network.
     """
 
     id: UserId
@@ -135,6 +141,7 @@ class CatalogueEntry:
     default_difficulty: Difficulty | None = None
     metered: bool = False
     hidden_when_unavailable: bool = False
+    analysed: bool = False
 
 
 async def _always() -> bool:
@@ -261,6 +268,7 @@ def ladder_entries() -> tuple[CatalogueEntry, ...]:
             rating_key="td-0ply",
             seat=policy_seat(lambda _tuning: ChampionPolicy(0)),
             available=champion,
+            analysed=True,
         ),
         CatalogueEntry(
             id=UserId("bot-td-1ply"),
@@ -269,6 +277,7 @@ def ladder_entries() -> tuple[CatalogueEntry, ...]:
             rating_key="td-1ply",
             seat=policy_seat(lambda _tuning: ChampionPolicy(1)),
             available=champion,
+            analysed=True,
         ),
         CatalogueEntry(
             id=UserId("bot-td-2ply"),
@@ -282,6 +291,7 @@ def ladder_entries() -> tuple[CatalogueEntry, ...]:
                 lambda tuning: ChampionPolicy(2, top_k=4, budget=tuning.budget)
             ),
             available=champion,
+            analysed=True,
         ),
     )
 

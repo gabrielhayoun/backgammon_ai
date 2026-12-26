@@ -9,7 +9,7 @@ writes the stage in one transaction, in this order, then commits:
    change cannot undo (an extension never shortens a session);
 2. the new match rows with their history rows, then the changed matches' rows and
    history results;
-3. the commands, then the events.
+3. the commands, then the events, then the commentary beside them (BG-66).
 
 The keys refuse what another unit of work committed meanwhile: an id
 (``DuplicateIdError``), a command id (``DuplicateCommandError``) or a ``seq``
@@ -33,6 +33,7 @@ from backgammon_server.infrastructure.postgres.repositories import (
 )
 from backgammon_server.infrastructure.postgres.rows import (
     command_row,
+    commentary_row,
     event_row,
     history_result,
     history_rows,
@@ -186,6 +187,14 @@ class PostgresUnitOfWork:
         ]
         if events:
             await session.execute(insert(tables.match_events), events)
+        said = [
+            commentary_row(staged.match_id, line)
+            for staged in stage.appends
+            for event in staged.events
+            for line in event.commentary
+        ]
+        if said:
+            await session.execute(insert(tables.match_commentary), said)
 
     async def _write_session_extensions(self) -> None:
         """Write the staged extensions, each only where it makes a session last longer.

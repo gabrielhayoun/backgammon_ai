@@ -9,9 +9,11 @@ snapshots go through the storage codec; a snapshot that cannot be read gives ``N
 
 from collections.abc import Mapping, Sequence
 
+from backgammon_ai.decisions import CommentKind
 from backgammon_engine import MatchState, Phase, Score, Side
 from backgammon_server.application.bot_tokens import BotToken
 from backgammon_server.application.catalogue import DIFFICULTIES, Difficulty
+from backgammon_server.application.commentary import COMMENTARY_KINDS, Commentary
 from backgammon_server.application.history import HistoryEntry
 from backgammon_server.application.identity import Role, Session, User, UserKind
 from backgammon_server.application.ids import (
@@ -45,6 +47,8 @@ from backgammon_server.infrastructure.postgres.readers import (
 __all__ = [
     "Row",
     "command_row",
+    "commentary_of",
+    "commentary_row",
     "entry_of",
     "event_row",
     "history_result",
@@ -376,6 +380,56 @@ def recorded_event_of(row: Row) -> RecordedEvent:
         cmd_id=None if cmd_id is None else CmdId(cmd_id),
         recorded_at=as_moment(field(row, "recorded_at", where), f"{where}.recorded_at"),
     )
+
+
+def commentary_row(match_id: MatchId, line: Commentary) -> dict[str, object]:
+    """Return the ``match_commentary`` row of a line said with an event of ``match_id``.
+
+    :param match_id: The match.
+    :param line: The line, with the ``seq`` of its event.
+    """
+    return {
+        "match_id": match_id,
+        "seq": line.seq,
+        "author": line.author,
+        "kind": line.kind,
+        "side": line.side.value,
+        "text": line.text,
+    }
+
+
+def commentary_of(row: Row) -> Commentary:
+    """Return the line a ``match_commentary`` row holds.
+
+    :param row: The row.
+    :raises CodecError: If a column cannot be read, or the text is not a plain line.
+    """
+    where = "a match_commentary row"
+    kind = _kind_of(as_text(field(row, "kind", where), f"{where}.kind"), where)
+    try:
+        return Commentary(
+            seq=as_int(field(row, "seq", where), f"{where}.seq"),
+            author=UserId(as_text(field(row, "author", where), f"{where}.author")),
+            side=as_member(Side, field(row, "side", where), f"{where}.side"),
+            kind=kind,
+            text=as_text(field(row, "text", where), f"{where}.text"),
+        )
+    except ValueError as error:
+        msg = f"{where}: {error}"
+        raise CodecError(msg) from error
+
+
+def _kind_of(value: str, where: str) -> CommentKind:
+    """Return the kind of line ``value`` names.
+
+    :raises CodecError: If it is none of them; the message lists them.
+    """
+    for kind in COMMENTARY_KINDS:
+        if kind == value:
+            return kind
+    known = ", ".join(repr(kind) for kind in COMMENTARY_KINDS)
+    msg = f"{where}.kind: expected one of {known}, not {value!r}"
+    raise CodecError(msg)
 
 
 def command_row(

@@ -5,8 +5,10 @@ from server_builders import ALICE, BOB, DECIDER, MONEY_JACOBY, principal, run_as
 from server_harness import Harness
 from server_sockets import play_on
 
+from backgammon_ai.decisions import Comment
 from backgammon_engine import MatchCreated
 from backgammon_server.application.catch_up import CatchUp, MissedEvents, fold_events
+from backgammon_server.application.commentary import RECENT_COMMENTARY
 from backgammon_server.application.errors import NotAParticipantError
 from backgammon_server.application.ids import MatchId
 from backgammon_server.application.matches import MatchSnapshot, Player
@@ -139,3 +141,52 @@ async def test_a_negative_seq_or_limit_is_a_programming_error(
 
     with pytest.raises(ValueError, match="from 0"):
         await catch_up(harness).execute(ALICE_PLAYS, match, after=after, most=most)
+
+
+# ------------------------------------------------------------------ commentary
+
+SAID = Comment(kind="comment", text="Making my five-point.")
+
+
+@run_async
+async def test_missed_events_come_with_the_commentary_stored_beside_them() -> None:
+    harness = Harness(dice=SeededDiceSource(24))
+    match = await harness.hot_seat(MONEY_JACOBY)
+    await play_on(harness, match, until=2, comment=SAID)
+    await play_on(harness, match, until=6)
+
+    missed = await catch_up(harness).execute(ALICE_PLAYS, match, after=0, most=200)
+
+    assert isinstance(missed, MissedEvents)
+    said = [item.recorded.commentary for item in missed.events]
+    assert [bool(lines) for lines in said] == [False, True] + [False] * (len(said) - 2)
+    assert said[1][0].text == SAID.text
+    assert said[1][0].seq == 2
+
+
+@run_async
+async def test_the_snapshot_carries_the_most_recent_commentary_oldest_first() -> None:
+    harness = Harness(dice=SeededDiceSource(24))
+    match = await harness.hot_seat(MONEY_JACOBY)
+    await play_on(harness, match, until=80, comment=SAID)
+    log = await harness.log(match)
+    all_lines = [line for event in log for line in event.commentary]
+    assert len(all_lines) > RECENT_COMMENTARY
+
+    found = await catch_up(harness).execute(ALICE_PLAYS, match, after=0, most=5)
+
+    assert isinstance(found, MatchSnapshot)
+    assert found.commentary == tuple(all_lines[-RECENT_COMMENTARY:])
+    assert [line.seq for line in found.commentary] == sorted(
+        line.seq for line in found.commentary
+    )
+
+
+@run_async
+async def test_a_snapshot_of_a_match_that_said_nothing_carries_no_commentary() -> None:
+    harness, match = await a_match_of(12)
+
+    found = await catch_up(harness).execute(ALICE_PLAYS, match, after=0, most=5)
+
+    assert isinstance(found, MatchSnapshot)
+    assert found.commentary == ()

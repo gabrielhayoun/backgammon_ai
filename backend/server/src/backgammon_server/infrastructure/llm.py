@@ -19,6 +19,11 @@ module seats it.
   key, or no ``llm`` extra): its stored matches go on, with the heuristic bot's moves
   and one notice.
 
+Each seat says its notice with the decision it returns when it tells its sink, as a
+``notice`` :class:`~backgammon_ai.decisions.Comment` (BG-66): the match session stores
+it beside the event of that decision, once, and the clients show it. The sink still
+logs it.
+
 Neither seat ever raises out of ``decide`` but for its cancellation: a guard or an
 agent that fails ends in the heuristic bot's decision, so a seat never stalls its
 match.
@@ -26,12 +31,13 @@ match.
 
 import asyncio
 import logging
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
+from types import MappingProxyType
 from typing import Final, override
 
 from backgammon_ai.agent import Agent
-from backgammon_ai.decisions import Decision, DecisionRequest
+from backgammon_ai.decisions import Comment, Decision, DecisionRequest
 from backgammon_ai.policies import HeuristicPolicy
 from backgammon_ai.policy import Policy, policy_decision
 from backgammon_server.application.ids import MatchId, UserId
@@ -54,6 +60,7 @@ __all__ = [
     "LlmModel",
     "MeteredSeat",
     "StandbySeat",
+    "notice_text",
 ]
 
 _LOGGER: Final = logging.getLogger(__name__)
@@ -115,6 +122,32 @@ CLAUDE_MODELS: Final[tuple[LlmModel, ...]] = (
 """The Claude bots, one per model, presumably weakest first (spec BG-65, Q001)."""
 
 
+_NOTICES: Final[Mapping[NoticeReason, str]] = MappingProxyType(
+    {
+        "switched_off": (
+            "{name} is switched off by the operator: the heuristic bot plays for now."
+        ),
+        "budget_spent": (
+            "{name} is resting: the day's budget is spent. "
+            "The heuristic bot plays until it recovers."
+        ),
+        "not_configured": (
+            "{name} cannot be called on this server: the heuristic bot plays."
+        ),
+    }
+)
+"""The line each reason says, with the bot's name to fill in: at most 200 characters."""
+
+
+def notice_text(name: str, reason: NoticeReason) -> str:
+    """Say in a line why the seat of ``name`` falls back, and who plays now (BG-66).
+
+    :param name: The bot's name, as players see it.
+    :param reason: Why the seat falls back.
+    """
+    return _NOTICES[reason].format(name=name)
+
+
 type AgentFor = Callable[[Callable[[], None]], Agent]
 """Builds the agent of one decision, given the gate it calls just before its call."""
 
@@ -149,6 +182,7 @@ class MeteredSeat(Agent):
         budget.
     :param clock: Tells when a dropped call ended.
     :param fallback: The policy that plays when the model is not called, or too slow.
+    :param name: The bot's name in the seat's notice; "Claude" unless given.
     :raises ValueError: If the deadline is not a positive number of seconds.
     """
 
@@ -163,6 +197,7 @@ class MeteredSeat(Agent):
         "_guard",
         "_match_id",
         "_model",
+        "_name",
         "_noticed",
         "_notices",
         "_provider",
@@ -185,6 +220,7 @@ class MeteredSeat(Agent):
         notices: NoticeSink,
         clock: Clock,
         fallback: Policy | None = None,
+        name: str = "Claude",
     ) -> None:
         """Keep the seat's parts; no notice given yet."""
         if not deadline > 0:
@@ -203,15 +239,20 @@ class MeteredSeat(Agent):
         self._notices = notices
         self._clock = clock
         self._fallback = HeuristicPolicy() if fallback is None else fallback
+        self._name = name
         self._noticed = False
 
     @override
     async def decide(self, request: DecisionRequest) -> Decision:
         """Return the agent's decision, or the fallback's when the model may not play.
 
+        The first fallback for the switch or the budget carries the seat's notice as its
+        comment; the agent's own decision carries Claude's.
+
         :param request: The decision the match awaits from this seat.
         :return: A decision ``request`` allows.
         """
+        notice: Comment | None = None
         try:
             await self._guard.refresh()
         except Exception:  # a guard that fails must not stall the match
@@ -232,7 +273,7 @@ class MeteredSeat(Agent):
             async with asyncio.timeout(self._deadline):
                 return await self._agent_for(gate).decide(request)
         except _Refused as refused:
-            self._notice(refused.reason)
+            notice = self._notice(refused.reason)
         except TimeoutError:
             _LOGGER.warning(
                 "match %s: %s did not answer within %s s; the heuristic bot plays",
@@ -253,7 +294,8 @@ class MeteredSeat(Agent):
         finally:
             for permit in permits:
                 self._guard.release(permit)
-        return policy_decision(self._fallback, request)
+        decision = policy_decision(self._fallback, request)
+        return decision if notice is None else replace(decision, comment=notice)
 
     def _record_dropped(self, permits: list[Reservation], outcome: CallOutcome) -> None:
         """Record a call the seat dropped, at its bound, if the call had started."""
@@ -271,14 +313,19 @@ class MeteredSeat(Agent):
             )
         )
 
-    def _notice(self, reason: NoticeReason) -> None:
-        """Tell the sink once that the seat falls back, until the model plays again."""
+    def _notice(self, reason: NoticeReason) -> Comment | None:
+        """Tell the sink once that the seat falls back, until the model plays again.
+
+        :return: The notice to say with the decision; ``None`` when it was given
+            already.
+        """
         if self._noticed:
-            return
+            return None
         self._noticed = True
         self._notices(
             FallbackNotice(match_id=self._match_id, bot_id=self._bot_id, reason=reason)
         )
+        return Comment(kind="notice", text=notice_text(self._name, reason))
 
 
 class StandbySeat(Agent):
@@ -290,9 +337,10 @@ class StandbySeat(Agent):
     :param match_id: The seat's match.
     :param notices: Takes the seat's notice.
     :param fallback: The policy that plays every decision.
+    :param name: The bot's name in the seat's notice; "Claude" unless given.
     """
 
-    __slots__ = ("_bot_id", "_fallback", "_match_id", "_noticed", "_notices")
+    __slots__ = ("_bot_id", "_fallback", "_match_id", "_name", "_noticed", "_notices")
 
     def __init__(
         self,
@@ -301,27 +349,30 @@ class StandbySeat(Agent):
         match_id: MatchId | None,
         notices: NoticeSink,
         fallback: Policy | None = None,
+        name: str = "Claude",
     ) -> None:
         """Keep the seat's parts; no notice given yet."""
         self._bot_id = bot_id
         self._match_id = match_id
         self._notices = notices
         self._fallback = HeuristicPolicy() if fallback is None else fallback
+        self._name = name
         self._noticed = False
 
     @override
     async def decide(self, request: DecisionRequest) -> Decision:
-        """Return the fallback's decision, and give the notice the first time.
+        """Return the fallback's decision, with the notice the first time.
 
         :param request: The decision the match awaits from this seat.
         """
-        if not self._noticed:
-            self._noticed = True
-            self._notices(
-                FallbackNotice(
-                    match_id=self._match_id,
-                    bot_id=self._bot_id,
-                    reason="not_configured",
-                )
+        decision = policy_decision(self._fallback, request)
+        if self._noticed:
+            return decision
+        self._noticed = True
+        self._notices(
+            FallbackNotice(
+                match_id=self._match_id, bot_id=self._bot_id, reason="not_configured"
             )
-        return policy_decision(self._fallback, request)
+        )
+        notice = Comment(kind="notice", text=notice_text(self._name, "not_configured"))
+        return replace(decision, comment=notice)

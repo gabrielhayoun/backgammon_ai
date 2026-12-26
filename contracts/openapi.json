@@ -879,6 +879,57 @@
         ],
         "type": "string"
       },
+      "CommentaryKind": {
+        "enum": [
+          "comment",
+          "analysis",
+          "notice"
+        ],
+        "type": "string"
+      },
+      "CommentaryText": {
+        "maxLength": 200,
+        "minLength": 1,
+        "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$",
+        "type": "string"
+      },
+      "CommentaryView": {
+        "additionalProperties": false,
+        "description": "A line a bot said with an event of the match.",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/Identifier",
+            "description": "The bot that said it: its user id."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CommentaryKind",
+            "description": "What the line is."
+          },
+          "seq": {
+            "description": "The event it belongs to: the first one its command recorded.",
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "description": "The side the bot played; the same bot may play both in an exhibition."
+          },
+          "text": {
+            "$ref": "#/components/schemas/CommentaryText",
+            "description": "The line: plain text, to be rendered as text."
+          }
+        },
+        "required": [
+          "seq",
+          "author",
+          "side",
+          "kind",
+          "text"
+        ],
+        "title": "CommentaryView",
+        "type": "object"
+      },
       "CrawfordStatus": {
         "enum": [
           "none",
@@ -1240,6 +1291,15 @@
         "additionalProperties": false,
         "description": "One event of the match's log, and the match after it.",
         "properties": {
+          "commentary": {
+            "description": "What the bot that caused the event said with it (spec BG-66): plain text, to be\nrendered as text. Always written, and empty for most events. A client that\nreconnects receives the commentary of the events it missed with those events.",
+            "items": {
+              "$ref": "#/components/schemas/CommentaryView"
+            },
+            "maxItems": 3,
+            "title": "Commentary",
+            "type": "array"
+          },
           "event": {
             "$ref": "#/components/schemas/MatchEvent",
             "description": "What happened."
@@ -1264,7 +1324,8 @@
           "type",
           "seq",
           "event",
-          "state"
+          "state",
+          "commentary"
         ],
         "title": "EventMessage",
         "type": "object"
@@ -2555,6 +2616,15 @@
             ],
             "description": "The TD network's cubeless chances in the position this frame shows: the board of\nthe game in progress with the side on turn about to roll (spec BG-64). The ending\nof a game carries its exact result. ``null`` when the frame has no position (before\na game starts, a forfeit), or when the server has no network to ask. Like every key\nof the protocol it is always written, so a client reads one shape."
           },
+          "commentary": {
+            "description": "What the bot that caused the event said with it (spec BG-66): the same lines the\nlive ``event`` message carried, plain text to be rendered as text. Always written,\nand empty for most events.",
+            "items": {
+              "$ref": "#/components/schemas/CommentaryView"
+            },
+            "maxItems": 3,
+            "title": "Commentary",
+            "type": "array"
+          },
           "event": {
             "$ref": "#/components/schemas/MatchEvent",
             "description": "What happened."
@@ -2574,7 +2644,8 @@
           "seq",
           "event",
           "state",
-          "analysis"
+          "analysis",
+          "commentary"
         ],
         "title": "ReplayFrame",
         "type": "object"
@@ -2913,6 +2984,15 @@
         "additionalProperties": false,
         "description": "The whole match, after a reconnect that missed too many events, or a resync.",
         "properties": {
+          "commentary": {
+            "description": "The most recent lines the bots said (at most 20), oldest first, so that a client\nthat skipped events still sees what was just said (spec BG-66). Always written;\nempty when nothing was said.",
+            "items": {
+              "$ref": "#/components/schemas/CommentaryView"
+            },
+            "maxItems": 20,
+            "title": "Commentary",
+            "type": "array"
+          },
           "snapshot": {
             "$ref": "#/components/schemas/MatchSnapshot",
             "description": "The match, at the ``seq`` it names."
@@ -2925,7 +3005,8 @@
         },
         "required": [
           "type",
-          "snapshot"
+          "snapshot",
+          "commentary"
         ],
         "title": "SnapshotMessage",
         "type": "object"

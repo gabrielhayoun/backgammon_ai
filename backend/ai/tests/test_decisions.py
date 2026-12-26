@@ -21,6 +21,8 @@ from ai_test_matches import (
 
 from backgammon_ai.decisions import (
     Action,
+    Comment,
+    CommentKind,
     Decision,
     DecisionKind,
     DecisionRequest,
@@ -149,6 +151,28 @@ def test_only_a_play_may_carry_a_play_id(action: Action) -> None:
         InvalidDecisionError, match=f"only a play has a play id, not {action.name}"
     ):
         Decision(action=action, play_id=PlayId(0))
+
+
+def test_a_decision_says_nothing_unless_it_carries_a_comment() -> None:
+    assert Decision(action=Action.ROLL).comment is None
+
+
+@pytest.mark.parametrize("kind", ["comment", "analysis", "notice"])
+def test_a_decision_may_carry_a_comment_of_any_kind(kind: CommentKind) -> None:
+    said = Comment(kind=kind, text="A sound play.")
+
+    decision = Decision(action=Action.PLAY, play_id=PlayId(1), comment=said)
+
+    assert decision.comment == said
+    assert decision.play_id == 1
+
+
+def test_a_comment_does_not_change_what_a_decision_means() -> None:
+    plain = Decision(action=Action.TAKE)
+    said = replace(plain, comment=Comment(kind="comment", text="Easy take."))
+
+    assert said.action is plain.action
+    assert said != plain
 
 
 def test_a_negative_play_id_is_refused() -> None:

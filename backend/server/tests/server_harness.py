@@ -21,6 +21,7 @@ from server_fakes import (
     ScriptedDice,
 )
 
+from backgammon_ai.decisions import Comment
 from backgammon_engine import MatchSettings, MatchState, Side
 from backgammon_server.application.actions import (
     TurnAction,
@@ -160,7 +161,7 @@ class Harness:
         )
         return (await self.start_match.execute(principal(ALICE), request)).match_id
 
-    async def act(
+    async def act(  # noqa: PLR0913 (a command's parts, all keyword-only but three)
         self,
         who: Principal,
         match_id: MatchId,
@@ -168,9 +169,10 @@ class Harness:
         *,
         cmd_id: str | None = None,
         turn_id: int | None = None,
+        comment: Comment | None = None,
     ) -> TurnOutcome:
         """Send a turn command, with a new command id and the current turn id unless
-        the test gives them."""
+        the test gives them, and what the seat says with it, if anything."""
         if cmd_id is None:
             self._commands += 1
             cmd_id = f"cmd-{self._commands}"
@@ -181,6 +183,7 @@ class Harness:
             cmd_id=CmdId(cmd_id),
             turn_id=TurnId(turn_id),
             action=action,
+            comment=comment,
         )
         return await self.handle_turn_command.execute(who, command)
 

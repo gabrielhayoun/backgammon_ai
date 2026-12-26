@@ -47,6 +47,13 @@ from backgammon_engine import (
     legal_plays,
     play_graph,
 )
+from backgammon_protocol.commentary import (
+    MAX_COMMENTARY_LENGTH,
+    MAX_EVENT_COMMENTARY,
+    MAX_SNAPSHOT_COMMENTARY,
+    CommentaryKind,
+    CommentaryView,
+)
 from backgammon_protocol.events import (
     CubeDroppedEvent,
     CubeOfferedEvent,
@@ -151,6 +158,14 @@ identifiers = st.from_regex(r"[A-Za-z0-9_-]{1,64}", fullmatch=True)
 texts = st.text(min_size=1, max_size=80)
 """Any non-empty text, such as an error's message."""
 
+commentary_texts = st.from_regex(
+    rf"[A-Za-z0-9 .,:;%'!?<>&-]{{1,{MAX_COMMENTARY_LENGTH}}}", fullmatch=True
+)
+"""Any line of plain text a bot may say: 1 to 200 characters, no controls."""
+
+kinds_of_commentary = st.sampled_from(get_args(CommentaryKind.__value__))
+"""Any kind of line a bot says."""
+
 aware_datetimes = st.builds(
     lambda moment, minutes: moment.replace(tzinfo=timezone(timedelta(minutes=minutes))),
     st.datetimes(),
@@ -208,6 +223,48 @@ match_snapshots = st.builds(
     seats=st.builds(SeatsView, white=user_views, black=user_views),
     state=match_views,
 )
+
+
+def lines_at(seq: int) -> st.SearchStrategy[CommentaryView]:
+    """Return a line a bot said with the event ``seq``."""
+    return st.builds(
+        CommentaryView,
+        seq=st.just(seq),
+        author=identifiers,
+        side=sides,
+        kind=kinds_of_commentary,
+        text=commentary_texts,
+    )
+
+
+def commentary_of_an_event(seq: int) -> st.SearchStrategy[tuple[CommentaryView, ...]]:
+    """Return the lines of one event: none, or up to the most an event carries."""
+    return st.lists(lines_at(seq), max_size=MAX_EVENT_COMMENTARY).map(tuple)
+
+
+@st.composite
+def event_messages(draw: st.DrawFn) -> EventMessage:
+    """Draw an ``event`` message whose commentary belongs to its event."""
+    seq = draw(seqs)
+    return EventMessage(
+        type="event",
+        seq=seq,
+        event=draw(wire_events),
+        state=draw(match_views),
+        commentary=draw(commentary_of_an_event(seq)),
+    )
+
+
+@st.composite
+def snapshot_messages(draw: st.DrawFn) -> SnapshotMessage:
+    """Draw a ``snapshot`` message whose recent commentary is in order and not later."""
+    snapshot = draw(match_snapshots)
+    seq_of_lines = draw(
+        st.lists(st.integers(1, snapshot.seq), max_size=MAX_SNAPSHOT_COMMENTARY)
+    )
+    lines = tuple(draw(lines_at(seq)) for seq in sorted(seq_of_lines))
+    return SnapshotMessage(type="snapshot", snapshot=snapshot, commentary=lines)
+
 
 # --------------------------------------------------------------------- events
 
@@ -376,14 +433,8 @@ server_messages = st.one_of(
         white=st.sampled_from(get_args(PresenceStatus.__value__)),
         black=st.sampled_from(get_args(PresenceStatus.__value__)),
     ),
-    st.builds(
-        EventMessage,
-        type=st.just("event"),
-        seq=seqs,
-        event=wire_events,
-        state=match_views,
-    ),
-    st.builds(SnapshotMessage, type=st.just("snapshot"), snapshot=match_snapshots),
+    event_messages(),
+    snapshot_messages(),
 )
 """Any message the server may send; the decisions carry graphs of real rolls."""
 

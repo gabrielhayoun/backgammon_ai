@@ -32,6 +32,7 @@ from backgammon_server.api.views import (
     USER_KINDS,
     analysis_view,
     catalogue_view,
+    commentary_views,
     history_view,
     new_match,
     replay_view,
@@ -45,6 +46,7 @@ from backgammon_server.application import (
     BotRating,
     CatalogueBot,
     CatalogueListing,
+    Commentary,
     FoldedEvent,
     HistoryCursor,
     HistoryEntry,
@@ -318,6 +320,69 @@ def test_a_replay_maps_each_frame_with_the_protocols_mapper() -> None:
         next_after=4,
     )
     assert view.frames[0].analysis is None
+
+
+def a_line(seq: int = 4, kind: str = "comment") -> Commentary:
+    return Commentary(
+        seq=seq,
+        author=BOT,
+        side=Side.BLACK,
+        kind=kind,  # type: ignore[arg-type]
+        text="Making my five-point.",
+    )
+
+
+@pytest.mark.parametrize("kind", ["comment", "analysis", "notice"])
+def test_a_line_of_commentary_is_written_as_the_wire_names_it(kind: str) -> None:
+    (view,) = commentary_views([a_line(kind=kind)])
+
+    assert view == wire.CommentaryView(
+        seq=4,
+        author="bot-random",
+        side="black",
+        kind=kind,  # type: ignore[arg-type]
+        text="Making my five-point.",
+    )
+
+
+def test_commentary_is_written_in_the_order_it_is_given_and_none_is_empty() -> None:
+    views = commentary_views([a_line(3), a_line(5), a_line(5, "notice")])
+
+    assert [(view.seq, view.kind) for view in views] == [
+        (3, "comment"),
+        (5, "comment"),
+        (5, "notice"),
+    ]
+    assert commentary_views(()) == ()
+
+
+def test_a_replay_frame_carries_what_the_bots_said_with_its_event() -> None:
+    opening = OpeningRolled(dice=Dice(6, 1), opener=Side.WHITE)
+    state = run(created(), StartGame(opening=Dice(6, 1)))
+    said = a_line()
+    frame = FoldedEvent(
+        recorded=RecordedEvent(
+            seq=4, event=opening, cmd_id=None, recorded_at=NOW, commentary=(said,)
+        ),
+        state=state,
+    )
+    replay = MatchReplay(
+        match_id=MatchId("m-1"),
+        white=Player.of(ALICE),
+        black=Player.of(RANDOM),
+        state=turn_start(),
+        version=9,
+        frames=(frame,),
+        next_after=4,
+        analysis={},
+    )
+
+    view = replay_view(replay)
+
+    assert view.frames[0].commentary == commentary_views([said])
+    assert view.frames[0] == wire.replay_frame(
+        4, opening, state, None, commentary_views([said])
+    )
 
 
 def test_a_replay_of_a_finished_match_says_so() -> None:

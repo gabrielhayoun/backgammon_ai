@@ -27,6 +27,7 @@ from server_sessions import (
     GatedAgent,
     InstantAgent,
     OverlapMeter,
+    SayingAgent,
     SessionRig,
     WrongAgent,
     assert_no_tasks_left,
@@ -419,6 +420,50 @@ async def test_an_agent_seat_plays_the_bot_s_turns_as_the_bot() -> None:
             state=state_at(log, 4),
         ),
     )
+    await rig.sessions.close()
+
+
+@run_async
+async def test_what_an_agent_says_with_a_play_is_stored_beside_the_bots_play() -> None:
+    bot = SayingAgent(ScriptedPolicy(play=0, cube=Action.ROLL, response=Action.TAKE))
+    rig = SessionRig(dice=ScriptedDice((1, 3), (6, 4), (5, 2)), agents={RANDOM.id: bot})
+    match = await rig.harness.against_bot()
+    session = await rig.session(match)
+    await eventually(lambda: bool(session.pending))
+    await rig.submit(ALICE_PLAYS, match, RollDice(), turn_id=session.pending[0].turn_id)
+    await rig.submit(
+        ALICE_PLAYS, match, ChoosePlay(play_id=PlayId(0)), turn_id=session.version
+    )
+    await eventually(lambda: bool(session.pending))
+
+    log = await rig.harness.log(match)
+    said = [(event.seq, event.commentary) for event in log if event.commentary]
+
+    assert [seq for seq, _ in said] == [4, 8]
+    for seq, commentary in said:
+        (line,) = commentary
+        assert (line.seq, line.author, line.side, line.kind) == (
+            seq,
+            RANDOM.id,
+            BLACK,
+            "comment",
+        )
+        assert line.text.startswith("I choose play 0 of ")
+    assert all(not event.commentary for event in log if event.cmd_id in {"c-1", "c-2"})
+    await rig.sessions.close()
+
+
+@run_async
+async def test_a_notice_an_agent_gives_is_stored_as_the_agents_own_line() -> None:
+    bot = SayingAgent(ScriptedPolicy(play=0, cube=Action.ROLL), kind="notice")
+    rig = SessionRig(dice=ScriptedDice((1, 3)), agents={RANDOM.id: bot})
+    match = await rig.harness.against_bot()
+    session = await rig.session(match)
+    await eventually(lambda: bool(session.pending))
+
+    log = await rig.harness.log(match)
+
+    assert [line.kind for event in log for line in event.commentary] == ["notice"]
     await rig.sessions.close()
 
 

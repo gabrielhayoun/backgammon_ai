@@ -57,6 +57,7 @@ from backgammon_server.application import (
 from backgammon_server.infrastructure import catalogue as catalogue_module
 from backgammon_server.infrastructure.analysis import TDPositionAnalyser
 from backgammon_server.infrastructure.catalogue import BotTuning
+from backgammon_server.infrastructure.commentary import AnalysingSeat
 from backgammon_server.infrastructure.dice import SeededDiceSource
 from backgammon_server.infrastructure.memory import InMemoryDatabase
 from backgammon_server.infrastructure.postgres import PostgresDatabase
@@ -677,7 +678,9 @@ def test_the_settings_reach_the_pool_and_the_seats() -> None:
     )
 
     assert app.pool.workers == 2
-    seat = app.match_sessions._seating.agent(UserId("bot-td-2ply"), SeatOptions())
+    wrapped = app.match_sessions._seating.agent(UserId("bot-td-2ply"), SeatOptions())
+    assert isinstance(wrapped, AnalysingSeat)  # the network bots say their numbers
+    seat = wrapped.agent
     assert isinstance(seat, PolicyAgent)
     assert seat.deadline == 3.0
     assert isinstance(seat.policy, ChampionPolicy)

@@ -239,12 +239,16 @@ Pages are keyset pages. `limit` is 1 to 100 and defaults to 20. `next_cursor` is
   "status": "finished",
   "version": 312,
   "frames": [
-    { "seq": 1, "event": { "type": "match_created", ... }, "state": { ...the match view after the event... }, "analysis": null },
+    { "seq": 1, "event": { "type": "match_created", ... }, "state": { ...the match view after the event... }, "analysis": null, "commentary": [] },
     { "seq": 3, "event": { "type": "opening_rolled", ... }, "state": { ... },
       "analysis": {
         "white": { "win": 0.5163, "gammon": 0.1356, "backgammon": 0.0044, "equity": 0.0481 },
         "black": { "win": 0.4837, "gammon": 0.1196, "backgammon": 0.0049, "equity": -0.0481 }
-      } }
+      },
+      "commentary": [
+        { "seq": 3, "author": "bot-claude-opus-5-5", "side": "black", "kind": "comment",
+          "text": "Splitting my back checkers to meet his 6-1." }
+      ] }
   ],
   "next_after": 250
 }
@@ -253,7 +257,8 @@ Pages are keyset pages. `limit` is 1 to 100 and defaults to 20. `next_cursor` is
 - A **frame** is an `event` message of the socket without its `type`: the same event and match view, so a viewer applies live and replayed events alike. The first frame of every match is its `match_created` event, whose state is the match before its first game; the last frame's state is the match as `GET /api/v1/matches/{match_id}` serves it, the same `seq` included.
 - A match **in progress** replays the events it has so far, with `status` `in_progress`; `version` is the `seq` of its last event now.
 - A replay is **paged**, because a log has no bound: a page holds `limit` frames (1 to 500, default 250) after the `seq` `after` (default 0). While `next_after` is not `null`, ask again with `after` set to it; past the end, a page has no frames. Every page folds the whole log on the server.
-- Only a holder of a seat reads a replay: a bot's seat counts, a stranger, an admin included, gets 403. An unknown match is 404.
+- Only a holder of a seat reads a replay: a bot's seat counts, a stranger, an admin included, gets 403, except for an exhibition, which anyone with a session reads (BG-67). An unknown match is 404.
+- A frame carries **what the bots said with its event** (BG-66): `commentary`, up to 3 `CommentaryView` lines, the same as the live `event` message carried (see [commentary](03-message-reference.md#commentary)): Claude's comment on a play, a TD bot's analysis line, the notice that Claude fell back to the heuristic bot. Like every key it is always written: `[]` for most events, and for every event of a match against a bot that does not comment. The text is plain; a viewer renders it as text. It follows the replay's own access rule: nobody reads the commentary of a match they may not replay.
 
 **The analysis of a frame** (BG-64) is what the TD champion thinks of the position the frame shows, for the replay's win-probability chart (BG-70, which plots `win` and `gammon` of the viewer's side as they come, with no flip, and draws no chart for a replay whose frames are all `null`). Like every key of the protocol it is always written: a `PositionAnalysis`, or `null`.
 

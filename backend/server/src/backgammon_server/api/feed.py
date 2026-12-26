@@ -10,6 +10,8 @@ into the messages to send now:
 - a **catch-up** (after ``hello``, or to fill a gap) asks the application's
   :class:`~backgammon_server.application.CatchUp` what was missed: up to
   :data:`REPLAY_LIMIT` events become ``event`` messages, more become one ``snapshot``;
+  an event carries the commentary stored beside it (BG-66), and a snapshot the most
+  recent lines, so a client that reconnects is told what it missed;
 - a **batch of live events**, published after a commit: events already sent are
   skipped, the next one is folded into the match and sent, and one further on means
   that some were missed, so the feed catches up first;
@@ -31,7 +33,7 @@ from backgammon_protocol import (
     decision_message,
     event_message,
 )
-from backgammon_server.api.views import snapshot_view
+from backgammon_server.api.views import commentary_views, snapshot_view
 from backgammon_server.application import (
     CatchUp,
     MatchId,
@@ -88,10 +90,21 @@ class MatchFeed:
         self._seq, self._state = found.version, found.state
         if isinstance(found, MissedEvents):
             return [
-                event_message(item.recorded.seq, item.recorded.event, item.state)
+                event_message(
+                    item.recorded.seq,
+                    item.recorded.event,
+                    item.state,
+                    commentary_views(item.recorded.commentary),
+                )
                 for item in found.events
             ]
-        return [SnapshotMessage(type="snapshot", snapshot=snapshot_view(found))]
+        return [
+            SnapshotMessage(
+                type="snapshot",
+                snapshot=snapshot_view(found),
+                commentary=commentary_views(found.commentary),
+            )
+        ]
 
     async def events(self, batch: Sequence[RecordedEvent]) -> list[ServerMessage]:
         """Return the ``event`` messages of a published batch that the client lacks.
@@ -108,7 +121,12 @@ class MatchFeed:
                 (folded,) = fold_events(state, (recorded,))
                 self._seq, self._state = recorded.seq, folded.state
                 messages.append(
-                    event_message(recorded.seq, recorded.event, folded.state)
+                    event_message(
+                        recorded.seq,
+                        recorded.event,
+                        folded.state,
+                        commentary_views(recorded.commentary),
+                    )
                 )
         return messages
 
