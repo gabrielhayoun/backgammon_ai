@@ -108,7 +108,7 @@ type EventName = Literal[
 ]
 """The events a line may say: ``<area>.<what>``, stable, and never a sentence.
 
-Every name is documented in the operator's page (``.knowledge/00-getting-started/
+Every name is documented in the operator's page (``.knowledge/05-operations/
 04-reading-the-logs.md``); a line from a library, or from ``backgammon_ai``, has the
 event ``log``."""
 

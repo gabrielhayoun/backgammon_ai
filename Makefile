@@ -91,7 +91,7 @@ dev: ## Start the frontend dev server on http://localhost:3000; run make api bes
 # Development settings: browsers may refuse a Secure cookie over http://localhost, so the
 # session cookie goes without it here, which the settings refuse in production.
 # The server logs each request itself (BG-73), so uvicorn's access log is off; set
-# BG_LOG_FORMAT=json to read the logs with jq (.knowledge/00-getting-started/04-reading-the-logs.md).
+# BG_LOG_FORMAT=json to read the logs with jq (.knowledge/05-operations/04-reading-the-logs.md).
 .PHONY: api
 api: ## Run the API on http://localhost:8000 with reload and development settings
 	BG_ENV=development BG_COOKIE_SECURE=false uv run uvicorn backgammon_server.main:create_app \

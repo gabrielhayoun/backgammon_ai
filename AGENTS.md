@@ -110,9 +110,9 @@ make api     # backend API on http://localhost:8000, with reload and development
 
 **Environment variables:** the server reads its settings from variables with the `BG_` prefix; none is required, and an unset or empty one takes its default:
 - `BG_ENV`: `production` (the default) or `development`;
-- `BG_LOG_FORMAT`: how the server writes a log line, `json` (one JSON object per line, the default in production) or `text` (one readable line, the default in development); `BG_LOG_LEVEL`: the least severe level logged, `DEBUG`, `INFO` (the default), `WARNING`, `ERROR` or `CRITICAL`. Every line has a stable `event` and the request, connection, match and command ids that apply, and never a secret; read them as `.knowledge/00-getting-started/04-reading-the-logs.md` says (BG-73, ADR-018);
+- `BG_LOG_FORMAT`: how the server writes a log line, `json` (one JSON object per line, the default in production) or `text` (one readable line, the default in development); `BG_LOG_LEVEL`: the least severe level logged, `DEBUG`, `INFO` (the default), `WARNING`, `ERROR` or `CRITICAL`. Every line has a stable `event` and the request, connection, match and command ids that apply, and never a secret; read them as `.knowledge/05-operations/04-reading-the-logs.md` says (BG-73, ADR-018);
 - `BG_METRICS_ENABLED`: whether `GET /metrics` serves the Prometheus metrics (requests, sockets, commands, bots, the pool, the database, the arena, paid calls and the day's budget); `true` in development and `false` in production by default; off, the route does not exist (404);
-- `BG_METRICS_TOKEN`: the Bearer token that `/metrics` asks for, a secret of at least 16 characters, never logged and hidden from every `repr`; a token that is set is always required, in development without one the endpoint is open, and production with the metrics on and no token refuses to start. Do not expose the endpoint publicly. Read the metrics as `.knowledge/00-getting-started/05-reading-the-metrics.md` says (BG-74, ADR-018);
+- `BG_METRICS_TOKEN`: the Bearer token that `/metrics` asks for, a secret of at least 16 characters, never logged and hidden from every `repr`; a token that is set is always required, in development without one the endpoint is open, and production with the metrics on and no token refuses to start. Do not expose the endpoint publicly. Read the metrics as `.knowledge/05-operations/05-reading-the-metrics.md` says (BG-74, ADR-018);
 - `BG_COOKIE_SECURE`: whether the session cookie is `Secure`; `true` by default, and `false` is refused unless `BG_ENV` is `development` (`make api` sets both for local development);
 - `BG_ALLOWED_ORIGINS`: the origins whose pages may open a match's WebSocket and change something with a guest's cookie (a `POST`, `PUT`, `PATCH` or `DELETE` of the REST API), separated by commas; by default the frontend's development server in development, and none in production, which must name its own;
 - `BG_DATABASE_URL`: the PostgreSQL database, a secret never logged. The server keeps its data there. Without it, development keeps everything in memory and warns at startup that nothing survives a restart, and production (`BG_ENV` unset or `production`) refuses to start (BG-37). `make db-migrate` (`backgammon-db`) migrates it, and `make db-up` starts the Compose database and prints its URL;
@@ -268,7 +268,7 @@ Planned additions:
 - Chapters and pages use sequential `NN-` numbering.
 - Indexes stay in sync with the filesystem. Update the index whenever you add or remove a page.
 - Every index entry has a one- or two-sentence description line under its heading.
-- Pages that the docs site mirrors (architecture, ADRs, getting started, game domain) follow the rules in `.claude/rules/knowledge-docs.md`.
+- Pages that the docs site mirrors (getting started, architecture and ADRs, game domain, protocol, AI, frontend and operations) follow the rules in `.claude/rules/knowledge-docs.md`.
 
 **Index format example:**
 

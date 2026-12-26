@@ -1,12 +1,15 @@
 """Sphinx configuration for the Backgammon AI documentation site.
 
-The knowledge base in ``.knowledge/`` is the single source for the architecture
-overview, the ADRs, the getting-started chapter and the game-domain chapter:
-:func:`mirror_knowledge` copies those pages into ``docs/knowledge/`` (git-ignored) on
-every build. The API reference is generated from the reStructuredText docstrings by
-sphinx-autoapi.
+The knowledge base in ``.knowledge/`` is the single source of every narrative page: the
+architecture overview and the ADRs, and the chapters on getting started, the game
+domain, the wire protocol, the AI players, the frontend and operations.
+:func:`mirror_knowledge` copies them into ``docs/knowledge/`` (git-ignored) on every
+build, with a chapter index generated from each chapter's ``index.md``. The API
+reference is generated from the reStructuredText docstrings of every Python package by
+sphinx-autoapi. ``make docs`` builds the site with warnings as errors (ADR-015).
 """
 
+import re
 import shutil
 from pathlib import Path
 
@@ -17,15 +20,58 @@ REPO_ROOT = DOCS_DIR.parent
 KNOWLEDGE_DIR = REPO_ROOT / ".knowledge"
 GENERATED_DIR = DOCS_DIR / "knowledge"
 
-# Each mirrored section: (source folder, target folder name, page title).
+# Each mirrored section: (source folder, target folder name, page title, introduction).
+# The order is the order of the site's navigation (see index.md).
 MIRRORED_SECTIONS = (
-    (KNOWLEDGE_DIR / "00-getting-started", "getting-started", "Getting started"),
-    (KNOWLEDGE_DIR / "01-game-domain", "game-domain", "Game domain"),
-    (KNOWLEDGE_DIR / "artifacts" / "architecture", "architecture", "Architecture"),
-    (KNOWLEDGE_DIR / "02-protocol", "protocol", "Wire protocol"),
-    (KNOWLEDGE_DIR / "03-ai", "ai", "AI players"),
+    (
+        KNOWLEDGE_DIR / "00-getting-started",
+        "getting-started",
+        "Getting started",
+        "Setting up a machine, a tour of the repository and the daily workflow.",
+    ),
+    (
+        KNOWLEDGE_DIR / "artifacts" / "architecture",
+        "architecture",
+        "Architecture",
+        "The system overview, then every architecture decision record (ADR).",
+    ),
+    (
+        KNOWLEDGE_DIR / "01-game-domain",
+        "game-domain",
+        "Game domain",
+        "The rules engine: its vocabulary, its move rules and its match flow.",
+    ),
+    (
+        KNOWLEDGE_DIR / "03-ai",
+        "ai",
+        "AI players",
+        "The bots, from the random bot to a TD-Gammon network and Claude, and how "
+        "they are measured in the arena and reached through the MCP server.",
+    ),
+    (
+        KNOWLEDGE_DIR / "04-frontend",
+        "frontend",
+        "Frontend",
+        "The browser client: the board, themes, move input, the session layer and "
+        "accessibility.",
+    ),
+    (
+        KNOWLEDGE_DIR / "02-protocol",
+        "protocol",
+        "Wire protocol",
+        "The messages and REST bodies that the server and its clients exchange, and "
+        "the Bot API.",
+    ),
+    (
+        KNOWLEDGE_DIR / "05-operations",
+        "operations",
+        "Operations",
+        "How to run the platform, its settings, the operator's guide, the logs, the "
+        "metrics and deployment.",
+    ),
 )
 SKIPPED_PAGES = frozenset({"index.md", "README.md"})
+INDEX_ENTRY = re.compile(r"^## (?P<file>\S+\.md) - ")
 
 
 def _page_order(page: Path) -> tuple[bool, str]:
@@ -33,11 +79,55 @@ def _page_order(page: Path) -> tuple[bool, str]:
     return (page.name.startswith("ADR-"), page.name)
 
 
+def _page_title(page: Path) -> str:
+    """Return the page's first-level heading, or its file name without it."""
+    for line in page.read_text(encoding="utf-8").splitlines():
+        if line.startswith("# "):
+            return line[2:].strip()
+    return page.stem
+
+
+def _descriptions(chapter: Path) -> dict[str, str]:
+    """Read the line under each entry of the chapter's ``index.md``, by page name."""
+    index = chapter / "index.md"
+    if not index.is_file():
+        return {}
+    descriptions: dict[str, str] = {}
+    current: str | None = None
+    for line in index.read_text(encoding="utf-8").splitlines():
+        entry = INDEX_ENTRY.match(line)
+        if entry:
+            current = entry["file"]
+            descriptions[current] = ""
+        elif current and line.strip() and not line.startswith("#"):
+            descriptions[current] = f"{descriptions[current]} {line.strip()}".strip()
+    return descriptions
+
+
+def _chapter_index(title: str, intro: str, pages: list[Path], chapter: Path) -> str:
+    """Write a chapter's page: its pages with their descriptions, and a hidden toctree.
+
+    The toctree puts the pages in the sidebar and the navigation; the visible list
+    carries what the chapter's ``index.md`` says about each one.
+    """
+    descriptions = _descriptions(chapter)
+    entries = "\n\n".join(
+        f"{{doc}}`{_page_title(page)} <{page.stem}>`"
+        + (f"\n: {descriptions[page.name]}" if descriptions.get(page.name) else "")
+        for page in pages
+    )
+    stems = "\n".join(page.stem for page in pages)
+    return (
+        f"# {title}\n\n{intro}\n\n{entries}\n\n"
+        f"```{{toctree}}\n:hidden:\n:maxdepth: 1\n\n{stems}\n```\n"
+    )
+
+
 def mirror_knowledge() -> None:
-    """Copy the knowledge-base pages into the docs tree and write a toctree index."""
+    """Copy the knowledge-base pages into the docs tree and write chapter indexes."""
     if GENERATED_DIR.exists():
         shutil.rmtree(GENERATED_DIR)
-    for source, target_name, title in MIRRORED_SECTIONS:
+    for source, target_name, title, intro in MIRRORED_SECTIONS:
         target = GENERATED_DIR / target_name
         target.mkdir(parents=True)
         pages = sorted(
@@ -46,13 +136,12 @@ def mirror_knowledge() -> None:
         )
         for page in pages:
             shutil.copy2(page, target / page.name)
-        entries = "\n".join(page.stem for page in pages)
         body = (
-            f"```{{toctree}}\n:maxdepth: 1\n\n{entries}\n```\n"
+            _chapter_index(title, intro, pages, source)
             if pages
-            else "Nothing here yet.\n"
+            else f"# {title}\n\nNothing here yet.\n"
         )
-        (target / "index.md").write_text(f"# {title}\n\n{body}", encoding="utf-8")
+        (target / "index.md").write_text(body, encoding="utf-8")
 
 
 mirror_knowledge()
@@ -95,6 +184,13 @@ autoapi_options = [
     "show-module-summary",
 ]
 autoapi_python_class_content = "both"
+
+# -- Link check (never part of CI: external sites flake) ----------------------------
+# ``sphinx-build -b linkcheck docs docs/_build/linkcheck`` checks the external links by
+# hand. The examples' own addresses are not on the internet.
+linkcheck_ignore = [r"https?://(localhost|127\.0\.0\.1)(:\d+)?"]
+linkcheck_timeout = 20
+linkcheck_retries = 2
 
 # -- HTML ----------------------------------------------------------------------------
 html_theme = "furo"

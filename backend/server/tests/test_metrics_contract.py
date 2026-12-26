@@ -2,7 +2,7 @@
 
 ADR-018 (decision 9) says which fields may be a label and which never: the registry's
 labels are checked against it, and the operator's page
-(``.knowledge/00-getting-started/05-reading-the-metrics.md``) against the registry.
+(``.knowledge/05-operations/05-reading-the-metrics.md``) against the registry.
 """
 
 import asyncio
@@ -20,7 +20,7 @@ from backgammon_server.main import catalogue_bot_ids
 PAGE: Final = (
     Path(__file__).resolve().parents[3]
     / ".knowledge"
-    / "00-getting-started"
+    / "05-operations"
     / "05-reading-the-metrics.md"
 )
 ADR: Final = (

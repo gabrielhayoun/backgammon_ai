@@ -43,7 +43,7 @@ The package follows the layers of ADR-002:
   ids; `infrastructure/logs.py` the JSON and text formatters and the redactor that masks
   secrets; `api/request_log.py` the outermost layer, which gives each request and socket
   its id, echoes `X-Request-ID` and writes the one request line, with uvicorn's access
-  log off. The events and fields are in `.knowledge/00-getting-started/04-reading-the-logs.md`.
+  log off. The events and fields are in `.knowledge/05-operations/04-reading-the-logs.md`.
 - Metrics (BG-74, ADR-018): `GET /metrics`, outside `/api/v1`, in the Prometheus text
   format, only when `BG_METRICS_ENABLED` is true (on in development, off in production);
   with `BG_METRICS_TOKEN` set it needs `Authorization: Bearer <token>`, compared in
@@ -57,7 +57,7 @@ The package follows the layers of ADR-002:
   series. `infrastructure/timed.py` times a bot's own decision, an exhibition's pace
   excluded. The metrics, the endpoint's rules and the Compose profile (Prometheus, one
   Grafana dashboard, alert rules: `make observability-up`, files in `observability/`)
-  are in `.knowledge/00-getting-started/05-reading-the-metrics.md`.
+  are in `.knowledge/05-operations/05-reading-the-metrics.md`.
 - `main.py`: the composition root, wired by hand; `create_app()` is the factory uvicorn
   serves (`make api` runs it on port 8000). The server keeps its data in the PostgreSQL
   database `BG_DATABASE_URL` names, or in memory without it, and says so at startup;
