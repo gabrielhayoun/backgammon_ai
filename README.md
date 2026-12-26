@@ -51,7 +51,7 @@ flowchart LR
 - **Matches are event-sourced.** Replays, reconnects and training data all come from the same log.
 - **One seat contract.** Browsers, built-in bots, external bots and LLMs all play through the same commands.
 
-The full design is in `.knowledge/artifacts/architecture/`, which holds the architecture overview and the ADRs, and in the published docs site.
+The full design is in `.knowledge/artifacts/architecture/`, which holds the architecture overview and the ADRs, and in the documentation site (see [Documentation](#documentation)).
 
 ## Quickstart
 
@@ -65,6 +65,17 @@ make docs    # documentation site in docs/_build/html
 ```
 
 With Docker, `make docker-up` starts everything instead, PostgreSQL and the migrations included, and serves the app on <http://localhost:3000>; `make docker-down` stops it, and your matches stay in the database's volume. `make db-up` starts only the database, for `make api`.
+
+## Documentation
+
+The documentation site is built from the knowledge base in `.knowledge/` and the docstrings of every Python package: the architecture overview and the decision records, the game domain, the AI players, the frontend, the wire protocol with the REST reference and the Bot API, operations, and an API reference. It is not published on a public address: GitHub Pages from a private repository needs a paid plan, and [ADR-015](.knowledge/artifacts/architecture/ADR-015-docs-stack.md) records that decision and how to publish it later. Build and read it locally:
+
+```bash
+make docs        # build it into docs/_build/html; any warning fails the build
+make docs-serve  # build it, then serve it on http://localhost:8001
+```
+
+The same pages are readable on GitHub, starting at [`.knowledge/index.md`](.knowledge/index.md).
 
 ## Repository layout
 

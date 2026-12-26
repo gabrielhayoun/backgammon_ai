@@ -25,7 +25,7 @@ Version 1 plays full matches: the doubling cube, gammons and backgammons, matche
 
 - The Anthropic API, for the Claude opponent: three catalogue bots, one per model (BG-65). It is optional: without an API key the bots are hidden.
 - MCP clients such as Claude Code and Claude Desktop, through `backgammon_mcp`.
-- GitHub Actions for CI, and GitHub Pages for the documentation site.
+- GitHub Actions for CI. GitHub Pages can host the documentation site, but it is not used: Pages from a private repository needs a paid plan, and the site is built and read locally instead ([ADR-015](ADR-015-docs-stack.md)).
 
 ### Out of scope for version 1
 
@@ -342,11 +342,11 @@ flowchart LR
 
 ### Logs and correlation (BG-73, ADR-018)
 
-The server writes structured logs, one JSON object (or, in development, one readable line) for each event, with stable event and field names (`BG_LOG_FORMAT`, `BG_LOG_LEVEL`). The outermost layer of the app, `api/request_log.py` (outside Starlette's error middleware), gives each request a request id (the client's `X-Request-ID` when it is well formed, echoed in the response) and each socket a connection id, and writes the one request line of every request: method, route template, status, duration and, for a refusal, the error code; uvicorn's own access log is off. Where a match's socket is served and where a command is carried out, the match id and the command id join them in a context variable (`application/logs.py`); a match session carries the sender's ids across its queue and binds them again around the use case, so one command's lines share their ids from the socket's frame to the event's append. The handler (`infrastructure/logs.py`) masks the secrets the process holds, and no line ever carries a cookie, a token, a key, a body or a query string. The operator's page, `.knowledge/00-getting-started/04-reading-the-logs.md`, lists the events and fields. Tracing and hosted services are out of scope.
+The server writes structured logs, one JSON object (or, in development, one readable line) for each event, with stable event and field names (`BG_LOG_FORMAT`, `BG_LOG_LEVEL`). The outermost layer of the app, `api/request_log.py` (outside Starlette's error middleware), gives each request a request id (the client's `X-Request-ID` when it is well formed, echoed in the response) and each socket a connection id, and writes the one request line of every request: method, route template, status, duration and, for a refusal, the error code; uvicorn's own access log is off. Where a match's socket is served and where a command is carried out, the match id and the command id join them in a context variable (`application/logs.py`); a match session carries the sender's ids across its queue and binds them again around the use case, so one command's lines share their ids from the socket's frame to the event's append. The handler (`infrastructure/logs.py`) masks the secrets the process holds, and no line ever carries a cookie, a token, a key, a body or a query string. The operator's page, `.knowledge/05-operations/04-reading-the-logs.md`, lists the events and fields. Tracing and hosted services are out of scope.
 
 ### Metrics (BG-74, ADR-018)
 
-The server counts and times what it does and serves it at `GET /metrics`, outside `/api/v1`, in the Prometheus text format (`BG_METRICS_ENABLED`, `BG_METRICS_TOKEN`). It is off in production unless asked, and a token that is set is always required; production with the metrics on and no token does not start. The use cases, the match sessions, the sockets and the request layer record through a port of the application (`application/metrics.py`, whose default is a null object), and `infrastructure/metrics.py` is the one adapter over `prometheus-client`, with a registry of its own and one collector for the levels that are read at each scrape (the database, the live sessions, the process pools, the day's spend), which the composition root's sampler gathers. A bot's decision is timed at its agent, an exhibition's pace excluded (`infrastructure/timed.py`). Labels are the fields ADR-018 allows, and the adapter bounds the values a client or a provider could choose, so the series do not grow with matches, guests or requests; a test creates a hundred matches to show it. An optional Compose profile, `observability` (`make observability-up`), runs Prometheus with five alert rules and Grafana with one dashboard from files in `observability/`; a test checks that every metric they name is in the registry. The operator's page is `.knowledge/00-getting-started/05-reading-the-metrics.md`.
+The server counts and times what it does and serves it at `GET /metrics`, outside `/api/v1`, in the Prometheus text format (`BG_METRICS_ENABLED`, `BG_METRICS_TOKEN`). It is off in production unless asked, and a token that is set is always required; production with the metrics on and no token does not start. The use cases, the match sessions, the sockets and the request layer record through a port of the application (`application/metrics.py`, whose default is a null object), and `infrastructure/metrics.py` is the one adapter over `prometheus-client`, with a registry of its own and one collector for the levels that are read at each scrape (the database, the live sessions, the process pools, the day's spend), which the composition root's sampler gathers. A bot's decision is timed at its agent, an exhibition's pace excluded (`infrastructure/timed.py`). Labels are the fields ADR-018 allows, and the adapter bounds the values a client or a provider could choose, so the series do not grow with matches, guests or requests; a test creates a hundred matches to show it. An optional Compose profile, `observability` (`make observability-up`), runs Prometheus with five alert rules and Grafana with one dashboard from files in `observability/`; a test checks that every metric they name is in the registry. The operator's page is `.knowledge/05-operations/05-reading-the-metrics.md`.
 
 ## The bot SDK
 
@@ -432,12 +432,16 @@ flowchart LR
 
 ### Hosting
 
-The platform is deployed only if a fully free host exists when M6 arrives, and every candidate is checked again at that point. Otherwise it stays local (`docker compose up`), an ADR records the decision, and a demo video in the README stands in for a live link. The documentation site is published on GitHub Pages.
+The platform is deployed only if a fully free host exists when M6 arrives, and every candidate is checked again at that point. Otherwise it stays local (`docker compose up`), an ADR records the decision, and a demo video in the README stands in for a live link. The documentation site is built with `make docs` and read locally with `make docs-serve`; it is not published, and [ADR-015](ADR-015-docs-stack.md) says why and how to publish it later.
+
+### Documentation (BG-78, ADR-015)
+
+The site is Sphinx with MyST Markdown, sphinx-autoapi, Furo and Mermaid, built with warnings as errors (`make docs`). The knowledge base is its single source: `docs/conf.py` copies this overview, the ADRs and the chapters on getting started, the game domain, the AI players, the frontend, the wire protocol and operations into the site at build time, and generates each chapter's page from its `index.md`. The API reference is generated from the docstrings of the engine, protocol, AI, server, training, SDK and MCP packages. The site is built locally and not published ([ADR-015](ADR-015-docs-stack.md)).
 
 ### Continuous integration
 
 - `ci.yml` runs path-filtered backend, frontend and context-validation jobs (plus a contract-drift job from M2), rolled up into one required `ci-ok` check. The jobs call the same `make` targets as a developer does.
-- `docs.yml` builds the Sphinx site with warnings as errors and publishes it to GitHub Pages.
+- `docs.yml` builds the Sphinx site with warnings as errors on every change. Its deploy job to GitHub Pages stays off until the repository variable `PAGES_ENABLED` is `true` ([ADR-015](ADR-015-docs-stack.md)).
 - From M1, `e2e.yml` runs the Playwright tests on pull requests and every night; the nightly run also raises the property tests to 100,000 examples. From M2 it also plays the stack suite: real games in four browser profiles against the production image with PostgreSQL (`compose.e2e.yaml`).
 - Dependabot keeps the dependencies current.
 - Observability (structured logs and metrics) arrives in M6.
@@ -475,10 +479,10 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 - [ADR-012: Policy/Agent split and the process pool](ADR-012-policy-agent-split-and-process-pool.md)
 - [ADR-013: numpy TD training](ADR-013-numpy-td-training.md)
 - [ADR-014: Claude opponent and cost controls](ADR-014-claude-opponent-and-cost-controls.md)
+- [ADR-015: The documentation stack: Sphinx over the knowledge base, published only when it costs nothing](ADR-015-docs-stack.md)
 - [ADR-017: The live arena and watch-only connections](ADR-017-live-arena-and-watch-only-connections.md)
 - [ADR-018: Observability: structured logs, then metrics, nothing hosted](ADR-018-observability.md)
 
 ### Planned
 
-- ADR-015: Docs stack (M6)
 - ADR-016: Deployment (M6)

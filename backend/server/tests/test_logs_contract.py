@@ -18,7 +18,7 @@ SOURCE: Final = Path(__file__).resolve().parents[1] / "src" / "backgammon_server
 PAGE: Final = (
     Path(__file__).resolve().parents[3]
     / ".knowledge"
-    / "00-getting-started"
+    / "05-operations"
     / "04-reading-the-logs.md"
 )
 LEVELS: Final = frozenset(

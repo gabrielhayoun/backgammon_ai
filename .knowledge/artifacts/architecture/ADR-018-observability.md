@@ -32,7 +32,7 @@ Until M6 the server logged with ad-hoc `logging` calls: free text, no ids, and, 
    - A JSON line is one object on one line: `time` (UTC, ISO 8601, milliseconds, `Z`), `level`, `logger`, `event`, `message`, then the correlation ids that apply, then the event's fields, then `exc_type` and `exception` (the traceback as one string) for an error. A key that does not apply is left out, never `null`.
    - Only the process's own environment configures the logs (`create_app()` without an `environ`): a test or a tool that passes its own keeps its logging.
 4. **Stable names, checked by the type checker.**
-   - `event` is `<area>.<what>` from a closed `Literal` (`EventName`), and the fields are a `TypedDict` (`EventFields`): `event("command.refused", user_id=..., error_code=...)` builds a call's `extra`, and an unknown event or field name fails `mypy --strict`. A test keeps the set, the code and the operator's page (`.knowledge/00-getting-started/04-reading-the-logs.md`) in step, and another checks that no logging call of the server lacks an event.
+   - `event` is `<area>.<what>` from a closed `Literal` (`EventName`), and the fields are a `TypedDict` (`EventFields`): `event("command.refused", user_id=..., error_code=...)` builds a call's `extra`, and an unknown event or field name fails `mypy --strict`. A test keeps the set, the code and the operator's page (`.knowledge/05-operations/04-reading-the-logs.md`) in step, and another checks that no logging call of the server lacks an event.
    - A line from a library, or from the `backgammon_ai` package, has the event `log`; the formatter keeps only the fields that the contract names, with scalar values.
    - The field names never change meaning; a new event may add a field. The correlation ids are `request_id`, `connection_id`, `match_id` and `command_id`.
 5. **Correlation by context.**
@@ -106,5 +106,5 @@ Alternatives considered:
 
 ## References
 
-- `.knowledge/00-getting-started/04-reading-the-logs.md`: the operator's page, with every event and field.
+- `.knowledge/05-operations/04-reading-the-logs.md`: the operator's page, with every event and field.
 - `.knowledge/artifacts/blueprints/bg-platform--backgammon-platform/tickets/bg-platform-tickets/EPIC-06-SHIP.md`: BG-73 and BG-74.
