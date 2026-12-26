@@ -64,6 +64,10 @@ The cap is `--max-spend-usd`, 100 US dollars by default: the owner's cap of 100 
 
 A run can therefore pass its cap by the calls in flight, at most a few cents on a dear model, never by a game. Standard error ends with the spend: `Spent 0.0128 dollars on 24 LLM calls; with the earlier runs of the day 0.0128 of the 2 dollar cap.`
 
+## Strategy notes (BG-86)
+
+An LLM agent takes a `strategy`: `none` (the default everywhere, and what the server's Claude seats use), `rag` or `primer`. With `rag` a retriever describes the position on roll and puts the three best-matching notes of a small corpus between the dice and the legal plays; with `primer` the whole corpus is appended to the cached system prompt. `none` sends the request exactly as before. The corpus, the retriever, the experiment that tests whether the notes help and its result are in [LLM Strategy](18-llm-strategy.md); the arena option is `--strategy` (see [Arena](04-arena.md)).
+
 ## Running it
 
 The keys sit in a git-ignored `.env` that no tool needs to open: `--env-file .env` loads its `BG_*` variables into the run's environment (a variable already set wins; the others are ignored; an error names the line, never its text):

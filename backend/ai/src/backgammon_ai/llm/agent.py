@@ -55,9 +55,11 @@ from backgammon_ai.llm.errors import (
     LlmTimeoutError,
 )
 from backgammon_ai.llm.pricing import UnknownPriceError, call_cost
-from backgammon_ai.llm.prompt import SYSTEM_PROMPT, decision_message, reply_schema
+from backgammon_ai.llm.prompt import decision_message, reply_schema, system_prompt
 from backgammon_ai.llm.reply import read_choice
 from backgammon_ai.llm.settings import Effort, LlmSettings
+from backgammon_ai.llm.strategy import Strategy
+from backgammon_ai.llm.strategy.retriever import notes_for
 from backgammon_ai.policy import Policy, policy_decision
 from backgammon_engine import PlayId
 
@@ -174,12 +176,23 @@ class LlmAgent(Agent):
         called when it is ``None``.
     :param clock: Reads the time in seconds, for the calls' latency; the monotonic
         performance counter by default.
+    :param strategy: What strategy knowledge the prompt holds (BG-86): ``none`` (the
+        default) nothing, ``rag`` the notes that fit each position, in the decision's
+        message, ``primer`` the whole corpus, in the system prompt.
     """
 
     provider: ClassVar[str] = "LLM"
     """What the logs call the provider: ``Claude`` or ``ChatGPT``."""
 
-    __slots__ = ("before_call", "client", "clock", "fallback", "on_call", "settings")
+    __slots__ = (
+        "before_call",
+        "client",
+        "clock",
+        "fallback",
+        "on_call",
+        "settings",
+        "strategy",
+    )
 
     def __init__(  # noqa: PLR0913 (an agent's parts, all keyword-only)
         self,
@@ -190,14 +203,16 @@ class LlmAgent(Agent):
         on_call: Callable[[LlmCall], None] | None = None,
         before_call: Callable[[], None] | None = None,
         clock: Callable[[], float] = time.perf_counter,
+        strategy: Strategy = "none",
     ) -> None:
-        """Keep the client, the settings, the fallback and the callbacks."""
+        """Keep the client, the settings, the fallback, the callbacks, the strategy."""
         self.client = client
         self.settings = settings
         self.fallback = fallback
         self.on_call = on_call
         self.before_call = before_call
         self.clock = clock
+        self.strategy = strategy
 
     @property
     def availability(self) -> Availability:
@@ -241,8 +256,10 @@ class LlmAgent(Agent):
             model=settings.model,
             effort=settings.effort,
             max_tokens=settings.max_tokens,
-            instructions=SYSTEM_PROMPT,
-            message=decision_message(request),
+            instructions=system_prompt(self.strategy),
+            message=decision_message(
+                request, notes_for(request) if self.strategy == "rag" else ""
+            ),
             schema=reply_schema(),
         )
         if self.before_call is not None:

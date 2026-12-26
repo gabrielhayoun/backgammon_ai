@@ -87,6 +87,7 @@ the live arena), then the screens that use them, then the end-to-end proof.
 | BG-82 | ChatGPT player, one arena bot per LLM model, recorded games and a spend guard | Built-in AI | High | `ft/BG-82-llm-players-recorded-arena` |
 | BG-83 | Recorded tournament of the LLM models and the TD network, and the comparison report | Built-in AI | Medium | `test/BG-83-llm-tournament` |
 | BG-84 | ChatGPT bots in the server's catalogue, beside Claude | External AI | Medium | `ft/BG-84-chatgpt-seats` |
+| BG-86 | Strategy knowledge for the LLM players through retrieval, and a recorded experiment against TD-Gammon | Built-in AI | Medium | `test/BG-86-llm-strategy-rag` |
 
 - [ ] **BG-63: Built-in bot catalogue: the ladder as server seats, with ratings**
 
@@ -1350,6 +1351,64 @@ TD-Gammon. It waits on credit on the owner's OpenAI account: every call so far w
   `ft/BG-84-chatgpt-seats`
 - [ ] `make check` passes
 - [ ] Documentation updated (`AGENTS.md`, the LLM players page)
+- [ ] Meets acceptance criteria
+
+---
+
+- [ ] **BG-86: Strategy knowledge for the LLM players through retrieval, and a recorded experiment against TD-Gammon**
+
+**Issue Type:** Task
+
+**Summary:** Strategy knowledge for the LLM players through retrieval, and a recorded experiment against TD-Gammon
+
+**Effort Estimate:** Medium (for reference only)
+
+**Labels:** m5, built-in-ai, llm, rag, arena, report
+
+**Parent Epic:** EPIC-05-AI-IN-PRODUCT (M5 AI in the Product)
+
+**Milestone / Lane:** M5 AI in the product / Built-in AI lane
+
+**Branch:** `test/BG-86-llm-strategy-rag`
+
+**Description:**
+BG-83 found the Claude models far behind TD-Gammon and that most of their big mistakes were hits.
+The owner asked whether books on how to play and on strategy, used as retrieval, help the models.
+Write an original corpus of strategy notes (no book's text is copied), a pure-Python retriever
+(BM25 over a description of the position), an option on the LLM agent and the arena's LLM bots
+(`none`, `rag`, `primer`; `none` by default everywhere), and play a recorded experiment against
+`td-1ply` on the dice of BG-83's baseline: does the knowledge narrow the gap and cut the mistakes?
+
+**Acceptance Criteria:**
+- [ ] A verified list of about eight best-regarded books, with authors, years and what each teaches
+- [ ] The corpus (openings for the 15 non-double rolls and the doubles, points and primes, hitting,
+  blitzes, anchors, holding and back games, the race, the bear-off, gammons) and a deterministic,
+  tested retriever, with no new dependency
+- [ ] `--strategy none|rag|primer` on the arena; `none` is today's request byte for byte; the
+  records name the strategy; the server's Claude seats are unchanged
+- [ ] The experiment is recorded under `.knowledge/03-ai/extras/llm-strategy-2026-12/`, judged as
+  BG-83 was, and reported beside BG-83's baseline, under 60 dollars in all
+
+**Technical Details:**
+
+**Dependencies:**
+- Blocks: none
+- Is Blocked By: BG-82, BG-83
+- Related To: BG-65
+
+**Testing Requirements:**
+- Unit Tests: the corpus, the description and ranking, the prompt in each mode, the flag, the
+  records' field and the report's comparison, all on fake clients
+- Manual Testing: the experiment itself, with the owner's keys under the daily cap
+
+**Implementation Notes:**
+- Spec and plan: `.knowledge/artifacts/tickets/BG-86/`; the report: `.knowledge/03-ai/18-llm-strategy.md`; the records and figures: `.knowledge/03-ai/extras/llm-strategy-2026-12/`; the corpus: `backend/ai/src/backgammon_ai/llm/strategy/`.
+- The pair seed depends on the bots' names, so a strategy changes no name: it is an option of the run, noted in the record's header, and the report labels such a bot `MODEL [STRATEGY]`.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-86/`
+- [ ] The report and its records reviewed in a pull request from `test/BG-86-llm-strategy-rag`
+- [ ] `make check` passes
 - [ ] Meets acceptance criteria
 
 ---

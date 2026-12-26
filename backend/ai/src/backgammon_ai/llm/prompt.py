@@ -9,6 +9,12 @@ Each call has two parts (ADR-014):
   (the game, the cube, both sides' checkers, the dice) and the legal plays, numbered
   from 0 in the order of the request's plays, so that a play's number is its play id.
 
+With a strategy (BG-86, :mod:`backgammon_ai.llm.strategy`) the call also carries notes
+of standard theory: :func:`system_prompt` appends to the instructions a paragraph about
+them (``rag``) or the whole corpus (``primer``), and :func:`decision_message` takes the
+notes picked for the position (``rag``), which sit between the dice and the legal
+plays. ``none``, the default, sends exactly what it always did.
+
 Claude answers with the JSON object :func:`reply_schema` describes: the number of the
 play it chooses and a one-line comment for its opponent. The comment says what the
 play does; Claude is never asked how it chose.
@@ -32,11 +38,14 @@ Legal plays:
 1: 24/18 8/7
 """
 
+from functools import cache
 from types import MappingProxyType
 from typing import Final
 
 from backgammon_ai.decisions import DecisionKind, DecisionRequest
 from backgammon_ai.errors import InvalidRequestError
+from backgammon_ai.llm.strategy import Strategy
+from backgammon_ai.llm.strategy.corpus import corpus_text
 from backgammon_ai.notation import play_notation
 from backgammon_engine import (
     BAR,
@@ -52,7 +61,7 @@ from backgammon_engine import (
     pip_count,
 )
 
-__all__ = ["SYSTEM_PROMPT", "decision_message", "reply_schema"]
+__all__ = ["SYSTEM_PROMPT", "decision_message", "reply_schema", "system_prompt"]
 
 SYSTEM_PROMPT: Final = (
     "You are the Claude opponent in a game of backgammon. Each message shows one "
@@ -123,6 +132,31 @@ SYSTEM_PROMPT: Final = (
 It is frozen text: no value is ever interpolated into it, so every call of every
 game sends the same bytes, and the cache serves them."""
 
+_RAG_INSTRUCTIONS: Final = (
+    "\n"
+    "Strategy notes\n"
+    "\n"
+    '- Some messages carry a "Strategy notes" section between the "Dice" line and the '
+    '"Legal plays" line: a few short notes of standard backgammon theory, picked for '
+    "the position by a keyword search, with points numbered from your side. They are "
+    "advice, not rules, and some may not fit the position: weigh them against it, and "
+    "use a note only where it applies.\n"
+)
+"""What the system prompt adds with the ``rag`` strategy."""
+
+_PRIMER_INSTRUCTIONS: Final = (
+    "\n"
+    "Strategy notes\n"
+    "\n"
+    "- The notes below are standard backgammon theory, a reference to consult: "
+    "openings, points and primes, hitting, blitzes, anchors, the race, the bear-off "
+    "and gammons. Their points are numbered from your side, as in the position you "
+    "are shown. They are advice, not rules, and some may not fit the position: weigh "
+    "them against it, and use a note only where it applies.\n"
+    "\n"
+)
+"""What the system prompt adds before the corpus with the ``primer`` strategy."""
+
 _CRAWFORD: Final = MappingProxyType(
     {
         CrawfordStatus.NONE: "",
@@ -133,16 +167,37 @@ _CRAWFORD: Final = MappingProxyType(
 """What the game line adds for each Crawford status."""
 
 
-def decision_message(request: DecisionRequest) -> str:
+@cache
+def system_prompt(strategy: Strategy = "none") -> str:
+    """Return the instructions a call sends first, for a strategy.
+
+    :param strategy: ``none``: :data:`SYSTEM_PROMPT` itself; ``rag``: it with a
+        paragraph about the notes a message may carry; ``primer``: it with the whole
+        strategy corpus.
+    :return: The system prompt; the same text on every call, so the client caches it.
+    """
+    match strategy:
+        case "rag":
+            return SYSTEM_PROMPT + _RAG_INSTRUCTIONS
+        case "primer":
+            return SYSTEM_PROMPT + _PRIMER_INSTRUCTIONS + corpus_text()
+        case _:
+            return SYSTEM_PROMPT
+
+
+def decision_message(request: DecisionRequest, notes: str = "") -> str:
     """Write a play decision for Claude: the position, the dice and the legal plays.
 
     Every number is in the numbering of the side to play, its opponent's checkers
-    included, as the plays are written. The message holds game state only.
+    included, as the plays are written. The message holds game state only, and the
+    notes when it is given some.
 
     :param request: A request to play.
+    :param notes: Strategy notes for the position (``rag``), written as lines; they
+        sit between the dice and the legal plays. Empty by default.
     :return: Six kinds of line, in order: the game, the cube, the side's checkers, the
-        opponent's, the dice, then ``Legal plays:`` and one line per play,
-        ``id: notation``, ids from 0 in the order of ``request.plays``.
+        opponent's, the dice, the notes if any, then ``Legal plays:`` and one line per
+        play, ``id: notation``, ids from 0 in the order of ``request.plays``.
     :raises InvalidRequestError: If ``request`` does not ask for a play: Claude is
         only asked for plays.
     """
@@ -159,6 +214,7 @@ def decision_message(request: DecisionRequest) -> str:
         _checkers_line("Your checkers", game.board, side, side),
         _checkers_line("Your opponent's checkers", game.board, side.opponent, side),
         f"Dice: {'none' if dice is None else _roll(dice)}.",
+        *([notes] if notes else []),
         "Legal plays:",
         *(
             f"{play_id}: {play_notation(play)}"

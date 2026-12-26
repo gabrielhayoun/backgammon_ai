@@ -1,0 +1,3 @@
+warning: The `native-tls` setting is deprecated and will be removed in a future release. Use `system-certs` instead.
+100 games in 1415.1 s with 12 workers: 0.1 games per second.
+Spent 1.4683 dollars on 2,178 LLM calls; with the earlier runs of the day 50.4608 of the 54.99 dollar cap.

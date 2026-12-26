@@ -26,6 +26,7 @@ from backgammon_ai.arena.recording import (
     GameTape,
     RecordWriter,
     settings_to_json,
+    strategy_header,
 )
 from backgammon_ai.arena.seats import PolicySeat
 from backgammon_ai.evaluators import HeuristicEvaluator
@@ -149,8 +150,12 @@ def write_record(  # noqa: PLR0913 (a record's parts)
     kind: str = "roundrobin",
     seed: int = 7,
     max_bytes: int = 400_000,
+    strategy: str = "none",
 ) -> list[Path]:
-    """Write sessions to record files, as the arena's writer does, and return them."""
+    """Write sessions to record files, as the arena's writer does, and return them.
+
+    :param strategy: The strategy the header names, unless it is ``none``.
+    """
     writer = RecordWriter(
         directory,
         stem,
@@ -160,6 +165,7 @@ def write_record(  # noqa: PLR0913 (a record's parts)
             "seed": seed,
             "duplicate": duplicate,
             "settings": settings_to_json(ARENA_SETTINGS),
+            **strategy_header(strategy),
         },
         max_bytes=max_bytes,
     )

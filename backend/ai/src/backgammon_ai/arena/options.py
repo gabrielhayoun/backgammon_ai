@@ -19,6 +19,8 @@ and the options of the runs that ask a model (BG-82, :func:`add_llm_options`):
 - ``--record DIR``: write every game to ``DIR`` as gzipped JSON Lines;
 - ``--max-spend-usd N``: the most the LLM bots may spend, 100 dollars by default (the
   owner's 100 euros a day), counted with the other runs of the day;
+- ``--strategy none|rag|primer``: the strategy notes the LLM bots read (BG-86), none
+  by default;
 - ``--spend-ledger PATH``: the file that remembers each day's spend.
 
 Each parser adds what is its own: ``--jacoby`` for money games, ``--workers`` for the
@@ -38,6 +40,7 @@ from backgammon_engine import DEFAULT_MAX_CUBE, MatchSettings, is_valid_cube_val
 __all__ = [
     "DEFAULT_MAX_SPEND_USD",
     "MATCHES",
+    "STRATEGIES",
     "Arguments",
     "add_llm_options",
     "add_options",
@@ -51,6 +54,10 @@ __all__ = [
 DEFAULT_MAX_SPEND_USD: Final = 100.0
 """The most the LLM bots may spend in a day unless told: the owner's cap of 100 euros
 a day, read as 100 dollars, since prices are in dollars and that stays within it."""
+
+STRATEGIES: Final = ("none", "rag", "primer")
+"""The strategies an LLM bot may be run with (BG-86): the words of ``--strategy``, which
+:func:`backgammon_ai.llm.parse_strategy` reads; the default, ``none``, is first."""
 
 MATCHES: Final = 20
 """How many matches a series, or each pair of a round-robin, plays unless told."""
@@ -79,6 +86,7 @@ class Arguments(argparse.Namespace):
     record: str | None
     max_spend_usd: float
     spend_ledger: str | None
+    strategy: str
 
 
 def positive(text: str) -> int:
@@ -199,6 +207,14 @@ def add_llm_options(parser: argparse.ArgumentParser) -> None:
         help="the most the LLM bots may spend, in dollars, with the other runs of the "
         f"same UTC day (default: {DEFAULT_MAX_SPEND_USD:g}, for the owner's 100 euros "
         "a day); no new game starts once it would be passed",
+    )
+    parser.add_argument(
+        "--strategy",
+        choices=STRATEGIES,
+        default=STRATEGIES[0],
+        help="the strategy notes the LLM bots read (BG-86): none (the default), rag "
+        "(the notes that fit each position, in the decision) or primer (the whole "
+        "corpus, in the cached system prompt); the records note it",
     )
     parser.add_argument(
         "--spend-ledger",

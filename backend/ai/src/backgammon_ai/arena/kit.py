@@ -28,6 +28,7 @@ from backgammon_ai.arena.recording import (
     GameTape,
     RecordWriter,
     settings_to_json,
+    strategy_header,
 )
 from backgammon_ai.arena.registry import HUMAN, AgentBot, Registry
 from backgammon_ai.arena.spend import DailySpend, SpendLedger, default_ledger_path
@@ -82,12 +83,15 @@ class SeriesKit:
     :param duplicate: Whether the series is played in duplicate pairs.
     :param ledger: The run's ledger, when an LLM bot plays.
     :param record: The folder to record to, if any.
+    :param strategy: The strategy notes the LLM bots read (BG-86); a header names it
+        unless it is ``none``.
     """
 
     __slots__ = (
         "_billed",
         "_names",
         "_seed",
+        "_strategy",
         "collector",
         "ledger",
         "stop_reason",
@@ -103,10 +107,12 @@ class SeriesKit:
         duplicate: bool,
         ledger: SpendLedger | None,
         record: Path | None,
+        strategy: str = "none",
     ) -> None:
         """Open nothing yet: the record's file opens with its first game."""
         self._names = names
         self._seed = seed
+        self._strategy = strategy
         self.ledger = ledger
         self.collector = CallCollector()
         self.stop_reason: str | None = None
@@ -123,13 +129,16 @@ class SeriesKit:
                     "seed": seed,
                     "duplicate": duplicate,
                     "settings": settings_to_json(settings),
+                    **strategy_header(strategy),
                 },
             )
         )
 
     def instruments(self) -> Instruments:
         """Return what the LLM bots are built with."""
-        return Instruments(collector=self.collector, ledger=self.ledger)
+        return Instruments(
+            collector=self.collector, ledger=self.ledger, strategy=self._strategy
+        )
 
     def tapes(self) -> Tapes | None:
         """Return the tape maker, or ``None`` when nothing is recorded."""

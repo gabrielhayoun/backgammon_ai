@@ -33,6 +33,7 @@ from backgammon_ai.llm.settings import (
     ClaudeSettings,
     OpenAISettings,
 )
+from backgammon_ai.llm.strategy import Strategy
 from backgammon_ai.policies import HeuristicPolicy
 
 __all__ = [
@@ -81,13 +82,14 @@ def openai_client_from_environ(
     return openai_client(key, http_client=http_client)
 
 
-def claude_agent_from_environ(
+def claude_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-only)
     environ: Mapping[str, str],
     *,
     on_call: Callable[[LlmCall], None] | None = None,
     before_call: Callable[[], None] | None = None,
     http_client: AnthropicHttpClient | None = None,
     model: str | None = None,
+    strategy: Strategy = "none",
 ) -> ClaudeAgent:
     """Build the Claude agent from environment variables, with the heuristic fallback.
 
@@ -99,6 +101,8 @@ def claude_agent_from_environ(
         default.
     :param model: The model to ask, instead of ``BG_CLAUDE_MODEL``'s: the arena's
         bot for one model fixes it.
+    :param strategy: The strategy knowledge the prompt holds (BG-86); ``none`` by
+        default.
     :return: The agent; unavailable without a key or with the kill switch on.
     :raises InvalidConfigurationError: If a setting's variable holds an invalid
         value; the message names it.
@@ -117,16 +121,18 @@ def claude_agent_from_environ(
         fallback=HeuristicPolicy(),
         on_call=on_call,
         before_call=before_call,
+        strategy=strategy,
     )
 
 
-def openai_agent_from_environ(
+def openai_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-only)
     environ: Mapping[str, str],
     *,
     on_call: Callable[[LlmCall], None] | None = None,
     before_call: Callable[[], None] | None = None,
     http_client: OpenAIHttpClient | None = None,
     model: str | None = None,
+    strategy: Strategy = "none",
 ) -> OpenAIAgent:
     """Build the ChatGPT agent from environment variables, with the heuristic fallback.
 
@@ -137,6 +143,8 @@ def openai_agent_from_environ(
     :param http_client: The HTTP client the SDK sends through; the SDK's own by
         default.
     :param model: The model to ask, instead of ``BG_OPENAI_MODEL``'s.
+    :param strategy: The strategy knowledge the prompt holds (BG-86); ``none`` by
+        default.
     :return: The agent; unavailable without a key or with the kill switch on.
     :raises InvalidConfigurationError: If a setting's variable holds an invalid
         value; the message names it.
@@ -155,4 +163,5 @@ def openai_agent_from_environ(
         fallback=HeuristicPolicy(),
         on_call=on_call,
         before_call=before_call,
+        strategy=strategy,
     )

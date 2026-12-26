@@ -132,6 +132,7 @@ from backgammon_ai.arena.recording import (
     replay_session,
     settings_from_json,
     settings_to_json,
+    strategy_header,
     walk_session,
 )
 from backgammon_ai.arena.registry import (
@@ -304,6 +305,7 @@ __all__ = [
     "settings_from_json",
     "settings_to_json",
     "standings",
+    "strategy_header",
     "summarize",
     "summarize_matches",
     "taped",
