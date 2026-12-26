@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { BotRating, RatingsRun } from "../../shared/match";
-import { difficultyName, ratingsNote, ratingText } from "./bot-text";
+import type { BotRating, RatingsRun } from "../match";
+import { difficultyName, ratingsNote, ratingText, signedPoints } from "./bot-text";
 
 const RATING: BotRating = {
   fibs: 1459.4,
@@ -64,5 +64,16 @@ describe("difficultyName", () => {
     ["hard", "Hard"],
   ] as const)("names %s", (level, name) => {
     expect(difficultyName(level)).toBe(name);
+  });
+});
+
+describe("signedPoints", () => {
+  it.each([
+    { value: 0.19, text: "+0.19" },
+    { value: 0, text: "+0.00" },
+    { value: -0.8, text: "\u22120.80" },
+    { value: 0.256, text: "+0.26" },
+  ])("writes $value as $text", ({ value, text }) => {
+    expect(signedPoints(value)).toBe(text);
   });
 });

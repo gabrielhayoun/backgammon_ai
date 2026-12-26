@@ -156,6 +156,10 @@ describe("connectionText", () => {
       text: "This match does not exist any more: the server may have restarted.",
     },
     {
+      status: { kind: "refused", reason: "limit-reached" },
+      text: "The server has too many connections for now. Try again in a minute.",
+    },
+    {
       status: { kind: "refused", reason: "outdated" },
       text: "This page is out of date. Reload it to keep playing.",
     },

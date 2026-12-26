@@ -1,7 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
-import { describeErrorCode } from "../api/error-messages";
-import type { WireIssue } from "../api/wire";
 import type { MatchId, TurnId } from "../api/wire-ids";
 import type {
   Decision,
@@ -16,23 +14,19 @@ import type {
 } from "../match/match-types";
 import type { ReadonlyStore } from "../store/readonly-store";
 import type { CommandOutcome, ConnectionState, WsClient } from "../ws/ws-client";
+import {
+  invalidFrameNotice,
+  refusalNotice,
+  type SessionNotice,
+} from "./session-notice";
+
+export type { SessionNotice };
 
 /** An event the session applied, with its place in the match's log. */
 export interface AppliedEvent {
   readonly seq: number;
   readonly event: MatchEvent;
 }
-
-/** Something the player should know, until dismissed or replaced. */
-export type SessionNotice =
-  /** The server refused a command, or a frame of this page. */
-  | { readonly kind: "refusal"; readonly code: ErrorCode; readonly text: string }
-  /** The server sent a frame this page could not read; the issues are for developers. */
-  | {
-      readonly kind: "invalid-frame";
-      readonly text: string;
-      readonly issues: readonly WireIssue[];
-    };
 
 /** The state of {@link GameSession.store}. */
 export interface GameSessionState {
@@ -69,9 +63,6 @@ export interface GameSessionOptions {
   readonly client: (lastSeq: () => number) => WsClient;
 }
 
-const UNREADABLE_FRAME =
-  "The server sent something this page can't read. If the game looks wrong, reload the page.";
-
 function initialState(matchId: MatchId): GameSessionState {
   return {
     matchId,
@@ -85,10 +76,6 @@ function initialState(matchId: MatchId): GameSessionState {
     presence: null,
     notice: null,
   };
-}
-
-function refusalNotice(code: ErrorCode): SessionNotice {
-  return { kind: "refusal", code, text: describeErrorCode(code) };
 }
 
 /** A decision stays pending only while its turn is the current `seq`. */
@@ -134,9 +121,7 @@ export class GameSession {
       this.#onRefusal(code);
     });
     this.#client.on("invalidFrame", ({ issues }) => {
-      this.#update({
-        notice: { kind: "invalid-frame", text: UNREADABLE_FRAME, issues },
-      });
+      this.#update({ notice: invalidFrameNotice(issues) });
     });
   }
 

@@ -14,6 +14,11 @@ export type RefusalReason =
   | "forbidden"
   /** 4404: no such match, or an id that cannot be one. */
   | "not-found"
+  /**
+   * 4429: the match has all the watchers it allows, or this address has (BG-67): trying
+   * again at once would meet the same limit, so the page says so and stops.
+   */
+  | "limit-reached"
   /** 4426: the server does not speak this client's protocol version. */
   | "outdated"
   /** 1009: the client sent a frame longer than the server reads; resending it would fail again. */
@@ -39,6 +44,7 @@ const POLICIES: ReadonlyMap<number, ClosePolicy> = new Map<number, ClosePolicy>(
   [4403, { kind: "stop", reason: "forbidden" }],
   [4404, { kind: "stop", reason: "not-found" }],
   [4426, { kind: "stop", reason: "outdated" }],
+  [4429, { kind: "stop", reason: "limit-reached" }],
 ]);
 
 /**

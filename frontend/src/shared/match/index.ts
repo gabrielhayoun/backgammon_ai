@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+export { toExhibition, toExhibitions } from "./arena-mapping";
 export { toBotCatalogue } from "./bot-mapping";
 export type {
   BotCatalogue,
@@ -32,6 +33,7 @@ export {
   toPlayGraph,
   toServerMessage,
   toUser,
+  toWatcherMessage,
   viewerOf,
   WireMappingError,
 } from "./match-mapping";
@@ -40,6 +42,7 @@ export type {
   CommandType,
   CrawfordStatus,
   Decision,
+  Exhibition,
   DecisionKind,
   DoubleResponse,
   ErrorCode,
@@ -72,8 +75,13 @@ export type {
   SideChances,
   User,
   UserKind,
+  WatcherMessage,
   WinLevel,
 } from "./match-types";
 export { formatMove, formatMoves } from "./notation";
-export type { ServerFrameResult } from "./server-frame";
-export { parseServerFrame } from "./server-frame";
+export type {
+  FrameResult,
+  ServerFrameResult,
+  WatcherFrameResult,
+} from "./server-frame";
+export { parseServerFrame, parseWatcherFrame } from "./server-frame";

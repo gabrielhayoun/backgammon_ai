@@ -2,7 +2,7 @@
  * The wire contract on the client (BG-25, ADR-006): reading values from the wire with
  * the generated Zod schemas, and the branded ids they carry (TY107); the protocol
  * version, the sentences of the error codes and REST failures (BG-26), the guest's
- * history and replays (BG-45), and the bot catalogue (BG-68). The generated
+ * history and replays (BG-45), the bot catalogue (BG-68), and the arena (BG-71). The generated
  * client itself, in `generated/` (the SDK, the Zod schemas, the TanStack Query options),
  * is regenerated with `make gen-types` and never edited by hand; generated DTOs become
  * domain types in `src/shared`, never inside that folder.
@@ -10,6 +10,14 @@
  * @packageDocumentation
  */
 
+export type { StartExhibitionRequest } from "./arena";
+export {
+  EXHIBITIONS_KEY,
+  EXHIBITIONS_REFRESH_MS,
+  exhibitionsQueryOptions,
+  loadExhibitions,
+  startExhibitionAsGuest,
+} from "./arena";
 export type { ApiClient } from "./api-client";
 export { createApiClient } from "./api-client";
 export type { ApiFailure } from "./api-error";

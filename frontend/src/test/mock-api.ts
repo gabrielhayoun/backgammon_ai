@@ -10,7 +10,12 @@ import { type HttpHandler, http, HttpResponse } from "msw";
 import { type SetupServer, setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
-import type { BotCatalogue, ErrorCode } from "../shared/api/generated/types.gen";
+import type {
+  BotCatalogue,
+  ErrorCode,
+  ExhibitionSummary,
+  Exhibitions,
+} from "../shared/api/generated/types.gen";
 import { GUEST_ALICE, type WireSnapshot } from "./protocol-frames";
 import type { WireHistory, WireReplay } from "./replay-fixtures";
 
@@ -65,6 +70,21 @@ export function guestSessionHandler(user = GUEST_ALICE, status = 201): HttpHandl
 /** `GET /api/v1/bots` answers the catalogue (BG-68). */
 export function catalogueHandler(catalogue: BotCatalogue): HttpHandler {
   return http.get("/api/v1/bots", () => HttpResponse.json(catalogue));
+}
+
+/** `GET /api/v1/arena/matches` answers the list of exhibitions (BG-71). */
+export function exhibitionsHandler(list: Exhibitions): HttpHandler {
+  return http.get("/api/v1/arena/matches", () => HttpResponse.json(list));
+}
+
+/** `POST /api/v1/arena/matches` answers 201 with the new exhibition (BG-71). */
+export function startExhibitionHandler(summary: ExhibitionSummary): HttpHandler {
+  return http.post("/api/v1/arena/matches", () =>
+    HttpResponse.json(summary, {
+      status: 201,
+      headers: { Location: `/api/v1/matches/${summary.match_id}` },
+    }),
+  );
 }
 
 /** `POST /api/v1/matches` answers 201 with a snapshot. */

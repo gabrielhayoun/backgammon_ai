@@ -2,9 +2,13 @@ import { type SyntheticEvent, useId, useReducer, useState } from "react";
 
 import { describeApiError, type MatchId, toApiError } from "../../shared/api";
 import type { Preferences } from "../../shared/preferences";
-import { BotPicker } from "./BotPicker";
-import { ChoiceRow } from "./ChoiceRow";
-import { HOT_SEAT_NOTE } from "./bot-text";
+import {
+  BotPicker,
+  ChoiceRow,
+  HOT_SEAT_NOTE,
+  ScoringFields,
+  useBotCatalogue,
+} from "../../shared/match-setup";
 import {
   choiceFromPreferences,
   chosenOpponent,
@@ -14,8 +18,6 @@ import {
   toCreateMatchRequest,
   toPreferences,
 } from "./new-game";
-import { ScoringFields } from "./ScoringFields";
-import { useBotCatalogue } from "./use-bot-catalogue";
 import { useStartMatch } from "./use-start-match";
 
 /** Props of {@link NewGameForm}. */
@@ -126,8 +128,18 @@ export function NewGameForm({ onStarted, preferences }: NewGameFormProps) {
         }
       />
       <ScoringFields
-        choice={choice}
-        dispatch={choose}
+        format={choice.format}
+        length={choice.length}
+        jacoby={choice.jacoby}
+        onFormat={(format) => {
+          choose({ type: "choose-format", format });
+        }}
+        onLength={(text) => {
+          choose({ type: "set-length", text });
+        }}
+        onJacoby={(jacoby) => {
+          choose({ type: "set-jacoby", jacoby });
+        }}
         invalid={invalid === null ? null : { alertId }}
       />
       {failure === null ? null : (

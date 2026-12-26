@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-import type { Difficulty } from "../../shared/match";
+import type { Difficulty } from "../match";
 import { DIFFICULTY_NOTE, difficultyName } from "./bot-text";
 import { CONTROL, LEGEND, MUTED, OPTION } from "./styles";
 

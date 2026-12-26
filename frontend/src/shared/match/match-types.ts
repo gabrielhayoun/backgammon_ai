@@ -14,6 +14,7 @@ import type {
   CommandType,
   CrawfordStatus,
   DecisionKind,
+  Difficulty,
   DoubleResponse,
   ErrorCode,
   MatchResult,
@@ -249,6 +250,25 @@ export type ServerMessage =
   | { readonly type: "presence"; readonly presence: Presence }
   | { readonly type: "decision_required"; readonly decision: Decision };
 
+/**
+ * A message of a watcher's socket, once parsed and mapped (BG-67, BG-71): what a watcher
+ * is told first (the players, and the side drawn at the bottom), then the match's
+ * snapshots, events and presence, and the server's refusals. A watcher is never asked for
+ * a decision and its commands are never acknowledged, so those two messages do not exist
+ * here.
+ */
+export type WatcherMessage =
+  | {
+      readonly type: "welcome";
+      readonly seats: Seats;
+      /** The side drawn at the bottom of the board: the same for every watcher. */
+      readonly perspective: Side;
+    }
+  | Extract<
+      ServerMessage,
+      { readonly type: "snapshot" | "event" | "error" | "presence" }
+    >;
+
 /** The messages about the match itself, as opposed to the answers to commands. */
 export type MatchMessage = Extract<
   ServerMessage,
@@ -345,4 +365,27 @@ export interface Replay {
 export interface ReplayPage extends Replay {
   /** What to ask as `after` for the next page; `null` on the last. */
   readonly nextAfter: number | null;
+}
+
+/**
+ * One exhibition of the arena (BG-67, BG-71): a match between two bots of the catalogue,
+ * as the list says it. Both seats are bots, so the names are the catalogue's.
+ */
+export interface Exhibition {
+  readonly matchId: MatchId;
+  readonly seats: Seats;
+  /** The level each seat plays at; `null` for the bot's default or a bot without levels. */
+  readonly difficulties: Readonly<Record<Side, Difficulty | null>>;
+  readonly format: MatchFormat;
+  /** The points each side has won so far. */
+  readonly score: Score;
+  readonly status: MatchStatus;
+  /** The side that won, once the exhibition is finished. */
+  readonly winner: Side | null;
+  /** Whether a paid model plays: the shared money cap and kill switch apply. */
+  readonly paid: boolean;
+  /** When it started (ISO 8601 with an offset). */
+  readonly startedAt: string;
+  /** When it ended, or `null` while it is played. */
+  readonly finishedAt: string | null;
 }

@@ -17,6 +17,7 @@ import {
   OUTLINED_BUTTON,
   outcomeText,
   PANEL,
+  MovesTab,
   PlayerCards,
   ScoreBoard,
 } from "../../shared/match-ui";
@@ -24,7 +25,7 @@ import type { Preferences } from "../../shared/preferences";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { FeelSettings } from "./FeelSettings";
 import { GameTable } from "./GameTable";
-import { MovesTab } from "./MovesTab";
+
 import { shownPosition, viewerFor } from "./room-view";
 import { useMoveInput } from "./use-move-input";
 

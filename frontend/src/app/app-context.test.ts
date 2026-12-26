@@ -5,7 +5,9 @@ import { browserScheduler } from "../shared/ws";
 import { FakeSocketServer } from "../test/fake-socket";
 import { ManualScheduler } from "../test/manual-scheduler";
 import { TEST_ORIGIN } from "../test/mock-api";
+import { botMatchSnapshot, welcomeFrame } from "../test/arena-fixtures";
 import { eventFrame, GUEST_ALICE, newMatchSnapshot } from "../test/protocol-frames";
+import { toMatchId } from "../shared/api";
 import { toMatchSnapshot, toUser } from "../shared/match";
 import { browserPlatform, createAppContext } from "./app-context";
 
@@ -85,5 +87,46 @@ describe("createAppContext", () => {
     });
     expect(queue.store.getState().step).toBeNull();
     expect(scheduler.pending).toEqual([]);
+  });
+
+  it("opens watcher sessions on the match's socket, and draws every play of a watched match (BG-71)", () => {
+    const server = new FakeSocketServer();
+    const scheduler = new ManualScheduler();
+    const context = createAppContext({
+      location: { origin: TEST_ORIGIN, protocol: "http:", host: "localhost:3000" },
+      socketFactory: server.factory,
+      scheduler,
+    });
+    const session = context.watch(toMatchId("m-01a2a7ee"));
+    session.load(toMatchSnapshot(botMatchSnapshot(8)));
+    const queue = context.animate(session, null);
+    queue.run(new AbortController().signal);
+    session.connect(new AbortController().signal);
+    server.accept();
+
+    server.last.deliver(welcomeFrame());
+    server.last.deliver(eventFrame("event-dice-rolled", 9));
+
+    expect(server.last.url).toBe("ws://localhost:3000/ws/matches/m-01a2a7ee");
+    expect(server.last.sent).toEqual([
+      { type: "hello", protocol_version: 2, last_seq: 8 },
+    ]);
+    // Nobody here plays a side, so every event is animated, step by step.
+    expect(queue.store.getState().step).not.toBeNull();
+  });
+
+  it("starts a new guest session when a watcher's socket says it expired", () => {
+    const server = new FakeSocketServer();
+    const context = createAppContext({
+      location: { origin: TEST_ORIGIN, protocol: "http:", host: "localhost:3000" },
+      socketFactory: server.factory,
+      scheduler: new ManualScheduler(),
+    });
+    const session = context.watch(toMatchId("m-01a2a7ee"));
+    session.connect(new AbortController().signal);
+
+    server.accept().drop(4401);
+
+    expect(session.connection.getState().status).toEqual({ kind: "renewing-session" });
   });
 });

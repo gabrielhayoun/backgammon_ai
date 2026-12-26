@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import { welcomeFrame } from "../../test/arena-fixtures";
 import { replaceAt } from "../../test/json";
 import {
   decisionFrame,
+  eventFrame,
   fixtureValue,
   SERVER_MESSAGE_FIXTURE_IDS,
   serverFixture,
   snapshotFrame,
 } from "../../test/protocol-frames";
-import { parseServerFrame } from "./server-frame";
+import { parseServerFrame, parseWatcherFrame } from "./server-frame";
 
 function parseFixture(id: string) {
   return parseServerFrame(JSON.stringify(fixtureValue(id)));
@@ -343,6 +345,83 @@ describe("parseServerFrame on frames it must refuse", () => {
           message: expect.stringContaining("power of two") as unknown,
         },
       ],
+    });
+  });
+});
+
+describe("parseWatcherFrame", () => {
+  const parse = (frame: unknown) => parseWatcherFrame(JSON.stringify(frame));
+
+  it("maps the welcome: the two players and the side at the bottom", () => {
+    expect(parse(welcomeFrame())).toEqual({
+      ok: true,
+      message: {
+        type: "welcome",
+        perspective: "white",
+        seats: {
+          white: {
+            id: "bot-claude-opus-5-5",
+            displayName: "Claude Opus 5.5",
+            kind: "bot",
+          },
+          black: { id: "bot-td-1ply", displayName: "TD 1-ply", kind: "bot" },
+        },
+      },
+    });
+  });
+
+  it.each(["watcher-presence", "watcher-command-refused"])(
+    "reads the watcher fixture %s",
+    (id) => {
+      expect(parse(fixtureValue(id)).ok).toBe(true);
+    },
+  );
+
+  it("maps an event and a snapshot as a player's socket does", () => {
+    expect(parse(eventFrame("event-dice-rolled", 4))).toMatchObject({
+      ok: true,
+      message: { type: "event", seq: 4 },
+    });
+    expect(parse(snapshotFrame(9))).toMatchObject({
+      ok: true,
+      message: { type: "snapshot", snapshot: { seq: 9 } },
+    });
+  });
+
+  it.each([
+    { what: "a decision", frame: () => decisionFrame("decision-turn", 1) },
+    {
+      what: "an acknowledgement",
+      frame: () => ({ type: "ack", cmd_id: "c", duplicate: false }),
+    },
+  ])("refuses $what, which a watcher is never sent", ({ frame }) => {
+    const result = parse(frame());
+
+    expect(result.ok).toBe(false);
+  });
+
+  it("refuses a welcome that is not about a watcher, and names the field", () => {
+    const result = parse(replaceAt(welcomeFrame(), ["role"], "player"));
+
+    expect(result).toMatchObject({ ok: false, issues: [{ path: "role" }] });
+  });
+
+  it("refuses text that is not JSON", () => {
+    expect(parseWatcherFrame("{")).toMatchObject({
+      ok: false,
+      issues: [{ path: "value" }],
+    });
+  });
+
+  it("names the field a mapper refuses (a cube that is not a power of two)", () => {
+    const frame = replaceAt(snapshotFrame(9), ["snapshot", "state", "game", "cube"], {
+      value: 3,
+      owner: null,
+    });
+
+    expect(parse(frame)).toMatchObject({
+      ok: false,
+      issues: [{ path: "snapshot.state.game.cube.value" }],
     });
   });
 });

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { BotCatalogue, Difficulty } from "../../shared/match";
+import type { BotCatalogue, Difficulty } from "../match";
 import { ratingsNote } from "./bot-text";
 import { BotOption } from "./BotOption";
 import { FIELDSET, LEGEND, MUTED, CONTROL } from "./styles";
@@ -29,6 +29,11 @@ export interface BotPickerProps {
   readonly difficulty: Difficulty | null;
   readonly onSelect: (id: string) => void;
   readonly onDifficulty: (difficulty: Difficulty) => void;
+  /**
+   * Whether the list ends with the ratings' caption; `true` when left out. A page with
+   * several pickers says it once itself, with `ratingsNote`.
+   */
+  readonly showRatingsNote?: boolean;
   /**
    * More choices of the same group, after a separator and apart from the ladder: the new
    * game's hot-seat. They must use the same `group`.
@@ -90,6 +95,7 @@ export function BotPicker({
   difficulty,
   onSelect,
   onDifficulty,
+  showRatingsNote = true,
   extra,
 }: BotPickerProps) {
   const rated =
@@ -114,7 +120,7 @@ export function BotPicker({
               onDifficulty={onDifficulty}
             />
           ))}
-          {rated && view.catalogue.run !== null ? (
+          {showRatingsNote && rated && view.catalogue.run !== null ? (
             <p className={MUTED}>{ratingsNote(view.catalogue.run)}</p>
           ) : null}
         </div>

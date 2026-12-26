@@ -26,6 +26,11 @@ describe("closePolicy", () => {
       policy: { kind: "stop", reason: "outdated" },
     },
     {
+      code: 4429,
+      meaning: "too many watchers",
+      policy: { kind: "stop", reason: "limit-reached" },
+    },
+    {
       code: 1009,
       meaning: "a frame too long for the server",
       policy: { kind: "stop", reason: "frame-too-large" },

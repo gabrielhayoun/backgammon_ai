@@ -1,14 +1,11 @@
 import type { CreateMatchRequest } from "../../shared/api";
 import type { BotCatalogue, BotEntry, Difficulty } from "../../shared/match";
+import { parseMatchLength, type Scoring } from "../../shared/match-setup";
 import {
   DEFAULT_NEW_GAME,
   type NewGamePreferences,
   type OpponentPreference,
-  type ScoringPreference,
 } from "../../shared/preferences";
-
-/** How the games are scored: a match to a number of points, or money. */
-export type Scoring = ScoringPreference;
 
 /**
  * The new-game form as the guest left it (TY710: the form's own state). It holds what the
@@ -125,33 +122,8 @@ export function chosenOpponent(
   return { kind: "bot", bot, difficulty: level };
 }
 
-/** The longest match the server accepts (the contract's `MatchToPoints.length`). */
-const MAX_LENGTH = 64;
-
-const LENGTH_ERROR = `Choose a whole number of points from 1 to ${String(MAX_LENGTH)}.`;
-
 /** What the form says when it is asked to start with no opponent in force. */
 export const NO_OPPONENT_ERROR = "Choose who to play.";
-
-const WHOLE_NUMBER = /^\s*\d+\s*$/;
-
-/** The length typed in the form, read. */
-export type MatchLengthResult =
-  | { readonly ok: true; readonly length: number }
-  | { readonly ok: false; readonly error: string };
-
-/**
- * Reads the match length the player typed.
- *
- * @param text - The field's text.
- * @returns The length, a whole number from 1 to 64, or the sentence that says why not.
- */
-export function parseMatchLength(text: string): MatchLengthResult {
-  const length = WHOLE_NUMBER.test(text) ? Number(text) : Number.NaN;
-  return length >= 1 && length <= MAX_LENGTH
-    ? { ok: true, length }
-    : { ok: false, error: LENGTH_ERROR };
-}
 
 /** The request the form makes, or why it cannot. */
 export type NewGameRequest =

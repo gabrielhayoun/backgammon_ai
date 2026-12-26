@@ -39,6 +39,7 @@ import type {
   ServerMessage as WireServerMessage,
   SettingsView,
   UserView,
+  WatcherMessage as WireWatcherMessage,
 } from "../api/generated/types.gen";
 import type {
   CheckerMove,
@@ -52,6 +53,7 @@ import type {
   Seats,
   ServerMessage,
   User,
+  WatcherMessage,
 } from "./match-types";
 
 /** A parsed wire value that does not make a domain value: the field, and why. */
@@ -286,14 +288,12 @@ export function toDecision(message: DecisionRequiredMessage): Decision {
   return { ...base, kind: message.kind };
 }
 
-/**
- * Maps a server message.
- *
- * @param message - A message `zServerMessage` has parsed.
- * @returns The domain message.
- * @throws WireMappingError naming the faulty field.
- */
-export function toServerMessage(message: WireServerMessage): ServerMessage {
+/** The messages that both kinds of socket carry: the match's stream and the refusals. */
+type StreamType = "snapshot" | "event" | "error" | "presence";
+
+function toStreamMessage(
+  message: Extract<WireServerMessage, { readonly type: StreamType }>,
+): Extract<ServerMessage, { readonly type: StreamType }> {
   switch (message.type) {
     case "snapshot":
       return {
@@ -307,12 +307,6 @@ export function toServerMessage(message: WireServerMessage): ServerMessage {
         event: within("event", () => toMatchEvent(message.event)),
         state: within("state", () => toMatchState(message.state)),
       };
-    case "ack":
-      return {
-        type: message.type,
-        cmdId: toCommandId(message.cmd_id),
-        duplicate: message.duplicate,
-      };
     case "error":
       return {
         type: message.type,
@@ -325,9 +319,51 @@ export function toServerMessage(message: WireServerMessage): ServerMessage {
         type: message.type,
         presence: { white: message.white, black: message.black },
       };
+  }
+}
+
+/**
+ * Maps a server message.
+ *
+ * @param message - A message `zServerMessage` has parsed.
+ * @returns The domain message.
+ * @throws WireMappingError naming the faulty field.
+ */
+export function toServerMessage(message: WireServerMessage): ServerMessage {
+  switch (message.type) {
+    case "ack":
+      return {
+        type: message.type,
+        cmdId: toCommandId(message.cmd_id),
+        duplicate: message.duplicate,
+      };
     case "decision_required":
       return { type: message.type, decision: toDecision(message) };
+    case "snapshot":
+    case "event":
+    case "error":
+    case "presence":
+      return toStreamMessage(message);
   }
+}
+
+/**
+ * Maps a message of a watcher's socket (BG-71): the welcome, which names the players
+ * and the side drawn at the bottom, and the messages a player's socket also carries.
+ *
+ * @param message - A `WatcherMessage` from the wire.
+ * @returns The domain message.
+ * @throws WireMappingError naming the faulty field.
+ */
+export function toWatcherMessage(message: WireWatcherMessage): WatcherMessage {
+  if (message.type === "welcome") {
+    return {
+      type: message.type,
+      seats: { white: toUser(message.white), black: toUser(message.black) },
+      perspective: message.perspective,
+    };
+  }
+  return toStreamMessage(message);
 }
 
 /**
