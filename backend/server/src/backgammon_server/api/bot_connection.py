@@ -33,6 +33,7 @@ from backgammon_protocol import (
     BotDecision,
     BotHelloMessage,
     CommandId,
+    CommandMessage,
     InvalidMessageError,
     parse_bot_client_message,
 )
@@ -68,6 +69,7 @@ from backgammon_server.application import (
     TurnId,
     VerifyBotToken,
 )
+from backgammon_server.application.logs import bind, event
 
 __all__ = [
     "REFUSED_BOT_REASON",
@@ -201,6 +203,11 @@ class BotConnection(SocketConnection[_Listing | _Changed]):
             return False
         if not self._counted(match_id=match_id, cmd_id=command.cmd_id):
             return True
+        with bind(match_id=match_id, command_id=str(command.cmd_id)):
+            return await self._submit(match_id, command)
+
+    async def _submit(self, match_id: str, command: CommandMessage) -> bool:
+        """Send the command through its match's session, inside its correlation."""
         try:
             outcome = await self._ports.sessions.submit(
                 self._caller.principal, turn_command(MatchId(match_id), command)
@@ -210,12 +217,26 @@ class BotConnection(SocketConnection[_Listing | _Changed]):
             return False
         except Exception as error:  # every refusal goes back to the command's sender
             refusal = refusal_for(error)
+            user_id = self._user()
             if refusal.is_failure:
                 _LOGGER.error(
                     "%s: a command for match %s failed",
                     self._label(),
                     match_id,
                     exc_info=error,
+                    extra=event("command.failed", user_id=user_id),
+                )
+            else:
+                _LOGGER.info(
+                    "%s: a command for match %s was refused: %s",
+                    self._label(),
+                    match_id,
+                    refusal.error.code,
+                    extra=event(
+                        "command.refused",
+                        user_id=user_id,
+                        error_code=refusal.error.code,
+                    ),
                 )
             self._say(
                 bot_error_message(
@@ -285,6 +306,9 @@ class BotConnection(SocketConnection[_Listing | _Changed]):
                     "%s: its token could not be checked; the socket stays open",
                     self._label(),
                     exc_info=True,
+                    extra=event(
+                        "socket.token_unchecked", kind="bot", user_id=self._user()
+                    ),
                 )
 
     # --------------------------------------------------------------------- hooks
@@ -301,6 +325,14 @@ class BotConnection(SocketConnection[_Listing | _Changed]):
     def _label(self) -> str:
         """Name the connection: its bot."""
         return f"the bot socket of {self._caller.principal.user_id}"
+
+    def _kind(self) -> str:
+        """Say that this is a bot's socket."""
+        return "bot"
+
+    def _user(self) -> str:
+        """Return the bot the socket serves."""
+        return self._caller.principal.user_id
 
     def _reason(self, code: CloseCode) -> str:
         """Say why the socket closes; for 4401, that no valid token stands behind it."""

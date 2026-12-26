@@ -34,6 +34,7 @@ from backgammon_ai.decisions import (
     check_decision,
     pending_decision,
 )
+from backgammon_ai.fallbacks import watching_fallbacks
 from backgammon_engine import MatchState
 from backgammon_server.application.actions import (
     StartNextGame,
@@ -49,6 +50,13 @@ from backgammon_server.application.handle_turn_command import HandleTurnCommand
 from backgammon_server.application.identity import Principal
 from backgammon_server.application.ids import TurnId
 from backgammon_server.application.loading import LoadedMatch, load_match
+from backgammon_server.application.logs import (
+    Correlation,
+    bind_correlation,
+    current,
+    event,
+    fresh,
+)
 from backgammon_server.application.ports import (
     DecisionNotifier,
     IdSource,
@@ -90,18 +98,24 @@ class _Submission:
     The session's own commands have no future: nobody awaits their answer.
     """
 
-    __slots__ = ("command", "principal", "reply")
+    __slots__ = ("command", "correlation", "principal", "reply")
 
     def __init__(
         self,
         principal: Principal,
         command: TurnCommand,
         reply: asyncio.Future[TurnOutcome] | None,
+        correlation: Correlation,
     ) -> None:
-        """Keep the command, its sender and the future of its answer."""
+        """Keep the command, its sender, the future of its answer and the sender's ids.
+
+        The session runs the command in a task of its own: the correlation is how its
+        lines still carry the request or the connection that sent it (BG-73).
+        """
         self.principal = principal
         self.command = command
         self.reply = reply
+        self.correlation = correlation
 
     @property
     def abandoned(self) -> bool:
@@ -218,7 +232,7 @@ class MatchSession:
         if self.closed:
             raise MatchSessionClosedError(self._closed_message())
         reply: asyncio.Future[TurnOutcome] = asyncio.get_running_loop().create_future()
-        self._queue.put_nowait(_Submission(principal, command, reply))
+        self._queue.put_nowait(_Submission(principal, command, reply, current()))
         return await reply
 
     async def stop(self) -> None:
@@ -245,16 +259,18 @@ class MatchSession:
             submission = await self._next()
             if submission is None:
                 return
-            try:
-                await self._process(submission)
-            except asyncio.CancelledError:
-                submission.fail(MatchSessionClosedError(self._closed_message()))
-                raise
-            except Exception:  # the error boundary: a match's writer outlives a bug
-                _LOGGER.exception(
-                    "match %s: the session failed after a command, and carries on",
-                    self.match_id,
-                )
+            with bind_correlation(submission.correlation):
+                try:
+                    await self._process(submission)
+                except asyncio.CancelledError:
+                    submission.fail(MatchSessionClosedError(self._closed_message()))
+                    raise
+                except Exception:  # the error boundary: a match's writer outlives a bug
+                    _LOGGER.exception(
+                        "match %s: the session failed after a command, and carries on",
+                        self.match_id,
+                        extra=event("session.failed"),
+                    )
 
     async def _next(self) -> _Submission | None:
         """Return the next command, or ``None`` once the session has retired.
@@ -307,12 +323,14 @@ class MatchSession:
                 "nothing changed",
                 self.match_id,
                 error,
+                extra=event("session.own_command_overtaken"),
             )
         else:
             _LOGGER.error(
                 "match %s: a command the session sent itself failed; nothing changed",
                 self.match_id,
                 exc_info=error,
+                extra=event("session.own_command_failed"),
             )
 
     async def _resync(self) -> None:
@@ -366,19 +384,49 @@ class MatchSession:
     async def _ask(
         self, seat: AgentSeat, request: DecisionRequest, turn_id: TurnId
     ) -> None:
-        """Ask the seat's agent, and queue its decision as the bot's command."""
-        try:
-            decision = await seat.agent.decide(request)
-            check_decision(request, decision)
-        except Exception:  # an agent is code the session must outlive: log, and wait
-            _LOGGER.exception(
-                "match %s: the agent of %s could not decide turn %s; the seat waits",
+        """Ask the seat's agent, and queue its decision as the bot's command.
+
+        The task starts from nothing but its match: the command that set the match going
+        is not the bot's sender, so its ids stay out of the bot's lines (BG-73).
+        """
+        with fresh(match_id=str(self.match_id)):
+            loop = asyncio.get_running_loop()
+            started = loop.time()
+            try:
+                with watching_fallbacks() as fallbacks:
+                    decision = await seat.agent.decide(request)
+                check_decision(request, decision)
+            except Exception:  # an agent is code the session must outlive: log, wait
+                _LOGGER.exception(
+                    "match %s: the agent of %s could not decide turn %s; "
+                    "the seat waits",
+                    self.match_id,
+                    seat.user_id,
+                    turn_id,
+                    extra=event(
+                        "bot.failed", bot_id=seat.user_id, turn_id=int(turn_id)
+                    ),
+                )
+                return
+            milliseconds = round((loop.time() - started) * 1000, 1)
+            _LOGGER.info(
+                "match %s: %s decided turn %s in %.1f ms%s",
                 self.match_id,
                 seat.user_id,
                 turn_id,
+                milliseconds,
+                f", the fallback played ({fallbacks[0]})" if fallbacks else "",
+                extra=event(
+                    "bot.decided",
+                    bot_id=seat.user_id,
+                    turn_id=int(turn_id),
+                    action=decision.action.value,
+                    duration_ms=milliseconds,
+                    fallback=bool(fallbacks),
+                    reason=fallbacks[0] if fallbacks else None,
+                ),
             )
-            return
-        self._queue_own(seat, agent_action(decision), turn_id, decision.comment)
+            self._queue_own(seat, agent_action(decision), turn_id, decision.comment)
 
     def _queue_own(
         self,
@@ -399,7 +447,8 @@ class MatchSession:
             action=action,
             comment=comment,
         )
-        self._queue.put_nowait(_Submission(seat.principal, command, reply=None))
+        own = Correlation(match_id=str(self.match_id), command_id=str(command.cmd_id))
+        self._queue.put_nowait(_Submission(seat.principal, command, None, own))
 
     async def _announce(self) -> None:
         """Tell each client seat that must act what it must decide."""

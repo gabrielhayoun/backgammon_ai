@@ -19,6 +19,7 @@ from backgammon_server.application.access import require_bot_player
 from backgammon_server.application.errors import MatchSessionClosedError
 from backgammon_server.application.identity import Principal
 from backgammon_server.application.ids import MatchId
+from backgammon_server.application.logs import event
 from backgammon_server.application.match_sessions import MatchSessions
 from backgammon_server.application.ports import UnitOfWorkFactory
 from backgammon_server.application.seats import PendingDecision
@@ -87,5 +88,6 @@ async def owed_decisions(
             "match %s of bot %s cannot be loaded; its decisions wait",
             match_id,
             principal.user_id,
+            extra=event("bot.match_unloadable", bot_id=principal.user_id),
         )
         return ()

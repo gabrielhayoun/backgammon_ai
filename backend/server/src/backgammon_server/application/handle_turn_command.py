@@ -19,6 +19,7 @@ or refuses the turn as stale. The engine's own refusals reach the caller unchang
 after the rollback; dice drawn for a refused command are never stored or shown.
 """
 
+import logging
 from dataclasses import replace
 from typing import Final
 
@@ -64,6 +65,7 @@ from backgammon_server.application.errors import (
 )
 from backgammon_server.application.identity import Principal
 from backgammon_server.application.loading import load_match
+from backgammon_server.application.logs import bind, event
 from backgammon_server.application.ports import (
     Clock,
     DiceSource,
@@ -72,6 +74,8 @@ from backgammon_server.application.ports import (
 )
 
 __all__ = ["MAX_OPENING_ROLLS", "HandleTurnCommand"]
+
+_LOGGER: Final = logging.getLogger(__name__)
 
 MAX_OPENING_ROLLS: Final = 100
 """How many tied opening rolls in a row stop a game's start: only a broken dice source
@@ -120,10 +124,13 @@ class HandleTurnCommand:
         :raises UnknownPlayError: If the play id names no legal play.
         """
         require_player(principal)
-        try:
-            return await self._attempt(principal, command)
-        except (VersionConflictError, DuplicateCommandError):
-            return await self._attempt(principal, command)
+        with bind(match_id=str(command.match_id), command_id=str(command.cmd_id)):
+            try:
+                outcome = await self._attempt(principal, command)
+            except (VersionConflictError, DuplicateCommandError):
+                outcome = await self._attempt(principal, command)
+            _log(principal, command, outcome)
+        return outcome
 
     async def _attempt(self, principal: Principal, command: TurnCommand) -> TurnOutcome:
         """Run the command's unit of work once."""
@@ -222,6 +229,33 @@ class HandleTurnCommand:
             "row: it is broken"
         )
         raise RuntimeError(msg)
+
+
+def _log(principal: Principal, command: TurnCommand, outcome: TurnOutcome) -> None:
+    """Say that the command was applied, or was a repeat of one the match recorded."""
+    action = type(command.action).__name__
+    if outcome.duplicate:
+        _LOGGER.info(
+            "match %s: command %s of %s was repeated; nothing changed",
+            command.match_id,
+            command.cmd_id,
+            principal.user_id,
+            extra=event("command.repeated", user_id=principal.user_id, action=action),
+        )
+        return
+    _LOGGER.info(
+        "match %s: %s of %s applied at version %d",
+        command.match_id,
+        action,
+        principal.user_id,
+        outcome.version,
+        extra=event(
+            "command.applied",
+            user_id=principal.user_id,
+            action=action,
+            turn_id=int(command.turn_id),
+        ),
+    )
 
 
 def _answer(side: Side, action: AnswerDouble | AnswerResignation) -> Command:

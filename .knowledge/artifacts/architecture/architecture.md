@@ -340,6 +340,10 @@ flowchart LR
 - **Settings and wiring.** `infrastructure/settings.py` reads `BG_ENV`, `BG_COOKIE_SECURE`, `BG_ALLOWED_ORIGINS`, `BG_DATABASE_URL`, `BG_STATIC_DIR`, `BG_SESSION_LIFETIME_DAYS`, `BG_SESSION_RENEWAL_HOURS`, `BG_GUEST_RETENTION_DAYS` and `BG_GUEST_SESSIONS_PER_HOUR`, and refuses insecure cookies in production and a renewal that is not shorter than the lifetime; the rule that production needs a database lives in `main.py`'s `database_for`, not here, so the tools that only read the settings (`backgammon-db`) do not depend on it. `create_app()` in `main.py` reads them, builds the server with `build_application(settings=)` (the session policy and the guest limit come from them), subscribes the match channels to its buses and the Bot API's channels to its decision bus, and builds the API over its use cases; uvicorn serves that factory on port 8000, with the `websockets` library for the sockets, which negotiates `permessage-deflate`. The app's lifespan starts the server with `start_application()` before it takes requests; a database that does not answer, or is not migrated, fails the start. At the end, the lifespan closes every socket (1012) and ends the waiting polls, then calls `shutdown_application()`: the match sessions, the policy pool's workers, then the database.
 - **Boundaries.** import-linter keeps `api` and `infrastructure` apart: `api` imports the application and the protocol but no adapter, and mints no id; `infrastructure` imports no web framework and no protocol model; only `main.py` imports either, and the operator's command line reaches the adapters through it. No module of the server imports a WebSocket library: it speaks ASGI through Starlette.
 
+### Logs and correlation (BG-73, ADR-018)
+
+The server writes structured logs, one JSON object (or, in development, one readable line) for each event, with stable event and field names (`BG_LOG_FORMAT`, `BG_LOG_LEVEL`). The outermost layer of the app, `api/request_log.py` (outside Starlette's error middleware), gives each request a request id (the client's `X-Request-ID` when it is well formed, echoed in the response) and each socket a connection id, and writes the one request line of every request: method, route template, status, duration and, for a refusal, the error code; uvicorn's own access log is off. Where a match's socket is served and where a command is carried out, the match id and the command id join them in a context variable (`application/logs.py`); a match session carries the sender's ids across its queue and binds them again around the use case, so one command's lines share their ids from the socket's frame to the event's append. The handler (`infrastructure/logs.py`) masks the secrets the process holds, and no line ever carries a cookie, a token, a key, a body or a query string. The operator's page, `.knowledge/00-getting-started/04-reading-the-logs.md`, lists the events and fields. Metrics, a dashboard and alert rules follow in BG-74; tracing and hosted services are out of scope.
+
 ## The bot SDK
 
 `sdk/python` (`backgammon_bot`, BG-51) is how a Python program plays on the platform. It is a client of the Bot API and nothing else: it depends on `backgammon_protocol` (the same Pydantic models, so the wire has one definition), `httpx2` and `websockets`, and import-linter forbids it to import the server, the engine or the AI package, and the platform's packages to import it. Its modules form layers that import-linter keeps too:
@@ -446,6 +450,7 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 | Cost control | The Claude opponent cannot run up a bill. | The bots are hidden without an API key, while the operator's live kill switch is on, or when the day's budget in US dollars (`BG_LLM_DAILY_BUDGET_USD`, shared by every paid model) would be passed, which no call ever does; running matches fall back to the heuristic bot; each call's output is capped and its usage and cost recorded; a guest has one Claude match in progress ([ADR-014](ADR-014-claude-opponent-and-cost-controls.md), BG-65). |
 | Accessibility | Everyone can play, with a mouse, by touch or with the keyboard. | Keyboard play with live-region announcements, colour-blind-safe and high-contrast themes, reduced motion, axe scans, Lighthouse at least 90 (accessibility at least 95), and points at least 24 px wide on a 390 px phone. |
 | Maintainability | The code stays as the documents describe it. | Enforced boundaries (ADR-002), strict mypy and TypeScript, coverage gates (backend at least 90% with the engine at 100% branch coverage; frontend domain 95%, shared 90%, features 80%), docs built with warnings as errors. |
+| Observability | An operator can follow one request, socket, match or command, and no secret reaches a log. | Structured JSON logs with request, connection, match and command ids, one request line, a redactor and a canary test (BG-73, ADR-018); metrics and an optional dashboard follow (BG-74). |
 | Cost to run | It runs on a laptop, for free. | Docker Compose, a single instance, and no paid service required. |
 
 ## Related ADRs
@@ -467,9 +472,9 @@ The platform is deployed only if a fully free host exists when M6 arrives, and e
 - [ADR-013: numpy TD training](ADR-013-numpy-td-training.md)
 - [ADR-014: Claude opponent and cost controls](ADR-014-claude-opponent-and-cost-controls.md)
 - [ADR-017: The live arena and watch-only connections](ADR-017-live-arena-and-watch-only-connections.md)
+- [ADR-018: Observability: structured logs, then metrics, nothing hosted](ADR-018-observability.md)
 
 ### Planned
 
 - ADR-015: Docs stack (M6)
 - ADR-016: Deployment (M6)
-- ADR-018: Observability (M6)

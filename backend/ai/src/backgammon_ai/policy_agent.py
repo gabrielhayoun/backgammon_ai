@@ -18,7 +18,15 @@ from backgammon_ai.decisions import (
     DecisionRequest,
     forced_decision,
 )
-from backgammon_ai.errors import InvalidConfigurationError, PolicyPoolError
+from backgammon_ai.errors import (
+    DeadlineExceededError,
+    InvalidConfigurationError,
+    PolicyFailedError,
+    PolicyPoolError,
+    PoolClosedError,
+    WorkerLostError,
+)
+from backgammon_ai.fallbacks import report_fallback
 from backgammon_ai.policy import Policy, policy_decision
 from backgammon_ai.pool import PolicyPool
 from backgammon_ai.resignation import answer_resignation
@@ -26,6 +34,22 @@ from backgammon_ai.resignation import answer_resignation
 __all__ = ["PolicyAgent"]
 
 _LOGGER: Final = logging.getLogger(__name__)
+
+_REASONS: Final = (
+    (DeadlineExceededError, "deadline"),
+    (WorkerLostError, "worker_lost"),
+    (PolicyFailedError, "policy_failed"),
+    (PoolClosedError, "pool_closed"),
+)
+"""Why a pool could not decide, by the error it raised, as the fallback reports it."""
+
+
+def _reason_of(error: PolicyPoolError) -> str:
+    """Return the word for the pool's failure: ``pool_error`` for any other."""
+    for kind, reason in _REASONS:
+        if isinstance(error, kind):
+            return reason
+    return "pool_error"
 
 
 class PolicyAgent(Agent):
@@ -87,4 +111,5 @@ class PolicyAgent(Agent):
                 type(self.fallback).__name__,
                 request.kind.value,
             )
+            report_fallback(_reason_of(error))
             return policy_decision(self.fallback, request)

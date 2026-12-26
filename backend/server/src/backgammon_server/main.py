@@ -141,6 +141,7 @@ from backgammon_server.application import (
     UserId,
     VerifyBotToken,
 )
+from backgammon_server.application.logs import event
 from backgammon_server.infrastructure.analysis import champion_analyser
 from backgammon_server.infrastructure.arena import ArenaSeating, PacedSeating
 from backgammon_server.infrastructure.catalogue import (
@@ -167,6 +168,7 @@ from backgammon_server.infrastructure.llm import (
     MeteredSeat,
     StandbySeat,
 )
+from backgammon_server.infrastructure.logs import configure_logging
 from backgammon_server.infrastructure.memory import InMemoryDatabase
 from backgammon_server.infrastructure.postgres import (
     InvalidDatabaseUrlError,
@@ -274,6 +276,7 @@ def log_notice(notice: FallbackNotice) -> None:
         notice.match_id,
         notice.bot_id,
         notice.reason,
+        extra=event("llm.fallback", bot_id=notice.bot_id, reason=notice.reason),
     )
 
 
@@ -340,6 +343,7 @@ def claude_client_from(environ: Mapping[str, str]) -> LlmClient | None:
             "%s is set, but the llm extra is not installed: Claude is not offered; "
             "install backgammon-server[llm]",
             _API_KEY_VARIABLE,
+            extra=event("server.config", variable=_API_KEY_VARIABLE),
         )
         return None
     return client_from_environ(environ)
@@ -567,7 +571,11 @@ def database_probe(database: Database) -> DatabaseProbe | None:
         try:
             await postgres.ping()
         except StorageError as error:
-            _LOGGER.warning("the database does not answer the health check: %s", error)
+            _LOGGER.warning(
+                "the database does not answer the health check: %s",
+                error,
+                extra=event("health.database"),
+            )
             return False
         return True
 
@@ -1046,11 +1054,15 @@ async def start_application(application: Application) -> None:
     """
     database = application.database
     if isinstance(database, PostgresDatabase):
-        _LOGGER.info("the server keeps its data in PostgreSQL (BG_DATABASE_URL)")
+        _LOGGER.info(
+            "the server keeps its data in PostgreSQL (BG_DATABASE_URL)",
+            extra=event("server.storage", storage="postgresql"),
+        )
     else:
         _LOGGER.warning(
             "BG_DATABASE_URL is not set: the server keeps its matches, guests and "
-            "sessions in memory, and nothing survives a restart"
+            "sessions in memory, and nothing survives a restart",
+            extra=event("server.storage", storage="memory"),
         )
     added = await seed_users(database.unit_of_work, application.bots)
     resumed = await application.match_sessions.sweep()
@@ -1062,6 +1074,13 @@ async def start_application(application: Application) -> None:
         sum(bot.available for bot in listed),
         len(listed),
         len(resumed),
+        extra=event(
+            "server.ready",
+            added=len(added),
+            available=sum(bot.available for bot in listed),
+            total=len(listed),
+            resumed=len(resumed),
+        ),
     )
 
 
@@ -1109,7 +1128,10 @@ def create_app(
     database.
 
     :param environ: The environment the ``BG_`` settings come from; the process's own
-        unless given.
+        unless given. Only the process's own sets up the logs (``BG_LOG_FORMAT``,
+        ``BG_LOG_LEVEL``: :func:`~backgammon_server.infrastructure.logs.
+        configure_logging`): a caller that passes its own, such as a test or the
+        contract export, keeps the logging it has.
     :param application: The server to serve, over its own store; a new one over the
         settings' store unless given. Its store is the caller's choice: the check that
         production has a database applies to the store the settings name.
@@ -1121,6 +1143,8 @@ def create_app(
     """
     the_environ = os.environ if environ is None else environ
     settings = Settings.from_environ(the_environ)
+    if environ is None:
+        configure_logging(settings, environ=the_environ)
     served = (
         build_application(
             database=database_for(settings),
@@ -1161,6 +1185,7 @@ def create_app(
         arena=served,
         lifespan=lifespan,
         database_probe=database_probe(served.database),
+        correlation_ids=RandomIdSource().new_correlation_id,
     )
     if settings.static_dir is not None:
         try:

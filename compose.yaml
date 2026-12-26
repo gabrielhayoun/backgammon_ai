@@ -38,6 +38,11 @@
 #   BG_ARENA_PAID_MATCHES       the exhibitions with a paid model at once (1)
 #   BG_ARENA_WORKERS            the worker processes of the arena's own pool (2)
 #
+# The logs (BG-73) read these: the format is json here, so `docker compose logs
+# --no-log-prefix app | jq` reads them, and the level is INFO:
+#   BG_LOG_FORMAT               json or text
+#   BG_LOG_LEVEL                DEBUG, INFO, WARNING, ERROR or CRITICAL
+#
 # The app's BG_DATABASE_URL is built here from the password, and the host's own is never
 # read. Production refuses to start without one, so a BG_ENV=production run of this
 # file has it. `make db-up` starts the database alone, for `make api` and `make
@@ -101,6 +106,9 @@ services:
       <<: *database
       BG_ENV: ${BG_ENV:-development}
       BG_COOKIE_SECURE: ${BG_COOKIE_SECURE:-false}
+      # JSON by default, so that `docker compose logs --no-log-prefix app | jq` reads them (BG-73).
+      BG_LOG_FORMAT: ${BG_LOG_FORMAT:-json}
+      BG_LOG_LEVEL: ${BG_LOG_LEVEL:-}
       BG_ALLOWED_ORIGINS: ${BG_ALLOWED_ORIGINS:-http://localhost:${BG_PORT:-8000},http://127.0.0.1:${BG_PORT:-8000}}
       BG_ANTHROPIC_API_KEY: ${BG_ANTHROPIC_API_KEY:-}
       BG_CLAUDE_KILL_SWITCH: ${BG_CLAUDE_KILL_SWITCH:-}

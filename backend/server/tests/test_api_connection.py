@@ -122,7 +122,7 @@ async def test_a_client_too_slow_to_keep_up_is_closed_to_catch_up_later(
     await eventually(lambda: match in rig.match_sessions.active)
     log = await rig.harness.log(match)
 
-    with caplog.at_level(logging.WARNING):
+    with caplog.at_level(logging.INFO):
         for _ in range(5):
             await rig.channels.on_events(match, log)
         await serving
@@ -131,6 +131,14 @@ async def test_a_client_too_slow_to_keep_up_is_closed_to_catch_up_later(
         (CloseCode.TRY_AGAIN_LATER, CloseCode.TRY_AGAIN_LATER.reason)
     ]
     assert "fell 3 items behind" in caplog.text
+    slow = [r for r in caplog.records if getattr(r, "event", "") == "socket.slow"]
+    (closed,) = [
+        r for r in caplog.records if getattr(r, "event", "") == "socket.closed"
+    ]
+    assert len(slow) == 1
+    assert slow[0].fields["limit"] == 3  # type: ignore[attr-defined]
+    assert closed.fields["code"] == CloseCode.TRY_AGAIN_LATER  # type: ignore[attr-defined]
+    assert closed.fields["reason"] == "server_closed"  # type: ignore[attr-defined]
     await rig.match_sessions.close()
 
 
@@ -151,6 +159,26 @@ async def test_the_first_reason_to_abort_is_the_one_the_socket_closes_with() -> 
         (CloseCode.SERVICE_RESTART, CloseCode.SERVICE_RESTART.reason)
     ]
     assert socket.sent == []
+
+
+@run_async
+async def test_the_first_close_recorded_is_the_one_the_closed_line_tells(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    rig = SocketRig()
+    socket = FakeSocket()
+    _, connection, serving = await served(rig, socket)
+
+    connection._record_close(1001, "client_left")
+    connection.abort(CloseCode.SERVICE_RESTART)
+    with caplog.at_level(logging.INFO):
+        await serving
+
+    (closed,) = [
+        r for r in caplog.records if getattr(r, "event", "") == "socket.closed"
+    ]
+    assert closed.fields["code"] == 1001  # type: ignore[attr-defined]
+    assert closed.fields["reason"] == "client_left"  # type: ignore[attr-defined]
 
 
 @pytest.mark.parametrize(
@@ -182,7 +210,7 @@ async def test_a_failing_task_is_logged_and_closes_the_socket_as_an_internal_err
     broken = BrokenCatchUp(unit_of_work=rig.harness.unit_of_work)
     match, _, serving = await served(rig, socket, catch_up=broken)
 
-    with caplog.at_level(logging.ERROR):
+    with caplog.at_level(logging.INFO):
         socket.frame(hello())
         await serving
 
@@ -191,6 +219,13 @@ async def test_a_failing_task_is_logged_and_closes_the_socket_as_an_internal_err
     ]
     assert f"match {match}: the connection of alice failed" in caplog.text
     assert "the store is on fire" in caplog.text
+    events = [getattr(r, "event", "") for r in caplog.records]
+    assert events.count("socket.failed") == 1
+    (closed,) = [
+        r for r in caplog.records if getattr(r, "event", "") == "socket.closed"
+    ]
+    assert closed.fields["code"] == CloseCode.INTERNAL_ERROR  # type: ignore[attr-defined]
+    assert closed.fields["reason"] == "failed"  # type: ignore[attr-defined]
     await rig.match_sessions.close()
 
 

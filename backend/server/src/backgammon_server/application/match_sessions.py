@@ -36,6 +36,7 @@ from backgammon_server.application.errors import (
 from backgammon_server.application.identity import Principal, UserKind
 from backgammon_server.application.ids import MatchId, UserId
 from backgammon_server.application.loading import LoadedMatch, load_match
+from backgammon_server.application.logs import event
 from backgammon_server.application.match_session import MatchSession, SessionPorts
 from backgammon_server.application.ports import UnitOfWork
 from backgammon_server.application.seats import (
@@ -197,7 +198,14 @@ class MatchSessions:
                 _LOGGER.exception(
                     "match %s cannot be resumed; it waits until its session is built",
                     match_id,
+                    extra=event("sweep.match_failed"),
                 )
+        _LOGGER.info(
+            "the sweep resumed %d of %d matches that wait on a bot",
+            len(resumed),
+            len(waiting),
+            extra=event("sweep.completed", scanned=len(waiting), resumed=len(resumed)),
+        )
         return tuple(resumed)
 
     async def close(self) -> None:

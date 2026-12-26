@@ -28,6 +28,7 @@ from ai_test_policies import ScriptedPolicy
 
 from backgammon_ai.agent import Agent
 from backgammon_ai.decisions import Action, Comment, Decision, DecisionRequest
+from backgammon_ai.fallbacks import watching_fallbacks
 from backgammon_ai.llm.agent import (
     Availability,
     ClaudeAgent,
@@ -326,6 +327,31 @@ def test_a_call_that_fails_falls_back_and_is_recorded_without_usage(
     ]
     assert reason.value in caplog.text
     assert str(error) in caplog.text
+
+
+@pytest.mark.parametrize(("error", "reason"), FAILED_CALLS)
+def test_a_fallback_reports_why_to_whoever_watches(
+    error: LlmError, reason: FallbackReason
+) -> None:
+    agent, _ = agent_with(ScriptedClaude(error))
+
+    with watching_fallbacks() as reasons:
+        decide(agent, OPENING)
+
+    assert reasons == [reason.value]
+
+
+def test_a_play_that_stands_and_an_unavailable_agent_report_accordingly() -> None:
+    agent, _ = agent_with(ScriptedClaude(reply(answer_text(0))))
+    unavailable, _ = agent_with(None)
+
+    with watching_fallbacks() as reasons:
+        decide(agent, OPENING)
+    with watching_fallbacks() as unavailable_reasons:
+        decide(unavailable, OPENING)
+
+    assert reasons == []
+    assert unavailable_reasons == [unavailable.availability.value]
 
 
 @pytest.mark.parametrize(

@@ -42,7 +42,8 @@ from backgammon_ai.decisions import (
     pending_decision,
     to_command,
 )
-from backgammon_ai.errors import InvalidConfigurationError
+from backgammon_ai.errors import InvalidConfigurationError, PolicyPoolError
+from backgammon_ai.fallbacks import watching_fallbacks
 from backgammon_ai.policies import RandomPolicy
 from backgammon_ai.policy import Policy, policy_decision
 from backgammon_ai.policy_agent import PolicyAgent
@@ -157,6 +158,63 @@ def test_the_fallback_decides_when_the_policy_cannot(
     assert type(policy).__name__ in warning
     assert reason in warning
     assert decide(agent(pool)) == policy_decision(MAIN, PLAY), "the pool answers again"
+
+
+@pytest.mark.parametrize(
+    ("policy", "deadline", "reason"),
+    [
+        pytest.param(SlowPolicy(FOREVER, MAIN), SHORT, "deadline", id="deadline"),
+        pytest.param(CrashingPolicy(), GENEROUS, "worker_lost", id="crash"),
+        pytest.param(FailingPolicy(), GENEROUS, "policy_failed", id="raises"),
+    ],
+)
+def test_a_fallback_reports_its_reason_to_whoever_watches(
+    pool: PolicyPool, policy: Policy, deadline: float, reason: str
+) -> None:
+    with watching_fallbacks() as reasons:
+        decide(agent(pool, policy, deadline=deadline))
+
+    assert reasons == [reason]
+
+
+def test_a_closed_pool_and_an_unwatched_fallback_are_reported_too() -> None:
+    closed = PolicyPool(workers=1)
+    closed.close()
+
+    with watching_fallbacks() as reasons:
+        decide(agent(closed))
+    decide(agent(closed))  # nobody watching: nothing to keep, nothing raised
+
+    assert reasons == ["pool_closed"]
+
+
+class UnnamedPoolError(PolicyPoolError):
+    """A pool failure that the agent has no word for."""
+
+
+class FailingPool(PolicyPool):
+    """A pool whose every decision fails with an error of no known kind."""
+
+    @override
+    async def decide(
+        self, policy: Policy, request: DecisionRequest, *, deadline: float
+    ) -> Decision:
+        """Fail."""
+        raise UnnamedPoolError
+
+
+def test_a_pool_failure_of_another_kind_is_reported_as_a_pool_error() -> None:
+    with FailingPool(workers=1) as broken, watching_fallbacks() as reasons:
+        decide(agent(broken))
+
+    assert reasons == ["pool_error"]
+
+
+def test_a_policy_that_decides_reports_no_fallback(pool: PolicyPool) -> None:
+    with watching_fallbacks() as reasons:
+        decide(agent(pool))
+
+    assert reasons == []
 
 
 def test_the_random_policy_falls_back_with_its_in_process_decision(

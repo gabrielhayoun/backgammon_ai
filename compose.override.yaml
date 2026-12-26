@@ -3,7 +3,8 @@
 # that mounts anything from this machine, read-only, so that edits reach the containers:
 #
 #   app  runs uvicorn with --reload on the working tree's backend/, on port 8000
-#        (browsable API documentation at http://localhost:8000/api/v1/docs);
+#        (browsable API documentation at http://localhost:8000/api/v1/docs), with its
+#        access log off: the server logs each request itself, in JSON (BG-73);
 #   web  runs Vite with hot reload on the working tree's frontend sources, on port 3000,
 #        and proxies /api and /ws to the app. Open http://localhost:3000: the page, its
 #        session cookie and its socket stay on that origin, which the app admits.

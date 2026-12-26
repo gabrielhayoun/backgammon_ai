@@ -36,6 +36,7 @@ from backgammon_server.application.chances import (
     PositionAnalysis,
     SideChances,
 )
+from backgammon_server.application.logs import event
 
 __all__ = ["ProbabilityEvaluator", "TDPositionAnalyser", "champion_analyser"]
 
@@ -77,7 +78,9 @@ class TDPositionAnalyser:
             return await asyncio.to_thread(self._analyse, positions)
         except Exception:  # nothing a numerical library raises may reach a client
             _LOGGER.exception(
-                "the network failed on %d positions: no analysis", len(positions)
+                "the network failed on %d positions: no analysis",
+                len(positions),
+                extra=event("analysis.failed", total=len(positions)),
             )
             return None
 
@@ -114,6 +117,7 @@ def champion_analyser(folder: Path | None = None) -> TDPositionAnalyser | None:
             "the TD champion in %s cannot be loaded, so replays carry no analysis: %s",
             CHAMPION_FOLDER if folder is None else folder,
             error,
+            extra=event("analysis.unavailable"),
         )
         return None
     return TDPositionAnalyser(evaluator)

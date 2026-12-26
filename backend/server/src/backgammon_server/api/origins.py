@@ -31,8 +31,19 @@ from typing import Final
 from fastapi import Request
 
 from backgammon_server.application import OriginNotAllowedError
+from backgammon_server.application.logs import event
 
-__all__ = ["UNSAFE_METHODS", "OriginCheck", "admits_origin", "origin_dependency"]
+__all__ = [
+    "MAX_LOGGED_ORIGIN",
+    "UNSAFE_METHODS",
+    "OriginCheck",
+    "admits_origin",
+    "origin_dependency",
+]
+
+MAX_LOGGED_ORIGIN: Final = 200
+"""How many characters of a refused ``Origin`` a log line shows: the header is the
+client's, so it is cut."""
 
 _LOGGER: Final = logging.getLogger(__name__)
 
@@ -88,6 +99,11 @@ def origin_dependency(allowed: Iterable[str]) -> OriginCheck:
                 "BG_ALLOWED_ORIGINS",
                 request.method,
                 origin,
+                extra=event(
+                    "http.origin_refused",
+                    method=request.method,
+                    origin=(origin or "")[:MAX_LOGGED_ORIGIN],
+                ),
             )
             raise OriginNotAllowedError(_REFUSAL)
 

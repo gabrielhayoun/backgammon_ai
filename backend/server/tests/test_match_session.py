@@ -567,8 +567,8 @@ async def test_a_bot_decision_overtaken_by_another_writer_changes_nothing(
         await eventually(lambda: session.version == 4)
 
     assert [event.cmd_id for event in (await rig.harness.log(match))[3:]] == ["c-1"]
-    assert len(logged(caplog, "INFO")) == 1
-    assert "was overtaken" in logged(caplog, "INFO")[0]
+    overtaken = [line for line in logged(caplog, "INFO") if "was overtaken" in line]
+    assert len(overtaken) == 1
     assert session.state == rival.state
     assert [(d.user_id, d.side, d.turn_id) for d in rig.notifier.notified] == [
         (ALICE.id, WHITE, 4)

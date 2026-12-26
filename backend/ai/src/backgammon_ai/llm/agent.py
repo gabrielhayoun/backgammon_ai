@@ -42,6 +42,7 @@ from backgammon_ai.decisions import (
     DecisionRequest,
     forced_decision,
 )
+from backgammon_ai.fallbacks import report_fallback
 from backgammon_ai.llm.client import (
     LlmClient,
     LlmReply,
@@ -233,6 +234,7 @@ class LlmAgent(Agent):
                 availability.value,
                 type(self.fallback).__name__,
             )
+            report_fallback(availability.value)
             return policy_decision(self.fallback, request)
         settings = self.settings
         call = LlmRequest(
@@ -359,6 +361,7 @@ class LlmAgent(Agent):
             detail,
             type(self.fallback).__name__,
         )
+        report_fallback(reason.value)
         self._record(
             LlmCall(
                 model=model,

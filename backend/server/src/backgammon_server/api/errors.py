@@ -70,6 +70,7 @@ from backgammon_server.application import (
     TooManyMatchesError,
     UserNotFoundError,
 )
+from backgammon_server.application.logs import event
 
 __all__ = [
     "BEARER_CHALLENGE",
@@ -293,24 +294,34 @@ def _answer(refusal: Refusal) -> Response:
     )
 
 
+def _remember(request: Request, refusal: Refusal | ErrorCode) -> None:
+    """Leave the code of the answer on the request, for the request line (BG-73)."""
+    code = refusal if isinstance(refusal, str) else refusal.error.code
+    request.state.error_code = code
+
+
 async def _refuse(request: Request, error: Exception) -> Response:
     """Answer an application or engine error; log it if it is a failure (PY510)."""
     refusal = refusal_for(error)
+    _remember(request, refusal)
     if refusal.is_failure:
+        route = getattr(request.scope.get("route"), "path", "unmatched")
         _LOGGER.error(
             "%s %s failed with %s",
             request.method,
-            request.url.path,
+            route,
             type(error).__name__,
             exc_info=error,
+            extra=event("http.failed", method=request.method, route=route),
         )
     return _answer(refusal)
 
 
 async def _refuse_invalid_request(
-    _request: Request, error: RequestValidationError
+    request: Request, error: RequestValidationError
 ) -> Response:
     """Answer a request whose body or parameters are not valid: 422, naming each."""
+    _remember(request, "INVALID_MESSAGE")
     message = "; ".join(
         f"{'.'.join(str(part) for part in detail['loc'])}: {detail['msg']}"
         for detail in error.errors()
@@ -325,17 +336,22 @@ async def _refuse_http_error(
     request: Request, error: StarletteHTTPException
 ) -> Response:
     """Answer what the framework refuses by itself, keeping headers such as Allow."""
+    code = code_for_status(error.status_code)
+    _remember(request, code)
     body = ErrorResponse(
-        code=code_for_status(error.status_code),
+        code=code,
         message=f"{request.method} {request.url.path}: {error.detail}",
     )
     return wire_response(body, status_code=error.status_code, headers=error.headers)
 
 
-async def _fail(_request: Request, error: Exception) -> Response:
+async def _fail(request: Request, error: Exception) -> Response:
     """Answer an exception nobody expected: 500, revealing nothing.
 
-    Starlette raises the exception again once this answer is sent, so the ASGI server
-    logs it, once.
+    Starlette raises the exception again once this answer is sent, and the request log
+    around the app (:class:`~backgammon_server.api.request_log.RequestLog`) logs it,
+    once, with the request's ids.
     """
-    return _answer(refusal_for(error))
+    refusal = refusal_for(error)
+    _remember(request, refusal)
+    return _answer(refusal)

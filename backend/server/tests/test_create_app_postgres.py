@@ -118,10 +118,14 @@ def test_the_health_check_answers_503_once_the_database_is_gone(
         "code": "INTERNAL_ERROR",
         "message": "the server is up, but its database does not answer",
     }
-    (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
-    assert warning.getMessage().startswith(
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    health, request = warnings  # the check's own line, then the 503's request line
+    assert health.name == "backgammon_server.main"
+    assert health.getMessage().startswith(
         "the database does not answer the health check: the database failed: "
     )
+    assert request.name == "backgammon_server.api.request_log"
+    assert request.getMessage().startswith("GET /api/v1/health 503 in ")
 
 
 def test_an_app_whose_database_does_not_answer_does_not_start() -> None:
