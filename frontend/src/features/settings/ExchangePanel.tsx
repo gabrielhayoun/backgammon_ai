@@ -109,7 +109,7 @@ export function ExchangePanel({ theme, shareBase, onImport }: ExchangePanelProps
           id={fileId}
           type="file"
           accept=".json,application/json"
-          className={`text-sm ${FOCUS}`}
+          className={`w-full min-w-0 text-sm ${FOCUS}`}
           onChange={(event) => {
             const file = event.target.files?.item(0);
             if (file !== null && file !== undefined) {

@@ -45,21 +45,24 @@ dev-only playground shows every board fixture in every preset (see
 
 Run them from `frontend/`, after `npm ci`.
 
-| Script                  | What it does                                                       |
-| ----------------------- | ------------------------------------------------------------------ |
-| `npm run dev`           | Start the dev server on port 3000                                  |
-| `npm run build`         | Type-check, then build to `dist/`                                  |
-| `npm run preview`       | Serve `dist/` on port 3000                                         |
-| `npm run lint`          | ESLint, failing on any warning                                     |
-| `npm run format`        | Format every file with Prettier                                    |
-| `npm run format:check`  | Check formatting without writing                                   |
-| `npm run typecheck`     | `tsc -b`, no emit                                                  |
-| `npm run test`          | Run the unit tests once                                            |
-| `npm run test:watch`    | Run the unit tests in watch mode                                   |
-| `npm run test:coverage` | Run the unit tests with V8 coverage                                |
-| `npm run e2e`           | Run the browser suite (see [Browser tests](#browser-tests))        |
-| `npm run e2e:stack`     | Play games against a running app (see [Stack suite](#stack-suite)) |
-| `npm run gen:api`       | Regenerate the API client (see [API client](#api-client))          |
+| Script                  | What it does                                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `npm run dev`           | Start the dev server on port 3000                                                                        |
+| `npm run build`         | Type-check, then build to `dist/`                                                                        |
+| `npm run preview`       | Serve `dist/` on port 3000                                                                               |
+| `npm run lint`          | ESLint, failing on any warning                                                                           |
+| `npm run format`        | Format every file with Prettier                                                                          |
+| `npm run format:check`  | Check formatting without writing                                                                         |
+| `npm run typecheck`     | `tsc -b`, no emit                                                                                        |
+| `npm run test`          | Run the unit tests once                                                                                  |
+| `npm run test:watch`    | Run the unit tests in watch mode                                                                         |
+| `npm run test:coverage` | Run the unit tests with V8 coverage                                                                      |
+| `npm run e2e`           | Run the browser suite (see [Browser tests](#browser-tests))                                              |
+| `npm run e2e:stack`     | Play games against a running app (see [Stack suite](#stack-suite))                                       |
+| `npm run gen:api`       | Regenerate the API client (see [API client](#api-client))                                                |
+| `npm run size`          | Check `dist/` against `budgets.json` (see [Quality budgets](#quality-budgets))                           |
+| `npm run lighthouse`    | Lighthouse on the main pages of `dist/` (see [Quality budgets](#quality-budgets))                        |
+| `npm run e2e:prod`      | Stack specs against `dist/`, served by the app, with no Docker (see [Quality budgets](#quality-budgets)) |
 
 ## Layering
 
@@ -321,9 +324,10 @@ trace of every failed test; the playground's config ignores the folder.
 | `random-bot.spec.ts`             | A guest plays three turns against the Random bot, resigns a backgammon, the bot accepts, the score changes and the next game starts                                                                                                                                                                                                                                                                                    |
 | `reconnect.spec.ts`              | A connection dropped after the roll, and a page reloaded, resume with the pending decision: the same dice and moves, the turn finishes                                                                                                                                                                                                                                                                                 |
 | `duplicate-command.spec.ts`      | A `roll` that arrives twice (its answer lost, then resent after the reconnect; or a frame doubled) is acknowledged once as a duplicate and applied once                                                                                                                                                                                                                                                                |
-| `keyboard.spec.ts`               | A turn from the play page to the bot's reply with the keyboard alone; Escape and U take a move back                                                                                                                                                                                                                                                                                                                    |
+| `keyboard.spec.ts`               | A turn from the play page to the bot's reply with the keyboard alone; Escape and U take a move back; (BG-77) the bot picker with the arrow keys, Tab and Enter, and the arena's two pickers, the watch page's tabs and settings, and the way back to the match from the arena's list                                                                                                                                   |
 | `hot-seat.spec.ts`               | Two players take turns on one device, and a resignation the other side accepts ends a 1-point match                                                                                                                                                                                                                                                                                                                    |
 | `accessibility.spec.ts`          | axe on the game room in six states, the play page with its bots listed, and (BG-46) the settings, the theme editor, the history and the replay: no violations                                                                                                                                                                                                                                                          |
+| `accessibility-sweep.spec.ts`    | (BG-77, Chromium only) axe on eleven pages in each of the six presets, and the checks axe cannot make: focus, headings and landmarks, 200% zoom, text spacing and reduced motion (see [Quality budgets](#quality-budgets))                                                                                                                                                                                             |
 | `bot-picker.spec.ts`             | The play page lists the server's bots in its order, then hot-seat; a guest picks TD 0-ply by name, plays it and finds it chosen after a reload; the arrow keys move the choice; hot-seat starts when the list cannot load, and "Try again" brings the list back (BG-68); the ladder's order by rung and each rated bot's rating as text (BG-72)                                                                        |
 | `arena.spec.ts`                  | A guest starts TD 0-ply against Random in the arena and watches them play with nothing to press, finds the match on the arena's list, and a second guest watches it too; a game someone plays cannot be watched, and the guest's own opens its room; the leaderboard sorts by keyboard; both pages fit a 390 px phone; axe (BG-71); a command sent by hand over a watcher's socket is refused with `FORBIDDEN` (BG-72) |
 | `landing.spec.ts`                | The landing page's hero plays the recorded match by itself, pauses and plays again from the keyboard, takes no focus and announces nothing, and plays with the API down and no call to it; with reduced motion it waits as a still position for Play; the three ways in and the two links; axe, and a 390 px phone (BG-76)                                                                                             |
@@ -397,6 +401,211 @@ sdk/python/examples/random_bot.py"` and `E2E_REPO_ROOT=<the repository>` and UAT
   (UAT-15) is a recorded manual run, with the server's restart tests (BG-46 spec, Q001).
 - **In CI**, `e2e.yml` runs it after the playground suite, and keeps `stack-results/` on
   failure.
+
+## Quality budgets
+
+The PRD holds the finished frontend to numbers (FR-412, UAT-26, UAT-11): Lighthouse at least 90 for
+performance and 95 for accessibility on the main pages, a bundle that does not grow unnoticed,
+every page accessible in every preset, and a whole turn playable by keyboard alone. BG-77
+measured the production build, fixed what missed and left four checks behind. None of them needs
+Docker. The decisions are in `.knowledge/artifacts/tickets/BG-77/spec.md`.
+
+### Size budget
+
+`budgets.json` fixes three limits, in gzipped bytes, from a measured build with a margin.
+`make size-frontend` (`npm run size` after `npm run build`) weighs `dist/` and fails over a limit;
+it is part of `make check`, since it takes about five seconds and gives the same figures every
+time.
+
+| Figure              |   Limit |   Build |   Before | What it is                                                                                                                      |
+| ------------------- | ------: | ------: | -------: | ------------------------------------------------------------------------------------------------------------------------------- |
+| Initial JavaScript  | 195,000 | 180,522 | ≈216,300 | The entry script and the chunks `index.html` preloads: what every page needs                                                    |
+| Largest route chunk |  14,000 |  11,233 |    2,735 | The largest script that is not in the initial load (`settings`; before, only the landing's recording was left out of the entry) |
+| CSS                 |   6,500 |   5,615 |   ≈5,600 | Every stylesheet of the build                                                                                                   |
+
+"Before" is the build at the start of BG-77, when one 89 kB chunk held every page. React (67 kB)
+and the libraries (TanStack Router and Query, Zod, Zustand: 61 kB) are most of what is left in
+the initial load; the pages are chunks (see [App shell and routes](#app-shell-and-routes)).
+To raise a limit, change `budgets.json` in the pull request that needs it and say why there;
+`scripts/budgets.ts` is the logic and `scripts/budgets.test.ts` its tests.
+
+### Lighthouse
+
+`make lighthouse` (about 25 minutes) builds the frontend, starts the app over `dist/`
+(`BG_STATIC_DIR`, in memory, development settings, no paid model, port 8177), seeds a guest with
+`e2e/lighthouse/seed.spec.ts` (a finished match, a match in progress, and an exhibition between
+two free bots that outlasts the run), and runs the pinned Lighthouse CLI (`lighthouse` 13.8.0, the
+newest release at least 14 days old) on the ten main pages as that guest: the landing, the play
+page, a game room mid-match, the history, a finished replay with its chart, the arena, a watch
+page, the leaderboard, the settings and the theme editor. Each runs in Lighthouse's phone and
+desktop profiles, three times, one run at a time (Lighthouse is CPU-bound), with its simulated
+throttling as it ships. The median of the three scores is the page's score; **the command exits 1
+under 90 for performance or 95 for accessibility**. `lighthouse-reports/` (git-ignored) keeps
+every run's JSON and HTML report and `summary.md`. The numbers move with the machine: the summary
+prints the load average, and the table below was made on 14 cores at a load average of 8 to 11.
+
+| Setting           | Default | What it does                                                                                                                                                     |
+| ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LH_PAGES`        | all ten | Names to run, such as `LH_PAGES=replay,watch` (`landing`, `play`, `game-room`, `history`, `replay`, `arena`, `watch`, `leaderboard`, `settings`, `theme-editor`) |
+| `LH_FORM_FACTORS` | both    | `mobile`, `desktop` or `mobile,desktop`                                                                                                                          |
+| `LH_RUNS`         | 3       | Runs for each page and form factor                                                                                                                               |
+| `LH_PORT`         | 8177    | The app's port                                                                                                                                                   |
+| `LH_NO_FAIL`      | unset   | `1` reports the table and exits 0 whatever the scores                                                                                                            |
+
+Results (performance / accessibility, median of three runs, after BG-77; the first figure of a
+pair is the phone, the second the desktop; BEFORE is the same run on the code of the start of the
+ticket):
+
+| Page         | Phone before | Phone after           | Desktop before | Desktop after |
+| ------------ | ------------ | --------------------- | -------------- | ------------- |
+| Landing      | 100 / 100    | 100 / 100             | 100 / 100      | 100 / 100     |
+| Play         | 91 / 100     | 100 / 100             | 100 / 100      | 100 / 100     |
+| Game room    | 99 / 100     | 100 / 100             | 100 / 100      | 100 / 100     |
+| History      | 100 / 100    | 100 / 100             | 100 / 100      | 100 / 100     |
+| Replay       | 82 / 100     | 100 / 100 (see below) | 99 / 100       | 99 / 100      |
+| Arena        | 94 / 100     | 100 / 100             | 100 / 100      | 100 / 100     |
+| Watch        | 100 / 100    | 100 / 100             | 100 / 100      | 100 / 100     |
+| Leaderboard  | 100 / 100    | 100 / 100             | 99 / 100       | 100 / 100     |
+| Settings     | 100 / 100    | 100 / 100             | 100 / 100      | 100 / 100     |
+| Theme editor | 100 / 100    | 100 / 100             | 100 / 100      | 100 / 100     |
+
+What the measurement found, and what was done:
+
+- **Layout shift on the pickers** (play 0.185 and arena 0.158 on a phone): the form under the bot
+  picker jumped down when the list replaced a skeleton of three short rows. The skeleton is now
+  seven rows of the height of a real one, and the routes start the catalogue's request early;
+  the shift is 0 on both.
+- **One script for every page** (216 kB gzipped): the pages and two loaders are chunks now, and
+  the initial load is 181 kB.
+- **Fonts**: the app uses the system's fonts (`system-ui`), so none is downloaded. **Assets**: the
+  two background textures are SVG of under 1 kB each, inlined in the script, and the app asked for `/favicon.ico` and
+  got a 404, so it has a `public/favicon.svg` now.
+- **The replay on a phone is on the line, and the cause is not in the frontend.** In about a third
+  of runs it scores 81 to 82 (Largest Contentful Paint, 5.1 s), in the others 100. Its title is
+  drawn when the replay is read; when the page's chunk is drawn before that, Lighthouse's slow-4G
+  model charges the title with the 640 kB of scripts the page needs first, **because the app sends
+  its files uncompressed** (`StaticFiles` in `backend/server/.../api/spa.py`, and nothing in the
+  app compresses). Through a gzip proxy the same build scores 96 to 100 on a phone in every run.
+  **Decided at the merge:** the server now compresses the app's files with gzip
+  (`GZipMiddleware` around the static app in `spa.py`, for files of 500 bytes or more; the API's
+  own answers stay uncompressed, against BREACH). With it, the replay on a phone scored 97, 97,
+  100, 100 and 97 in five runs (LCP 2.7 s). A loader that waits for the replay made every run
+  100 too, but left a visitor a blank screen until the data arrived, so it was not kept.
+
+### Accessibility sweep
+
+`e2e/stack/accessibility-sweep.spec.ts` (Chromium only; the colours and the structure do not
+depend on the engine) scans eleven pages: the ten above and "Page not found". For each of the
+six presets, which are light or dark themselves (Classic Tournament, Walnut and Brass, Nordic
+Minimal and Colour-blind Safe are light; Midnight and High Contrast are dark; the system's light
+and dark are Classic Tournament and Midnight), it opens every page as a guest who chose that
+preset and runs axe with the suite's rules (WCAG 2.0 to 2.2 A and AA, best practices and the 24 px
+target size, none disabled). Four more tests run once, in the default theme, the checks axe cannot
+make (`e2e/support/sweep.ts`):
+
+| Test                    | What it asks of every page                                                                                                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Headings and landmarks  | One `h1`, no heading level skipped, one `main`, a banner, every navigation named, no text outside a landmark                                                                                                   |
+| Focus                   | Walking the page with Tab, every control that takes the focus shows an outline or a shadow (WCAG 2.4.7)                                                                                                        |
+| 200% zoom, text spacing | No sideways scroll in a 640 px window (a 1280 px one at 200%), and with the line, letter, word and paragraph spacing of WCAG 1.4.12 on a 390 px phone no text is cut off and the page does not scroll sideways |
+| Reduced motion          | With `prefers-reduced-motion: reduce`, no CSS animation or transition is running                                                                                                                               |
+
+Result: every axe scan passes in the six presets. The only finding was the theme editor's file
+input, which kept its width and made the page scroll 28 px sideways with the increased spacing; it
+shrinks now. Run it with the production build, with no Docker:
+
+```bash
+make e2e-prod ARGS="accessibility-sweep --project=chromium"
+```
+
+`make e2e-prod` builds the frontend, starts the app over it and runs the stack suite's specs
+against it; `ARGS` goes to Playwright. The sweep is also part of `make e2e-stack`.
+
+### Keyboard play
+
+`e2e/stack/keyboard.spec.ts` plays a whole turn without the pointer (BG-30) and, since BG-77, also
+chooses a bot on the play page with the arrow keys, Tab and Enter, and in the arena chooses two
+bots and the points, starts the match, reaches the watch page's tabs (the arrow keys switch them)
+and settings, goes back to the arena by its link and to the same match from the arena's list.
+Result on the production build: all four specs pass in Chromium, in WebKit and in the iPhone
+profile. **Firefox is installed on the development machine but exits at launch there ("Could not
+find profile folder", whatever the profile folder), so no spec ran in it**; `make e2e-stack` runs
+them there. The helper that moves a radio choice goes down, then up, because an arrow key wraps
+round the end of a group in Chromium and stops in WebKit.
+
+### VoiceOver pass (waiting for the owner)
+
+The pass is a person's with a screen reader, so it is the owner's step; nothing is recorded yet.
+Turn VoiceOver on (Command-F5) in Safari, open the production build (`make docker-up`, or the app
+with `BG_STATIC_DIR` on `frontend/dist`), and note what it says for each line. A pass is one where
+every control is reached, named and operable, nothing is announced twice and nothing moving is
+announced without being asked:
+
+- **Picker (the play page, then the arena)**: the group is named "Opponent" (or "White" and
+  "Black"); each radio is read with the bot's name, its summary and its rating; the arrow keys
+  change the choice and VoiceOver reads the new one; "Points to win" is a number field; Start the
+  game is a button, disabled while the list loads.
+- **Game room**: the title is the first heading; "Your decision" says whose turn it is and what
+  to do; R rolls and the dice are named; the board is a group called "Backgammon board" whose
+  points are read as `Point 6: 5 White checkers, can move`; Enter on a checker names its
+  destinations (`, highlighted`), Enter again puts it down; C confirms; "Last move" and the
+  connection status are read when they change, and only then; the commentary is announced only
+  when its setting is on.
+- **Replay**: "Current event" is read as the arrow keys move through the match; the event list is
+  reachable; the win-probability chart is read through its text alternative, and its table opens
+  and reads cell by cell.
+- **Also**: the landing's hero is announced once as a recorded game, with a Pause button, and
+  nothing is read as the board moves.
+
+Record the result, with the macOS, Safari and VoiceOver versions, in the pull request, and file
+what is unclear as a ticket.
+
+### Proposed CI job
+
+`.github/` is not changed by BG-77; this is what to add, with the owner's approval, as a new
+workflow `quality.yml` (pin the actions as the others are). The size budget is already part of
+`make check`, which the CI job runs, so only Lighthouse is new. It takes 25 minutes of a runner,
+so run it nightly and by hand, not on every pull request, like the nightly run of `e2e.yml`:
+
+```yaml
+name: Quality
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # away from the top of the hour; gated like e2e.yml's nightly run
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    if: github.event_name != 'schedule' || vars.NIGHTLY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@<pinned>
+      - uses: astral-sh/setup-uv@<pinned>
+      - uses: actions/setup-node@<pinned>
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: uv sync
+      - run: npm --prefix frontend ci
+      - run: npx --prefix frontend playwright install --with-deps chromium
+      - run: make lighthouse
+      - uses: actions/upload-artifact@<pinned>
+        if: always()
+        with:
+          name: lighthouse-reports
+          path: frontend/lighthouse-reports/
+```
+
+Runners are slower and noisier than a developer's machine: expect to set the first run's table
+beside this one before trusting a failure, and note that the replay's phone row depends on the
+server compressing its files, which it does since BG-77 (see above). A pull-request job for the size budget alone needs no
+new workflow: `make size-frontend` already runs in `make check`.
 
 ## Game rules live on the server
 
@@ -632,6 +841,15 @@ is light and Midnight when dark, until they choose), `QueryClientProvider`,
 | `/settings/theme`                  | The theme editor (`features/settings`); `#theme=v1.…` in the address opens a shared theme                                      |
 | anything else                      | "Page not found", with a link to a new game (`/play`)                                                                          |
 
+- **Pages load on demand** (BG-77). Only the landing page, the frame and the error pages are in
+  the first script: every other page, with the loader of the game room and the watch view, is a
+  chunk (`lazyRouteComponent`) that the router fetches when its link is hovered, focused or
+  followed (`defaultPreload: "intent"`; the room and the watch view do not preload, since
+  their loaders open a session). The routes of the play page, the arena, the leaderboard and
+  the replay also have a loader that starts the request their page will read, without waiting for
+  it, so the data and the chunk arrive together; the catalogue's and the replay's options stay
+  fresh for 5 s (`PREFETCH_GRACE_MS`) so that the page takes that answer instead of asking again.
+  The sizes are held by [the size budget](#quality-budgets).
 - **The guest session is created on first use**: starting a match or opening a room
   posts `/api/v1/guest-sessions` once, and TanStack Query keeps the user. A REST call
   refused with `NOT_AUTHENTICATED` renews it and runs once more.

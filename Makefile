@@ -73,7 +73,8 @@ E2E_STACK_SUITE = result=0; \
 .PHONY: help setup dev test test-backend test-properties test-frontend e2e e2e-image \
 	e2e-image-tag e2e-docker e2e-docker-run e2e-update e2e-update-run e2e-stack \
 	e2e-stack-build e2e-stack-run lint lint-backend lint-frontend format typecheck \
-	typecheck-backend typecheck-frontend check bench bench-search docs docs-serve \
+	typecheck-backend typecheck-frontend size-frontend lighthouse e2e-prod check bench \
+	bench-search docs docs-serve \
 	validate-context format-context clean
 
 help: ## List the available targets
@@ -215,7 +216,28 @@ check-types: ## Fail if regenerating would change contracts/openapi.json or the 
 	fi && \
 	echo 'The contract and the generated client are up to date.'
 
-check: lint typecheck test validate-context check-types ## Everything CI runs; keep it green before every PR
+# The size budget of the production build (BG-77): `vite build`, then frontend/budgets.json
+# against the gzipped initial JavaScript, the largest route chunk and the CSS. It takes
+# seconds and gives the same sizes every time, so it is part of check.
+size-frontend: ## Build the frontend and fail if its gzipped JavaScript or CSS is over frontend/budgets.json
+	$(NPM) run build
+	$(NPM) run size
+
+check: lint typecheck test size-frontend validate-context check-types ## Everything CI runs; keep it green before every PR
+
+# Lighthouse (BG-77): the pinned dev dependency of frontend/, on the production build that
+# the app serves from memory, with a seeded guest. About 25 minutes: 10 pages, 2 form
+# factors, 3 runs each, one after the other, because it is CPU-bound. Settings: LH_PAGES,
+# LH_FORM_FACTORS, LH_RUNS, LH_PORT, LH_NO_FAIL=1 (frontend/README.md, "Quality budgets").
+lighthouse: ## Lighthouse on every main page, mobile and desktop, median of 3: fails under 90 performance or 95 accessibility (about 25 minutes)
+	$(NPM) run build
+	$(NPM) run lighthouse
+
+# The stack suite's specs against the production build, run here with no Docker: ARGS
+# goes to Playwright, as in make e2e-prod ARGS="accessibility-sweep keyboard --project=chromium"
+e2e-prod: ## Run stack specs here against the production build that the app serves, with no Docker (ARGS="accessibility-sweep --project=chromium")
+	$(NPM) run build
+	$(NPM) run e2e:prod -- $(ARGS)
 
 bench: ## Time the move generators on a fixed, seeded workload (never part of check)
 	uv run python backend/engine/benchmarks/movegen_benchmark.py

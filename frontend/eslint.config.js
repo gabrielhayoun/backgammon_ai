@@ -16,6 +16,8 @@ export default defineConfig(
     "playwright-report",
     "test-results",
     "stack-results",
+    // Lighthouse's runs (BG-77).
+    "lighthouse-reports",
   ]),
 
   js.configs.recommended,

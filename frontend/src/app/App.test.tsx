@@ -117,8 +117,8 @@ describe("App", () => {
       "POST /api/v1/guest-sessions",
       "POST /api/v1/matches",
       "GET /api/v1/matches/m-42",
-      // The room asks which bot comments (BG-69).
-      "GET /api/v1/bots",
+      // The room needs the catalogue to say which bot comments (BG-69): it takes the one
+      // the play page's loader fetched a moment ago, and asks no more (BG-77).
     ]);
     expect(server.last.url).toBe("ws://localhost:3000/ws/matches/m-42");
     act(() => {

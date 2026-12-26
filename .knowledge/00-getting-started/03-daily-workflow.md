@@ -31,12 +31,15 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make e2e-image-tag` | Prints the browser image's Playwright version and tag, and the app image's tag, as `name=value` lines; the E2E workflow builds the images from them |
 | `make e2e-stack` | Builds the app image and the browser runner, then plays real games in the four browser profiles against the production image with PostgreSQL (`compose.e2e.yaml`), and copies the report into `frontend/stack-results/` (see "The stack suite") |
 | `make e2e-stack-build`, `make e2e-stack-run` | The two halves of `make e2e-stack`: build the two images, and run the suite with them already built. The E2E workflow builds the images with its layer cache, then calls the second |
+| `make e2e-prod` | Runs the stack suite's specs on this machine, with no Docker, against the production build that the app serves from memory (`ARGS` goes to Playwright, as in `make e2e-prod ARGS="accessibility-sweep keyboard --project=chromium"`): the accessibility sweep and the keyboard specs run this way (BG-77) |
+| `make size-frontend` | Builds the frontend and fails when its gzipped initial JavaScript, its largest route chunk or its CSS is over `frontend/budgets.json`; part of `make check`, about five seconds |
+| `make lighthouse` | Builds the frontend, serves it from the app with a seeded guest and runs Lighthouse on the ten main pages, mobile and desktop, three runs each (about 25 minutes, one run at a time): it fails under 90 for performance or 95 for accessibility, and writes `frontend/lighthouse-reports/` (see the frontend's README, "Quality budgets") |
 | `make lint` | Runs the linters and format checks: ruff, import-linter, deptry, ESLint and Prettier |
 | `make format` | Formats and auto-fixes the Python and TypeScript code |
 | `make typecheck` | Runs mypy in strict mode and the TypeScript compiler |
 | `make gen-types` | Exports the wire contract to `contracts/openapi.json`, then regenerates the TypeScript client in `frontend/src/shared/api/generated/` from it |
 | `make check-types` | Regenerates both into a temporary folder and fails, showing the difference, when the committed files differ; it never writes in the working tree |
-| `make check` | Lint, type checks, tests, context validation and `make check-types`; CI runs the same plus `make test-properties` |
+| `make check` | Lint, type checks, tests, the frontend's size budget, context validation and `make check-types`; CI runs the same plus `make test-properties` |
 | `make bench` | Times the reference and the fast move generators on a fixed, seeded workload of random games and prints a table; never part of `make check` |
 | `make docs` | Builds the Sphinx site, with warnings treated as errors |
 | `make docs-serve` | Builds the site and serves it on `http://localhost:8001` |

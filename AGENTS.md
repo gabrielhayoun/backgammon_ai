@@ -298,7 +298,7 @@ make setup             # install dependencies and git hooks
 make dev               # frontend dev server (http://localhost:3000)
 make api               # backend API with reload (http://localhost:8000, docs at /api/v1/docs); BG_LOG_FORMAT=json make api 2>&1 | jq -R 'fromjson?' reads its logs
 set -a; . ./.env; set +a; make api   # the same, with the git-ignored .env's BG_ANTHROPIC_API_KEY: the Claude bots play (BG-65)
-make check             # lint, types, tests, context, contract drift (CI also runs make test-properties)
+make check             # lint, types, tests, size budget, context, contract drift (CI also runs make test-properties)
 make test              # all unit tests (make test-backend / make test-frontend)
 make test-properties   # Python tests at 2,000 Hypothesis examples each, no coverage
 make lint              # linters and format checks (make lint-backend / make lint-frontend)
@@ -306,6 +306,9 @@ make format            # auto-format Python and TypeScript
 make typecheck         # mypy --strict and tsc
 make gen-types         # export contracts/openapi.json and regenerate the TypeScript client
 make check-types       # fail if regenerating would change them (CI's contract-drift job)
+make size-frontend     # build the frontend, fail if its gzipped JavaScript or CSS is over frontend/budgets.json (part of make check, BG-77)
+make lighthouse        # Lighthouse on the ten main pages, mobile and desktop, median of 3; fails under 90 performance or 95 accessibility; about 25 minutes (BG-77)
+make e2e-prod ARGS="accessibility-sweep keyboard --project=chromium"  # stack specs against the production build that the app serves, no Docker (BG-77)
 make docs              # build the docs site (make docs-serve to preview on :8001)
 make db-up             # the Compose database alone, on 127.0.0.1:55432; prints its BG_DATABASE_URL
 make db-migrate        # apply the migrations to BG_DATABASE_URL (refuses when it is unset)
