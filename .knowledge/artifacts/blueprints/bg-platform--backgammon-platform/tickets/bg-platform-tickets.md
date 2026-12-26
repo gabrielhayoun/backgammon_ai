@@ -74,9 +74,9 @@ has a command line and no page; clocks and an admin console are not built.
 - EPIC-02-PLAYABLE-SLICE: M2 Playable Slice (16 tickets, Effort: High)
 - EPIC-03-ACCOUNTS-PERSISTENCE: M3 Persistence and AI Connections (18 tickets, 4 of them
   dropped, so 14 live; Effort: High)
-- EPIC-04-TD-GAMMON-MCP: M4 TD-Gammon and the MCP Server (10 tickets, Effort: High)
-- EPIC-05-AI-IN-PRODUCT: M5 AI in the Product (12 tickets, Effort: Medium)
-- EPIC-06-SHIP: M6 Ship (9 tickets, Effort: Medium)
+- EPIC-04-TD-GAMMON-MCP: M4 TD-Gammon and the MCP Server (12 tickets, Effort: High)
+- EPIC-05-AI-IN-PRODUCT: M5 AI in the Product (14 tickets, Effort: Medium)
+- EPIC-06-SHIP: M6 Ship (11 tickets, Effort: Medium)
 
 **Ticket Index:**
 
@@ -165,6 +165,9 @@ has a command line and no page; clocks and an admin console are not built.
 | BG-81 | Final end-to-end acceptance | Task | M6 / Platform | Medium | `test/BG-81-final-acceptance` |
 | BG-82 | ChatGPT player, one arena bot per LLM model, recorded games and a spend guard | Task | M5 / Built-in AI | High | `ft/BG-82-llm-players-recorded-arena` |
 | BG-83 | Recorded tournament of the LLM models and the TD network, and the comparison report | Task | M5 / Built-in AI | Medium | `test/BG-83-llm-tournament` |
+| BG-84 | ChatGPT bots in the server's catalogue, beside Claude | Task | M5 / External AI | Medium | `ft/BG-84-chatgpt-seats` |
+| BG-85 | Docker-free development: PostgreSQL tests, a development database and the browser stack suite, natively | Task | M6 / Platform | Medium | `conf/BG-85-docker-free` |
+| BG-89 | Shareable clips of the recorded games | Task | M6 / Platform | Medium | `ft/BG-89-shareable-clips` |
 
 **Recommended Implementation Order:**
 1. EPIC-00-FOUNDATIONS - everything else builds on the workspace, the tooling and CI; BG-1 is
@@ -290,6 +293,7 @@ EPIC-05 (M5)
   External AI:  BG-22, BG-34, BG-36, BG-63 -> BG-65
   Built-in AI:  BG-34, BG-57, BG-59 -> BG-82
                 BG-55, BG-56, BG-58, BG-59, BG-82 -> BG-83
+  External AI:  BG-65, BG-82 -> BG-84 (and credit on the OpenAI account)
 
 EPIC-06 (M6)
   Platform:     BG-65, BG-67 -> BG-73
@@ -301,6 +305,8 @@ EPIC-06 (M6)
                 BG-72, BG-76, BG-77 -> BG-79
                 BG-73, BG-74, BG-75 -> BG-80
                 BG-72 to BG-80 -> BG-81
+                BG-30, BG-35, BG-37, BG-72, BG-77 -> BG-85
+                BG-79, BG-83 -> BG-89
 ```
 
 ---

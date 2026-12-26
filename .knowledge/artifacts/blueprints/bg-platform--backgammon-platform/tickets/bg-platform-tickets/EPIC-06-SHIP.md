@@ -24,7 +24,9 @@ it in minutes (G5, US-31, US-32).
   - the deployment decision, ADR-016, and a deployment only if a fully free host exists
     (BG-80);
   - the final end-to-end acceptance (BG-81);
-  - development without Docker, which the owner asked for on 2026-12-26 (BG-85).
+  - development without Docker, which the owner asked for on 2026-12-26 (BG-85);
+  - short shareable clips of the recorded games, with the models' comments as captions
+    (BG-89).
 - **Done when:**
   - Lighthouse scores at least 90, with accessibility at least 95, on the main pages, and a
     whole turn can be played by keyboard alone (BG-77);
@@ -81,6 +83,7 @@ it in minutes (G5, US-31, US-32).
 | BG-80 | Deployment: the free-host check, ADR-016 and a deployment if one exists | Platform | Medium | `conf/BG-80-deployment` |
 | BG-81 | Final end-to-end acceptance | Platform | Medium | `test/BG-81-final-acceptance` |
 | BG-85 | Docker-free development: PostgreSQL tests, a development database and the browser stack suite, natively | Platform | Medium | `conf/BG-85-docker-free` |
+| BG-89 | Shareable clips of the recorded games | Platform | Medium | `ft/BG-89-shareable-clips` |
 
 - [ ] **BG-73: Structured logs with request, match and command correlation (ADR-018)**
 
@@ -1046,6 +1049,78 @@ required nowhere.
 - [ ] `make check` passes with and without `BG_TEST_DATABASE_URL`; `make docs` passes
 - [ ] No linter errors
 - [ ] Documentation updated (setup, daily workflow, running it, `AGENTS.md`)
+- [ ] Meets acceptance criteria
+
+---
+
+- [ ] **BG-89: Shareable clips of the recorded games**
+
+**Issue Type:** Task
+
+**Summary:** Shareable clips of the recorded games
+
+**Effort Estimate:** Medium (for reference only)
+
+**Labels:** m6, platform, showcase, docs
+
+**Parent Epic:** EPIC-06-SHIP (M6 Ship)
+
+**Milestone / Lane:** M6 Ship / Platform lane
+
+**Branch:** `ft/BG-89-shareable-clips`
+
+**Description:**
+The owner wants to share the most striking games, for example on TikTok. The tournament's games
+are recorded with every roll, every play and the models' comments (BG-83, BG-86). This ticket
+turns a chosen recorded game, or a stretch of one, into a short vertical clip: the board animates
+each move, and the model's comment appears as a caption. The owner posts the clips; the tool never
+uploads anything. It was recorded on 2026-12-26, at the owner's request.
+
+**Acceptance Criteria:**
+- [ ] A `make` target (name fixed in the spec) renders a clip from a record file and a game, and
+  optionally a range of moves, natively: frames of the game's own board taken in muted headless
+  Chromium, as BG-79's `make readme-assets` does, and composed with Pillow; no Docker
+- [ ] The clip is vertical (9:16, 1080 × 1920), at most 60 seconds, legible on a phone: the
+  players' names, each roll and play, and the model's comment as a caption on its moves, with a
+  title card and an end card that gives the result
+- [ ] The output is animated WebP or WebM, made without a new global tool. MP4, which most
+  platforms prefer, needs ffmpeg, a global install that is the owner's decision; the docs say how
+  to convert once it is installed
+- [ ] A short list of candidate games, chosen from the records with a reason for each (for
+  example Opus's double hit, its best play, a TD-Gammon win over Opus), and three clips rendered
+  from it. Large files stay out of git, with the command that regenerates them
+- [ ] Nothing is uploaded or posted
+
+**Technical Details:**
+
+**Packages and Paths:**
+- `frontend/scripts/` (the clip runner), a page or spec that replays a record on the board,
+  `docs/assets/compose.py` (reused or extended), a converter from an arena record to board
+  positions, `Makefile`
+- `frontend/README.md` or a docs page (how to make a clip)
+
+**Dependencies:**
+- Blocks: none
+- Is Blocked By: BG-79, BG-83
+- Related To: BG-86 (more recorded games), BG-76 (the hero player)
+
+**Testing Requirements:**
+- Unit Tests: the record-to-positions converter; the caption layout
+- Integration Tests: one short clip rendered at low resolution in a test
+- E2E Tests: none
+- Manual Testing: watch the three clips on a phone
+
+**Implementation Notes:**
+- Muted Chromium only: WebKit and Firefox play the game's sounds aloud (the owner's rule).
+- No personal data in a clip.
+- Standards: Y415, Z301, TY740.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-89/`
+- [ ] Code implemented test-first (Y415) and reviewed in a pull request from
+  `ft/BG-89-shareable-clips`
+- [ ] `make check` passes
+- [ ] Documentation updated (how to make a clip)
 - [ ] Meets acceptance criteria
 
 ---
