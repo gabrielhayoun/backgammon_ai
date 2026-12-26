@@ -53,7 +53,7 @@ test("the game room has no axe violations once the match is over", async ({ page
 });
 
 test("the play page has no axe violations, with the bots listed", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/play");
   // The catalogue has loaded (BG-68): the first bot is chosen and the button is on.
   await expect(page.getByRole("button", { name: "Start the game" })).toBeEnabled();
 

@@ -175,11 +175,12 @@ format: ## Auto-format and auto-fix Python and TypeScript code
 
 typecheck: typecheck-backend typecheck-frontend ## Type-check everything
 
-typecheck-backend: ## mypy --strict on each Python package (code, tests, benchmarks, examples) and the shared test set-up
+typecheck-backend: ## mypy --strict on each Python package (code, tests, benchmarks, examples, scripts) and the shared test set-up
 	@for pkg in $(PY_PACKAGES); do \
 		echo "mypy $$pkg"; benchmarks=$$(test -d $$pkg/benchmarks && echo $$pkg/benchmarks); \
 		examples=$$(test -d $$pkg/examples && echo $$pkg/examples); \
-		uv run mypy $$pkg/src $$pkg/tests $$benchmarks $$examples || exit 1; \
+		scripts=$$(test -d $$pkg/scripts && echo $$pkg/scripts); \
+		uv run mypy $$pkg/src $$pkg/tests $$benchmarks $$examples $$scripts || exit 1; \
 	done
 	uv run mypy backend/conftest.py
 
@@ -216,6 +217,15 @@ check: lint typecheck test validate-context check-types ## Everything CI runs; k
 
 bench: ## Time the move generators on a fixed, seeded workload (never part of check)
 	uv run python backend/engine/benchmarks/movegen_benchmark.py
+
+# The landing page's hero replays this match (BG-76): two free built-in bots on the real
+# server in memory, seeded dice, no paid model. ARGS passes options, as in:
+# make record-landing ARGS="--check" (exit 1 if the committed file would change)
+LANDING_MATCH := $(FRONTEND)/src/features/landing/landing-match.json
+
+.PHONY: record-landing
+record-landing: ## Record the landing page's hero match again, about half a minute (ARGS="--check" only compares)
+	uv run python backend/server/scripts/record_landing_match.py --out $(LANDING_MATCH) $(ARGS)
 
 # The nightly run of .github/workflows/e2e.yml runs make bench only: adding the search
 # benchmark to it changes CI, which awaits the owner's approval (BG-48). It ends with

@@ -15,7 +15,7 @@ export function NotFound() {
     <section className={PANEL}>
       <h1 className="text-2xl font-bold">Page not found</h1>
       <p>There is nothing at this address.</p>
-      <Link to="/" className={LINK}>
+      <Link to="/play" className={LINK}>
         Start a new game
       </Link>
     </section>
@@ -53,7 +53,7 @@ export function GameRoomError({ error }: ErrorComponentProps) {
           Try again
         </button>
       ) : null}
-      <Link to="/" className={LINK}>
+      <Link to="/play" className={LINK}>
         Start a new game
       </Link>
     </section>

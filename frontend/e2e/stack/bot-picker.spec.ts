@@ -37,7 +37,7 @@ test("the new-game page lists the bots in the server's order, then hot-seat", as
   page,
 }) => {
   const bots = await catalogue(page);
-  await page.goto("/");
+  await page.goto("/play");
   const group = page.getByRole("group", { name: "Opponent" });
 
   const radios = group.getByRole("radio");
@@ -63,7 +63,7 @@ test("a guest picks TD 0-ply, plays it, and finds it chosen again", async ({
   expect(td?.available, "the server's champion is loaded").toBe(true);
   const name = nameOf(td, "TD 0-ply bot");
 
-  await page.goto("/");
+  await page.goto("/play");
   await page.getByRole("radio", { name, exact: true }).check();
   await page.getByRole("spinbutton", { name: "Points to win" }).fill("1");
   await page.getByRole("button", { name: "Start the game" }).click();
@@ -81,7 +81,7 @@ test("a guest picks TD 0-ply, plays it, and finds it chosen again", async ({
   ).toBeVisible();
 
   // The last game's choice is what the next visit starts from, and a reload keeps it.
-  await page.goto("/");
+  await page.goto("/play");
   await expect(page.getByRole("radio", { name, exact: true })).toBeChecked();
   await expect(page.getByRole("spinbutton", { name: "Points to win" })).toHaveValue(
     "1",
@@ -92,7 +92,7 @@ test("a guest picks TD 0-ply, plays it, and finds it chosen again", async ({
 
 test("the opponent can be chosen with the keyboard alone", async ({ page }) => {
   const bots = await catalogue(page);
-  await page.goto("/");
+  await page.goto("/play");
   const [first, second] = bots.filter((bot) => bot.available);
   const [from, to] = [nameOf(first, "first bot"), nameOf(second, "second bot")];
 
@@ -106,7 +106,7 @@ test("the opponent can be chosen with the keyboard alone", async ({ page }) => {
 
 test("hot-seat stays usable when the list of bots cannot load", async ({ page }) => {
   await page.route("**/api/v1/bots", (route) => route.abort());
-  await page.goto("/");
+  await page.goto("/play");
 
   await expect(page.getByRole("alert")).toContainText(
     "The list of opponents could not be loaded.",
@@ -122,7 +122,7 @@ test("hot-seat stays usable when the list of bots cannot load", async ({ page })
 
 test("Try again loads the list once the server answers", async ({ page }) => {
   await page.route("**/api/v1/bots", (route) => route.abort());
-  await page.goto("/");
+  await page.goto("/play");
   await expect(page.getByRole("alert")).toBeVisible();
 
   await page.unroute("**/api/v1/bots");

@@ -239,7 +239,7 @@ test("the leaderboard fits a 390 px phone without sideways scrolling of the page
 test("the navigation reaches the arena and the leaderboard from the play page", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/play");
   const nav = page.getByRole("navigation", { name: "Main" });
 
   await nav.getByRole("link", { name: "Arena" }).click();

@@ -70,7 +70,7 @@ async function watchHeading() {
 
 describe("the arena and leaderboard routes", () => {
   it("links the arena and the leaderboard from the header, on every page", async () => {
-    const { router } = renderApp("/");
+    const { router } = renderApp("/play");
     await screen.findByRole("heading", { level: 1, name: "Play backgammon" });
 
     await userEvent.click(nav().getByRole("link", { name: "Arena" }));

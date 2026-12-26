@@ -81,11 +81,20 @@ export interface AppContext {
   readonly sounds: SoundBoard;
   /** Opens a watcher's session on a match of the arena (BG-71), not yet connected. */
   readonly watch: (matchId: MatchId) => WatchSession;
+  /** Waits between the steps of an animation, and between the frames of a replay. */
+  readonly scheduler: Scheduler;
+  /** Whether the system asks for reduced motion now. */
+  readonly reducedMotion: () => boolean;
   /**
    * Builds a room's animation queue over its session, for the user who plays; `null` for
-   * a watcher, who plays no side, so every play is drawn.
+   * a watcher, who plays no side, so every play is drawn. `silent` leaves the sounds out:
+   * the landing page's hero (BG-76) is not a game, and never makes a noise.
    */
-  readonly animate: (session: AnimatedSession, me: User | null) => AnimationQueue;
+  readonly animate: (
+    session: AnimatedSession,
+    me: User | null,
+    options?: { readonly silent?: boolean },
+  ) => AnimationQueue;
 }
 
 function localStorageOrNull(): KeyValueStorage | null {
@@ -166,7 +175,11 @@ export function createAppContext(platform: AppPlatform): AppContext {
     enabled: () => preferences.store.getState().sound,
   });
   const reducedMotion = platform.prefersReducedMotion ?? (() => false);
-  const animate = (session: AnimatedSession, me: User | null) =>
+  const animate = (
+    session: AnimatedSession,
+    me: User | null,
+    options: { readonly silent?: boolean } = {},
+  ) =>
     new AnimationQueue({
       session: session.store,
       scheduler: platform.scheduler,
@@ -174,10 +187,20 @@ export function createAppContext(platform: AppPlatform): AppContext {
         speed: preferences.store.getState().speed,
         reducedMotion: reducedMotion(),
       }),
-      sounds,
+      ...(options.silent === true ? {} : { sounds }),
       // The plays of the user's own sides are drawn by their moves already.
       isOwnSide: (side) =>
         me !== null && session.store.getState().seats?.[side].id === me.id,
     });
-  return { queryClient, api, games, watch, preferences, sounds, animate };
+  return {
+    queryClient,
+    api,
+    games,
+    watch,
+    preferences,
+    sounds,
+    scheduler: platform.scheduler,
+    reducedMotion,
+    animate,
+  };
 }

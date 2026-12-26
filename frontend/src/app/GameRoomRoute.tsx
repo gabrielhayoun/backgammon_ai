@@ -24,7 +24,7 @@ export function GameRoomRoute() {
       onReload={reloadPage}
     >
       <span className="flex flex-wrap gap-x-4 gap-y-1 justify-self-start">
-        <Link to="/" className={LINK}>
+        <Link to="/play" className={LINK}>
           New game
         </Link>
         <Link

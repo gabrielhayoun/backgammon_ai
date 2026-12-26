@@ -1,6 +1,6 @@
 /**
- * The routes (BG-26, BG-42, BG-45, BG-71), code-based: the play page at `/`, the game room
- * at `/matches/$matchId`, the history at `/history`, a match's replay at
+ * The routes (BG-26, BG-42, BG-45, BG-71, BG-76), code-based: the landing page at `/`, the
+ * play page at `/play`, the game room at `/matches/$matchId`, the history at `/history`, a match's replay at
  * `/matches/$matchId/replay`, the arena at `/arena` and its watch view at
  * `/arena/$matchId`, the leaderboard at `/leaderboard`, the settings at `/settings`, the
  * theme editor at `/settings/theme`, and "Page not found" for the rest. The router's context carries the
@@ -22,6 +22,7 @@ import { ArenaRoute } from "./ArenaRoute";
 import { loadGameRoom } from "./game-room-loader";
 import { GameRoomRoute } from "./GameRoomRoute";
 import { HistoryRoute } from "./HistoryRoute";
+import { LandingRoute } from "./LandingRoute";
 import { LeaderboardRoute } from "./LeaderboardRoute";
 import { PlayRoute } from "./PlayRoute";
 import { parseReplaySearch } from "./replay-search";
@@ -39,9 +40,15 @@ const rootRoute = createRootRouteWithContext<AppContext>()({
   notFoundComponent: NotFound,
 });
 
-const playRoute = createRoute({
+const landingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
+  component: LandingRoute,
+});
+
+const playRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/play",
   component: PlayRoute,
 });
 
@@ -118,6 +125,7 @@ const themeEditorRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
+  landingRoute,
   playRoute,
   gameRoomRoute,
   historyRoute,
