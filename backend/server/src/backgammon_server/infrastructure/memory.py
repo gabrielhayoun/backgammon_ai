@@ -38,6 +38,11 @@ from typing import Self
 
 from backgammon_engine import Event, Phase
 from backgammon_server.application.bot_tokens import BotToken
+from backgammon_server.application.commentary import (
+    Commentary,
+    Remark,
+    number_remarks,
+)
 from backgammon_server.application.errors import (
     BotTokenNotFoundError,
     ConflictError,
@@ -512,7 +517,7 @@ class InMemoryMatchRepository:
             raise MatchNotFoundError(msg)
         self._staged.matches[match.match_id] = match
 
-    async def append(
+    async def append(  # noqa: PLR0913 (a log's append: all keyword-only but two)
         self,
         match_id: MatchId,
         events: Sequence[Event],
@@ -520,6 +525,7 @@ class InMemoryMatchRepository:
         expected_version: int,
         cmd_id: CmdId | None,
         recorded_at: datetime,
+        remarks: Sequence[Remark] = (),
     ) -> tuple[RecordedEvent, ...]:
         """Stage events after the match's version, numbered from the next ``seq``.
 
@@ -528,8 +534,10 @@ class InMemoryMatchRepository:
         :param expected_version: The version they were decided on.
         :param cmd_id: The command that caused them.
         :param recorded_at: When they are recorded.
-        :return: The events as recorded.
-        :raises ValueError: If ``events`` is empty.
+        :param remarks: What the seat said; stored as commentary of the first event.
+        :return: The events as recorded; the first carries the commentary.
+        :raises ValueError: If ``events`` is empty, or two remarks share an author and
+            a kind.
         :raises MatchNotFoundError: If the match does not exist.
         :raises VersionConflictError: If the match is at another version.
         :raises DuplicateCommandError: If the match has recorded ``cmd_id``.
@@ -553,12 +561,14 @@ class InMemoryMatchRepository:
         if cmd_id in taken:
             msg = f"match {match_id} has already recorded command {cmd_id}"
             raise DuplicateCommandError(msg)
+        commentary = number_remarks(remarks, version + 1)
         recorded = tuple(
             RecordedEvent(
                 seq=version + offset,
                 event=event,
                 cmd_id=cmd_id,
                 recorded_at=recorded_at,
+                commentary=commentary if offset == 1 else (),
             )
             for offset, event in enumerate(events, start=1)
         )
@@ -584,6 +594,21 @@ class InMemoryMatchRepository:
         :param cmd_id: The command.
         """
         return tuple(event for event in self._log(match_id) if event.cmd_id == cmd_id)
+
+    async def recent_commentary(
+        self, match_id: MatchId, *, limit: int
+    ) -> tuple[Commentary, ...]:
+        """Return the match's last ``limit`` lines of commentary, oldest first.
+
+        :param match_id: The match.
+        :param limit: The most lines to return; at least 1.
+        :raises ValueError: If ``limit`` is below 1.
+        """
+        if limit < 1:
+            msg = f"a tail of commentary holds at least one line, not {limit}"
+            raise ValueError(msg)
+        lines = [line for event in self._log(match_id) for line in event.commentary]
+        return tuple(lines[-limit:])
 
     async def unfinished(self, *, user_id: UserId | None = None) -> tuple[MatchId, ...]:
         """Return the matches not over, all of them or ``user_id``'s, oldest first.

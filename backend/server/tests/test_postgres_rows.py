@@ -12,9 +12,10 @@ import pytest
 from server_builders import ALICE, BOB, NOW, RANDOM, SPECTATOR, a_user
 from server_stores import every_event, states_of_every_phase
 
-from backgammon_engine import Event, MatchState, Phase
+from backgammon_engine import Event, MatchState, Phase, Side
 from backgammon_server.application.bot_tokens import BotToken
 from backgammon_server.application.catalogue import Difficulty
+from backgammon_server.application.commentary import Commentary
 from backgammon_server.application.history import HistoryEntry
 from backgammon_server.application.identity import Session, User
 from backgammon_server.application.ids import (
@@ -34,6 +35,8 @@ from backgammon_server.infrastructure.postgres.codec import (
 from backgammon_server.infrastructure.postgres.readers import CodecError
 from backgammon_server.infrastructure.postgres.rows import (
     command_row,
+    commentary_of,
+    commentary_row,
     entry_of,
     event_row,
     history_result,
@@ -352,6 +355,66 @@ def test_a_commands_row_spans_its_first_and_last_event() -> None:
         "first_seq": 4,
         "last_seq": 6,
     }
+
+
+# --------------------------------------------------------------------- commentary
+
+
+def said(kind: str = "comment", text: str = "Making my five-point.") -> Commentary:
+    return Commentary(
+        seq=4,
+        author=UserId("bot-claude-opus-5-5"),
+        side=Side.BLACK,
+        kind=kind,  # type: ignore[arg-type]
+        text=text,
+    )
+
+
+@pytest.mark.parametrize("kind", ["comment", "analysis", "notice"])
+def test_a_line_of_commentary_reads_back_from_its_row(kind: str) -> None:
+    line = said(kind)
+
+    assert commentary_of(commentary_row(MATCH, line)) == line
+
+
+def test_a_commentary_row_holds_the_key_the_side_the_kind_and_the_line() -> None:
+    assert commentary_row(MATCH, said("notice", "Claude is resting.")) == {
+        "match_id": "m-1",
+        "seq": 4,
+        "author": "bot-claude-opus-5-5",
+        "kind": "notice",
+        "side": "black",
+        "text": "Claude is resting.",
+    }
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "message"),
+    [
+        ("kind", "shout", "expected one of 'comment', 'analysis', 'notice'"),
+        ("side", "green", "expected one of 'white', 'black'"),
+        ("text", "two\nlines", "plain line"),
+        ("text", "", "plain line"),
+        ("seq", 0, "from 1"),
+        ("author", None, "author"),
+    ],
+)
+def test_a_commentary_row_that_cannot_be_read_is_a_codec_error(
+    column: str, value: object, message: str
+) -> None:
+    row = commentary_row(MATCH, said())
+    row[column] = value
+
+    with pytest.raises(CodecError, match=message):
+        commentary_of(row)
+
+
+def test_a_commentary_row_that_lacks_a_column_is_a_codec_error() -> None:
+    row = commentary_row(MATCH, said())
+    del row["side"]
+
+    with pytest.raises(CodecError, match="side"):
+        commentary_of(row)
 
 
 # --------------------------------------------------------------------- history

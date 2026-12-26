@@ -19,7 +19,9 @@ the prompt, the answer check and the fallbacks are the same for both:
 
 Every call yields a :class:`LlmCall`, given to the ``on_call`` callback: the model
 that answered, the effort, the tokens, the latency, the cost, and the model's play and
-comment or the reason it did not stand. A ``before_call`` gate runs before every call
+comment or the reason it did not stand. The comment also rides on the decision the agent
+returns (:class:`~backgammon_ai.decisions.Comment`, BG-66), so the seat's owner can show
+it; the fallback's decisions carry none. A ``before_call`` gate runs before every call
 and may stop it by raising: the arena's spend guard (BG-82). The logs name the reason
 of every fallback, never the prompt, the answer or the key.
 """
@@ -27,13 +29,14 @@ of every fallback, never the prompt, the answer or the key.
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import ClassVar, Final, override
 
 from backgammon_ai.agent import Agent
 from backgammon_ai.decisions import (
     Action,
+    Comment,
     Decision,
     DecisionKind,
     DecisionRequest,
@@ -302,7 +305,7 @@ class LlmAgent(Agent):
         comment: str,
         latency: float,
     ) -> Decision:
-        """Log and record the model's play, then return it."""
+        """Log and record the model's play, then return it with its comment."""
         usage = answer.usage
         _LOGGER.info(
             "%s chose play %s of %d at effort %s; tokens: %d input, %d cache-write, "
@@ -328,6 +331,8 @@ class LlmAgent(Agent):
                 asked=_asked(call, answer),
             )
         )
+        if comment:
+            return replace(decision, comment=Comment(kind="comment", text=comment))
         return decision
 
     def _fall_back(  # noqa: PLR0913 (a call's parts, all needed to record it)

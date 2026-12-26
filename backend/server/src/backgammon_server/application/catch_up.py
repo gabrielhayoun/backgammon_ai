@@ -10,7 +10,8 @@ gap, it asks for what it missed, and :class:`CatchUp` answers one of two ways:
 - the match's :class:`~backgammon_server.application.matches.MatchSnapshot`, when it
   missed more than the caller's limit, or names a ``seq`` the log does not reach (a
   client that outlived the server's memory): it starts again from the match as it
-  stands.
+  stands, with the most recent commentary (BG-66), so that what was just said is not
+  lost with the events it skipped. The missed events carry their own.
 
 The limit is the delivery layer's (ADR-005 replays up to 200 events). The states come
 from the engine's fold (ADR-004): :func:`fold_events` gives each event of a log the
@@ -23,6 +24,7 @@ from typing import Final
 
 from backgammon_engine import MatchDecider, MatchState
 from backgammon_server.application.access import require_viewer
+from backgammon_server.application.commentary import RECENT_COMMENTARY
 from backgammon_server.application.identity import Principal
 from backgammon_server.application.ids import MatchId
 from backgammon_server.application.loading import load_match, load_players
@@ -124,10 +126,14 @@ class CatchUp:
                     version=last.recorded.seq,
                 )
             white, black = await load_players(uow, loaded.record)
+            commentary = await uow.matches.recent_commentary(
+                match_id, limit=RECENT_COMMENTARY
+            )
         return MatchSnapshot(
             match_id=match_id,
             white=white,
             black=black,
             state=loaded.state,
             version=loaded.version,
+            commentary=commentary,
         )

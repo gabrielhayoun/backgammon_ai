@@ -27,7 +27,7 @@ from ai_test_matches import (
 from ai_test_policies import ScriptedPolicy
 
 from backgammon_ai.agent import Agent
-from backgammon_ai.decisions import Action, Decision, DecisionRequest
+from backgammon_ai.decisions import Action, Comment, Decision, DecisionRequest
 from backgammon_ai.llm.agent import (
     Availability,
     ClaudeAgent,
@@ -97,8 +97,17 @@ def decide(agent: Agent, request: DecisionRequest) -> Decision:
 
 
 def play(play_id: int) -> Decision:
-    """Return the decision to make the play ``play_id``."""
+    """Return the decision to make the play ``play_id``, as a fallback makes it."""
     return Decision(action=Action.PLAY, play_id=PlayId(play_id))
+
+
+def claude(play_id: int, comment: str = "A sound play.") -> Decision:
+    """Return the decision of Claude's own play: the play and its comment."""
+    return Decision(
+        action=Action.PLAY,
+        play_id=PlayId(play_id),
+        comment=Comment(kind="comment", text=comment),
+    )
 
 
 @pytest.mark.parametrize(
@@ -147,7 +156,7 @@ def test_a_real_choice_makes_one_call_and_claudes_play_stands() -> None:
 
     decision = decide(agent, OPENING)
 
-    assert decision == play(7)
+    assert decision == claude(7, "Making my bar point.")
     (sent,) = client.requests
     assert sent.model == "claude-opus-5-5"
     assert sent.effort == "medium"
@@ -199,13 +208,24 @@ def test_the_settings_choose_the_model_and_the_output_cap() -> None:
     assert client.requests[0].max_tokens == 4_096
 
 
+def test_a_comment_that_is_empty_adds_no_comment_to_the_decision() -> None:
+    client = ScriptedClaude(reply(answer_text(3, "")))
+    agent, calls = agent_with(client)
+
+    decision = decide(agent, OPENING)
+
+    assert decision == play(3)
+    assert decision.comment is None
+    assert calls[0].comment == ""
+
+
 def test_a_play_served_by_the_fallback_model_stands_and_names_that_model() -> None:
     client = ScriptedClaude(reply(answer_text(2), model="claude-opus-4-8"))
     agent, calls = agent_with(client)
 
     decision = decide(agent, OPENING)
 
-    assert decision == play(2)
+    assert decision == claude(2)
     assert calls[0].model == "claude-opus-4-8"
     assert calls[0].asked == "claude-opus-5-5"
     assert calls[0].cost_usd == pytest.approx(0.005452)
@@ -390,7 +410,7 @@ def test_the_availability_is_read_at_every_decision() -> None:
     agent.settings = ClaudeSettings(kill_switch=True)
     second = decide(agent, OPENING)
 
-    assert (first, second) == (play(0), play(9))
+    assert (first, second) == (claude(0), play(9))
     assert len(client.requests) == 1
 
 
@@ -401,7 +421,7 @@ def test_without_a_recorder_the_agent_decides_the_same() -> None:
         fallback=FALLBACK,
     )
 
-    assert decide(agent, OPENING) == play(5)
+    assert decide(agent, OPENING) == claude(5)
 
 
 def test_the_agent_follows_the_agent_contract() -> None:
@@ -426,7 +446,7 @@ def test_the_gate_runs_before_each_call_and_what_it_raises_ends_the_decision() -
 
     agent, calls = agent_with(client, before_call=gate)
 
-    assert decide(agent, OPENING) == play(1)
+    assert decide(agent, OPENING) == claude(1)
     with pytest.raises(StopRequested):
         decide(agent, OPENING)
 

@@ -264,6 +264,7 @@ describe("WatchRoom", () => {
 
     serve(server, {
       type: "snapshot",
+      commentary: [],
       snapshot: {
         ...over,
         state: {

@@ -17,6 +17,7 @@ from typing import Self
 
 from backgammon_engine import Event, MatchState, Side
 from backgammon_server.application.catalogue import Difficulty
+from backgammon_server.application.commentary import Commentary
 from backgammon_server.application.identity import User, UserKind
 from backgammon_server.application.ids import CmdId, MatchId, TurnId, UserId
 
@@ -144,6 +145,9 @@ class RecordedEvent:
     :param cmd_id: The command that caused it; ``None`` for ``MatchCreated``, which no
         seat's command causes.
     :param recorded_at: When it was appended.
+    :param commentary: What the seat that caused it said with it (BG-66): a side record
+        beside the log, not part of the event, which the stores join to it when they
+        read the log; empty for most events.
     :raises ValueError: If ``seq`` is below 1.
     """
 
@@ -151,6 +155,7 @@ class RecordedEvent:
     event: Event
     cmd_id: CmdId | None
     recorded_at: datetime
+    commentary: tuple[Commentary, ...] = ()
 
     def __post_init__(self) -> None:
         """Refuse a place before the start of the log."""
@@ -168,6 +173,9 @@ class MatchSnapshot:
     :param black: The player of Black.
     :param state: The match's current state.
     :param version: The ``seq`` of the match's last event.
+    :param commentary: The most recent commentary, oldest first, which a catch-up that
+        sends the snapshot instead of the missed events carries (BG-66); empty
+        otherwise.
     """
 
     match_id: MatchId
@@ -175,6 +183,7 @@ class MatchSnapshot:
     black: Player
     state: MatchState
     version: int
+    commentary: tuple[Commentary, ...] = ()
 
     @property
     def turn_id(self) -> TurnId:

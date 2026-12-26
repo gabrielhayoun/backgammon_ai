@@ -28,7 +28,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
 
-from backgammon_ai.decisions import DecisionRequest, check_decision, pending_decision
+from backgammon_ai.decisions import (
+    Comment,
+    DecisionRequest,
+    check_decision,
+    pending_decision,
+)
 from backgammon_engine import MatchState
 from backgammon_server.application.actions import (
     StartNextGame,
@@ -373,15 +378,26 @@ class MatchSession:
                 turn_id,
             )
             return
-        self._queue_own(seat, agent_action(decision), turn_id)
+        self._queue_own(seat, agent_action(decision), turn_id, decision.comment)
 
-    def _queue_own(self, seat: AgentSeat, action: TurnAction, turn_id: TurnId) -> None:
-        """Queue a command of the session's own, sent as the seat's bot."""
+    def _queue_own(
+        self,
+        seat: AgentSeat,
+        action: TurnAction,
+        turn_id: TurnId,
+        comment: Comment | None = None,
+    ) -> None:
+        """Queue a command of the session's own, sent as the seat's bot.
+
+        What the agent said with its decision goes with the command, so that the use
+        case stores it with the events (BG-66): no other command carries a comment.
+        """
         command = TurnCommand(
             match_id=self.match_id,
             cmd_id=self._ports.ids.new_cmd_id(),
             turn_id=turn_id,
             action=action,
+            comment=comment,
         )
         self._queue.put_nowait(_Submission(seat.principal, command, reply=None))
 

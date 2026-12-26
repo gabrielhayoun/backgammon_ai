@@ -22,7 +22,7 @@ from server_sessions import ScriptedPerson, play_client_seat
 
 from backgammon_ai.llm.agent import FallbackReason, LlmCall
 from backgammon_ai.llm.client import LlmClient, LlmReply, LlmRequest, TokenUsage
-from backgammon_engine import Phase
+from backgammon_engine import Phase, PlayMade
 from backgammon_server import main
 from backgammon_server.application import (
     CALL_OUTCOMES,
@@ -34,6 +34,7 @@ from backgammon_server.application import (
     FallbackNotice,
     MatchId,
     NewMatch,
+    NotAParticipantError,
     OperatorSetting,
     PendingDecision,
     SeatOptions,
@@ -243,6 +244,110 @@ async def test_a_guest_plays_claude_to_the_end_with_a_record_per_call() -> None:
     }
     assert all(record.cost_usd > 0 and record.tokens is not None for record in records)
     assert rig.notices == []
+    await rig.stop()
+
+
+async def said_in(
+    rig: Rig, match_id: MatchId
+) -> list[tuple[int, object, str, str, str]]:
+    """What the bots said in a match: the event, the author, the side, the kind and
+    the text of each line, in the order of the log."""
+    async with rig.database.unit_of_work() as uow:
+        log = await uow.matches.events(match_id)
+    return [
+        (line.seq, line.author, line.side.value, line.kind, line.text)
+        for event in log
+        for line in event.commentary
+    ]
+
+
+@run_async
+async def test_claudes_comment_on_each_play_is_stored_and_the_replay_shows_it() -> None:
+    client = LastPlayClaude()
+    rig = Rig(client)
+    match_id = await rig.start(HAIKU)
+
+    phase = await rig.play(match_id)
+
+    assert phase is Phase.MATCH_OVER
+    said = await said_in(rig, match_id)
+    assert len(said) == len(client.requests) > 0  # one line per call that stood
+    assert {(who, side, kind, text) for _, who, side, kind, text in said} == {
+        (HAIKU, "black", "comment", "Last but not least.")
+    }
+    async with rig.database.unit_of_work() as uow:
+        log = await uow.matches.events(match_id)
+    assert {type(event.event) for event in log if event.commentary} == {PlayMade}
+    assert all(
+        event.commentary[0].seq == event.seq for event in log if event.commentary
+    )
+    replay = await rig.app.get_match_replay.execute(rig.guest, match_id, limit=500)
+    assert [
+        (frame.recorded.seq, [line.text for line in frame.recorded.commentary])
+        for frame in replay.frames
+        if frame.recorded.commentary
+    ] == [(seq, ["Last but not least."]) for seq, *_ in said]
+    assert rig.notices == []
+    await rig.stop()
+
+
+@run_async
+async def test_a_stranger_reads_no_commentary_of_a_guests_match() -> None:
+    rig = Rig(LastPlayClaude())
+    match_id = await rig.start(HAIKU)
+    await rig.play(match_id)
+    stranger = (await rig.app.create_guest.execute()).principal
+
+    with pytest.raises(NotAParticipantError):
+        await rig.app.get_match_replay.execute(stranger, match_id)
+    with pytest.raises(NotAParticipantError):
+        await rig.app.catch_up.execute(stranger, match_id, after=0, most=200)
+    await rig.stop()
+
+
+@run_async
+async def test_the_switch_notice_is_stored_once_at_the_play_it_took_effect() -> None:
+    client = LastPlayClaude()
+    rig = Rig(client)
+    match_id = await rig.start(OPUS)
+    person = ScriptedPerson()
+    flipped: list[int] = []
+
+    def answer(decision: PendingDecision) -> TurnAction:
+        if client.requests and not flipped:
+            flipped.append(len(client.requests))
+            rig.switch_now(on=True)
+        return person.answer(decision)
+
+    await rig.play(match_id, answer)
+
+    said = await said_in(rig, match_id)
+    notices = [line for line in said if line[3] == "notice"]
+    comments = [line for line in said if line[3] == "comment"]
+    assert len(comments) == flipped[0]  # Claude said a line for each call it made
+    (notice,) = notices  # and the notice came once, however many plays followed
+    assert notice[1:4] == (OPUS, "black", "notice")
+    assert notice[4].startswith("Claude Opus 5.5 is switched off by the operator")
+    assert notice[0] > max(line[0] for line in comments)
+    async with rig.database.unit_of_work() as uow:
+        log = await uow.matches.events(match_id)
+    assert isinstance(next(e for e in log if e.seq == notice[0]).event, PlayMade)
+    await rig.stop()
+
+
+@run_async
+async def test_the_budget_notice_is_stored_once_after_the_calls_that_were_paid() -> (
+    None
+):
+    client = CostlyClaude()
+    rig = Rig(client, settings=Settings(llm_daily_budget_usd=0.43))
+    match_id = await rig.start(HAIKU)
+
+    await rig.play(match_id)
+
+    said = await said_in(rig, match_id)
+    assert [line[3] for line in said] == ["comment"] * 3 + ["notice"]
+    assert said[-1][4].startswith("Claude Haiku 5.5 is resting: the day's budget")
     await rig.stop()
 
 

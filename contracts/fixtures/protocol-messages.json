@@ -150,7 +150,8 @@
             "resignation": null,
             "winner": null
           }
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -187,7 +188,8 @@
           "game": null,
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -213,7 +215,8 @@
           "game": null,
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -244,7 +247,8 @@
           "game": null,
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -279,7 +283,8 @@
           },
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -321,7 +326,8 @@
           },
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -356,7 +362,8 @@
           },
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -391,7 +398,8 @@
           },
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -426,7 +434,8 @@
           },
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -461,7 +470,8 @@
           },
           "resignation": "single",
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -496,7 +506,8 @@
           },
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -531,7 +542,8 @@
           },
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -571,7 +583,8 @@
           },
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -606,7 +619,8 @@
           },
           "resignation": null,
           "winner": "black"
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -916,7 +930,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 2,
@@ -937,7 +952,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 3,
@@ -963,7 +979,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 4,
@@ -993,7 +1010,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 5,
@@ -1030,7 +1048,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 6,
@@ -1060,7 +1079,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 7,
@@ -1090,7 +1110,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 8,
@@ -1120,7 +1141,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 9,
@@ -1150,7 +1172,8 @@
               "resignation": "single",
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 10,
@@ -1180,7 +1203,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 11,
@@ -1217,7 +1241,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 12,
@@ -1247,7 +1272,8 @@
               "resignation": "gammon",
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 13,
@@ -1277,7 +1303,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 14,
@@ -1312,7 +1339,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 15,
@@ -1338,7 +1366,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 16,
@@ -1368,7 +1397,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 17,
@@ -1405,7 +1435,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 18,
@@ -1435,7 +1466,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 19,
@@ -1472,7 +1504,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 20,
@@ -1502,7 +1535,8 @@
               "resignation": "single",
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 21,
@@ -1532,7 +1566,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 22,
@@ -1567,7 +1602,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           },
           {
             "seq": 23,
@@ -1597,7 +1633,8 @@
               "resignation": null,
               "winner": "black"
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           }
         ],
         "next_after": null
@@ -1671,7 +1708,8 @@
                 "backgammon": 0.0625,
                 "equity": 1.4375
               }
-            }
+            },
+            "commentary": []
           },
           {
             "seq": 12,
@@ -1714,7 +1752,8 @@
                 "backgammon": 0.0625,
                 "equity": 1.4375
               }
-            }
+            },
+            "commentary": []
           },
           {
             "seq": 13,
@@ -1747,7 +1786,8 @@
             "analysis": {
               "white": { "win": 0.0, "gammon": 0.0, "backgammon": 0.0, "equity": -2.0 },
               "black": { "win": 1.0, "gammon": 1.0, "backgammon": 0.0, "equity": 2.0 }
-            }
+            },
+            "commentary": []
           },
           {
             "seq": 14,
@@ -1785,7 +1825,8 @@
             "analysis": {
               "white": { "win": 0.0, "gammon": 0.0, "backgammon": 0.0, "equity": -2.0 },
               "black": { "win": 1.0, "gammon": 1.0, "backgammon": 0.0, "equity": 2.0 }
-            }
+            },
+            "commentary": []
           },
           {
             "seq": 15,
@@ -1811,7 +1852,8 @@
               "resignation": null,
               "winner": null
             },
-            "analysis": null
+            "analysis": null,
+            "commentary": []
           }
         ],
         "next_after": 15
@@ -1887,7 +1929,8 @@
           },
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -1922,7 +1965,8 @@
           },
           "resignation": null,
           "winner": null
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -1948,7 +1992,8 @@
           "game": null,
           "resignation": null,
           "winner": "black"
-        }
+        },
+        "commentary": []
       }
     },
     {
@@ -2020,6 +2065,600 @@
       "description": "Alice's connection dropped; the Random bot's seat stays online.",
       "schema": "ServerMessage",
       "value": { "type": "presence", "white": "offline", "black": "online" }
+    },
+    {
+      "id": "event-with-comment",
+      "description": "Black's play, with Claude's one-line comment on it (BG-66): plain text, rendered as text. The commentary names the event it belongs to, the bot that said it and the side it plays.",
+      "schema": "ServerMessage",
+      "value": {
+        "type": "event",
+        "seq": 10,
+        "event": {
+          "type": "play_made",
+          "side": "black",
+          "moves": [
+            { "from": 24, "to": 21, "die": 3, "hit": false },
+            { "from": 22, "to": 16, "die": 6, "hit": false }
+          ]
+        },
+        "state": {
+          "settings": {
+            "length": 5,
+            "crawford": true,
+            "jacoby": false,
+            "max_cube": 64,
+            "variant": "standard"
+          },
+          "phase": "turn_start",
+          "score": { "white": 0, "black": 0 },
+          "game_number": 1,
+          "crawford": "none",
+          "game": {
+            "board": {
+              "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+              "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+            },
+            "turn": "white",
+            "cube": { "value": 1, "owner": null },
+            "dice": null,
+            "position_id": "4PPgEQTg2+ABBQ"
+          },
+          "resignation": null,
+          "winner": null
+        },
+        "commentary": [
+          {
+            "seq": 10,
+            "author": "bot-claude-opus-5-5",
+            "side": "black",
+            "kind": "comment",
+            "text": "Hitting loose is worth it: his bar point is made."
+          }
+        ]
+      }
+    },
+    {
+      "id": "event-with-analysis",
+      "description": "Black's play, with a network bot's analysis of the position the play leaves: its own chances, in a fixed template (BG-66).",
+      "schema": "ServerMessage",
+      "value": {
+        "type": "event",
+        "seq": 10,
+        "event": {
+          "type": "play_made",
+          "side": "black",
+          "moves": [
+            { "from": 24, "to": 21, "die": 3, "hit": false },
+            { "from": 22, "to": 16, "die": 6, "hit": false }
+          ]
+        },
+        "state": {
+          "settings": {
+            "length": 5,
+            "crawford": true,
+            "jacoby": false,
+            "max_cube": 64,
+            "variant": "standard"
+          },
+          "phase": "turn_start",
+          "score": { "white": 0, "black": 0 },
+          "game_number": 1,
+          "crawford": "none",
+          "game": {
+            "board": {
+              "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+              "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+            },
+            "turn": "white",
+            "cube": { "value": 1, "owner": null },
+            "dice": null,
+            "position_id": "4PPgEQTg2+ABBQ"
+          },
+          "resignation": null,
+          "winner": null
+        },
+        "commentary": [
+          {
+            "seq": 10,
+            "author": "bot-td-2ply",
+            "side": "black",
+            "kind": "analysis",
+            "text": "TD 2-ply: wins 47%, gammon 19%"
+          }
+        ]
+      }
+    },
+    {
+      "id": "event-with-notice",
+      "description": "Black's play, played by the heuristic bot because the day's budget is spent, with the seat's notice: given once, at the event where the switch took effect (BG-65, BG-66).",
+      "schema": "ServerMessage",
+      "value": {
+        "type": "event",
+        "seq": 10,
+        "event": {
+          "type": "play_made",
+          "side": "black",
+          "moves": [
+            { "from": 24, "to": 21, "die": 3, "hit": false },
+            { "from": 22, "to": 16, "die": 6, "hit": false }
+          ]
+        },
+        "state": {
+          "settings": {
+            "length": 5,
+            "crawford": true,
+            "jacoby": false,
+            "max_cube": 64,
+            "variant": "standard"
+          },
+          "phase": "turn_start",
+          "score": { "white": 0, "black": 0 },
+          "game_number": 1,
+          "crawford": "none",
+          "game": {
+            "board": {
+              "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+              "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+            },
+            "turn": "white",
+            "cube": { "value": 1, "owner": null },
+            "dice": null,
+            "position_id": "4PPgEQTg2+ABBQ"
+          },
+          "resignation": null,
+          "winner": null
+        },
+        "commentary": [
+          {
+            "seq": 10,
+            "author": "bot-claude-opus-5-5",
+            "side": "black",
+            "kind": "notice",
+            "text": "Claude Opus 5.5 is resting: the day's budget is spent. The heuristic bot plays until it recovers."
+          }
+        ]
+      }
+    },
+    {
+      "id": "snapshot-with-commentary",
+      "description": "The match after Black's play, as the server sends it after a hello that missed too many events: with the most recent commentary, oldest first, so that what was just said is not lost (at most 20 lines, BG-66).",
+      "schema": "ServerMessage",
+      "value": {
+        "type": "snapshot",
+        "snapshot": {
+          "match_id": "m-01a2a7ec",
+          "seq": 10,
+          "seats": {
+            "white": { "id": "u-alice", "display_name": "Alice", "kind": "guest" },
+            "black": {
+              "id": "bot-claude-opus-5-5",
+              "display_name": "Claude Opus 5.5",
+              "kind": "bot"
+            }
+          },
+          "state": {
+            "settings": {
+              "length": 5,
+              "crawford": true,
+              "jacoby": false,
+              "max_cube": 64,
+              "variant": "standard"
+            },
+            "phase": "turn_start",
+            "score": { "white": 0, "black": 0 },
+            "game_number": 1,
+            "crawford": "none",
+            "game": {
+              "board": {
+                "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+              },
+              "turn": "white",
+              "cube": { "value": 1, "owner": null },
+              "dice": null,
+              "position_id": "4PPgEQTg2+ABBQ"
+            },
+            "resignation": null,
+            "winner": null
+          }
+        },
+        "commentary": [
+          {
+            "seq": 6,
+            "author": "bot-claude-opus-5-5",
+            "side": "black",
+            "kind": "comment",
+            "text": "Splitting my back checkers to meet him."
+          },
+          {
+            "seq": 10,
+            "author": "bot-claude-opus-5-5",
+            "side": "black",
+            "kind": "comment",
+            "text": "Hitting loose is worth it: his bar point is made."
+          }
+        ]
+      }
+    },
+    {
+      "id": "match-replay-commented",
+      "description": "The replay of a match against Claude, in progress: two frames carry what Claude said with its events, the others carry an empty list (BG-66).",
+      "schema": "MatchReplay",
+      "value": {
+        "match_id": "m-01a2a7ec",
+        "seats": {
+          "white": { "id": "u-alice", "display_name": "Alice", "kind": "guest" },
+          "black": {
+            "id": "bot-claude-opus-5-5",
+            "display_name": "Claude Opus 5.5",
+            "kind": "bot"
+          }
+        },
+        "settings": {
+          "length": 5,
+          "crawford": true,
+          "jacoby": false,
+          "max_cube": 64,
+          "variant": "standard"
+        },
+        "status": "in_progress",
+        "version": 10,
+        "frames": [
+          {
+            "seq": 1,
+            "event": {
+              "type": "match_created",
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "white": "u-alice",
+              "black": "bot-claude-opus-5-5"
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 0,
+              "crawford": "none",
+              "game": null,
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": null,
+            "commentary": []
+          },
+          {
+            "seq": 2,
+            "event": {
+              "type": "game_started",
+              "number": 1,
+              "score": { "white": 0, "black": 0 },
+              "crawford": "none"
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "game_over",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": null,
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": null,
+            "commentary": []
+          },
+          {
+            "seq": 3,
+            "event": { "type": "opening_rolled", "dice": [6, 1], "opener": "white" },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "awaiting_play",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 1, "owner": null },
+                "dice": [6, 1],
+                "position_id": "4HPwATDgc/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": null,
+            "commentary": []
+          },
+          {
+            "seq": 4,
+            "event": {
+              "type": "play_made",
+              "side": "white",
+              "moves": [
+                { "from": 13, "to": 7, "die": 6, "hit": false },
+                { "from": 8, "to": 7, "die": 1, "hit": false }
+              ]
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "turn_start",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "black",
+                "cube": { "value": 1, "owner": null },
+                "dice": null,
+                "position_id": "4NvgATDgc/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": null,
+            "commentary": []
+          },
+          {
+            "seq": 5,
+            "event": { "type": "dice_rolled", "side": "black", "dice": [5, 2] },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "awaiting_play",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0]
+                },
+                "turn": "black",
+                "cube": { "value": 1, "owner": null },
+                "dice": [5, 2],
+                "position_id": "4NvgATDgc/ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": null,
+            "commentary": []
+          },
+          {
+            "seq": 6,
+            "event": {
+              "type": "play_made",
+              "side": "black",
+              "moves": [
+                { "from": 24, "to": 22, "die": 2, "hit": false },
+                { "from": 13, "to": 8, "die": 5, "hit": false }
+              ]
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "turn_start",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 1, "owner": null },
+                "dice": null,
+                "position_id": "4PPgASTg2+ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": null,
+            "commentary": [
+              {
+                "seq": 6,
+                "author": "bot-claude-opus-5-5",
+                "side": "black",
+                "kind": "comment",
+                "text": "Splitting my back checkers to meet him."
+              }
+            ]
+          },
+          {
+            "seq": 7,
+            "event": { "type": "dice_rolled", "side": "white", "dice": [4, 3] },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "awaiting_play",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 1, "owner": null },
+                "dice": [4, 3],
+                "position_id": "4PPgASTg2+ABMA"
+              },
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": null,
+            "commentary": []
+          },
+          {
+            "seq": 8,
+            "event": {
+              "type": "play_made",
+              "side": "white",
+              "moves": [
+                { "from": 24, "to": 20, "die": 4, "hit": false },
+                { "from": 24, "to": 21, "die": 3, "hit": false }
+              ]
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "turn_start",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+                },
+                "turn": "black",
+                "cube": { "value": 1, "owner": null },
+                "dice": null,
+                "position_id": "4NvgAQXg8+ABJA"
+              },
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": null,
+            "commentary": []
+          },
+          {
+            "seq": 9,
+            "event": { "type": "dice_rolled", "side": "black", "dice": [6, 3] },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "awaiting_play",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0]
+                },
+                "turn": "black",
+                "cube": { "value": 1, "owner": null },
+                "dice": [6, 3],
+                "position_id": "4NvgAQXg8+ABJA"
+              },
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": null,
+            "commentary": []
+          },
+          {
+            "seq": 10,
+            "event": {
+              "type": "play_made",
+              "side": "black",
+              "moves": [
+                { "from": 24, "to": 21, "die": 3, "hit": false },
+                { "from": 22, "to": 16, "die": 6, "hit": false }
+              ]
+            },
+            "state": {
+              "settings": {
+                "length": 5,
+                "crawford": true,
+                "jacoby": false,
+                "max_cube": 64,
+                "variant": "standard"
+              },
+              "phase": "turn_start",
+              "score": { "white": 0, "black": 0 },
+              "game_number": 1,
+              "crawford": "none",
+              "game": {
+                "board": {
+                  "white": [0, 0, 0, 0, 0, 0, 5, 2, 2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                  "black": [0, 0, 0, 0, 0, 0, 5, 0, 4, 0, 0, 0, 0, 4, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+                },
+                "turn": "white",
+                "cube": { "value": 1, "owner": null },
+                "dice": null,
+                "position_id": "4PPgEQTg2+ABBQ"
+              },
+              "resignation": null,
+              "winner": null
+            },
+            "analysis": null,
+            "commentary": [
+              {
+                "seq": 10,
+                "author": "bot-claude-opus-5-5",
+                "side": "black",
+                "kind": "comment",
+                "text": "Hitting loose is worth it: his bar point is made."
+              }
+            ]
+          }
+        ],
+        "next_after": null
+      }
     },
     {
       "id": "create-match-against-random",

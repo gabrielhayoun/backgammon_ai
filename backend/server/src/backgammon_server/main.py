@@ -154,6 +154,7 @@ from backgammon_server.infrastructure.catalogue import (
     users_of,
 )
 from backgammon_server.infrastructure.clock import SystemClock
+from backgammon_server.infrastructure.commentary import with_analysis
 from backgammon_server.infrastructure.decisions import LocalDecisionBus
 from backgammon_server.infrastructure.dice import SecureDiceSource
 from backgammon_server.infrastructure.events import LocalEventBus
@@ -263,7 +264,8 @@ def built_in_bots(created_at: datetime) -> tuple[User, ...]:
 def log_notice(notice: FallbackNotice) -> None:
     """Log a seat's notice that its paid model stops playing for now (BG-65).
 
-    BG-66 shows the notice in the match; until then the log says it.
+    The seat also says the notice with the decision it returns, so that it is stored
+    beside the event and shown in the match (BG-66); the log keeps a line of it too.
 
     :param notice: The notice.
     """
@@ -291,7 +293,10 @@ def standby_entries(notices: NoticeSink) -> tuple[CatalogueEntry, ...]:
             """Build the stand-in's seat; it needs neither the pool nor the tuning."""
             del pool, tuning
             return StandbySeat(
-                bot_id=model.bot_id, match_id=options.match_id, notices=notices
+                bot_id=model.bot_id,
+                match_id=options.match_id,
+                notices=notices,
+                name=model.display_name,
             )
 
         return CatalogueEntry(
@@ -480,6 +485,7 @@ def claude_entries(  # noqa: PLR0913 (the guards and the settings, all keyword-o
                 deadline=settings.llm_deadline,
                 notices=notices,
                 clock=clock,
+                name=model.display_name,
             )
 
         return CatalogueEntry(
@@ -755,8 +761,11 @@ def build_application(  # noqa: PLR0913
         )
     )
     standby = standby_entries(the_notices) if claude_client is None else ()
+    ladder = ladder_entries()
+    if the_analyser is not None:
+        ladder = with_analysis(ladder, the_analyser)
     catalogue = BuiltInCatalogue(
-        (*ladder_entries(), *claude), read_ratings() if ratings is None else ratings
+        (*ladder, *claude), read_ratings() if ratings is None else ratings
     )
     tuning = BotTuning(
         deadline=the_settings.bot_deadline, budget=the_settings.bot_budget

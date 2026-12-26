@@ -25,6 +25,7 @@ it acts on; a :class:`TurnOutcome` says what it recorded.
 from dataclasses import dataclass
 from typing import Final
 
+from backgammon_ai.decisions import Comment
 from backgammon_engine import MatchState, Phase, PlayId, Side, WinLevel
 from backgammon_server.application.ids import CmdId, MatchId, TurnId
 from backgammon_server.application.matches import RecordedEvent
@@ -123,12 +124,17 @@ class TurnCommand:
         command, answered as a duplicate.
     :param turn_id: The turn it acts on: the turn id of the decision the sender saw.
     :param action: What the seat asks.
+    :param comment: What the seat says with it (BG-66): only a match session sets it, as
+        the bot's command, from the agent's decision. The delivery layer builds every
+        other command from a message that has no such field, so nobody else can speak
+        for a seat. The use case cleans it and stores it beside the first event.
     """
 
     match_id: MatchId
     cmd_id: CmdId
     turn_id: TurnId
     action: TurnAction
+    comment: Comment | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

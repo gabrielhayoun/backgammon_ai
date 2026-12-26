@@ -56,7 +56,7 @@ A `hello` whose version is not 2 gets an `error` with `UNSUPPORTED_PROTOCOL_VERS
 
 Any other `hello` is answered in order:
 
-1. **The catch-up.** When 200 events or fewer were missed, each of them as an `event` message, in order, with the match after it; when more were missed, or when `last_seq` is beyond the match's log (a client that outlived the server's memory), one `snapshot` of the match as it stands; when nothing was missed, nothing.
+1. **The catch-up.** When 200 events or fewer were missed, each of them as an `event` message, in order, with the match after it and the commentary stored beside it (BG-66: what the bots said, once, with their events); when more were missed, or when `last_seq` is beyond the match's log (a client that outlived the server's memory), one `snapshot` of the match as it stands, with the 20 most recent lines of commentary, so that what was just said is not lost with the events it skipped; when nothing was missed, nothing.
 2. **`presence`**, the seats connected now.
 3. **`decision_required`** for each decision this user owes now: one, or none when it is the other seat's turn or the match is over.
 

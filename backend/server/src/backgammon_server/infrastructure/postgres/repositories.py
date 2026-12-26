@@ -11,7 +11,8 @@ Every statement runs inside
 application sees the ports' errors only.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import replace
 from datetime import datetime
 from typing import Final, cast
 
@@ -31,6 +32,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backgammon_engine import Event, MatchDecider, MatchState, Phase
 from backgammon_server.application.bot_tokens import BotToken
+from backgammon_server.application.commentary import (
+    Commentary,
+    Remark,
+    number_remarks,
+)
 from backgammon_server.application.errors import (
     BotTokenNotFoundError,
     DuplicateCommandError,
@@ -67,6 +73,7 @@ from backgammon_server.infrastructure.postgres.readers import (
     as_text,
 )
 from backgammon_server.infrastructure.postgres.rows import (
+    commentary_of,
     entry_of,
     record_of,
     recorded_event_of,
@@ -395,7 +402,7 @@ class PostgresMatchRepository:
             raise MatchNotFoundError(msg)
         self._stage.updated_matches[match.match_id] = match
 
-    async def append(
+    async def append(  # noqa: PLR0913 (a log's append: all keyword-only but two)
         self,
         match_id: MatchId,
         events: Sequence[Event],
@@ -403,6 +410,7 @@ class PostgresMatchRepository:
         expected_version: int,
         cmd_id: CmdId | None,
         recorded_at: datetime,
+        remarks: Sequence[Remark] = (),
     ) -> tuple[RecordedEvent, ...]:
         """Stage events after the match's version, numbered from the next ``seq``.
 
@@ -411,8 +419,11 @@ class PostgresMatchRepository:
         :param expected_version: The version they were decided on.
         :param cmd_id: The command that caused them.
         :param recorded_at: When they are recorded.
-        :return: The events as recorded.
-        :raises ValueError: If ``events`` is empty.
+        :param remarks: What the seat said; staged as commentary of the first event,
+            and written with the events at the commit.
+        :return: The events as recorded; the first carries the commentary.
+        :raises ValueError: If ``events`` is empty, or two remarks share an author and
+            a kind.
         :raises MatchNotFoundError: If the match does not exist.
         :raises VersionConflictError: If the match is at another version, now or at
             the commit.
@@ -435,12 +446,14 @@ class PostgresMatchRepository:
         if cmd_id is not None and await self._recorded(match_id, cmd_id):
             msg = f"match {match_id} has already recorded command {cmd_id}"
             raise DuplicateCommandError(msg)
+        commentary = number_remarks(remarks, version + 1)
         recorded = tuple(
             RecordedEvent(
                 seq=version + offset,
                 event=event,
                 cmd_id=cmd_id,
                 recorded_at=recorded_at,
+                commentary=commentary if offset == 1 else (),
             )
             for offset, event in enumerate(events, start=1)
         )
@@ -464,7 +477,9 @@ class PostgresMatchRepository:
             .where(log.c.match_id == match_id, log.c.seq > after)
             .order_by(log.c.seq),
         )
-        stored = tuple(recorded_event_of(row) for row in rows)
+        stored = await self._with_commentary(
+            match_id, tuple(recorded_event_of(row) for row in rows)
+        )
         staged = tuple(
             event for event in self._stage.events(match_id) if event.seq > after
         )
@@ -495,7 +510,39 @@ class PostgresMatchRepository:
             .where(commands.c.match_id == match_id, commands.c.cmd_id == cmd_id)
             .order_by(log.c.seq),
         )
-        return tuple(recorded_event_of(row) for row in rows)
+        return await self._with_commentary(
+            match_id, tuple(recorded_event_of(row) for row in rows)
+        )
+
+    async def recent_commentary(
+        self, match_id: MatchId, *, limit: int
+    ) -> tuple[Commentary, ...]:
+        """Return the match's last ``limit`` lines of commentary, oldest first.
+
+        The stored lines come from the match's key, newest first; the unit of work's
+        staged ones, which are newer, follow them.
+
+        :param match_id: The match.
+        :param limit: The most lines to return; at least 1.
+        :raises ValueError: If ``limit`` is below 1.
+        :raises CodecError: If a stored line cannot be read.
+        """
+        if limit < 1:
+            msg = f"a tail of commentary holds at least one line, not {limit}"
+            raise ValueError(msg)
+        said = tables.match_commentary
+        rows = await _rows(
+            self._session,
+            select(said)
+            .where(said.c.match_id == match_id)
+            .order_by(said.c.seq.desc(), said.c.author.desc(), said.c.kind.desc())
+            .limit(limit),
+        )
+        stored = _in_order(commentary_of(row) for row in reversed(rows))
+        staged = (
+            line for event in self._stage.events(match_id) for line in event.commentary
+        )
+        return (*stored, *staged)[-limit:]
 
     async def unfinished(self, *, user_id: UserId | None = None) -> tuple[MatchId, ...]:
         """Return the matches not over, all of them or ``user_id``'s, oldest first.
@@ -629,6 +676,31 @@ class PostgresMatchRepository:
         )
         return tuple(ordered[:limit])
 
+    async def _with_commentary(
+        self, match_id: MatchId, events: tuple[RecordedEvent, ...]
+    ) -> tuple[RecordedEvent, ...]:
+        """Return the stored events, each with the commentary stored beside it.
+
+        One query reads the lines of the range of ``seq`` the events cover.
+        """
+        if not events:
+            return events
+        said = tables.match_commentary
+        rows = await _rows(
+            self._session,
+            select(said).where(
+                said.c.match_id == match_id,
+                said.c.seq.between(events[0].seq, events[-1].seq),
+            ),
+        )
+        lines: dict[int, list[Commentary]] = {}
+        for line in (commentary_of(row) for row in rows):
+            lines.setdefault(line.seq, []).append(line)
+        return tuple(
+            replace(event, commentary=_in_order(lines.get(event.seq, ())))
+            for event in events
+        )
+
     async def _exists(self, match_id: MatchId) -> bool:
         """Tell whether the unit of work sees the match's row, staged or stored."""
         return match_id in self._stage.new_matches or await _found(
@@ -671,6 +743,14 @@ class PostgresMatchRepository:
             )
             raise CodecError(msg)
         return state, log[-1].seq
+
+
+def _in_order(lines: Iterable[Commentary]) -> tuple[Commentary, ...]:
+    """Return the lines by event, author and kind, as the application numbers them.
+
+    The order is Python's, whatever collation the database sorts text with.
+    """
+    return tuple(sorted(lines, key=lambda line: (line.seq, line.author, line.kind)))
 
 
 async def _rows(

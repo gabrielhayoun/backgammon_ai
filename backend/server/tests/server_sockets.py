@@ -37,6 +37,7 @@ from starlette.testclient import WebSocketTestSession
 from starlette.types import Message
 
 from backgammon_ai.agent import Agent
+from backgammon_ai.decisions import Comment
 from backgammon_engine import (
     CreateMatch,
     MatchDecider,
@@ -541,7 +542,13 @@ def first_choice(state: MatchState) -> TurnAction:
             return ChoosePlay(play_id=PlayId(0))
 
 
-async def play_on(harness: Harness, match_id: MatchId, *, until: int) -> int:
+async def play_on(
+    harness: Harness,
+    match_id: MatchId,
+    *,
+    until: int,
+    comment: Comment | None = None,
+) -> int:
     """Play Alice's hot-seat match through the use case until its log holds ``until``
     events or more, and return its version.
 
@@ -550,10 +557,13 @@ async def play_on(harness: Harness, match_id: MatchId, *, until: int) -> int:
     :param harness: The harness whose database holds the match.
     :param match_id: A hot-seat match of Alice's.
     :param until: How many events the log must hold.
+    :param comment: What every command says with it, if anything (BG-66).
     """
     state, version = await harness.current(match_id)
     while version < until:
         assert state.phase is not Phase.MATCH_OVER, "the match ended first"
-        outcome = await harness.act(principal(ALICE), match_id, first_choice(state))
+        outcome = await harness.act(
+            principal(ALICE), match_id, first_choice(state), comment=comment
+        )
         state, version = outcome.state, outcome.version
     return version

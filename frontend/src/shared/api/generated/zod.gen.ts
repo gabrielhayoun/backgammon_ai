@@ -44,6 +44,14 @@ export const zCommandType = z.enum([
     'ready'
 ]);
 
+export const zCommentaryKind = z.enum([
+    'comment',
+    'analysis',
+    'notice'
+]);
+
+export const zCommentaryText = z.string().min(1).max(200).regex(/^[^\x00-\x1f\x7f-\x9f]+$/);
+
 export const zCrawfordStatus = z.enum([
     'none',
     'crawford',
@@ -421,6 +429,19 @@ export const zMatchCreatedEvent = z.object({
 });
 
 export const zSide = z.enum(['white', 'black']);
+
+/**
+ * CommentaryView
+ *
+ * A line a bot said with an event of the match.
+ */
+export const zCommentaryView = z.object({
+    author: zIdentifier,
+    kind: zCommentaryKind,
+    seq: z.int().gte(1),
+    side: zSide,
+    text: zCommentaryText
+});
 
 /**
  * CubeDroppedEvent
@@ -1053,6 +1074,7 @@ export const zMatchEvent = z.discriminatedUnion('type', [
  * One event of the match's log, and the match after it.
  */
 export const zEventMessage = z.object({
+    commentary: z.array(zCommentaryView).max(3),
     event: zMatchEvent,
     seq: z.int().gte(1),
     state: zMatchView,
@@ -1066,6 +1088,7 @@ export const zEventMessage = z.object({
  */
 export const zReplayFrame = z.object({
     analysis: zPositionAnalysis.nullable(),
+    commentary: z.array(zCommentaryView).max(3),
     event: zMatchEvent,
     seq: z.int().gte(1),
     state: zMatchView
@@ -1095,6 +1118,7 @@ export const zMatchReplay = z.object({
  * The whole match, after a reconnect that missed too many events, or a resync.
  */
 export const zSnapshotMessage = z.object({
+    commentary: z.array(zCommentaryView).max(20),
     snapshot: zMatchSnapshot,
     type: z.literal('snapshot')
 });

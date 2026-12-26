@@ -8,6 +8,7 @@ the seat.
 
 import asyncio
 import logging
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Final, override
 
@@ -24,7 +25,7 @@ from server_builders import run_async
 from server_fakes import ManualClock
 
 from backgammon_ai.agent import Agent
-from backgammon_ai.decisions import Action, Decision, DecisionRequest
+from backgammon_ai.decisions import Action, Comment, Decision, DecisionRequest
 from backgammon_ai.llm.agent import ClaudeAgent
 from backgammon_ai.llm.client import LlmClient, LlmReply, LlmRequest
 from backgammon_ai.llm.settings import ClaudeSettings
@@ -50,8 +51,9 @@ from backgammon_server.application import (
     OperatorSetting,
     UsageRecorder,
     UserId,
+    is_plain,
 )
-from backgammon_server.infrastructure.llm import MeteredSeat, StandbySeat
+from backgammon_server.infrastructure.llm import MeteredSeat, StandbySeat, notice_text
 from backgammon_server.infrastructure.memory import InMemoryDatabase
 
 NOW: Final = datetime(2026, 12, 25, 12, 0, tzinfo=UTC)
@@ -122,6 +124,7 @@ class Rig:
             deadline=deadline,
             notices=self.notices.append,
             clock=self.clock,
+            name="Claude Opus 5.5",
         )
 
     def agent_for(self, gate: object) -> Agent:
@@ -155,13 +158,39 @@ def heuristic(request: DecisionRequest) -> Decision:
     return policy_decision(HeuristicPolicy(), request)
 
 
+def claude_play(play_id: int) -> Decision:
+    """Claude's play: the play, with the comment its answer carried."""
+    return Decision(
+        action=Action.PLAY,
+        play_id=PlayId(play_id),
+        comment=Comment(kind="comment", text="A sound play."),
+    )
+
+
+def noticed(decision: Decision, text: str) -> Decision:
+    """The decision as the seat returns it when it gives its notice with it (BG-66)."""
+    return replace(decision, comment=Comment(kind="notice", text=text))
+
+
+SWITCHED_OFF: Final = (
+    "Claude Opus 5.5 is switched off by the operator: the heuristic bot plays for now."
+)
+BUDGET_SPENT: Final = (
+    "Claude Opus 5.5 is resting: the day's budget is spent. The heuristic bot plays "
+    "until it recovers."
+)
+NOT_CONFIGURED: Final = (
+    "Claude Opus 5.5 cannot be called on this server: the heuristic bot plays."
+)
+
+
 @run_async
 async def test_a_play_with_a_real_choice_goes_through_the_gate_and_stands() -> None:
     rig = Rig(ScriptedClaude(reply(answer_text(2))))
 
     decision = await rig.seat.decide(PLAY)
 
-    assert decision == Decision(action=Action.PLAY, play_id=PlayId(2))
+    assert decision == claude_play(2)
     assert rig.gates == 1
     assert rig.budget.reserved_usd == 0.0
     assert rig.notices == []
@@ -189,7 +218,9 @@ async def test_with_the_switch_on_the_heuristic_bot_plays_and_one_notice_is_give
     first = await rig.seat.decide(PLAY)
     second = await rig.seat.decide(PLAY)
 
-    assert first == second == heuristic(PLAY)
+    assert first == noticed(heuristic(PLAY), SWITCHED_OFF)
+    assert second == heuristic(PLAY)
+    assert second.comment is None
     assert client.requests == []
     assert rig.notices == [
         FallbackNotice(match_id=MATCH, bot_id=BOT, reason="switched_off")
@@ -209,9 +240,10 @@ async def test_claude_plays_again_once_the_switch_is_off_and_a_new_notice_follow
     played = await rig.seat.decide(PLAY)
     await rig.switch(on=True)
     rig.clock.advance(rig.guard.switch._refresh)
-    await rig.seat.decide(PLAY)
+    again = await rig.seat.decide(PLAY)
 
-    assert played == Decision(action=Action.PLAY, play_id=PlayId(2))
+    assert played == claude_play(2)
+    assert again.comment == Comment(kind="notice", text=SWITCHED_OFF)
     assert [notice.reason for notice in rig.notices] == ["switched_off"] * 2
 
 
@@ -221,7 +253,7 @@ async def test_a_spent_budget_makes_the_heuristic_bot_play_with_a_notice() -> No
 
     decision = await rig.seat.decide(PLAY)
 
-    assert decision == heuristic(PLAY)
+    assert decision == noticed(heuristic(PLAY), BUDGET_SPENT)
     assert rig.notices == [
         FallbackNotice(match_id=MATCH, bot_id=BOT, reason="budget_spent")
     ]
@@ -348,7 +380,7 @@ async def test_a_guard_that_cannot_refresh_refuses_and_the_heuristic_bot_plays(
     with caplog.at_level(logging.ERROR):
         decision = await rig.seat.decide(PLAY)
 
-    assert decision == heuristic(PLAY)
+    assert decision == noticed(heuristic(PLAY), BUDGET_SPENT)
     assert [notice.reason for notice in rig.notices] == ["budget_spent"]
     assert "the guard of claude-opus-5-5 cannot be read" in caplog.text
 
@@ -376,11 +408,35 @@ def test_a_seat_s_deadline_is_a_positive_number_of_seconds() -> None:
 @run_async
 async def test_a_standby_seat_plays_the_heuristic_bot_s_moves_with_one_notice() -> None:
     notices: list[FallbackNotice] = []
-    seat = StandbySeat(bot_id=BOT, match_id=MATCH, notices=notices.append)
+    seat = StandbySeat(
+        bot_id=BOT, match_id=MATCH, notices=notices.append, name="Claude Opus 5.5"
+    )
 
     decisions = [await seat.decide(ROLL), await seat.decide(PLAY)]
 
-    assert decisions == [Decision(action=Action.ROLL), heuristic(PLAY)]
+    assert decisions == [
+        noticed(Decision(action=Action.ROLL), NOT_CONFIGURED),
+        heuristic(PLAY),
+    ]
     assert notices == [
         FallbackNotice(match_id=MATCH, bot_id=BOT, reason="not_configured")
     ]
+
+
+@pytest.mark.parametrize("reason", ["switched_off", "budget_spent", "not_configured"])
+def test_every_notice_is_a_plain_line_that_fits_the_wire(reason: str) -> None:
+    text = notice_text("Claude Opus 5.5", reason)  # type: ignore[arg-type]
+
+    assert is_plain(text)
+    assert text.startswith("Claude Opus 5.5 ")
+
+
+def test_the_seats_name_defaults_to_claude() -> None:
+    seat = StandbySeat(bot_id=BOT, match_id=MATCH, notices=lambda _notice: None)
+
+    decision = asyncio.run(seat.decide(ROLL))
+
+    assert decision.comment == Comment(
+        kind="notice",
+        text="Claude cannot be called on this server: the heuristic bot plays.",
+    )

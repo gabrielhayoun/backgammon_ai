@@ -62,6 +62,7 @@ The whole match, after a `hello` that missed more than 200 events, or a resync.
 | Field | Type | Meaning |
 |---|---|---|
 | `snapshot` | `MatchSnapshot` | The match at the `seq` it names (see [the match view](#the-match-view)) |
+| `commentary` | up to 20 `CommentaryView` | The most recent lines the bots said (BG-66, see [commentary](#commentary)), oldest first, so that a client that skipped events still sees what was just said; `[]` when nothing was said |
 
 ### event
 
@@ -72,17 +73,40 @@ One event of the match's log, and the match after it.
 | `seq` | integer, from 1 | The event's position in the log, without gaps |
 | `event` | `MatchEvent` | What happened (see [match events](#match-events)) |
 | `state` | `MatchView` | The match after the event; the client shows it as it is |
+| `commentary` | up to 3 `CommentaryView` | What the bot that caused the event said with it (BG-66, see [commentary](#commentary)); `[]` for most events |
 
 ```json
 {
   "type": "event",
   "seq": 8,
   "event": { "type": "dice_rolled", "side": "black", "dice": [5, 2] },
-  "state": { "settings": "...", "phase": "awaiting_play", "game": "..." }
+  "state": { "settings": "...", "phase": "awaiting_play", "game": "..." },
+  "commentary": []
 }
 ```
 
 The `state` is shortened here; it is a full [match view](#the-match-view).
+
+### Commentary
+
+A bot says at most one line with each of its decisions (FR-315, BG-66). Each line is a `CommentaryView`, stored beside the event it belongs to (the first event its command recorded, so a play's comment is on the play) and sent with that event: on the live `event` message, on the events a reconnect replays, on the `snapshot` message (its most recent 20 lines), and on the `ReplayFrame` of the same event. Commentary is never part of the rules and never an event: a match is the same with or without it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `seq` | integer, from 1 | The event it belongs to; on an `event` message and a replay frame it equals the event's `seq` |
+| `author` | identifier | The bot that said it: its user id |
+| `side` | `white` or `black` | The side the author played: an exhibition may seat the same bot on both sides |
+| `kind` | `comment`, `analysis` or `notice` | `comment`: Claude's one-line comment on its play. `analysis`: a TD bot's own chances after its play, in a fixed template, `TD 2-ply: wins 61%, gammon 18%`. `notice`: the seat's notice that Claude is off for now and the heuristic bot plays, given once, at the play where the switch took effect |
+| `text` | 1 to 200 characters | The line, in plain text |
+
+```json
+{ "seq": 14, "author": "bot-claude-opus-5-5", "side": "black", "kind": "comment",
+  "text": "Making my five-point is worth the risk." }
+```
+
+The text is untrusted model output. The server cleans it before it stores it (it drops controls and invisible formatting characters, joins whitespace into single spaces and cuts a long line to 200 characters), and the models refuse a text that holds a control, a line break or an invisible formatting character; **a client renders it as text, never as markup**. Random, Heuristic, PubEval and Heuristic 1-ply say nothing: their events carry `[]`. A client that reconnects with `last_seq` receives the commentary of the events it missed with those events, once.
+
+`protocol_version` stays 2: the field is new on server messages, `hello` and every client message are unchanged, and the generated client ignores keys it does not know.
 
 ### ack
 
@@ -342,7 +366,8 @@ The routes, their statuses and the session cookie are on the [REST API](04-rest-
 | `MatchHistory` | `matches`: up to 100 `MatchSummary`; `next_cursor`: an opaque text, or `null` on the last page | `GET /api/v1/me/matches` |
 | `MatchSummary` | `match_id`, `seats`, `opponent` (`null` in hot-seat), `format` (as in `CreateMatchRequest`), `score`, `status`, `winner`, `result`, `started_at`, `finished_at` | The lines of a `MatchHistory` |
 | `MatchReplay` | `match_id`, `seats`, `settings`, `status`, `version`, `frames`: up to 500 `ReplayFrame`; `next_after`: a `seq`, or `null` on the last page | `GET /api/v1/matches/{match_id}/replay` |
-| `ReplayFrame` | `seq`, `event` (a [match event](#match-events)), `state` (a [match view](#the-match-view)): an `event` message without its `type`; and `analysis`, a `PositionAnalysis` or `null` | The frames of a `MatchReplay` |
+| `ReplayFrame` | `seq`, `event` (a [match event](#match-events)), `state` (a [match view](#the-match-view)): an `event` message without its `type`; `analysis`, a `PositionAnalysis` or `null`; and `commentary`, up to 3 `CommentaryView` (see [commentary](#commentary)) | The frames of a `MatchReplay` |
+| `CommentaryView` | `seq`, `author`, `side`, `kind` (`comment`, `analysis` or `notice`), `text` (1 to 200 characters of plain text) | `commentary` of `event` and `snapshot` messages and of replay frames |
 | `PositionAnalysis` | `white` and `black`: the `SideChances` of each side in the position of a frame | `ReplayFrame.analysis` |
 | `SideChances` | `win`, `gammon` (a gammon or a backgammon) and `backgammon`: chances from 0 to 1, with `win` at least `gammon` and `gammon` at least `backgammon`; `equity`: the points a game the side expects, from -3 to +3 | The sides of a `PositionAnalysis` |
 | `StartExhibitionRequest` | `white`, `black`: ids of catalogue bots (they may be the same); `format`, as in `CreateMatchRequest`; `white_difficulty`, `black_difficulty`: `easy`, `medium`, `hard` or `null` for a bot's default (every key is sent) | `POST /api/v1/arena/matches` |
@@ -369,6 +394,7 @@ Each is a named type of the JSON Schema, and of the generated TypeScript.
 | `WinLevel` | `single`, `gammon`, `backgammon` |
 | `CrawfordStatus` | `none`, `crawford`, `post_crawford` |
 | `DecisionKind` | `turn`, `play`, `double`, `resignation`, `next_game` |
+| `CommentaryKind` | `comment`, `analysis`, `notice` |
 | `CommandType` | `roll`, `submit_play`, `offer_double`, `respond_double`, `offer_resign`, `respond_resign`, `ready` |
 | `DoubleResponse` | `take`, `drop` |
 | `PresenceStatus` | `online`, `offline` |

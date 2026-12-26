@@ -21,6 +21,10 @@ checks that both agree.
   winner and the times), so that a user's matches are one range of the index
   ``ix_match_history_user_started``. Its rows are written with the match's.
 - ``match_events``: each match's log, keyed by ``(match_id, seq)``.
+- ``match_commentary``: what a bot said with an event (BG-66), keyed by ``(match_id,
+  seq, author, kind)``, with the side the author played and the line (1 to 200
+  characters), joined to ``match_events`` by ``(match_id, seq)``: a side record, never
+  part of the events, written in the transaction that writes them.
 - ``match_commands``: one row per command that recorded events, keyed by
   ``(match_id, cmd_id)``, so that a command id is recorded once per match even when its
   command appends several events.
@@ -54,6 +58,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Identity,
     Index,
     Integer,
@@ -71,6 +76,7 @@ __all__ = [
     "bot_tokens",
     "llm_usage",
     "match_commands",
+    "match_commentary",
     "match_events",
     "match_history",
     "matches",
@@ -207,6 +213,24 @@ match_events: Final = Table(
     CheckConstraint("schema_version >= 1", name="schema_version"),
 )
 """Each match's log of events, numbered from 1 without gaps."""
+
+match_commentary: Final = Table(
+    "match_commentary",
+    metadata,
+    Column("match_id", Text, primary_key=True),
+    Column("seq", Integer, primary_key=True, autoincrement=False),
+    Column("author", Text, primary_key=True),
+    Column("kind", Text, primary_key=True),
+    Column("side", Text, nullable=False),
+    Column("text", Text, nullable=False),
+    ForeignKeyConstraint(
+        ["match_id", "seq"], ["match_events.match_id", "match_events.seq"]
+    ),
+    CheckConstraint("kind IN ('comment', 'analysis', 'notice')", name="kind"),
+    CheckConstraint("side IN ('white', 'black')", name="side"),
+    CheckConstraint("char_length(text) BETWEEN 1 AND 200", name="text"),
+)
+"""What a bot said with an event: a side record, joined to the log by match and seq."""
 
 match_commands: Final = Table(
     "match_commands",

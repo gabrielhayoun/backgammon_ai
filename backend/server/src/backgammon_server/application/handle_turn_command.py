@@ -10,8 +10,8 @@ meet the same checks and the same rules. Each command is one unit of work (ADR-0
 3. refuse a turn id that is not the match's current one (``STALE_TURN``);
 4. work out the side the principal acts for, draw the dice the action needs, and let
    the engine decide;
-5. append the events after the version they were decided on, save the new snapshot,
-   commit, and only then publish.
+5. append the events after the version they were decided on, with what the seat said
+   (BG-66), save the new snapshot, commit, and only then publish.
 
 A store that refuses the commit because another writer went first gets the same
 command again, once: the rerun sees the new version, so it answers with the duplicate
@@ -56,6 +56,7 @@ from backgammon_server.application.actions import (
     TurnCommand,
     TurnOutcome,
 )
+from backgammon_server.application.commentary import remark_of
 from backgammon_server.application.errors import (
     DuplicateCommandError,
     StaleTurnError,
@@ -147,12 +148,14 @@ class HandleTurnCommand:
             events = self._decide(loaded.state, side, command.action)
             state = self._decider.fold(events, loaded.state)
             now = self._clock.now()
+            remark = remark_of(principal.user_id, side, command.comment)
             recorded = await uow.matches.append(
                 command.match_id,
                 events,
                 expected_version=loaded.version,
                 cmd_id=command.cmd_id,
                 recorded_at=now,
+                remarks=() if remark is None else (remark,),
             )
             version = recorded[-1].seq
             await uow.matches.update(

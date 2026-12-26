@@ -38,6 +38,7 @@ from typing import Final
 import backgammon_engine as engine
 from backgammon_protocol.analysis import PositionAnalysis
 from backgammon_protocol.bot import BotDecision
+from backgammon_protocol.commentary import CommentaryView
 from backgammon_protocol.errors import NoDecisionError
 from backgammon_protocol.events import (
     CubeDroppedEvent,
@@ -378,17 +379,26 @@ def _side_only_event(event: _SideOnlyEvent) -> MatchEvent:
 
 
 def event_message(
-    seq: int, event: engine.Event, state: engine.MatchState
+    seq: int,
+    event: engine.Event,
+    state: engine.MatchState,
+    commentary: tuple[CommentaryView, ...] = (),
 ) -> EventMessage:
     """Return the ``event`` message of one event of the match's log.
 
     :param seq: The event's position in the log, from 1.
     :param event: The event.
     :param state: The match after the event: the fold of the log up to ``seq``.
+    :param commentary: What the bot that caused the event said with it, if anything
+        (BG-66).
     :return: The message, with the event and the view of ``state`` (Q006).
     """
     return EventMessage(
-        type="event", seq=seq, event=match_event(event), state=match_view(state)
+        type="event",
+        seq=seq,
+        event=match_event(event),
+        state=match_view(state),
+        commentary=commentary,
     )
 
 
@@ -397,6 +407,7 @@ def replay_frame(
     event: engine.Event,
     state: engine.MatchState,
     analysis: PositionAnalysis | None = None,
+    commentary: tuple[CommentaryView, ...] = (),
 ) -> ReplayFrame:
     """Return the frame of one event of the match's log, for a replay.
 
@@ -407,10 +418,16 @@ def replay_frame(
     :param state: The match after the event: the fold of the log up to ``seq``.
     :param analysis: The network's analysis of the position the frame shows, if the
         server has one (BG-64).
+    :param commentary: What the bot that caused the event said with it, if anything
+        (BG-66).
     :return: The frame.
     """
     return ReplayFrame(
-        seq=seq, event=match_event(event), state=match_view(state), analysis=analysis
+        seq=seq,
+        event=match_event(event),
+        state=match_view(state),
+        analysis=analysis,
+        commentary=commentary,
     )
 
 

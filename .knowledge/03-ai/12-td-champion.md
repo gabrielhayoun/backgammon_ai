@@ -171,6 +171,10 @@ A promotion writes the three files into the champion's folder: the weights in fl
 
 A later candidate is gated against the champion with the same command (`auto` picks it), and promoted with the same one; its manifest's summary then names the champion it beat by hash (`opponent_sha256`). The three files are replaced and the repository's history is the history of champions: no file is renamed and no history is kept beside the champion. A candidate that is only as good as the champion fails: the lower end of the interval must be above zero.
 
+## What the bots say (BG-66)
+
+In the product, the three network bots (TD 0-ply, 1-ply, 2-ply) comment with their own numbers, never in prose: after each play, the server asks the position analyser (BG-64) what the position the play leaves is worth to the bot's side, and the seat says it in one fixed template, the bot's name and then its win and gammon chances: `TD 2-ply: wins 61%, gammon 18%` (the gammon figure counts backgammons). The line is the `analysis` commentary of that play's event, on the socket and in the replay. A play that ends the game has no position left and no line, and a champion that cannot be loaded or a network that fails leaves the play without one. The other built-in bots, Random, Heuristic, PubEval and Heuristic 1-ply, have no numbers of their own and say nothing (PRD OQ-09), which the game room tells a guest. The code is `AnalysingSeat` in `backgammon_server.infrastructure.commentary`, which wraps the seat of every catalogue entry marked `analysed`.
+
 ## How it is tested
 
 No test trains or gates a full run: the gate's 10,000 games take two minutes, and its report is the committed proof.

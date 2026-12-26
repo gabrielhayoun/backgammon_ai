@@ -587,6 +587,40 @@ export type CommandMessage = ({
 
 export type CommandType = 'roll' | 'submit_play' | 'offer_double' | 'respond_double' | 'offer_resign' | 'respond_resign' | 'ready';
 
+export type CommentaryKind = 'comment' | 'analysis' | 'notice';
+
+export type CommentaryText = string;
+
+/**
+ * CommentaryView
+ *
+ * A line a bot said with an event of the match.
+ */
+export type CommentaryView = {
+    /**
+     * The bot that said it: its user id.
+     */
+    author: Identifier;
+    /**
+     * What the line is.
+     */
+    kind: CommentaryKind;
+    /**
+     * Seq
+     *
+     * The event it belongs to: the first one its command recorded.
+     */
+    seq: number;
+    /**
+     * The side the bot played; the same bot may play both in an exhibition.
+     */
+    side: Side;
+    /**
+     * The line: plain text, to be rendered as text.
+     */
+    text: CommentaryText;
+};
+
 export type CrawfordStatus = 'none' | 'crawford' | 'post_crawford';
 
 /**
@@ -811,6 +845,14 @@ export type ErrorResponse = {
  * One event of the match's log, and the match after it.
  */
 export type EventMessage = {
+    /**
+     * Commentary
+     *
+     * What the bot that caused the event said with it (spec BG-66): plain text, to be
+     * rendered as text. Always written, and empty for most events. A client that
+     * reconnects receives the commentary of the events it missed with those events.
+     */
+    commentary: Array<CommentaryView>;
     /**
      * What happened.
      */
@@ -1720,6 +1762,14 @@ export type ReplayFrame = {
      */
     analysis: PositionAnalysis | null;
     /**
+     * Commentary
+     *
+     * What the bot that caused the event said with it (spec BG-66): the same lines the
+     * live ``event`` message carried, plain text to be rendered as text. Always written,
+     * and empty for most events.
+     */
+    commentary: Array<CommentaryView>;
+    /**
      * What happened.
      */
     event: MatchEvent;
@@ -2011,6 +2061,14 @@ export type SlotCounts = [
  * The whole match, after a reconnect that missed too many events, or a resync.
  */
 export type SnapshotMessage = {
+    /**
+     * Commentary
+     *
+     * The most recent lines the bots said (at most 20), oldest first, so that a client
+     * that skipped events still sees what was just said (spec BG-66). Always written;
+     * empty when nothing was said.
+     */
+    commentary: Array<CommentaryView>;
     /**
      * The match, at the ``seq`` it names.
      */

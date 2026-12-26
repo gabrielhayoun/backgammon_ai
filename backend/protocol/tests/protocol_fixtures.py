@@ -59,6 +59,7 @@ from backgammon_engine import (
     OfferDouble,
     OfferResignation,
     PlayId,
+    PlayMade,
     RejectResignation,
     Roll,
     SeatId,
@@ -94,6 +95,7 @@ from backgammon_protocol.catalogue import (
     PubEvalRecord,
     RatingsRun,
 )
+from backgammon_protocol.commentary import CommentaryKind, CommentaryView
 from backgammon_protocol.errors import InvalidMessageError
 from backgammon_protocol.history import MatchHistory, MatchReplay, MatchSummary
 from backgammon_protocol.mappers import (
@@ -352,7 +354,125 @@ def client_fixtures() -> list[dict[str, object]]:
 
 def server_fixtures() -> list[dict[str, object]]:
     """Return one fixture or more per server message type, event and decision kind."""
-    return [*_alice_fixtures(), *_other_event_fixtures(), *_answer_fixtures()]
+    return [
+        *_alice_fixtures(),
+        *_other_event_fixtures(),
+        *_answer_fixtures(),
+        *_commentary_fixtures(),
+    ]
+
+
+_CLAUDE: Final = UserView(
+    id="bot-claude-opus-5-5", display_name="Claude Opus 5.5", kind="bot"
+)
+_TD_2PLY: Final = UserView(id="bot-td-2ply", display_name="TD 2-ply", kind="bot")
+
+
+def _said(
+    seq: int, author: UserView, kind: CommentaryKind, text: str
+) -> CommentaryView:
+    """Return a line that a bot playing Black said with the event ``seq``."""
+    return CommentaryView(seq=seq, author=author.id, side="black", kind=kind, text=text)
+
+
+def _last_play(match: _Match) -> int:
+    """Return the ``seq`` of the last play of the match's log."""
+    return max(seq for seq, event, _ in match.log if isinstance(event, PlayMade))
+
+
+def _commentary_fixtures() -> list[dict[str, object]]:
+    """Return what the bots say with their plays (BG-66): events, a snapshot, a replay.
+
+    Alice plays White against Claude Opus 5.5: White opens with 6-1 and makes its bar
+    point, Black rolls 5-2 and plays, White rolls 4-3 and plays, Black rolls 6-3 and
+    plays. The lines are examples of the three kinds.
+    """
+    server = "ServerMessage"
+    seats = SeatsView(white=ALICE, black=_CLAUDE)
+    match = _Match(FIVE_POINTS, "u-alice", _CLAUDE.id)
+    match.send(StartGame(opening=Dice(6, 1)))
+    match.send(submit(match.current, "13/7 8/7"))
+    match.send(
+        Roll(side=BLACK, dice=Dice(5, 2)), SubmitPlay(side=BLACK, play_id=PlayId(0))
+    )
+    first = _last_play(match)
+    match.send(
+        Roll(side=WHITE, dice=Dice(4, 3)), SubmitPlay(side=WHITE, play_id=PlayId(0))
+    )
+    match.send(
+        Roll(side=BLACK, dice=Dice(6, 3)), SubmitPlay(side=BLACK, play_id=PlayId(0))
+    )
+    last = _last_play(match)
+    earlier = _said(
+        first, _CLAUDE, "comment", "Splitting my back checkers to meet him."
+    )
+    comment = _said(
+        last, _CLAUDE, "comment", "Hitting loose is worth it: his bar point is made."
+    )
+    analysis = _said(last, _TD_2PLY, "analysis", "TD 2-ply: wins 47%, gammon 19%")
+    notice = _said(
+        last,
+        _CLAUDE,
+        "notice",
+        "Claude Opus 5.5 is resting: the day's budget is spent. "
+        "The heuristic bot plays until it recovers.",
+    )
+    said = {earlier.seq: (earlier,), comment.seq: (comment,)}
+    replay = MatchReplay(
+        match_id=MATCH_ID,
+        seats=seats,
+        settings=settings_view(FIVE_POINTS),
+        status="in_progress",
+        version=match.seq,
+        frames=tuple(
+            replay_frame(*entry, None, said.get(entry[0], ())) for entry in match.log
+        ),
+        next_after=None,
+    )
+    return [
+        fixture(
+            "event-with-comment",
+            "Black's play, with Claude's one-line comment on it (BG-66): plain text, "
+            "rendered as text. The commentary names the event it belongs to, the bot "
+            "that said it and the side it plays.",
+            server,
+            event_message(*match.event(last), commentary=(comment,)),
+        ),
+        fixture(
+            "event-with-analysis",
+            "Black's play, with a network bot's analysis of the position the play "
+            "leaves: its own chances, in a fixed template (BG-66).",
+            server,
+            event_message(*match.event(last), commentary=(analysis,)),
+        ),
+        fixture(
+            "event-with-notice",
+            "Black's play, played by the heuristic bot because the day's budget is "
+            "spent, with the seat's notice: given once, at the event where the "
+            "switch took effect (BG-65, BG-66).",
+            server,
+            event_message(*match.event(last), commentary=(notice,)),
+        ),
+        fixture(
+            "snapshot-with-commentary",
+            "The match after Black's play, as the server sends it after a hello that "
+            "missed too many events: with the most recent commentary, oldest first, "
+            "so that what was just said is not lost (at most 20 lines, BG-66).",
+            server,
+            SnapshotMessage(
+                type="snapshot",
+                snapshot=match_snapshot(MATCH_ID, match.seq, seats, match.current),
+                commentary=(earlier, comment),
+            ),
+        ),
+        fixture(
+            "match-replay-commented",
+            "The replay of a match against Claude, in progress: two frames carry what "
+            "Claude said with its events, the others carry an empty list (BG-66).",
+            "MatchReplay",
+            replay,
+        ),
+    ]
 
 
 def _alice_fixtures() -> list[dict[str, object]]:
@@ -368,7 +488,9 @@ def _alice_fixtures() -> list[dict[str, object]]:
     taken = alice.send(TakeDouble(side=WHITE))
     owned = decision_message(taken, BLACK, turn_id=alice.seq)
     snapshot = SnapshotMessage(
-        type="snapshot", snapshot=match_snapshot(MATCH_ID, alice.seq, SEATS, taken)
+        type="snapshot",
+        snapshot=match_snapshot(MATCH_ID, alice.seq, SEATS, taken),
+        commentary=(),
     )
     alice.send(
         Roll(side=BLACK, dice=Dice(5, 2)),

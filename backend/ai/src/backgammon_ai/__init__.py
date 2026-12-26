@@ -47,6 +47,8 @@ from importlib.metadata import version
 from backgammon_ai.agent import Agent
 from backgammon_ai.decisions import (
     Action,
+    Comment,
+    CommentKind,
     Decision,
     DecisionKind,
     DecisionRequest,
@@ -90,6 +92,8 @@ __all__ = [
     "Action",
     "Agent",
     "AiError",
+    "Comment",
+    "CommentKind",
     "CubeAction",
     "DeadlineExceededError",
     "Decision",
