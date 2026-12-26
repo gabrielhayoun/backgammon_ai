@@ -11,3 +11,6 @@ src/features/landing/landing-match.json
 
 # Lighthouse's runs (BG-77): written by `make lighthouse`, git-ignored.
 lighthouse-reports
+
+# The README's screenshots (BG-79): written by `make readme-assets`, git-ignored.
+readme-assets

@@ -27,4 +27,5 @@ frontend/playwright-report
 frontend/test-results
 frontend/stack-results
 frontend/lighthouse-reports
+frontend/readme-assets
 frontend/e2e/__screenshots__

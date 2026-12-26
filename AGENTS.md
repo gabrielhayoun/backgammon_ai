@@ -324,6 +324,7 @@ make check-types       # fail if regenerating would change them (CI's contract-d
 make size-frontend     # build the frontend, fail if its gzipped JavaScript or CSS is over frontend/budgets.json (part of make check, BG-77)
 make lighthouse        # Lighthouse on the ten main pages, mobile and desktop, median of 3; fails under 90 performance or 95 accessibility; about 25 minutes (BG-77)
 make e2e-prod ARGS="accessibility-sweep keyboard --project=chromium"  # stack specs against the production build that the app serves, no Docker (BG-77)
+make readme-assets     # the README's animated demo (docs/assets/readme-demo.webp) and strip of the themes, made by Playwright and Pillow natively, about a minute, never part of check (BG-79)
 make docs              # build the docs site (make docs-serve to preview on :8001)
 make db-local-up       # a PostgreSQL with no Docker: .local/postgres on 127.0.0.1:55440 (initdb and pg_ctl on the PATH); prints its BG_DATABASE_URL and BG_TEST_DATABASE_URL (BG-85)
 make db-local-url      # print that BG_DATABASE_URL and nothing else: export BG_DATABASE_URL="$(make -s db-local-url)"

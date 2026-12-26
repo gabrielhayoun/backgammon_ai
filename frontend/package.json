@@ -23,7 +23,8 @@
     "size": "node scripts/check-budgets.ts",
     "lighthouse": "node scripts/lighthouse.ts",
     "e2e:prod": "node scripts/e2e-prod.ts",
-    "e2e:native": "node scripts/e2e-native.ts"
+    "e2e:native": "node scripts/e2e-native.ts",
+    "readme-assets": "node scripts/readme-assets.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",

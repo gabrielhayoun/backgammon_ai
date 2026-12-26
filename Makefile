@@ -76,8 +76,7 @@ E2E_STACK_SUITE = result=0; \
 	e2e-image-tag e2e-docker e2e-docker-run e2e-update e2e-update-run e2e-stack \
 	e2e-stack-build e2e-stack-run lint lint-backend lint-frontend format typecheck \
 	typecheck-backend typecheck-frontend size-frontend lighthouse e2e-prod e2e-native \
-	check bench \
-	bench-search bench-server bench-server-check docs docs-serve \
+	readme-assets check bench bench-search bench-server bench-server-check docs docs-serve \
 	validate-context format-context clean
 
 help: ## List the available targets
@@ -188,7 +187,7 @@ typecheck-backend: ## mypy --strict on each Python package (code, tests, benchma
 		scripts=$$(test -d $$pkg/scripts && echo $$pkg/scripts); \
 		uv run mypy $$pkg/src $$pkg/tests $$benchmarks $$examples $$scripts || exit 1; \
 	done
-	uv run mypy backend/conftest.py
+	uv run mypy backend/conftest.py docs/assets/compose.py
 
 typecheck-frontend: ## TypeScript compiler, no emit
 	$(NPM) run typecheck
@@ -254,6 +253,16 @@ e2e-prod: ## Run stack specs here against the production build that the app serv
 e2e-native: ## Run the stack suite here with no Docker, in Chromium (the one muted browser; E2E_PROJECTS=all adds WebKit and Firefox, which play sound aloud), in memory or (E2E_DATABASE_URL=...) on PostgreSQL with the operator's specs (ARGS passes Playwright options)
 	$(NPM) run build
 	$(NPM) run e2e:native -- $(ARGS)
+
+# The README's two images (BG-79), made by the product itself: a Playwright spec plays a
+# scripted guest against the production build with seeded dice and takes a screenshot at
+# each step, another draws one position in the six themes, and docs/assets/compose.py
+# (Pillow) turns them into docs/assets/readme-demo.webp and readme-themes.png. Native, in
+# Chromium, no Docker and no video encoder. About a minute. It never runs in check, e2e or
+# CI. ARGS names the steps: make readme-assets ARGS="compose"; README_SEED changes the dice.
+readme-assets: ## Make the README's animated demo and strip of the themes with Playwright and Pillow, about a minute (never part of check or e2e)
+	$(NPM) run build
+	$(NPM) run readme-assets -- $(ARGS)
 
 bench: ## Time the move generators on a fixed, seeded workload (never part of check)
 	uv run python backend/engine/benchmarks/movegen_benchmark.py
