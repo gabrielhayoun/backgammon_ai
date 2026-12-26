@@ -13,7 +13,12 @@ follows:
   is a 404, rather than a page of HTML where JavaScript was expected;
 - ``/api``, ``/metrics`` and ``/ws`` belong to the server: what the API does not serve
   there is a 404 in its own JSON error, never the app; with the metrics off,
-  ``/metrics`` is one of them (BG-74).
+  ``/metrics`` is one of them (BG-74);
+- the files are compressed with gzip when the browser accepts it and they are large
+  enough to gain from it: sent uncompressed, the scripts made the replay page miss its
+  Lighthouse budget on a phone (BG-77). The API's own answers are not compressed, so
+  that no secret in a body can be guessed from the size of its compressed form
+  (BREACH).
 
 The app is mounted last, so every route of the API wins over it. A socket that no
 route of the API takes is refused, like any other unknown socket.
@@ -25,6 +30,7 @@ from typing import Final
 
 from fastapi import FastAPI
 from starlette.exceptions import HTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Receive, Scope, Send
@@ -41,6 +47,10 @@ ASSETS_DIRECTORY: Final = "assets"
 _SERVER_PATHS: Final = frozenset({"api", "metrics", "ws"})
 """The first segments of the paths that belong to the API, its metrics and its
 sockets."""
+
+_COMPRESS_FROM: Final = 500
+"""The smallest file, in bytes, worth compressing: below it gzip's own header and
+the time it takes cost more than they save."""
 
 _IMMUTABLE: Final = "public, max-age=31536000, immutable"
 _REVALIDATE: Final = "no-cache"
@@ -99,4 +109,5 @@ def mount_single_page_app(app: FastAPI, directory: Path) -> None:
     :raises ValueError: If ``directory`` is not a build: it is missing, or holds no
         ``index.html``.
     """
-    app.mount("/", SinglePageApp(directory), name="single-page-app")
+    files = GZipMiddleware(SinglePageApp(directory), minimum_size=_COMPRESS_FROM)
+    app.mount("/", files, name="single-page-app")

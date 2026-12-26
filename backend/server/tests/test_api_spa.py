@@ -12,6 +12,7 @@ from server_api import PLAIN_BASE_URL, api_for, client_for
 from server_harness import Harness
 from starlette.websockets import WebSocketDisconnect
 
+from backgammon_server.api.paths import OPENAPI_URL
 from backgammon_server.api.spa import ASSETS_DIRECTORY, mount_single_page_app
 from backgammon_server.infrastructure.settings import SettingsError
 from backgammon_server.main import create_app
@@ -63,6 +64,52 @@ def test_a_file_of_the_build_is_served_as_it_is(build: Path) -> None:
     assert script.text == SCRIPT
     assert "javascript" in script.headers["content-type"]
     assert favicon.text == "<svg/>"
+
+
+def test_a_large_file_is_compressed_for_a_browser_that_accepts_gzip(
+    build: Path,
+) -> None:
+    chunk = "console.log('a route of the app');\n" * 100
+    (build / ASSETS_DIRECTORY / "replay-Bq3xT0aa.js").write_text(chunk)
+
+    response = served(build).get(
+        f"/{ASSETS_DIRECTORY}/replay-Bq3xT0aa.js", headers={"Accept-Encoding": "gzip"}
+    )
+
+    assert response.headers["content-encoding"] == "gzip"
+    assert int(response.headers["content-length"]) < len(chunk)
+    assert response.text == chunk
+    assert response.headers["cache-control"] == IMMUTABLE
+
+
+def test_a_file_is_sent_as_it_is_to_a_browser_without_gzip(build: Path) -> None:
+    chunk = "console.log('a route of the app');\n" * 100
+    (build / ASSETS_DIRECTORY / "replay-Bq3xT0aa.js").write_text(chunk)
+
+    response = served(build).get(
+        f"/{ASSETS_DIRECTORY}/replay-Bq3xT0aa.js",
+        headers={"Accept-Encoding": "identity"},
+    )
+
+    assert "content-encoding" not in response.headers
+    assert response.text == chunk
+
+
+def test_a_small_file_is_not_worth_compressing(build: Path) -> None:
+    response = served(build).get(
+        f"/{ASSETS_DIRECTORY}/index-DWiRAMlp.js", headers={"Accept-Encoding": "gzip"}
+    )
+
+    assert "content-encoding" not in response.headers
+    assert response.text == SCRIPT
+
+
+def test_the_api_s_own_answers_are_never_compressed(build: Path) -> None:
+    response = served(build).get(OPENAPI_URL, headers={"Accept-Encoding": "gzip"})
+
+    assert response.status_code == 200
+    assert len(response.content) > 500
+    assert "content-encoding" not in response.headers
 
 
 def test_a_missing_file_is_not_found_rather_than_the_index(build: Path) -> None:

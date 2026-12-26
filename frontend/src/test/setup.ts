@@ -1,8 +1,13 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 
 import { installMatchMediaShim, resetMatchMediaShim } from "./match-media";
+
+// Routes are code-split (BG-77): the first visit to one imports its chunk, which on a
+// loaded machine can outlast Testing Library's one-second default for `findBy` and
+// `waitFor`. A passing test is not slowed; only a failing one waits longer to fail.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom has no matchMedia; the shim stands in for it in every test (TY741).
 installMatchMediaShim();

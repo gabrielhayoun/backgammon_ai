@@ -25,6 +25,7 @@ import type {
 import type { ApiClient } from "./api-client";
 import { listMyMatches, replayMatch } from "./generated/sdk.gen";
 import { type AsGuest, withGuest } from "./guest-session";
+import { PREFETCH_GRACE_MS } from "./query-options";
 import type { MatchId } from "./wire-ids";
 
 /** How many matches a page of the history asks for. */
@@ -171,7 +172,8 @@ export async function loadReplayAsGuest(
 /**
  * The Query options of a match's replay. A replay is read once per visit to the page:
  * it is not refetched when the window gets the focus, and it does not retry (a refusal
- * will not change by itself).
+ * will not change by itself). A route's loader starts the request while the page's chunk
+ * downloads (BG-77), and the page, a moment later, takes its answer instead of asking again.
  *
  * @param queryClient - The page's query client.
  * @param api - The page's API client.
@@ -186,6 +188,7 @@ export function replayQueryOptions(
   return queryOptions({
     queryKey: replayKey(matchId),
     queryFn: ({ signal }) => loadReplayAsGuest(queryClient, api, matchId, signal),
+    staleTime: PREFETCH_GRACE_MS,
     retry: false,
     refetchOnWindowFocus: false,
   });

@@ -21,3 +21,10 @@ export function definedQueryOptions<TKey, TFn>(options: {
   }
   return { queryKey, queryFn };
 }
+
+/**
+ * How long, in milliseconds, what a route's loader asked for counts as fresh (BG-77): the
+ * loader starts a request while the page's chunk downloads, and the page that mounts
+ * after it takes the answer instead of asking again. Short, so that a later visit asks.
+ */
+export const PREFETCH_GRACE_MS = 5_000;

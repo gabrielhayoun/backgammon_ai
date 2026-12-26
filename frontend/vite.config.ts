@@ -67,7 +67,11 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     // Unit tests only: the Playwright specs in e2e/ run in browsers (`npm run e2e`).
-    include: ["src/**/*.test.{ts,tsx}", "vite-plugins/**/*.test.ts"],
+    include: [
+      "src/**/*.test.{ts,tsx}",
+      "vite-plugins/**/*.test.ts",
+      "scripts/**/*.test.ts",
+    ],
     // Vitest blanks CSS by default; the theme mapping test reads theme.css as text.
     css: { include: [/src\/styles\/theme\.css/] },
     coverage: {

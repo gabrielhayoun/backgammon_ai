@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Backgammon AI">
+  <rect width="32" height="32" rx="6" fill="#1f4d33"/>
+  <path d="M5 27 L10 9 L15 27 Z" fill="#e8dcc0"/>
+  <path d="M15 27 L20 9 L25 27 Z" fill="#8a2f2f"/>
+  <circle cx="22.5" cy="8.5" r="4.5" fill="#f4f1ea" stroke="#0b1020" stroke-width="1.2"/>
+</svg>

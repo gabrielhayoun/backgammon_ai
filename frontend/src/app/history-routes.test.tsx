@@ -55,6 +55,16 @@ async function eventLine() {
   return screen.findByRole("status", { name: "Current event" });
 }
 
+describe("the replay route's loader (BG-77)", () => {
+  it("asks for the replay once: the loader's request is the page's", async () => {
+    renderApp(REPLAY_PATH);
+
+    expect(await eventLine()).toBeVisible();
+
+    expect(api.calls().filter((call) => call.includes("/replay"))).toHaveLength(1);
+  });
+});
+
 describe("the history and replay routes", () => {
   it("opens the history from the link in the header", async () => {
     const { router } = renderApp("/play");

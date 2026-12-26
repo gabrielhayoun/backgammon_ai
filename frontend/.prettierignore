@@ -8,3 +8,6 @@ src/shared/api/generated/
 
 # The landing page's recorded match (BG-76): written by backend/server/scripts/record_landing_match.py, one frame to a line.
 src/features/landing/landing-match.json
+
+# Lighthouse's runs (BG-77): written by `make lighthouse`, git-ignored.
+lighthouse-reports

@@ -41,15 +41,23 @@ export interface BotPickerProps {
   readonly extra?: ReactNode;
 }
 
+/**
+ * How many rows the skeleton shows: about as many as the catalogue lists (the ladder's
+ * bots and the models, available or not), and about as tall as a row of the list, so that
+ * what sits below the picker does not jump when the list arrives (BG-77: a layout shift of
+ * 0.18 on a phone, with three short rows).
+ */
+const SKELETON_ROWS = Array.from({ length: 7 }, (_, row) => row);
+
 function Loading() {
   return (
     <div role="status" className="grid gap-2">
       <span className="sr-only">Loading the opponents…</span>
-      {[0, 1, 2].map((row) => (
+      {SKELETON_ROWS.map((row) => (
         <div
           key={row}
           aria-hidden
-          className="h-16 animate-pulse rounded-lg bg-ui-border motion-reduce:animate-none"
+          className="h-40 animate-pulse rounded-lg bg-ui-border motion-reduce:animate-none sm:h-32"
         />
       ))}
     </div>
