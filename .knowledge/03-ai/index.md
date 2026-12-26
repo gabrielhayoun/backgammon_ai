@@ -47,3 +47,6 @@ The FIBS ratings of the built-in bots (BG-59, ADR-011): the formula with the mat
 
 ## 16-llm-players.md - LLM Players
 The ChatGPT player beside Claude and one arena bot for each LLM model (BG-82): which models and why, the Responses API call, the price table, the recording of every game as gzipped JSON Lines and its replay with the engine, the spend guard with its daily cap, the commands, what a recorded game cost, and how it is tested without a network or a key.
+
+## 17-llm-tournament.md - LLM Tournament
+The recorded tournament of the Claude models and the TD-Gammon network, and the report that compares them (BG-83): the format (single money games without the cube, in duplicate pairs), the field and the size of each pairing, what each model cost and how long it took, points per game with their intervals, head-to-head records, FIBS ratings, the move quality of every play against the TD champion's judgement (equity lost, blunders, plays equal to the judge's, fallbacks), annotated examples of a model's comment beside its mistake, which model is better and how sure we are, the caveats, the state of the GPT models (pending OpenAI credit), and the exact commands to reproduce or extend the run.

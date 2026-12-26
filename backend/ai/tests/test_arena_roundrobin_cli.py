@@ -125,6 +125,52 @@ def test_without_a_count_each_pair_plays_twenty_matches() -> None:
     assert "20 matches to 1 point for each of 3 pairs" in output
 
 
+MONEY_TIMING = re.compile(
+    r"\d+ games in \d+\.\d s with \d+ workers?: [\d,]+\.\d games per second\.\n"
+)
+"""The line a round-robin of money games writes to standard error."""
+
+
+def test_a_money_round_robin_plays_single_games_in_duplicate_pairs() -> None:
+    status, output, errors = run_cli(
+        *QUICK, "--money", "--games", "4", "--seed", "1", "--duplicate",
+        "--workers", "1",
+    )  # fmt: skip
+
+    assert status == 0
+    lines = output.split("\n")
+    assert lines[0] == (
+        "Round-robin of random, heuristic and pubeval: 4 games for each of 3 pairs, "
+        "from seed 1."
+    )
+    assert lines[1].startswith("Single money games without the cube; in each pair")
+    assert "Ranking by share of games won, all pairs pooled" in lines
+    assert MONEY_TIMING.fullmatch(errors)
+    assert errors.startswith("12 games in ")
+
+
+def test_a_money_round_robin_writes_a_log_without_a_length(tmp_path: Path) -> None:
+    path = tmp_path / "log.json"
+
+    status, _, _ = run_cli(
+        "random", "heuristic", "--money", "--games", "2", "--seed", "1",
+        "--workers", "1", "--json", str(path),
+    )  # fmt: skip
+
+    assert status == 0
+    log = json.loads(path.read_text(encoding="utf-8"))
+    assert log["length"] is None
+    assert log["matches_per_pair"] == 2
+    assert [entry["games"] for entry in log["matches"]] == [1, 1]
+
+
+def test_a_money_round_robin_plays_the_same_games_whatever_the_workers() -> None:
+    once = run_cli(*QUICK, "--money", "--games", "4", "--seed", "3", "--workers", "1")
+    twice = run_cli(*QUICK, "--money", "--games", "4", "--seed", "3", "--workers", "2")
+
+    assert once[1] == twice[1]
+
+
 @pytest.mark.parametrize(
     ("argv", "message"),
     [
@@ -136,6 +182,7 @@ def test_without_a_count_each_pair_plays_twenty_matches() -> None:
         (["random", "heuristic", "--max-cube", "4"], "--max-cube needs --cube"),
         (["random", "heuristic", "--jacoby"], "unrecognized arguments: --jacoby"),
         (["random", "heuristic", "--length", "0"], "a positive whole number"),
+        (["random", "heuristic", "--money", "--length", "3"], "--money plays single"),
     ],
     ids=[
         "one-bot",
@@ -146,6 +193,7 @@ def test_without_a_count_each_pair_plays_twenty_matches() -> None:
         "max-cube-without-cube",
         "jacoby",
         "no-length",
+        "money-and-length",
     ],
 )
 def test_a_usage_error_exits_with_status_2_and_says_why(

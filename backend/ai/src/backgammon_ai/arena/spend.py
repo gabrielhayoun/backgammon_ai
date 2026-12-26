@@ -136,6 +136,7 @@ class SpendLedger:
         "_halted",
         "_largest_unit",
         "_lock",
+        "_save_lock",
         "_saved",
         "_spent",
         "earlier_usd",
@@ -155,6 +156,7 @@ class SpendLedger:
         self._largest_unit = 0.0
         self._halted = False
         self._lock = threading.Lock()
+        self._save_lock = threading.Lock()
 
     @property
     def spent_usd(self) -> float:
@@ -242,8 +244,12 @@ class SpendLedger:
         """Add the spend not yet saved to the daily file, if there is one."""
         if self._daily is None:
             return
-        with self._lock:
-            unsaved = self._spent - self._saved
-            self._saved = self._spent
-        if unsaved > 0:
-            self._daily.add(unsaved)
+        with self._save_lock:
+            # Saves are serialised: the file is read, added to and replaced whole, so
+            # two threads saving at once would lose a share or trip on its temp file
+            # (found by BG-83's money games on threads).
+            with self._lock:
+                unsaved = self._spent - self._saved
+                self._saved = self._spent
+            if unsaved > 0:
+                self._daily.add(unsaved)

@@ -28,6 +28,11 @@ only the round-robin spawns worker processes.
   are :mod:`~backgammon_ai.arena.llm_bots`, with the ``--env-file`` loader in
   ``envfile`` and the series command's ledger and record in ``kit``, which are the
   commands' own plumbing.
+- :mod:`~backgammon_ai.arena.llm_judge` rebuilds each recorded decision with the
+  engine and values every legal play with an evaluator (the TD champion), and
+  :mod:`~backgammon_ai.arena.llm_report` reads a tournament's records into results,
+  costs, latencies and move quality (BG-83); the ``llm-report`` command is
+  ``llm_report_cli``. These three are imported by path and not re-exported here.
 - :mod:`~backgammon_ai.arena.terminal` lets a person play, and
   :mod:`~backgammon_ai.arena.cli` is the ``backgammon-arena`` command, with its
   options in ``options``, the ``roundrobin`` command in ``roundrobin_cli`` and the
@@ -127,9 +132,11 @@ from backgammon_ai.arena.recording import (
     replay_session,
     settings_from_json,
     settings_to_json,
+    walk_session,
 )
 from backgammon_ai.arena.registry import (
     HUMAN,
+    LLM_REPORT,
     RATINGS,
     REGISTRY,
     ROUND_ROBIN,
@@ -192,6 +199,7 @@ __all__ = [
     "FORMAT",
     "HUMAN",
     "JSON_VERSION",
+    "LLM_REPORT",
     "LLM_WORKERS",
     "MAX_FILE_BYTES",
     "MOST_STEPS",
@@ -302,5 +310,6 @@ __all__ = [
     "tasks_for",
     "unit_bot_source",
     "unit_means",
+    "walk_session",
     "wilson_interval",
 ]

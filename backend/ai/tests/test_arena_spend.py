@@ -104,6 +104,33 @@ def test_threads_charging_together_lose_nothing() -> None:
     assert ledger.spent_usd == pytest.approx(40.0)
 
 
+def test_threads_finishing_units_together_save_every_dollar(tmp_path: Path) -> None:
+    daily = DailySpend(tmp_path / "ledger.json", today=lambda: DAY)
+    ledger = SpendLedger(1_000.0, daily=daily)
+    start = threading.Barrier(8)
+    failures: list[BaseException] = []
+
+    def spend() -> None:
+        start.wait()
+        try:
+            for _ in range(40):
+                ledger.charge(0.25)
+                ledger.unit_finished(0.25)
+        except BaseException as error:  # the test reports it below
+            failures.append(error)
+
+    threads = [threading.Thread(target=spend) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    ledger.close()
+
+    assert failures == []
+    assert ledger.spent_usd == pytest.approx(80.0)
+    assert daily.spent_today() == pytest.approx(80.0)
+
+
 def test_a_halted_ledger_stops_every_call_and_says_why_no_unit_starts() -> None:
     ledger = SpendLedger(1.0)
     ledger.charge(0.6)

@@ -71,9 +71,10 @@ class MatchSeries:
     :param duplicate: Whether the matches are played in pairs with the same dice and
         the sides swapped.
     :param settings: The rules of every match: its length, and whether the cube may
-        be turned.
+        be turned. A money session, with no length, makes each match a single game:
+        the units then run as a round-robin's do, in parallel (BG-83).
     :raises InvalidConfigurationError: If there is no match, or an odd number of
-        matches with duplicate dice, or the settings are a money session's.
+        matches with duplicate dice.
     """
 
     matches: int
@@ -82,7 +83,7 @@ class MatchSeries:
     duplicate: bool = False
 
     def __post_init__(self) -> None:
-        """Refuse no match, an unpaired match and the settings of a money session."""
+        """Refuse no match, and an unpaired match."""
         if self.matches < 1:
             msg = f"a series plays at least one match, not {self.matches}"
             raise InvalidConfigurationError(msg)
@@ -90,12 +91,6 @@ class MatchSeries:
             msg = (
                 "duplicate dice play matches in pairs, so the number of matches must "
                 f"be even, not {self.matches}"
-            )
-            raise InvalidConfigurationError(msg)
-        if self.settings.length is None:
-            msg = (
-                "a series of matches needs a match's settings: a money session has "
-                "no length, and is played by a Series of games"
             )
             raise InvalidConfigurationError(msg)
 

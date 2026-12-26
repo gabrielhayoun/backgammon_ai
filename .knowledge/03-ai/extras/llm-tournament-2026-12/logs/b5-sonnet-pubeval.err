@@ -1,0 +1,4 @@
+claude-sonnet-5-5 did not choose the play (out_of_range: play 21 names none of the 17 plays, numbered 0 to 16); HeuristicPolicy plays instead
+claude-sonnet-5-5 did not choose the play (max_tokens: the cap of 8000 tokens was reached); HeuristicPolicy plays instead
+48 games in 1172.7 s with 12 workers: 0.0 games per second.
+Spent 7.7565 dollars on 1,556 LLM calls; with the earlier runs of the day 20.6773 of the 80 dollar cap.

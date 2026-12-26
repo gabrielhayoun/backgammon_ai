@@ -1,0 +1,15 @@
+Ratings of claude-haiku-5-5, td-1ply, pubeval, td-0ply, claude-sonnet-5-5, claude-opus-5-5, claude-fable-5-2 and random from 1,072 matches (1,072 games) to 1 point, without the cube, with the Crawford rule and duplicate dice, from seed 0, rated in the order they were played.
+FIBS formula; bots start at 1500; run 1 of the report, dated 2026-12-26.
+
+#  Bot                 Rating   Change  Matches won  Win rate  Points per game against PubEval  95% interval
+1  td-1ply            2369.53  +869.53   383 of 488     78.5%                              n/a
+2  td-0ply            2252.82  +752.82   251 of 340     73.8%                              n/a
+3  pubeval            1922.27  +422.27   303 of 488     62.1%                 0, by definition
+4  claude-fable-5-2   1466.11   -33.89      7 of 24     29.2%                              n/a
+5  claude-opus-5-5    1455.60   -44.40     36 of 84     42.9%                              n/a
+6  claude-sonnet-5-5  1106.25  -393.75    30 of 132     22.7%                              n/a
+7  claude-haiku-5-5    888.59  -611.41    61 of 276     22.1%                              n/a
+8  random              558.56  -941.44     1 of 312      0.3%                              n/a
+
+A match to N points stakes 4 * sqrt(N) points. The winner gains the stake times the chance it had of losing, 1 / (1 + 10 ** (D * sqrt(N) / 2000)) for a rating lead of D, and the loser loses as much, each scaled by its factor: 5 when a bot has no experience, falling in a straight line to 1 at 400 match points.
+Ratings are relative: only the differences mean something, and the order of the matches is part of the result.

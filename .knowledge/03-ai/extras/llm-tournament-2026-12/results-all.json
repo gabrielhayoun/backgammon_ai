@@ -1,0 +1,650 @@
+{
+ "games": 1072,
+ "complete": 1072,
+ "total_cost_usd": 84.560848,
+ "judge": "",
+ "bots": [
+  {
+   "bot": "td-1ply",
+   "games": 488,
+   "wins": 383,
+   "win_interval": [
+    0.7462,
+    0.819
+   ],
+   "points": 581,
+   "points_per_game": 1.1906,
+   "points_interval": [
+    1.0381,
+    1.3431
+   ],
+   "units": 244
+  },
+  {
+   "bot": "td-0ply",
+   "games": 340,
+   "wins": 251,
+   "win_interval": [
+    0.689,
+    0.7821
+   ],
+   "points": 364,
+   "points_per_game": 1.0706,
+   "points_interval": [
+    0.8746,
+    1.2665
+   ],
+   "units": 170
+  },
+  {
+   "bot": "pubeval",
+   "games": 488,
+   "wins": 303,
+   "win_interval": [
+    0.5771,
+    0.6628
+   ],
+   "points": 324,
+   "points_per_game": 0.6639,
+   "points_interval": [
+    0.4859,
+    0.842
+   ],
+   "units": 244
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "games": 84,
+   "wins": 36,
+   "win_interval": [
+    0.3282,
+    0.5352
+   ],
+   "points": -23,
+   "points_per_game": -0.2738,
+   "points_interval": [
+    -0.6858,
+    0.1382
+   ],
+   "units": 42
+  },
+  {
+   "bot": "claude-fable-5-2",
+   "games": 24,
+   "wins": 7,
+   "win_interval": [
+    0.1491,
+    0.4917
+   ],
+   "points": -16,
+   "points_per_game": -0.6667,
+   "points_interval": [
+    -1.1832,
+    -0.1502
+   ],
+   "units": 12
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "games": 276,
+   "wins": 61,
+   "win_interval": [
+    0.1761,
+    0.2736
+   ],
+   "points": -272,
+   "points_per_game": -0.9855,
+   "points_interval": [
+    -1.1727,
+    -0.7983
+   ],
+   "units": 138
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "games": 132,
+   "wins": 30,
+   "win_interval": [
+    0.1641,
+    0.3059
+   ],
+   "points": -145,
+   "points_per_game": -1.0985,
+   "points_interval": [
+    -1.4118,
+    -0.7852
+   ],
+   "units": 66
+  },
+  {
+   "bot": "random",
+   "games": 312,
+   "wins": 1,
+   "win_interval": [
+    0.0006,
+    0.0179
+   ],
+   "points": -813,
+   "points_per_game": -2.6058,
+   "points_interval": [
+    -2.6754,
+    -2.5362
+   ],
+   "units": 156
+  }
+ ],
+ "common_benchmarks": [
+  "td-1ply",
+  "pubeval"
+ ],
+ "common": [
+  {
+   "bot": "claude-opus-5-5",
+   "games": 56,
+   "wins": 18,
+   "win_interval": [
+    0.214,
+    0.4518
+   ],
+   "points": -32,
+   "points_per_game": -0.5714,
+   "points_interval": [
+    -0.98,
+    -0.1628
+   ],
+   "units": 28
+  },
+  {
+   "bot": "claude-fable-5-2",
+   "games": 24,
+   "wins": 7,
+   "win_interval": [
+    0.1491,
+    0.4917
+   ],
+   "points": -16,
+   "points_per_game": -0.6667,
+   "points_interval": [
+    -1.1832,
+    -0.1502
+   ],
+   "units": 12
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "games": 200,
+   "wins": 34,
+   "win_interval": [
+    0.1243,
+    0.2282
+   ],
+   "points": -235,
+   "points_per_game": -1.175,
+   "points_interval": [
+    -1.3388,
+    -1.0112
+   ],
+   "units": 100
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "games": 96,
+   "wins": 15,
+   "win_interval": [
+    0.097,
+    0.2419
+   ],
+   "points": -143,
+   "points_per_game": -1.4896,
+   "points_interval": [
+    -1.7275,
+    -1.2517
+   ],
+   "units": 48
+  }
+ ],
+ "pairs": [
+  {
+   "first": "claude-haiku-5-5",
+   "second": "td-1ply",
+   "bot": "claude-haiku-5-5",
+   "games": 100,
+   "wins": 14,
+   "win_interval": [
+    0.0853,
+    0.2214
+   ],
+   "points": -125,
+   "points_per_game": -1.25,
+   "points_interval": [
+    -1.4673,
+    -1.0327
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "pubeval",
+   "bot": "claude-haiku-5-5",
+   "games": 100,
+   "wins": 20,
+   "win_interval": [
+    0.1334,
+    0.2888
+   ],
+   "points": -110,
+   "points_per_game": -1.1,
+   "points_interval": [
+    -1.3457,
+    -0.8543
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "td-0ply",
+   "bot": "claude-haiku-5-5",
+   "games": 40,
+   "wins": 4,
+   "win_interval": [
+    0.0396,
+    0.2305
+   ],
+   "points": -62,
+   "points_per_game": -1.55,
+   "points_interval": [
+    -1.9118,
+    -1.1882
+   ],
+   "units": 20
+  },
+  {
+   "first": "claude-sonnet-5-5",
+   "second": "td-1ply",
+   "bot": "claude-sonnet-5-5",
+   "games": 48,
+   "wins": 3,
+   "win_interval": [
+    0.0215,
+    0.1684
+   ],
+   "points": -84,
+   "points_per_game": -1.75,
+   "points_interval": [
+    -2.0203,
+    -1.4797
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-sonnet-5-5",
+   "second": "pubeval",
+   "bot": "claude-sonnet-5-5",
+   "games": 48,
+   "wins": 12,
+   "win_interval": [
+    0.1492,
+    0.3878
+   ],
+   "points": -59,
+   "points_per_game": -1.2292,
+   "points_interval": [
+    -1.5974,
+    -0.8609
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-opus-5-5",
+   "second": "td-1ply",
+   "bot": "claude-opus-5-5",
+   "games": 28,
+   "wins": 6,
+   "win_interval": [
+    0.1021,
+    0.3954
+   ],
+   "points": -22,
+   "points_per_game": -0.7857,
+   "points_interval": [
+    -1.391,
+    -0.1804
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-opus-5-5",
+   "second": "pubeval",
+   "bot": "claude-opus-5-5",
+   "games": 28,
+   "wins": 12,
+   "win_interval": [
+    0.2651,
+    0.6093
+   ],
+   "points": -10,
+   "points_per_game": -0.3571,
+   "points_interval": [
+    -0.9049,
+    0.1906
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-fable-5-2",
+   "second": "td-1ply",
+   "bot": "claude-fable-5-2",
+   "games": 12,
+   "wins": 3,
+   "win_interval": [
+    0.0889,
+    0.5323
+   ],
+   "points": -12,
+   "points_per_game": -1.0,
+   "points_interval": [
+    -1.7591,
+    -0.2409
+   ],
+   "units": 6
+  },
+  {
+   "first": "claude-fable-5-2",
+   "second": "pubeval",
+   "bot": "claude-fable-5-2",
+   "games": 12,
+   "wins": 4,
+   "win_interval": [
+    0.1381,
+    0.6094
+   ],
+   "points": -4,
+   "points_per_game": -0.3333,
+   "points_interval": [
+    -0.9867,
+    0.32
+   ],
+   "units": 6
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "claude-sonnet-5-5",
+   "bot": "claude-haiku-5-5",
+   "games": 20,
+   "wins": 14,
+   "win_interval": [
+    0.481,
+    0.8545
+   ],
+   "points": 14,
+   "points_per_game": 0.7,
+   "points_interval": [
+    -0.1417,
+    1.5417
+   ],
+   "units": 10
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "claude-opus-5-5",
+   "bot": "claude-haiku-5-5",
+   "games": 12,
+   "wins": 5,
+   "win_interval": [
+    0.1933,
+    0.6805
+   ],
+   "points": 2,
+   "points_per_game": 0.1667,
+   "points_interval": [
+    -0.7339,
+    1.0672
+   ],
+   "units": 6
+  },
+  {
+   "first": "claude-sonnet-5-5",
+   "second": "claude-opus-5-5",
+   "bot": "claude-sonnet-5-5",
+   "games": 12,
+   "wins": 5,
+   "win_interval": [
+    0.1933,
+    0.6805
+   ],
+   "points": 1,
+   "points_per_game": 0.0833,
+   "points_interval": [
+    -1.1923,
+    1.359
+   ],
+   "units": 6
+  },
+  {
+   "first": "pubeval",
+   "second": "random",
+   "bot": "pubeval",
+   "games": 100,
+   "wins": 99,
+   "win_interval": [
+    0.9455,
+    0.9982
+   ],
+   "points": 248,
+   "points_per_game": 2.48,
+   "points_interval": [
+    2.3346,
+    2.6254
+   ],
+   "units": 50
+  },
+  {
+   "first": "td-0ply",
+   "second": "pubeval",
+   "bot": "td-0ply",
+   "games": 100,
+   "wins": 64,
+   "win_interval": [
+    0.5424,
+    0.7273
+   ],
+   "points": 44,
+   "points_per_game": 0.44,
+   "points_interval": [
+    0.1839,
+    0.6961
+   ],
+   "units": 50
+  },
+  {
+   "first": "td-0ply",
+   "second": "random",
+   "bot": "td-0ply",
+   "games": 100,
+   "wins": 100,
+   "win_interval": [
+    0.963,
+    1.0
+   ],
+   "points": 255,
+   "points_per_game": 2.55,
+   "points_interval": [
+    2.4304,
+    2.6696
+   ],
+   "units": 50
+  },
+  {
+   "first": "td-1ply",
+   "second": "pubeval",
+   "bot": "td-1ply",
+   "games": 100,
+   "wins": 72,
+   "win_interval": [
+    0.6251,
+    0.7986
+   ],
+   "points": 63,
+   "points_per_game": 0.63,
+   "points_interval": [
+    0.4135,
+    0.8465
+   ],
+   "units": 50
+  },
+  {
+   "first": "td-1ply",
+   "second": "random",
+   "bot": "td-1ply",
+   "games": 100,
+   "wins": 100,
+   "win_interval": [
+    0.963,
+    1.0
+   ],
+   "points": 278,
+   "points_per_game": 2.78,
+   "points_interval": [
+    2.6953,
+    2.8647
+   ],
+   "units": 50
+  },
+  {
+   "first": "td-1ply",
+   "second": "td-0ply",
+   "bot": "td-1ply",
+   "games": 100,
+   "wins": 49,
+   "win_interval": [
+    0.3942,
+    0.5865
+   ],
+   "points": -3,
+   "points_per_game": -0.03,
+   "points_interval": [
+    -0.2649,
+    0.2049
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "random",
+   "bot": "claude-haiku-5-5",
+   "games": 4,
+   "wins": 4,
+   "win_interval": [
+    0.5101,
+    1.0
+   ],
+   "points": 9,
+   "points_per_game": 2.25,
+   "points_interval": [
+    1.76,
+    2.74
+   ],
+   "units": 2
+  },
+  {
+   "first": "claude-opus-5-5",
+   "second": "random",
+   "bot": "claude-opus-5-5",
+   "games": 4,
+   "wins": 4,
+   "win_interval": [
+    0.5101,
+    1.0
+   ],
+   "points": 12,
+   "points_per_game": 3.0,
+   "points_interval": [
+    3.0,
+    3.0
+   ],
+   "units": 2
+  },
+  {
+   "first": "claude-sonnet-5-5",
+   "second": "random",
+   "bot": "claude-sonnet-5-5",
+   "games": 4,
+   "wins": 4,
+   "win_interval": [
+    0.5101,
+    1.0
+   ],
+   "points": 11,
+   "points_per_game": 2.75,
+   "points_interval": [
+    2.26,
+    3.24
+   ],
+   "units": 2
+  }
+ ],
+ "costs": [
+  {
+   "bot": "claude-haiku-5-5",
+   "games": 276,
+   "calls": 6760,
+   "fallbacks": 0,
+   "cost_usd": 3.606701,
+   "game_cost_usd": 3.606701,
+   "wins": 61,
+   "input_tokens": 2778453,
+   "output_tokens": 6469261,
+   "cache_tokens": 9038120,
+   "latency_mean": 5.559498520710059,
+   "latency_median": 5.3405000000000005,
+   "latency_p90": 8.385
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "games": 132,
+   "calls": 4093,
+   "fallbacks": 4,
+   "cost_usd": 21.253858,
+   "game_cost_usd": 21.253858,
+   "wins": 30,
+   "input_tokens": 2056302,
+   "output_tokens": 1653947,
+   "cache_tokens": 5472341,
+   "latency_mean": 4.592654043488883,
+   "latency_median": 4.689,
+   "latency_p90": 8.698
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "games": 84,
+   "calls": 2192,
+   "fallbacks": 0,
+   "cost_usd": 39.307379,
+   "game_cost_usd": 39.307379,
+   "wins": 36,
+   "input_tokens": 1063288,
+   "output_tokens": 1718912,
+   "cache_tokens": 2930704,
+   "latency_mean": 12.175175638686131,
+   "latency_median": 11.4255,
+   "latency_p90": 18.837
+  },
+  {
+   "bot": "claude-fable-5-2",
+   "games": 24,
+   "calls": 642,
+   "fallbacks": 0,
+   "cost_usd": 20.39291,
+   "game_cost_usd": 20.39291,
+   "wins": 7,
+   "input_tokens": 293518,
+   "output_tokens": 444862,
+   "cache_tokens": 858354,
+   "latency_mean": 12.152965732087226,
+   "latency_median": 11.6585,
+   "latency_p90": 19.362
+  }
+ ],
+ "quality": [],
+ "mistakes": []
+}

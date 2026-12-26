@@ -7,6 +7,7 @@
         [--env-file PATH] [--record DIR] [--max-spend-usd N] [--spend-ledger PATH]
     backgammon-arena roundrobin BOT BOT... (see roundrobin_cli)
     backgammon-arena ratings LOG (see ratings_cli)
+    backgammon-arena llm-report PATH... (see llm_report_cli)
 
 Each contender is a registered bot, or ``human`` for a person at the terminal. The
 command plays the games, then writes the report to standard output, where the same
@@ -46,7 +47,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Final, TextIO
 
-from backgammon_ai.arena import ratings_cli, roundrobin_cli
+from backgammon_ai.arena import llm_report_cli, ratings_cli, roundrobin_cli
 from backgammon_ai.arena.errors import PlayerQuitError, SpendLimitReachedError
 from backgammon_ai.arena.games import GameRecord, Series, bot_source, play_series
 from backgammon_ai.arena.instruments import Instruments
@@ -77,6 +78,7 @@ from backgammon_ai.arena.options import (
 )
 from backgammon_ai.arena.registry import (
     HUMAN,
+    LLM_REPORT,
     RATINGS,
     REGISTRY,
     ROUND_ROBIN,
@@ -130,8 +132,9 @@ def main(
     """Run the command, and return its exit status.
 
     :param argv: The arguments, without the program's name; ``sys.argv[1:]`` by
-        default. ``roundrobin`` as the first one runs the round-robin command, and
-        ``ratings`` the command that rates a round-robin's log.
+        default. ``roundrobin`` as the first one runs the round-robin command,
+        ``ratings`` the command that rates a round-robin's log and ``llm-report`` the
+        one that reports a recorded tournament.
     :param registry: The bots the contenders are chosen from.
     :param stdin: Where a person's plays are read; ``sys.stdin`` by default.
     :param stdout: Where the report, and a person's game, are written;
@@ -145,14 +148,9 @@ def main(
     writer = sys.stdout if stdout is None else stdout
     errors = sys.stderr if stderr is None else stderr
     given = sys.argv[1:] if argv is None else list(argv)
-    if given[:1] == [ROUND_ROBIN]:
-        return roundrobin_cli.main(
-            given[1:], registry=registry, stdout=writer, stderr=errors
-        )
-    if given[:1] == [RATINGS]:
-        return ratings_cli.main(
-            given[1:], registry=registry, stdout=writer, stderr=errors
-        )
+    command = _command(given, registry, writer, errors)
+    if command is not None:
+        return command
     parser = _parser(registry)
     try:
         with redirect_stdout(writer), redirect_stderr(errors):
@@ -177,6 +175,25 @@ def main(
     finally:
         if kit is not None:
             kit.close()
+
+
+def _command(
+    given: Sequence[str], registry: Registry, stdout: TextIO, stderr: TextIO
+) -> int | None:
+    """Run the command a first word names, and return its status; ``None`` if none."""
+    rest = given[1:]
+    match given[:1]:
+        case [word] if word == ROUND_ROBIN:
+            return roundrobin_cli.main(
+                rest, registry=registry, stdout=stdout, stderr=stderr
+            )
+        case [word] if word == RATINGS:
+            return ratings_cli.main(
+                rest, registry=registry, stdout=stdout, stderr=stderr
+            )
+        case [word] if word == LLM_REPORT:
+            return llm_report_cli.main(rest, stdout=stdout, stderr=stderr)
+    return None
 
 
 def _run_series(  # noqa: PLR0913, PLR0917 (a run's parts, all needed to play it)
@@ -325,7 +342,9 @@ def _parser(registry: Registry) -> argparse.ArgumentParser:
             "with their 95% intervals. With --length, play matches to N points;\n"
             "with --cube, let the bots double. To play every pair of several bots,\n"
             f"start with {ROUND_ROBIN}: {_PROGRAM} {ROUND_ROBIN} --help. To rate the\n"
-            f"matches of its log, start with {RATINGS}: {_PROGRAM} {RATINGS} --help."
+            f"matches of its log, start with {RATINGS}: {_PROGRAM} {RATINGS} --help.\n"
+            f"To report recorded LLM games, start with {LLM_REPORT}: {_PROGRAM} "
+            f"{LLM_REPORT} --help."
         ),
         epilog=_epilog(registry),
         formatter_class=argparse.RawDescriptionHelpFormatter,

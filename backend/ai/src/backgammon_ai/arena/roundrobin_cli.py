@@ -2,12 +2,14 @@
 
 .. code-block:: text
 
-    backgammon-arena roundrobin BOT BOT... [--matches N] [--length L] [--cube]
-        [--max-cube M] [--seed S] [--duplicate] [--workers K] [--json PATH]
+    backgammon-arena roundrobin BOT BOT... [--matches N] [--length L | --money]
+        [--cube] [--max-cube M] [--seed S] [--duplicate] [--workers K] [--json PATH]
         [--env-file PATH] [--record DIR] [--max-spend-usd N] [--spend-ledger PATH]
 
 Each pair of the listed bots plays N matches (20 by default) to L points (5 by
-default), over K worker processes (one per processor by default). The report goes to
+default), over K worker processes (one per processor by default). With ``--money``
+each pair plays N single money games instead of matches (BG-83: the games of LLM bots
+run in parallel, which the series command does not). The report goes to
 standard output, and the same arguments and seed always print the same text, and
 write the same JSON, whatever the number of workers. The timing goes to standard
 error.
@@ -80,6 +82,7 @@ class _Arguments(Arguments):
 
     bots: list[str]
     workers: int | None
+    money: bool
 
 
 def main(
@@ -146,7 +149,9 @@ def main(
     if played:
         stdout.flush()
         games = sum(len(match.record.games) for match in result.log.played)
-        stderr.write(_timing(played, games, elapsed, result.workers))
+        stderr.write(
+            _timing(played, games, elapsed, result.workers, money=arguments.money)
+        )
     if ledger is not None:
         stderr.write(spend_line(ledger, result.calls))
     return status
@@ -184,6 +189,12 @@ def _parser(registry: Registry) -> argparse.ArgumentParser:
         "unit of the schedule); never changes the report; with an LLM bot, how many "
         "threads (default: 4)",
     )
+    parser.add_argument(
+        "--money",
+        action="store_true",
+        help="play single money games instead of matches: --matches counts games, "
+        "and the dice, the records and the report speak of games",
+    )
     add_llm_options(parser)
     return parser
 
@@ -200,7 +211,9 @@ def _plan(arguments: _Arguments, parser: argparse.ArgumentParser) -> RoundRobin:
 
     It exits through ``parser.error`` when the options do not go together.
     """
-    length = LENGTH if arguments.length is None else arguments.length
+    if arguments.money and arguments.length is not None:
+        parser.error("--money plays single games: it has no --length")
+    length = None if arguments.money else arguments.length or LENGTH
     settings = rules_from(arguments, parser, length=length)
     try:
         return RoundRobin(
@@ -214,11 +227,19 @@ def _plan(arguments: _Arguments, parser: argparse.ArgumentParser) -> RoundRobin:
         return parser.error(str(error))
 
 
-def _timing(matches: int, games: int, seconds: float, workers: int) -> str:
+def _timing(
+    matches: int, games: int, seconds: float, workers: int, *, money: bool = False
+) -> str:
     """Return the timing line: the matches, the seconds, the workers and the rate."""
+    worker_noun = "worker" if workers == 1 else "workers"
+    if money:
+        noun = "game" if games == 1 else "games"
+        return (
+            f"{games:,} {noun} in {seconds:.1f} s with {workers} {worker_noun}: "
+            f"{games / seconds:,.1f} games per second.\n"
+        )
     noun = "match" if matches == 1 else "matches"
     games_noun = "game" if games == 1 else "games"
-    worker_noun = "worker" if workers == 1 else "workers"
     return (
         f"{matches:,} {noun} ({games:,} {games_noun}) in {seconds:.1f} s with "
         f"{workers} {worker_noun}: {matches / seconds:,.1f} matches per second.\n"

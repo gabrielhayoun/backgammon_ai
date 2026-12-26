@@ -57,11 +57,16 @@ def test_duplicate_dice_need_whole_pairs_of_matches() -> None:
         MatchSeries(matches=3, seed=1, duplicate=True, settings=THREE)
 
 
-def test_a_series_of_matches_needs_a_match_not_a_money_session() -> None:
-    money = MatchSettings(length=None, crawford=False, jacoby=False)
+def test_a_series_of_money_sessions_plays_one_game_a_match() -> None:
+    money = MatchSettings(length=None, crawford=False, jacoby=False, max_cube=1)
 
-    with pytest.raises(InvalidConfigurationError, match="money"):
-        MatchSeries(matches=2, seed=1, settings=money)
+    records = records_of(MatchSeries(matches=4, seed=1, duplicate=True, settings=money))
+
+    assert [record.index for record in records] == [0, 1, 2, 3]
+    for record in records:
+        (game,) = record.games
+        assert record.winner is game.winner
+        assert record.margin == game.points * (1 if record.first_won else -1)
 
 
 def test_the_first_seat_plays_white_in_even_matches_and_black_in_odd_ones() -> None:

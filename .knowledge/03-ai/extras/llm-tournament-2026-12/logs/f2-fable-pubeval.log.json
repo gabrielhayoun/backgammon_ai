@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "seed": 20261225,
+  "length": null,
+  "crawford": false,
+  "jacoby": false,
+  "max_cube": 1,
+  "duplicate": true,
+  "matches_per_pair": 12,
+  "bots": ["claude-fable-5-2", "pubeval"],
+  "pairs": [
+    {"first": "claude-fable-5-2", "second": "pubeval", "seed": 1695779337}
+  ],
+  "matches": [
+    {"order": 0, "first": "claude-fable-5-2", "second": "pubeval", "index": 0, "white": "claude-fable-5-2", "winner": "pubeval", "first_score": 0, "second_score": 1, "games": 1},
+    {"order": 1, "first": "claude-fable-5-2", "second": "pubeval", "index": 1, "white": "pubeval", "winner": "pubeval", "first_score": 0, "second_score": 1, "games": 1},
+    {"order": 2, "first": "claude-fable-5-2", "second": "pubeval", "index": 2, "white": "claude-fable-5-2", "winner": "pubeval", "first_score": 0, "second_score": 2, "games": 1},
+    {"order": 3, "first": "claude-fable-5-2", "second": "pubeval", "index": 3, "white": "pubeval", "winner": "claude-fable-5-2", "first_score": 1, "second_score": 0, "games": 1},
+    {"order": 4, "first": "claude-fable-5-2", "second": "pubeval", "index": 4, "white": "claude-fable-5-2", "winner": "claude-fable-5-2", "first_score": 2, "second_score": 0, "games": 1},
+    {"order": 5, "first": "claude-fable-5-2", "second": "pubeval", "index": 5, "white": "pubeval", "winner": "pubeval", "first_score": 0, "second_score": 1, "games": 1},
+    {"order": 6, "first": "claude-fable-5-2", "second": "pubeval", "index": 6, "white": "claude-fable-5-2", "winner": "pubeval", "first_score": 0, "second_score": 1, "games": 1},
+    {"order": 7, "first": "claude-fable-5-2", "second": "pubeval", "index": 7, "white": "pubeval", "winner": "claude-fable-5-2", "first_score": 2, "second_score": 0, "games": 1},
+    {"order": 8, "first": "claude-fable-5-2", "second": "pubeval", "index": 8, "white": "claude-fable-5-2", "winner": "pubeval", "first_score": 0, "second_score": 1, "games": 1},
+    {"order": 9, "first": "claude-fable-5-2", "second": "pubeval", "index": 9, "white": "pubeval", "winner": "pubeval", "first_score": 0, "second_score": 2, "games": 1},
+    {"order": 10, "first": "claude-fable-5-2", "second": "pubeval", "index": 10, "white": "claude-fable-5-2", "winner": "claude-fable-5-2", "first_score": 2, "second_score": 0, "games": 1},
+    {"order": 11, "first": "claude-fable-5-2", "second": "pubeval", "index": 11, "white": "pubeval", "winner": "pubeval", "first_score": 0, "second_score": 2, "games": 1}
+  ]
+}

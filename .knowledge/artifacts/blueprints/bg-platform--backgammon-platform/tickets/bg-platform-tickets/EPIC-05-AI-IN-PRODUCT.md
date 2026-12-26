@@ -1267,6 +1267,7 @@ and committed (each file under 500 KB), so the report can be checked against the
 
 **Implementation Notes:**
 - Commands and the cost and latency per game of each model: `.knowledge/03-ai/16-llm-players.md`.
+- Spec and plan: `.knowledge/artifacts/tickets/BG-83/`; the report: `.knowledge/03-ai/17-llm-tournament.md`; the records and figures: `.knowledge/03-ai/extras/llm-tournament-2026-12/`. The tournament plays single money games (`roundrobin --money`) and not matches, so that a model is told the game it is judged on; the report command is `backgammon-arena llm-report` (spec Q001).
 
 **Definition of Done:**
 - [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-83/`
