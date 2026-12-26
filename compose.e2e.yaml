@@ -20,9 +20,32 @@
 #           that compose.yaml already admits (BG_ALLOWED_ORIGINS), with the session
 #           cookie it sets over plain HTTP (BG_ENV=development, BG_COOKIE_SECURE=false).
 #
+# M5 (BG-72) adds what Claude and the operator need, all test-only and all on the app's
+# own network, with no port on this machine:
+#
+#   fake-anthropic  a fake Anthropic Messages API (frontend/e2e/fake-anthropic/server.ts,
+#                   run from the runner's image): the app has an API key (a dummy one) and
+#                   the Anthropic SDK's own base-URL variable (ANTHROPIC_BASE_URL) points
+#                   at it, so Claude plays with scripted replies and costs nothing; no
+#                   server code knows about it;
+#   operator        the operator's command line for the specs
+#                   (backend/server/scripts/e2e_operator.py, run in the app's image and
+#                   mounted read-only): it runs `backgammon-bots` (the kill switch, the
+#                   day's spend, issue and revoke a bot token) on the stack's database;
+#   app             also gets the arena's short pace and room for one exhibition per
+#                   browser profile at once (BG_ARENA_PACE, BG_ARENA_MATCHES), and the
+#                   Claude settings below, pinned so that nothing from this machine's
+#                   environment or `.env` reaches the stack.
+#
+# Both services share the app's network namespace (`network_mode: service:app`), as the
+# runner does, so every address is local (127.0.0.1): the app calls the fake at :8272, the specs
+# call it and the operator (:8300) the same way. The runner's `E2E_FAKE_ANTHROPIC_URL` and
+# `E2E_OPERATOR_URL` name them; a run without those skips the specs that need them.
+#
 # The dice are the server's secure random dice, as in production: the specs read the
-# legal moves the page offers and never assume a roll (BG-30 spec Q003). Nothing is
-# mounted from this machine, and the report leaves the container as a tar stream.
+# legal moves the page offers and never assume a roll (BG-30 spec Q003; BG-72 spec Q002).
+# Nothing is mounted from this machine but the operator's one script, read-only, and the
+# report leaves the container as a tar stream.
 #
 # Variables, set by the Makefile; none has a default that would hide a mistake:
 #   PLAYWRIGHT_VERSION  the @playwright/test version, which the image's tag and base
@@ -48,12 +71,82 @@ services:
     # guests an hour from one address: the suite makes about 70 now, and a retry makes
     # one more. The limit is BG-52's own tests' to prove; this keeps the suite from
     # failing for its own growth (BG-46 spec Q007).
+    #
+    # Claude plays through the fake endpoint with a dummy key, within a budget of 2 dollars
+    # that the ordinary specs spend a few cents of and the budget spec spends on purpose
+    # (BG-72); the kill switch starts off. The arena runs at most 8 exhibitions at once,
+    # each decision taking 0.3 seconds: the four profiles each start one.
     environment:
       BG_GUEST_SESSIONS_PER_HOUR: "1000"
+      BG_ANTHROPIC_API_KEY: fake-key-for-the-e2e-stack
+      ANTHROPIC_BASE_URL: http://127.0.0.1:8272
+      BG_CLAUDE_KILL_SWITCH: "false"
+      BG_LLM_DAILY_BUDGET_USD: "2"
+      BG_ARENA_MATCHES: "8"
+      BG_ARENA_PACE: "0.3"
     # The runner waits for this: checking every 2 seconds instead of every 10 starts the
     # suite about 8 seconds earlier. The check itself is the image's.
     healthcheck:
       interval: 2s
+
+  # The fake Anthropic API: the runner's image, which has Node (24 runs TypeScript as it is).
+  fake-anthropic:
+    image: ${E2E_IMAGE:?set by make e2e-stack}
+    pull_policy: never
+    platform: linux/amd64
+    network_mode: "service:app"
+    init: true
+    working_dir: /repo/frontend
+    command: ["node", "e2e/fake-anthropic/server.ts"]
+    environment:
+      FAKE_ANTHROPIC_HOST: 127.0.0.1
+      FAKE_ANTHROPIC_PORT: "8272"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8272/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # The operator's command line, over HTTP, for the specs: the app's image and database.
+  operator:
+    image: *app-image
+    pull_policy: never
+    network_mode: "service:app"
+    command: ["python", "/e2e/e2e_operator.py"]
+    volumes:
+      - type: bind
+        source: ./backend/server/scripts/e2e_operator.py
+        target: /e2e/e2e_operator.py
+        read_only: true
+    environment:
+      BG_DATABASE_URL: postgresql://backgammon:${BG_DATABASE_PASSWORD:-backgammon}@db:5432/backgammon
+      BG_LLM_DAILY_BUDGET_USD: "2"
+      E2E_OPERATOR_HOST: 127.0.0.1
+      E2E_OPERATOR_PORT: "8300"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as r; r.urlopen('http://127.0.0.1:8300/health', timeout=2)"
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      app:
+        condition: service_healthy
 
   # Started by `run`, never by `up`: the profile keeps it out of a plain `up`.
   e2e:
@@ -77,6 +170,12 @@ services:
     depends_on:
       app:
         condition: service_healthy
+      fake-anthropic:
+        condition: service_healthy
+      operator:
+        condition: service_healthy
     environment:
       E2E_BASE_URL: http://localhost:8000
+      E2E_FAKE_ANTHROPIC_URL: http://127.0.0.1:8272
+      E2E_OPERATOR_URL: http://127.0.0.1:8300
     command: ["npx", "playwright", "test", "--config", "playwright.stack.config.ts"]

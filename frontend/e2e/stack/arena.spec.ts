@@ -2,6 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { axeViolations } from "../support/axe";
 import { startGame } from "../support/game-room";
+import { matchIdOf } from "../support/matches";
+import { sendCommandsByHand } from "../support/watch-socket";
 
 // The arena and the leaderboard (BG-71): a guest picks two bots, watches them play live
 // with nothing to press, finds the match on the arena's list, a second guest watches the
@@ -13,8 +15,8 @@ import { startGame } from "../support/game-room";
 // The arena holds `BG_ARENA_MATCHES` exhibitions at once (2 by default), so only the first
 // test below starts one, and it does everything that needs a running match; a run of
 // several profiles at once needs the server to allow one exhibition per profile
-// (`BG_ARENA_MATCHES=4`, and a short `BG_ARENA_PACE` to make the run quick: BG-72's setting
-// of `compose.e2e.yaml`). `E2E_SCREENSHOT_DIR` saves a screenshot of each page for the
+// (`BG_ARENA_MATCHES`, and a short `BG_ARENA_PACE` to make the run quick: BG-72's settings
+// of `compose.e2e.yaml`, which the native run copies). `E2E_SCREENSHOT_DIR` saves a screenshot of each page for the
 // owner's manual check.
 
 interface ListedBot {
@@ -133,6 +135,20 @@ test("a guest starts two bots from the arena and watches them play, with nothing
     const seen = watcher.getByRole("tabpanel", { name: "Moves" }).getByRole("listitem");
     await expect(seen.nth(1)).toBeVisible({ timeout: 45_000 });
     await expect(watcher.getByRole("button", { name: "Roll the dice" })).toHaveCount(0);
+
+    // And a command sent by hand, over the watcher's own socket, is refused: a watcher holds
+    // no seat (BG-67; BG-72). The match goes on as it was.
+    const answers = await sendCommandsByHand(watcher, matchIdOf(watcher), [
+      "roll",
+      "submit_play",
+      "offer_resign",
+    ]);
+    expect(answers.map((answer) => [answer.type, answer.code])).toEqual([
+      ["error", "FORBIDDEN"],
+      ["error", "FORBIDDEN"],
+      ["error", "FORBIDDEN"],
+    ]);
+    await expect(watcher.getByText("You are watching this match")).toBeVisible();
   } finally {
     await other.close();
   }

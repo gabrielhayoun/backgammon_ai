@@ -88,12 +88,20 @@ test("a guest plays TD 0-ply and reads its analysis of each play, then in the re
 
   // More plays, more lines, in order: the room's helpers read the Moves tab, so the
   // guest goes back to it to play, and the lines kept coming meanwhile.
+  // A bot says a line with each play it makes, and none when its roll allows no move, so a
+  // turn may add nothing: the guest plays on, a few turns at most.
   const before = await lines.count();
-  await page.getByRole("tab", { name: "Moves" }).click();
-  await room.playATurn();
-  await room.untilRollIsOffered();
-  await page.getByRole("tab", { name: "Commentary" }).click();
-  await expect.poll(() => lines.count()).toBeGreaterThan(before);
+  for (let turn = 0; turn < 4 && (await lines.count()) <= before; turn += 1) {
+    await page.getByRole("tab", { name: "Moves" }).click();
+    await room.playATurn();
+    await room.untilRollIsOffered();
+    await page.getByRole("tab", { name: "Commentary" }).click();
+    await expect
+      .poll(() => lines.count(), { timeout: 3_000 })
+      .toBeGreaterThan(before)
+      .catch(() => undefined);
+  }
+  expect(await lines.count()).toBeGreaterThan(before);
 
   // The page fits a phone, and axe finds nothing.
   await page.setViewportSize({ width: 390, height: 844 });
