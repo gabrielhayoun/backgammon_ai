@@ -1,0 +1,97 @@
+{
+  "note": "The server's performance targets (PRD OQ-04, BG-75): one instance, one uvicorn worker, two pool workers, an Apple M4 Max on macOS with PostgreSQL 16 on the host. Each limit is the median of three runs times a margin; make bench-server-check holds a short run to the limits plus the tolerance. The reasoning and the numbers are in .knowledge/05-operations/07-performance.md.",
+  "recorded": "2026-12-26",
+  "tolerance": 0.25,
+  "setup": {
+    "concurrent_matches": 25,
+    "pool_workers": 2,
+    "match_length": 3
+  },
+  "targets": {
+    "command_p95_ms.memory": {
+      "limit": 60,
+      "direction": "max",
+      "unit": "ms",
+      "measured": 21.4,
+      "basis": "2.8 times the median of three runs at 25 matches that never pause; a person notices from about 100 ms"
+    },
+    "command_p95_ms.postgresql": {
+      "limit": 120,
+      "direction": "max",
+      "unit": "ms",
+      "measured": 77.9,
+      "basis": "1.5 times the median of three runs at 25 matches that never pause, the server's core full; at the pace of people (100 matches, a command a second) the p95 is 15 ms"
+    },
+    "commands_per_second.memory": {
+      "limit": 500,
+      "direction": "min",
+      "unit": "commands/s",
+      "measured": 967,
+      "basis": "half the median of three runs: the server's one core is full, and a guest's command also makes the bot play"
+    },
+    "commands_per_second.postgresql": {
+      "limit": 120,
+      "direction": "min",
+      "unit": "commands/s",
+      "measured": 228,
+      "basis": "a little over half the median of three runs: the core is full, spent mostly in the database adapter"
+    },
+    "catch_up_200_p95_ms.memory": {
+      "limit": 70,
+      "direction": "max",
+      "unit": "ms",
+      "measured": 22.9,
+      "basis": "3 times the median of three runs of the hello-to-presence time of a 200-event catch-up, with 25 other matches never pausing"
+    },
+    "catch_up_200_p95_ms.postgresql": {
+      "limit": 400,
+      "direction": "max",
+      "unit": "ms",
+      "measured": 160,
+      "basis": "2.5 times the median of three runs, with 25 other matches that keep the core full (idle: 21 ms)"
+    },
+    "decisions_without_fallback": {
+      "limit": 0.99,
+      "direction": "min",
+      "unit": "share",
+      "measured": 1.0,
+      "basis": "all 1,050 decisions of three runs over the five positions, at one decision at a time and as many as the pool has workers, were the bot's own; one in a hundred may fall back; no tolerance on top",
+      "tolerance": 0.0
+    },
+    "ladder_slowest_share_of_deadline": {
+      "limit": 0.4,
+      "direction": "max",
+      "unit": "share",
+      "measured": 0.176,
+      "basis": "2.3 times the median of three runs of the slowest decision of any rung (TD 2-ply) over the 5 s deadline"
+    },
+    "memory_per_match_mib.memory": {
+      "limit": 0.75,
+      "direction": "max",
+      "unit": "MiB",
+      "measured": 0.32,
+      "basis": "2.3 times the median of three runs of the server process's growth per match at 25 matches, at the peak; the figure includes the first traffic's one-off growth, which a larger count spreads (100 matches: 0.22)"
+    },
+    "memory_per_match_mib.postgresql": {
+      "limit": 0.75,
+      "direction": "max",
+      "unit": "MiB",
+      "measured": 0.36,
+      "basis": "2.1 times the median of three runs, as for the in-memory store"
+    },
+    "server_rss_mib.memory": {
+      "limit": 330,
+      "direction": "max",
+      "unit": "MiB",
+      "measured": 217.5,
+      "basis": "1.5 times the median of three runs of the server process and its two pool workers together, at 25 matches, at the peak"
+    },
+    "server_rss_mib.postgresql": {
+      "limit": 330,
+      "direction": "max",
+      "unit": "MiB",
+      "measured": 219.2,
+      "basis": "1.5 times the median of three runs, as for the in-memory store"
+    }
+  }
+}

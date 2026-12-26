@@ -74,7 +74,7 @@ E2E_STACK_SUITE = result=0; \
 	e2e-image-tag e2e-docker e2e-docker-run e2e-update e2e-update-run e2e-stack \
 	e2e-stack-build e2e-stack-run lint lint-backend lint-frontend format typecheck \
 	typecheck-backend typecheck-frontend size-frontend lighthouse e2e-prod check bench \
-	bench-search docs docs-serve \
+	bench-search bench-server bench-server-check docs docs-serve \
 	validate-context format-context clean
 
 help: ## List the available targets
@@ -257,6 +257,23 @@ record-landing: ## Record the landing page's hero match again, about half a minu
 # passes options, as in: make bench-search ARGS="--games 60 --every 50"
 bench-search: ## Time the 1- and 2-ply search and the evaluators on seeded game positions, a few minutes (never part of check)
 	uv run python backend/ai/benchmarks/search_benchmark.py $(ARGS)
+
+# The server benchmark (BG-75): the real server over loopback, a guest against the Random
+# bot in each concurrent match with seeded dice, the commands' round trip, the throughput
+# and the memory, a reconnect that catches up 200 events, and every rung of the ladder
+# against its deadline. It runs on the in-memory store and, when BG_BENCH_DATABASE_URL
+# names a database made for it (make db-up, make db-migrate), on PostgreSQL too. About
+# five minutes. ARGS passes options, as in:
+# make bench-server ARGS="--matches 10,25 --parts matches --json runs/server.json"
+# The check makes a shorter run at the recorded load and compares it with
+# backend/server/benchmarks/targets.json, with a tolerance, and exits 1 if a target
+# fails. Neither is part of check, and no workflow runs them: adding one to the nightly
+# run changes .github/workflows/e2e.yml, which awaits the owner's approval.
+bench-server: ## Measure the server over loopback: command round trip, throughput, memory, a 200-event catch-up and the ladder against its deadlines, a few minutes (never part of check)
+	uv run python backend/server/benchmarks/server_benchmark.py run $(ARGS)
+
+bench-server-check: ## Run a short server benchmark and print its verdict on the recorded targets (about a minute in memory, a few with PostgreSQL; exits 1 if one fails)
+	uv run python backend/server/benchmarks/server_benchmark.py check $(ARGS)
 
 docs: ## Build the documentation site (warnings are errors)
 	uv run --group docs sphinx-build -W --keep-going -b html docs $(DOCS_OUT)

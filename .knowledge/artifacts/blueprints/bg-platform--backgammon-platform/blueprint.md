@@ -1032,8 +1032,9 @@ otherwise Option C.
 - Claude calls time out after 60 s with one retry; forced moves skip the call.
 - Reconnection replays at most 200 events, otherwise sends one snapshot.
 - Checker hops take about 220 ms times the speed setting.
-- A movegen benchmark is recorded in M1 and run nightly; numeric latency and throughput
-  targets are an open question (PRD OQ-04).
+- A movegen benchmark is recorded in M1 and run nightly; the server's numeric latency,
+  throughput, catch-up, deadline and memory targets were set from a benchmark in M6 (PRD
+  OQ-04, closed by BG-75: `.knowledge/05-operations/07-performance.md`).
 - Lighthouse at least 90, accessibility at least 95, from M6.
 
 **Scalability**:
@@ -1392,7 +1393,7 @@ reduced motion in end-to-end runs; Playwright traces kept on failure.
   unsupported (BG-24 spec).
 - **Hot-seat orientation** (PRD OQ-14), settled in BG-27.
 - **Default maximum cube value** (PRD OQ-13), settled in BG-12.
-- **Numeric performance targets** (PRD OQ-04), set once the BG-9 benchmark baseline exists.
+- **Numeric performance targets** (PRD OQ-04), settled in BG-75 from `make bench-server`.
 - **Replay win-probability evaluator before the TD network** (PRD OQ-08). Settled in
   EPIC-05: the chart waits for the TD network and is M5's (BG-64, BG-70).
 - **Hosting and guest data retention** (PRD OQ-01, and OQ-06, settled in BG-52). The email

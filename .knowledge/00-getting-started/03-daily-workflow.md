@@ -41,6 +41,8 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make check-types` | Regenerates both into a temporary folder and fails, showing the difference, when the committed files differ; it never writes in the working tree |
 | `make check` | Lint, type checks, tests, the frontend's size budget, context validation and `make check-types`; CI runs the same plus `make test-properties` |
 | `make bench` | Times the reference and the fast move generators on a fixed, seeded workload of random games and prints a table; never part of `make check` |
+| `make bench-server` | Starts the real server over loopback and plays many matches at once against it (a guest against the Random bot, seeded dice, a fixed command mix), then times a 200-event reconnect and every rung of the bot ladder against its deadline; prints the commands' round trip, the throughput and the memory, on the in-memory store and, with `BG_BENCH_DATABASE_URL`, PostgreSQL; a few minutes, never part of `make check` (BG-75) |
+| `make bench-server-check` | A short run at the recorded load, compared with `backend/server/benchmarks/targets.json` within a tolerance; prints a verdict per target and exits 1 if one fails; local only, no workflow runs it (BG-75) |
 | `make docs` | Builds the Sphinx site, with warnings treated as errors |
 | `make docs-serve` | Builds the site and serves it on `http://localhost:8001` |
 | `make validate-context` | Validates the coding-standards packs in `.claude/context` (needs xmllint) |
