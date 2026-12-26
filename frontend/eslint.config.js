@@ -18,6 +18,8 @@ export default defineConfig(
     "stack-results",
     // Lighthouse's runs (BG-77).
     "lighthouse-reports",
+    // The README's screenshots (BG-79).
+    "readme-assets",
   ]),
 
   js.configs.recommended,

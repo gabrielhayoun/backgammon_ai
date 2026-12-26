@@ -64,6 +64,7 @@ Run them from `frontend/`, after `npm ci`.
 | `npm run size`          | Check `dist/` against `budgets.json` (see [Quality budgets](#quality-budgets))                           |
 | `npm run lighthouse`    | Lighthouse on the main pages of `dist/` (see [Quality budgets](#quality-budgets))                        |
 | `npm run e2e:prod`      | Stack specs against `dist/`, served by the app, with no Docker (see [Quality budgets](#quality-budgets)) |
+| `npm run readme-assets` | The README's animated demo and strip of themes (see [README assets](#readme-assets))                     |
 
 ## Layering
 
@@ -615,6 +616,50 @@ Runners are slower and noisier than a developer's machine: expect to set the fir
 beside this one before trusting a failure, and note that the replay's phone row depends on the
 server compressing its files, which it does since BG-77 (see above). A pull-request job for the size budget alone needs no
 new workflow: `make size-frontend` already runs in `make check`.
+
+## README assets
+
+The README's hero is an animated demo, and its feature tour a strip of the six themes (BG-79,
+FR-507). Both are made by the product itself, and `make readme-assets` makes them again in about
+a minute, natively: no Docker, no video encoder, no key and no paid model. It is never part of
+`make check`, `make e2e` or a workflow.
+
+| File                            | What it is                                                           |
+| ------------------------------- | -------------------------------------------------------------------- |
+| `docs/assets/readme-demo.webp`  | the demo: 15 pictures, 27 seconds, 720 pixels wide, an animated WebP |
+| `docs/assets/readme-themes.png` | one position in the six presets, three by two, each with its name    |
+
+What happens, in order (`scripts/readme-assets.ts`):
+
+1. `backend/server/scripts/serve_demo.py` serves the production build (`dist/`) from the real
+   app, in memory, on port 8179, with **seeded dice** (`README_SEED`, 1 by default), the
+   guest's id fixed (`Guest 7F31`), the clock starting on 26 December 2026 and the arena at 0.6 s
+   a decision. It removes any key from its settings, so that no paid model can be called.
+2. `e2e/readme/demo.spec.ts` plays a scripted guest in Chromium and takes a screenshot of a fixed
+   window of the page at each step: the landing page (the hero's clock is the test's), a match
+   against TD 0-ply picked from the ladder, played until the bot hits the guest, a double that the
+   network takes, the Commentary tab, the Midnight theme, an arena match between TD 0-ply and
+   PubEval watched at fixed event counts, and the replay of the guest's match with its chart.
+   The bots are deterministic (the network at 0 plies has no time limit to hit) and the guest
+   plays the first move the page offers, so a seed names one demo.
+3. The Vite dev server starts on port 3179 and `e2e/readme/themes.spec.ts` draws the board
+   playground's `on-the-bar` position in each preset.
+4. `docs/assets/compose.py` (Pillow) scales each screenshot, puts a caption band under it with the
+   words and the six steps, and writes the two images. It refuses a demo of more than 30 seconds
+   and a file over 500 KB, the size that the pre-commit hook accepts.
+
+The specs run in headless Chromium only, which Playwright mutes (`--mute-audio`, never a headed browser), and every context starts with the app's sound off (`soundOff`, BG-85), so nobody hears a demo being made.
+
+The screenshots and the manifests stay in `frontend/readme-assets/` (git-ignored). Two runs on the
+same code give the same pictures; the strip's bytes do not change, and the demo's can differ by a few pixels of anti-aliasing that Chromium paints differently from one process to the next. `make readme-assets ARGS="compose"` composes
+again from the screenshots of the last run, and `ARGS="demo"` or `ARGS="themes"` runs one spec.
+`README_SEED` changes the dice: the spec fails if the bot does not hit the guest in its first eight
+turns, so a new seed is chosen by running it.
+
+The ticket asked for a recording by Playwright, an encoder in a container and the screenshots from
+the Linux image of the visual baselines. This machine has no Docker and no encoder, so the
+animation is made of screenshots and the strip's fonts and anti-aliasing are those of the machine
+that ran it (the BG-79 spec, Q002 and Q005). Playwright's own WebM of the demo is not kept.
 
 ## Game rules live on the server
 
