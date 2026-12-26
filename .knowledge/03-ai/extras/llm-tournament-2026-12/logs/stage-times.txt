@@ -1,0 +1,14 @@
+# When each stage finished (local time, CET), 2026-12-25 to 2026-12-26; the stages s0 ran with --max-spend-usd 90, b1 to h3 with 80, and f1 and f2 with a cap computed from the ledger (shown) to keep the whole run under 90 dollars.
+b1-haiku-td1 23:06:05
+b2-haiku-pubeval 23:32:34
+b3-haiku-td0 23:44:23
+b4-sonnet-td1 00:02:57
+b5-sonnet-pubeval 00:22:31
+h1-haiku-sonnet 00:39:37
+b6-opus-td1 01:02:31
+b7-opus-pubeval 01:21:11
+h2-haiku-opus 01:44:44
+h3-sonnet-opus 02:07:30
+p1-policy-references 02:09:22
+f1-fable-td1 cap=51.04 02:33:30
+f2-fable-pubeval cap=51.04 02:48:23

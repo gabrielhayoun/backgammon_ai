@@ -1,0 +1,193 @@
+{
+  "format": "backgammon-bot-ratings",
+  "version": 1,
+  "start_rating": 1500.0,
+  "ramp_start": 5.0,
+  "ramp_points": 400,
+  "runs": [
+    {
+      "date": "2026-12-26",
+      "seed": 0,
+      "length": 1,
+      "crawford": true,
+      "max_cube": 1,
+      "duplicate": true,
+      "matches_per_pair": 100,
+      "matches": 1072,
+      "games": 1072,
+      "log_sha256": "41559656e1a3b5322c92ff07dc9bed6d719947d3a51d4141be5ea69ca4f4426d",
+      "bots": [
+        "claude-haiku-5-5",
+        "td-1ply",
+        "pubeval",
+        "td-0ply",
+        "claude-sonnet-5-5",
+        "claude-opus-5-5",
+        "claude-fable-5-2",
+        "random"
+      ]
+    }
+  ],
+  "bots": [
+    {
+      "name": "td-1ply",
+      "rating": 2369.53,
+      "matches": 488,
+      "wins": 383,
+      "games": 488,
+      "experience": 488,
+      "pubeval": null,
+      "history": [
+        {
+          "date": "2026-12-26",
+          "seed": 0,
+          "matches": 488,
+          "wins": 383,
+          "before": 1500.0,
+          "after": 2369.53,
+          "change": 869.53
+        }
+      ]
+    },
+    {
+      "name": "td-0ply",
+      "rating": 2252.82,
+      "matches": 340,
+      "wins": 251,
+      "games": 340,
+      "experience": 340,
+      "pubeval": null,
+      "history": [
+        {
+          "date": "2026-12-26",
+          "seed": 0,
+          "matches": 340,
+          "wins": 251,
+          "before": 1500.0,
+          "after": 2252.82,
+          "change": 752.82
+        }
+      ]
+    },
+    {
+      "name": "pubeval",
+      "rating": 1922.27,
+      "matches": 488,
+      "wins": 303,
+      "games": 488,
+      "experience": 488,
+      "pubeval": null,
+      "history": [
+        {
+          "date": "2026-12-26",
+          "seed": 0,
+          "matches": 488,
+          "wins": 303,
+          "before": 1500.0,
+          "after": 1922.27,
+          "change": 422.27
+        }
+      ]
+    },
+    {
+      "name": "claude-fable-5-2",
+      "rating": 1466.11,
+      "matches": 24,
+      "wins": 7,
+      "games": 24,
+      "experience": 24,
+      "pubeval": null,
+      "history": [
+        {
+          "date": "2026-12-26",
+          "seed": 0,
+          "matches": 24,
+          "wins": 7,
+          "before": 1500.0,
+          "after": 1466.11,
+          "change": -33.89
+        }
+      ]
+    },
+    {
+      "name": "claude-opus-5-5",
+      "rating": 1455.6,
+      "matches": 84,
+      "wins": 36,
+      "games": 84,
+      "experience": 84,
+      "pubeval": null,
+      "history": [
+        {
+          "date": "2026-12-26",
+          "seed": 0,
+          "matches": 84,
+          "wins": 36,
+          "before": 1500.0,
+          "after": 1455.6,
+          "change": -44.4
+        }
+      ]
+    },
+    {
+      "name": "claude-sonnet-5-5",
+      "rating": 1106.25,
+      "matches": 132,
+      "wins": 30,
+      "games": 132,
+      "experience": 132,
+      "pubeval": null,
+      "history": [
+        {
+          "date": "2026-12-26",
+          "seed": 0,
+          "matches": 132,
+          "wins": 30,
+          "before": 1500.0,
+          "after": 1106.25,
+          "change": -393.75
+        }
+      ]
+    },
+    {
+      "name": "claude-haiku-5-5",
+      "rating": 888.59,
+      "matches": 276,
+      "wins": 61,
+      "games": 276,
+      "experience": 276,
+      "pubeval": null,
+      "history": [
+        {
+          "date": "2026-12-26",
+          "seed": 0,
+          "matches": 276,
+          "wins": 61,
+          "before": 1500.0,
+          "after": 888.59,
+          "change": -611.41
+        }
+      ]
+    },
+    {
+      "name": "random",
+      "rating": 558.56,
+      "matches": 312,
+      "wins": 1,
+      "games": 312,
+      "experience": 312,
+      "pubeval": null,
+      "history": [
+        {
+          "date": "2026-12-26",
+          "seed": 0,
+          "matches": 312,
+          "wins": 1,
+          "before": 1500.0,
+          "after": 558.56,
+          "change": -941.44
+        }
+      ]
+    }
+  ]
+}

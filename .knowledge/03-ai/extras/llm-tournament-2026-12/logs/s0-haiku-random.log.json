@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "seed": 20261225,
+  "length": null,
+  "crawford": false,
+  "jacoby": false,
+  "max_cube": 1,
+  "duplicate": true,
+  "matches_per_pair": 4,
+  "bots": ["claude-haiku-5-5", "random"],
+  "pairs": [
+    {"first": "claude-haiku-5-5", "second": "random", "seed": 289558223}
+  ],
+  "matches": [
+    {"order": 0, "first": "claude-haiku-5-5", "second": "random", "index": 0, "white": "claude-haiku-5-5", "winner": "claude-haiku-5-5", "first_score": 1, "second_score": 0, "games": 1},
+    {"order": 1, "first": "claude-haiku-5-5", "second": "random", "index": 1, "white": "random", "winner": "claude-haiku-5-5", "first_score": 3, "second_score": 0, "games": 1},
+    {"order": 2, "first": "claude-haiku-5-5", "second": "random", "index": 2, "white": "claude-haiku-5-5", "winner": "claude-haiku-5-5", "first_score": 3, "second_score": 0, "games": 1},
+    {"order": 3, "first": "claude-haiku-5-5", "second": "random", "index": 3, "white": "random", "winner": "claude-haiku-5-5", "first_score": 2, "second_score": 0, "games": 1}
+  ]
+}

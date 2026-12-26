@@ -85,6 +85,7 @@ __all__ = [
     "replay_session",
     "settings_from_json",
     "settings_to_json",
+    "walk_session",
 ]
 
 FORMAT: Final = 1
@@ -156,6 +157,79 @@ class CallRecord:
         if self.requested is not None:
             line["requested"] = self.requested
         return line
+
+    @classmethod
+    def from_json(cls, data: Mapping[str, object]) -> "CallRecord":
+        """Read a call written by :meth:`to_json`.
+
+        :param data: The call's JSON object.
+        :raises InvalidRecordError: If a field is missing or of the wrong type.
+        """
+        try:
+            return cls(
+                model=_text(data, "model"),
+                effort=_text(data, "effort"),
+                latency=_maybe(data, "latency", _real),
+                input_tokens=_whole(data, "input_tokens"),
+                output_tokens=_whole(data, "output_tokens"),
+                cache_write_tokens=_whole(data, "cache_write_tokens"),
+                cache_read_tokens=_whole(data, "cache_read_tokens"),
+                cost_usd=_maybe(data, "cost_usd", _real),
+                spent_usd=_maybe(data, "spent_usd", _real),
+                play_id=_maybe(data, "play_id", _whole),
+                comment=_maybe(data, "comment", _text),
+                fallback=_maybe(data, "fallback", _text),
+                requested=_maybe(data, "requested", _text),
+            )
+        except (KeyError, TypeError) as error:
+            msg = f"a call of the record is malformed: {error}"
+            raise InvalidRecordError(msg) from error
+
+
+def _text(data: Mapping[str, object], key: str) -> str:
+    """Return a text field.
+
+    :raises KeyError: If it is missing.
+    :raises TypeError: If it is not a text.
+    """
+    value = data[key]
+    if not isinstance(value, str):
+        msg = f"{key} is not a text"
+        raise TypeError(msg)
+    return value
+
+
+def _whole(data: Mapping[str, object], key: str) -> int:
+    """Return a whole-number field; a boolean is not one.
+
+    :raises KeyError: If it is missing.
+    :raises TypeError: If it is not a whole number.
+    """
+    value = data[key]
+    if isinstance(value, bool) or not isinstance(value, int):
+        msg = f"{key} is not a whole number"
+        raise TypeError(msg)
+    return value
+
+
+def _real(data: Mapping[str, object], key: str) -> float:
+    """Return a numeric field, a whole number read as a float.
+
+    :raises KeyError: If it is missing.
+    :raises TypeError: If it is not a number.
+    """
+    value = data[key]
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        msg = f"{key} is not a number"
+        raise TypeError(msg)
+    return float(value)
+
+
+def _maybe[T](
+    data: Mapping[str, object], key: str, read: Callable[[Mapping[str, object], str], T]
+) -> T | None:
+    """Return a field read by ``read``, or ``None`` when it is missing or null."""
+    return None if data.get(key) is None else read(data, key)
 
 
 class CallCollector:
@@ -448,6 +522,10 @@ class RecordWriter:
             for line in lines:
                 text.write(json.dumps(line, separators=(",", ":")) + "\n")
             text.flush()
+            # A sync flush after each session makes what is written readable up to
+            # here, so a run that dies keeps its finished games (BG-83).
+            assert self._file is not None  # noqa: S101 - opened with the text above
+            self._file.flush()
             if self.paths[-1].stat().st_size >= self._max_bytes:
                 self._close()
 
@@ -565,12 +643,7 @@ def replay_session(
     :return: The final state and the games won.
     :raises InvalidRecordError: If a command is malformed.
     """
-    decider = MatchDecider()
-    create = CreateMatch(
-        settings=settings, white=SeatId("white"), black=SeatId("black")
-    )
-    (created,) = decider.decide(None, create)
-    state = decider.evolve(None, created)
+    decider, state = _start(settings)
     won: list[GameWon] = []
     for line in lines:
         if line["type"] != "step":
@@ -583,6 +656,42 @@ def replay_session(
         state = decider.fold(events, state)
         won.extend(event for event in events if isinstance(event, GameWon))
     return Replay(state=state, won=tuple(won))
+
+
+def _start(settings: MatchSettings) -> tuple[MatchDecider, MatchState]:
+    """Return a decider, and a session of ``settings`` that has just been created."""
+    decider = MatchDecider()
+    create = CreateMatch(
+        settings=settings, white=SeatId("white"), black=SeatId("black")
+    )
+    (created,) = decider.decide(None, create)
+    return decider, decider.evolve(None, created)
+
+
+def walk_session(
+    settings: MatchSettings, lines: Iterable[Mapping[str, object]]
+) -> Iterator[tuple[Mapping[str, object], MatchState]]:
+    """Replay a session step by step, yielding each step with the match before it.
+
+    The step's command runs once the caller asks for the next step, so the state
+    yielded is the one the step's seat decided on (BG-83: the judge rebuilds each
+    decision's position this way).
+
+    :param settings: The rules of the session.
+    :param lines: The session's lines; only the ``step`` lines are used.
+    :return: Each ``step`` line, with the match as it stood before its command.
+    :raises InvalidRecordError: If a step holds no command, or one the engine refuses.
+    """
+    decider, state = _start(settings)
+    for line in lines:
+        if line["type"] != "step":
+            continue
+        command = line.get("command")
+        if not isinstance(command, dict):
+            msg = "a step of the record holds no command"
+            raise InvalidRecordError(msg)
+        yield line, state
+        state = decider.fold(decider.decide(state, command_from_json(command)), state)
 
 
 def check_session(

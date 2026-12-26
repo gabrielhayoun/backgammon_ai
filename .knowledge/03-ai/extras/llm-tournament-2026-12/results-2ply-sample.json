@@ -1,0 +1,769 @@
+{
+ "games": 472,
+ "complete": 472,
+ "total_cost_usd": 84.560848,
+ "judge": "td-champion at 2 plies: every legal play of each decision with a choice is valued as the cubeless equity in points per game, and the play made is charged with the equity it gave away against the best (mp is a thousandth of a point); one decision in 100, the same ones every run",
+ "bots": [
+  {
+   "bot": "td-0ply",
+   "games": 40,
+   "wins": 36,
+   "win_interval": [
+    0.7695,
+    0.9604
+   ],
+   "points": 62,
+   "points_per_game": 1.55,
+   "points_interval": [
+    1.1882,
+    1.9118
+   ],
+   "units": 20
+  },
+  {
+   "bot": "td-1ply",
+   "games": 188,
+   "wins": 162,
+   "win_interval": [
+    0.8051,
+    0.9038
+   ],
+   "points": 243,
+   "points_per_game": 1.2926,
+   "points_interval": [
+    1.115,
+    1.4701
+   ],
+   "units": 94
+  },
+  {
+   "bot": "pubeval",
+   "games": 188,
+   "wins": 140,
+   "win_interval": [
+    0.6779,
+    0.8017
+   ],
+   "points": 183,
+   "points_per_game": 0.9734,
+   "points_interval": [
+    0.7794,
+    1.1674
+   ],
+   "units": 94
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "games": 84,
+   "wins": 36,
+   "win_interval": [
+    0.3282,
+    0.5352
+   ],
+   "points": -23,
+   "points_per_game": -0.2738,
+   "points_interval": [
+    -0.6858,
+    0.1382
+   ],
+   "units": 42
+  },
+  {
+   "bot": "claude-fable-5-2",
+   "games": 24,
+   "wins": 7,
+   "win_interval": [
+    0.1491,
+    0.4917
+   ],
+   "points": -16,
+   "points_per_game": -0.6667,
+   "points_interval": [
+    -1.1832,
+    -0.1502
+   ],
+   "units": 12
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "games": 276,
+   "wins": 61,
+   "win_interval": [
+    0.1761,
+    0.2736
+   ],
+   "points": -272,
+   "points_per_game": -0.9855,
+   "points_interval": [
+    -1.1727,
+    -0.7983
+   ],
+   "units": 138
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "games": 132,
+   "wins": 30,
+   "win_interval": [
+    0.1641,
+    0.3059
+   ],
+   "points": -145,
+   "points_per_game": -1.0985,
+   "points_interval": [
+    -1.4118,
+    -0.7852
+   ],
+   "units": 66
+  },
+  {
+   "bot": "random",
+   "games": 12,
+   "wins": 0,
+   "win_interval": [
+    0.0,
+    0.2425
+   ],
+   "points": -32,
+   "points_per_game": -2.6667,
+   "points_interval": [
+    -2.9933,
+    -2.34
+   ],
+   "units": 6
+  }
+ ],
+ "common_benchmarks": [
+  "td-1ply",
+  "pubeval"
+ ],
+ "common": [
+  {
+   "bot": "claude-opus-5-5",
+   "games": 56,
+   "wins": 18,
+   "win_interval": [
+    0.214,
+    0.4518
+   ],
+   "points": -32,
+   "points_per_game": -0.5714,
+   "points_interval": [
+    -0.98,
+    -0.1628
+   ],
+   "units": 28
+  },
+  {
+   "bot": "claude-fable-5-2",
+   "games": 24,
+   "wins": 7,
+   "win_interval": [
+    0.1491,
+    0.4917
+   ],
+   "points": -16,
+   "points_per_game": -0.6667,
+   "points_interval": [
+    -1.1832,
+    -0.1502
+   ],
+   "units": 12
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "games": 200,
+   "wins": 34,
+   "win_interval": [
+    0.1243,
+    0.2282
+   ],
+   "points": -235,
+   "points_per_game": -1.175,
+   "points_interval": [
+    -1.3388,
+    -1.0112
+   ],
+   "units": 100
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "games": 96,
+   "wins": 15,
+   "win_interval": [
+    0.097,
+    0.2419
+   ],
+   "points": -143,
+   "points_per_game": -1.4896,
+   "points_interval": [
+    -1.7275,
+    -1.2517
+   ],
+   "units": 48
+  }
+ ],
+ "pairs": [
+  {
+   "first": "claude-haiku-5-5",
+   "second": "random",
+   "bot": "claude-haiku-5-5",
+   "games": 4,
+   "wins": 4,
+   "win_interval": [
+    0.5101,
+    1.0
+   ],
+   "points": 9,
+   "points_per_game": 2.25,
+   "points_interval": [
+    1.76,
+    2.74
+   ],
+   "units": 2
+  },
+  {
+   "first": "claude-opus-5-5",
+   "second": "random",
+   "bot": "claude-opus-5-5",
+   "games": 4,
+   "wins": 4,
+   "win_interval": [
+    0.5101,
+    1.0
+   ],
+   "points": 12,
+   "points_per_game": 3.0,
+   "points_interval": [
+    3.0,
+    3.0
+   ],
+   "units": 2
+  },
+  {
+   "first": "claude-sonnet-5-5",
+   "second": "random",
+   "bot": "claude-sonnet-5-5",
+   "games": 4,
+   "wins": 4,
+   "win_interval": [
+    0.5101,
+    1.0
+   ],
+   "points": 11,
+   "points_per_game": 2.75,
+   "points_interval": [
+    2.26,
+    3.24
+   ],
+   "units": 2
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "td-1ply",
+   "bot": "claude-haiku-5-5",
+   "games": 100,
+   "wins": 14,
+   "win_interval": [
+    0.0853,
+    0.2214
+   ],
+   "points": -125,
+   "points_per_game": -1.25,
+   "points_interval": [
+    -1.4673,
+    -1.0327
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "pubeval",
+   "bot": "claude-haiku-5-5",
+   "games": 100,
+   "wins": 20,
+   "win_interval": [
+    0.1334,
+    0.2888
+   ],
+   "points": -110,
+   "points_per_game": -1.1,
+   "points_interval": [
+    -1.3457,
+    -0.8543
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "td-0ply",
+   "bot": "claude-haiku-5-5",
+   "games": 40,
+   "wins": 4,
+   "win_interval": [
+    0.0396,
+    0.2305
+   ],
+   "points": -62,
+   "points_per_game": -1.55,
+   "points_interval": [
+    -1.9118,
+    -1.1882
+   ],
+   "units": 20
+  },
+  {
+   "first": "claude-sonnet-5-5",
+   "second": "td-1ply",
+   "bot": "claude-sonnet-5-5",
+   "games": 48,
+   "wins": 3,
+   "win_interval": [
+    0.0215,
+    0.1684
+   ],
+   "points": -84,
+   "points_per_game": -1.75,
+   "points_interval": [
+    -2.0203,
+    -1.4797
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-sonnet-5-5",
+   "second": "pubeval",
+   "bot": "claude-sonnet-5-5",
+   "games": 48,
+   "wins": 12,
+   "win_interval": [
+    0.1492,
+    0.3878
+   ],
+   "points": -59,
+   "points_per_game": -1.2292,
+   "points_interval": [
+    -1.5974,
+    -0.8609
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-opus-5-5",
+   "second": "td-1ply",
+   "bot": "claude-opus-5-5",
+   "games": 28,
+   "wins": 6,
+   "win_interval": [
+    0.1021,
+    0.3954
+   ],
+   "points": -22,
+   "points_per_game": -0.7857,
+   "points_interval": [
+    -1.391,
+    -0.1804
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-opus-5-5",
+   "second": "pubeval",
+   "bot": "claude-opus-5-5",
+   "games": 28,
+   "wins": 12,
+   "win_interval": [
+    0.2651,
+    0.6093
+   ],
+   "points": -10,
+   "points_per_game": -0.3571,
+   "points_interval": [
+    -0.9049,
+    0.1906
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "claude-sonnet-5-5",
+   "bot": "claude-haiku-5-5",
+   "games": 20,
+   "wins": 14,
+   "win_interval": [
+    0.481,
+    0.8545
+   ],
+   "points": 14,
+   "points_per_game": 0.7,
+   "points_interval": [
+    -0.1417,
+    1.5417
+   ],
+   "units": 10
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "claude-opus-5-5",
+   "bot": "claude-haiku-5-5",
+   "games": 12,
+   "wins": 5,
+   "win_interval": [
+    0.1933,
+    0.6805
+   ],
+   "points": 2,
+   "points_per_game": 0.1667,
+   "points_interval": [
+    -0.7339,
+    1.0672
+   ],
+   "units": 6
+  },
+  {
+   "first": "claude-sonnet-5-5",
+   "second": "claude-opus-5-5",
+   "bot": "claude-sonnet-5-5",
+   "games": 12,
+   "wins": 5,
+   "win_interval": [
+    0.1933,
+    0.6805
+   ],
+   "points": 1,
+   "points_per_game": 0.0833,
+   "points_interval": [
+    -1.1923,
+    1.359
+   ],
+   "units": 6
+  },
+  {
+   "first": "claude-fable-5-2",
+   "second": "td-1ply",
+   "bot": "claude-fable-5-2",
+   "games": 12,
+   "wins": 3,
+   "win_interval": [
+    0.0889,
+    0.5323
+   ],
+   "points": -12,
+   "points_per_game": -1.0,
+   "points_interval": [
+    -1.7591,
+    -0.2409
+   ],
+   "units": 6
+  },
+  {
+   "first": "claude-fable-5-2",
+   "second": "pubeval",
+   "bot": "claude-fable-5-2",
+   "games": 12,
+   "wins": 4,
+   "win_interval": [
+    0.1381,
+    0.6094
+   ],
+   "points": -4,
+   "points_per_game": -0.3333,
+   "points_interval": [
+    -0.9867,
+    0.32
+   ],
+   "units": 6
+  }
+ ],
+ "costs": [
+  {
+   "bot": "claude-haiku-5-5",
+   "games": 276,
+   "calls": 6760,
+   "fallbacks": 0,
+   "cost_usd": 3.606701,
+   "game_cost_usd": 3.606701,
+   "wins": 61,
+   "input_tokens": 2778453,
+   "output_tokens": 6469261,
+   "cache_tokens": 9038120,
+   "latency_mean": 5.559498520710059,
+   "latency_median": 5.3405000000000005,
+   "latency_p90": 8.385
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "games": 84,
+   "calls": 2192,
+   "fallbacks": 0,
+   "cost_usd": 39.307379,
+   "game_cost_usd": 39.307379,
+   "wins": 36,
+   "input_tokens": 1063288,
+   "output_tokens": 1718912,
+   "cache_tokens": 2930704,
+   "latency_mean": 12.175175638686131,
+   "latency_median": 11.4255,
+   "latency_p90": 18.837
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "games": 132,
+   "calls": 4093,
+   "fallbacks": 4,
+   "cost_usd": 21.253858,
+   "game_cost_usd": 21.253858,
+   "wins": 30,
+   "input_tokens": 2056302,
+   "output_tokens": 1653947,
+   "cache_tokens": 5472341,
+   "latency_mean": 4.592654043488883,
+   "latency_median": 4.689,
+   "latency_p90": 8.698
+  },
+  {
+   "bot": "claude-fable-5-2",
+   "games": 24,
+   "calls": 642,
+   "fallbacks": 0,
+   "cost_usd": 20.39291,
+   "game_cost_usd": 20.39291,
+   "wins": 7,
+   "input_tokens": 293518,
+   "output_tokens": 444862,
+   "cache_tokens": 858354,
+   "latency_mean": 12.152965732087226,
+   "latency_median": 11.6585,
+   "latency_p90": 19.362
+  }
+ ],
+ "quality": [
+  {
+   "bot": "td-1ply",
+   "decisions": 46,
+   "fallbacks": 0,
+   "judged": 46,
+   "mean_loss": 0.003285,
+   "loss_interval": [
+    0.0008,
+    0.0058
+   ],
+   "blunders": 0,
+   "best": 37,
+   "hits": 7,
+   "judge_hits": 6
+  },
+  {
+   "bot": "td-0ply",
+   "decisions": 6,
+   "fallbacks": 0,
+   "judged": 6,
+   "mean_loss": 0.005887,
+   "loss_interval": [
+    0.0,
+    0.0135
+   ],
+   "blunders": 0,
+   "best": 3,
+   "hits": 0,
+   "judge_hits": 0
+  },
+  {
+   "bot": "pubeval",
+   "decisions": 52,
+   "fallbacks": 0,
+   "judged": 52,
+   "mean_loss": 0.042448,
+   "loss_interval": [
+    0.0186,
+    0.0663
+   ],
+   "blunders": 10,
+   "best": 24,
+   "hits": 21,
+   "judge_hits": 18
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "decisions": 19,
+   "fallbacks": 0,
+   "judged": 19,
+   "mean_loss": 0.079051,
+   "loss_interval": [
+    0.0444,
+    0.1137
+   ],
+   "blunders": 6,
+   "best": 5,
+   "hits": 5,
+   "judge_hits": 4
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "decisions": 74,
+   "fallbacks": 0,
+   "judged": 74,
+   "mean_loss": 0.081989,
+   "loss_interval": [
+    0.0421,
+    0.1218
+   ],
+   "blunders": 18,
+   "best": 27,
+   "hits": 17,
+   "judge_hits": 14
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "decisions": 41,
+   "fallbacks": 0,
+   "judged": 41,
+   "mean_loss": 0.084892,
+   "loss_interval": [
+    0.0503,
+    0.1195
+   ],
+   "blunders": 14,
+   "best": 12,
+   "hits": 14,
+   "judge_hits": 8
+  },
+  {
+   "bot": "claude-fable-5-2",
+   "decisions": 5,
+   "fallbacks": 0,
+   "judged": 5,
+   "mean_loss": 0.089571,
+   "loss_interval": [
+    0.0,
+    0.2033
+   ],
+   "blunders": 2,
+   "best": 1,
+   "hits": 0,
+   "judge_hits": 0
+  },
+  {
+   "bot": "random",
+   "decisions": 1,
+   "fallbacks": 0,
+   "judged": 1,
+   "mean_loss": 0.3017,
+   "loss_interval": null,
+   "blunders": 1,
+   "best": 0,
+   "hits": 1,
+   "judge_hits": 1
+  }
+ ],
+ "mistakes": [
+  {
+   "bot": "claude-haiku-5-5",
+   "game": "b1-haiku-td1/claude-haiku-5-5-vs-td-1ply#30",
+   "step": 35,
+   "loss": 0.987002,
+   "chosen": "6/1* 4/2",
+   "best": "18/13 13/11",
+   "comment": "Hitting your back checker on my 1-point and tidying up the 2-point; you now have two on the bar."
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "game": "b2-haiku-pubeval/claude-haiku-5-5-vs-pubeval#15",
+   "step": 22,
+   "loss": 0.800683,
+   "chosen": "8/3 5/4",
+   "best": "24/23 10/5",
+   "comment": "Bringing a builder down to 4 and making the 3-point, a solid building play with the opponent's checkers far back."
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "game": "b2-haiku-pubeval/claude-haiku-5-5-vs-pubeval#69",
+   "step": 81,
+   "loss": 0.679788,
+   "chosen": "4/1* 3/1",
+   "best": "6/3 3/1*",
+   "comment": "Hitting your back checker and making my ace point seizes the initiative while leaving you one checker to bring around."
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "game": "b5-sonnet-pubeval/claude-sonnet-5-5-vs-pubeval#8",
+   "step": 17,
+   "loss": 0.417749,
+   "chosen": "20/17* 13/8",
+   "best": "7/4 6/1",
+   "comment": "Hitting on my 17-point to take away half your roll and bring a builder down."
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "game": "h1-haiku-sonnet/claude-haiku-5-5-vs-claude-sonnet-5-5#18",
+   "step": 41,
+   "loss": 0.379849,
+   "chosen": "13/12* 13/12 6/5* 5/4*",
+   "best": "13/12* 12/11* 6/5* 6/5",
+   "comment": "Three of your checkers go to the bar, and I make my 12-point. Good luck entering!"
+  },
+  {
+   "bot": "claude-fable-5-2",
+   "game": "f2-fable-pubeval/claude-fable-5-2-vs-pubeval#9",
+   "step": 124,
+   "loss": 0.310368,
+   "chosen": "19/13 7/2",
+   "best": "24/18 23/18",
+   "comment": "Making my two-point and bringing the straggler around while my anchors wait for a shot."
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "game": "b5-sonnet-pubeval/claude-sonnet-5-5-vs-pubeval#26",
+   "step": 53,
+   "loss": 0.27769,
+   "chosen": "bar/22 8/3*",
+   "best": "bar/22 7/2",
+   "comment": "Entering and hitting loose on the 3-point to take away your tempo.</br>"
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "game": "b6-opus-td1/claude-opus-5-5-vs-td-1ply#8",
+   "step": 23,
+   "loss": 0.276602,
+   "chosen": "11/5* 4/2*",
+   "best": "11/5* 6/4",
+   "comment": "Double hit! That puts three of your checkers on the bar. Time to attack."
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "game": "b7-opus-pubeval/claude-opus-5-5-vs-pubeval#18",
+   "step": 48,
+   "loss": 0.234665,
+   "chosen": "13/7 13/7 7/1 7/1",
+   "best": "24/18 13/7 13/7 7/1",
+   "comment": "Bringing both midpoint checkers all the way home and keeping my back checker anchored for now."
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "game": "b6-opus-td1/claude-opus-5-5-vs-td-1ply#18",
+   "step": 20,
+   "loss": 0.184399,
+   "chosen": "13/8 13/11",
+   "best": "13/8 8/6",
+   "comment": "Bringing two down from the midpoint to build my board. Your back checker has company coming."
+  },
+  {
+   "bot": "claude-fable-5-2",
+   "game": "f2-fable-pubeval/claude-fable-5-2-vs-pubeval#6",
+   "step": 63,
+   "loss": 0.098596,
+   "chosen": "6/1 6/4",
+   "best": "17/12 17/15",
+   "comment": "Keeping everything safe in front of your anchor and holding my outfield point for now."
+  },
+  {
+   "bot": "claude-fable-5-2",
+   "game": "f1-fable-td1/claude-fable-5-2-vs-td-1ply#11",
+   "step": 93,
+   "loss": 0.037039,
+   "chosen": "21/18 18/17",
+   "best": "21/18 7/6",
+   "comment": "Running one back checker home; I have a gammon to save, so every pip counts now."
+  }
+ ]
+}

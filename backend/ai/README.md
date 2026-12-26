@@ -37,7 +37,11 @@ It also provides:
   uv run backgammon-arena human heuristic
   BG_ANTHROPIC_API_KEY=... uv run backgammon-arena claude heuristic --games 2
   uv run backgammon-arena gpt-6-luna claude-haiku-5-5 --games 2 --env-file .env --record runs/ --max-spend-usd 2
+  uv run backgammon-arena roundrobin claude-haiku-5-5 td-1ply --money --duplicate --games 20 --workers 8 --env-file .env --record runs/ --max-spend-usd 5
+  uv run backgammon-arena llm-report runs/ --judgments judgements.jsonl.gz --results results.json
   ```
+
+  `roundrobin --money` plays single money games for each pair, many at once for LLM bots (BG-83); `llm-report` reads the records alone and reports each bot's points per game, the head-to-head records, what each model cost and how long it took, and the equity each of its plays gave away against the TD champion's judgement.
 
 The bots' FIBS ratings (`backgammon_ai.ratings`, BG-59, ADR-011) are pure functions of a round-robin's matches: `win_probability` and `stake` are the formula, which accounts for the match length, `ramp` is the factor on a newcomer's changes, and `rate_matches` applies the results in the order given, so the order is part of the result. `RatingsReport` is the versioned JSON report (`read_report` validates it, `add_run` appends a run to the history); `backgammon-arena ratings LOG` rates a log that `roundrobin --json` wrote and measures each bot's points per game against PubEval. The first report is committed in `src/backgammon_ai/models/ratings.json`, for the server's catalogue and leaderboard. Only bots are rated, never people, money games or outside bots.
 

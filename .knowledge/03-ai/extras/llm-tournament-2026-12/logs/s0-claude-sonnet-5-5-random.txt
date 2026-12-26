@@ -1,0 +1,16 @@
+Round-robin of claude-sonnet-5-5 and random: 4 games for each of 1 pair, from seed 20261225.
+Single money games without the cube; in each pair the first-named bot plays White in even games and Black in odd ones.
+Each pair of games has the same dice, with the sides swapped.
+Each round plays every pair once, in an order the seed shuffles.
+
+Results by pair, from the first-named bot's side
+Pair                        Games won  Win rate  95% interval     Points per game  95% interval      Games
+claude-sonnet-5-5 v random     4 of 4    100.0%  51.0% to 100.0%           +2.750  +2.260 to +3.240      4
+
+Ranking by share of games won, all pairs pooled
+#  Bot                Games won  Win rate  95% interval     Points per game  95% interval
+1  claude-sonnet-5-5     4 of 4    100.0%  51.0% to 100.0%           +2.750  +2.260 to +3.240
+2  random                0 of 4      0.0%  0.0% to 49.0%             -2.750  -3.240 to -2.260
+
+Win-rate intervals: Wilson score over the games. Points per game: the points each bot won less the points it lost, a gammon counting 2 and a backgammon 3; its intervals are the normal approximation over the games, or over the pairs of games with duplicate dice.
+A ranking row pools a bot's games against every opponent. Bots whose intervals overlap are not separated by this run.

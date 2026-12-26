@@ -19,6 +19,11 @@ for the same number of matches. What a run holds depends on the seed alone:
 
 :func:`standings` ranks the bots and :func:`format_round_robin` writes the report.
 
+The settings may be a money session's (BG-83): each match is then a single game, a
+unit is a game or a pair of games with duplicate dice, and the report speaks of games
+and of the points each won, gammons and backgammons included. An LLM bot waits on the
+network, so this is how a tournament plays many games at once.
+
 LLM bots may play (BG-82), though a model cannot repeat from a seed: the dice and the
 schedule do, the models' plays do not. A field with one runs its units on a pool of
 threads instead of processes, since the work is waiting on the network and one
@@ -666,7 +671,8 @@ class Standing:
     :param win_rate: Its share of them.
     :param win_interval: Its Wilson interval, at 95%.
     :param points_per_match: Its points per match: +1 for each match won, -1 for each
-        lost, averaged.
+        lost, averaged; in money games, its points per game: the points won less the
+        points lost, a gammon counting 2.
     :param points_interval: Its interval at 95%, over the independent units: the
         matches, or the pairs of matches with duplicate dice; ``None`` with fewer than
         two.
@@ -694,7 +700,7 @@ def standings(log: MatchLog) -> tuple[Standing, ...]:
     units: dict[str, list[float]] = {name: [] for name in log.bots}
     for pairing in log.pairings:
         records = _records_of(log, pairing)
-        mine = [float(record.first_result) for record in records]
+        mine = [_result(record, money=_is_money(log.settings)) for record in records]
         theirs = [-value for value in mine]
         results[pairing.first] += mine
         results[pairing.second] += theirs
@@ -706,6 +712,16 @@ def standings(log: MatchLog) -> tuple[Standing, ...]:
         if results[name]
     ]
     return tuple(sorted(ranked, key=lambda standing: -standing.win_rate))
+
+
+def _is_money(settings: MatchSettings) -> bool:
+    """Whether the matches are single money games: a session with no length."""
+    return settings.length is None
+
+
+def _result(record: MatchRecord, *, money: bool) -> float:
+    """Return the first bot's result: the points of a money game, else +1 or -1."""
+    return float(record.margin if money else record.first_result)
 
 
 def _records_of(log: MatchLog, pairing: Pairing) -> list[MatchRecord]:
@@ -741,45 +757,80 @@ def format_round_robin(plan: RoundRobin, log: MatchLog) -> str:
     :param log: What it played.
     :return: The report, without a final newline.
     """
-    length = plan.settings.length or 0
+    money = _is_money(plan.settings)
+    unit = "game" if money else "match"
+    played = "games" if money else "matches"
+    pair_count = _count(len(plan.pairs), "pair")
+    if money:
+        size = f"{_count(plan.matches, 'game')} for each of {pair_count}"
+    else:
+        points = _count(plan.settings.length or 0, "point")
+        size = (
+            f"{_count(plan.matches, 'match', 'es')} to {points} for each of "
+            f"{pair_count}"
+        )
     head = [
-        f"Round-robin of {_listed(plan.names)}: {_count(plan.matches, 'match', 'es')} "
-        f"to {_count(length, 'point')} for each of {_count(len(plan.pairs), 'pair')}, "
-        f"from seed {plan.seed}.",
+        f"Round-robin of {_listed(plan.names)}: {size}, from seed {plan.seed}.",
         f"{rules_text(plan.settings)}; in each pair the first-named bot plays White "
-        "in even matches and Black in odd ones.",
-        dice_text(duplicate=plan.duplicate),
+        f"in even {played} and Black in odd ones.",
+        _dice_text(plan.duplicate, money=money),
         "Each round plays every pair once, in an order the seed shuffles.",
         "",
     ]
     if not log.played:
-        return "\n".join([*head, "No match was completed."])
+        return "\n".join([*head, f"No {unit} was completed."])
     lines = [
         *head,
         "Results by pair, from the first-named bot's side",
         *format_table(_pair_rows(plan, log), left={0, 3, 5}),
         "",
-        "Ranking by share of matches won, all pairs pooled",
+        f"Ranking by share of {played} won, all pairs pooled",
         *format_table(_ranking_rows(log), left={1, 4, 6}),
         "",
-        "Win-rate intervals: Wilson score over the matches. Points per match: +1 for "
-        "a match won, -1 for one lost; its intervals are the normal approximation "
-        "over the matches, or over the pairs of matches with duplicate dice.",
-        "A ranking row pools a bot's matches against every opponent. Bots whose "
-        "intervals overlap are not separated by this run.",
+        *_notes(played, money=money),
     ]
     return "\n".join(lines)
 
 
+def _dice_text(duplicate: bool, *, money: bool) -> str:
+    """Say how the dice are drawn: as the matches' sentence, or the games'."""
+    if not money:
+        return dice_text(duplicate=duplicate)
+    if duplicate:
+        return "Each pair of games has the same dice, with the sides swapped."
+    return "Each game has its own dice."
+
+
+def _notes(played: str, *, money: bool) -> list[str]:
+    """Return the notes that end the report: what its intervals are."""
+    if money:
+        points = (
+            "Points per game: the points each bot won less the points it lost, a "
+            "gammon counting 2 and a backgammon 3"
+        )
+        unit_of = "the games, or over the pairs of games with duplicate dice"
+    else:
+        points = "Points per match: +1 for a match won, -1 for one lost"
+        unit_of = "the matches, or over the pairs of matches with duplicate dice"
+    return [
+        f"Win-rate intervals: Wilson score over the {played}. {points}; its "
+        f"intervals are the normal approximation over {unit_of}.",
+        "A ranking row pools a bot's "
+        f"{played} against every opponent. Bots whose intervals overlap are not "
+        "separated by this run.",
+    ]
+
+
 def _pair_rows(plan: RoundRobin, log: MatchLog) -> list[tuple[str, ...]]:
     """Return the pair table: a header, then a row for each pair with matches."""
+    money = _is_money(plan.settings)
     rows: list[tuple[str, ...]] = [
         (
             "Pair",
-            "Matches won",
+            "Games won" if money else "Matches won",
             "Win rate",
             "95% interval",
-            "Points per match",
+            "Points per game" if money else "Points per match",
             "95% interval",
             "Games",
         )
@@ -790,14 +841,16 @@ def _pair_rows(plan: RoundRobin, log: MatchLog) -> list[tuple[str, ...]]:
             continue
         summary = summarize_matches(records, duplicate=plan.duplicate)
         low, high = summary.win_interval.low, summary.win_interval.high
+        points = summary.margin_per_match if money else summary.points_per_match
+        interval = summary.margin_interval if money else summary.points_interval
         rows.append(
             (
                 f"{pairing.first} v {pairing.second}",
                 f"{summary.first_wins:,} of {summary.matches:,}",
                 f"{summary.win_rate:.1%}",
                 f"{low:.1%} to {high:.1%}",
-                f"{summary.points_per_match:+.3f}",
-                _interval_text(summary.points_interval),
+                f"{points:+.3f}",
+                _interval_text(interval),
                 f"{summary.games:,}",
             )
         )
@@ -806,14 +859,15 @@ def _pair_rows(plan: RoundRobin, log: MatchLog) -> list[tuple[str, ...]]:
 
 def _ranking_rows(log: MatchLog) -> list[tuple[str, ...]]:
     """Return the ranking table: a header, then a row for each bot that played."""
+    money = _is_money(log.settings)
     rows: list[tuple[str, ...]] = [
         (
             "#",
             "Bot",
-            "Matches won",
+            "Games won" if money else "Matches won",
             "Win rate",
             "95% interval",
-            "Points per match",
+            "Points per game" if money else "Points per match",
             "95% interval",
         )
     ]

@@ -14,9 +14,10 @@ the arena's loop changes. A bot that ignores randomness ignores its source::
 
     PolicyBot(name="heuristic", summary="...", build=lambda _: HeuristicPolicy())
 
-The names ``human``, ``roundrobin`` and ``ratings`` are reserved: on the command line
-``human`` seats a person at the terminal instead of a bot, ``roundrobin`` starts the
-round-robin command and ``ratings`` the command that rates a round-robin's matches.
+The names ``human``, ``roundrobin``, ``ratings`` and ``llm-report`` are reserved: on the
+command line ``human`` seats a person at the terminal instead of a bot, ``roundrobin``
+starts the round-robin command, ``ratings`` the command that rates a round-robin's
+matches and ``llm-report`` the one that reports a recorded tournament (BG-83).
 
 The LLM bots (BG-34, BG-82) are registered only when the ``llm`` extra's SDKs are
 installed: ``claude``, one bot for each Claude model (``claude-opus-5-5``,
@@ -57,6 +58,7 @@ from backgammon_ai.search import DEFAULT_TOP_K, SearchPolicy
 
 __all__ = [
     "HUMAN",
+    "LLM_REPORT",
     "RATINGS",
     "REGISTRY",
     "ROUND_ROBIN",
@@ -72,6 +74,10 @@ HUMAN: Final = "human"
 
 ROUND_ROBIN: Final = "roundrobin"
 """The command that plays every pair of several bots; no bot may take its name."""
+
+LLM_REPORT: Final = "llm-report"
+"""The command that reports a recorded tournament of LLM bots; no bot may take its
+name (BG-83)."""
 
 RATINGS: Final = "ratings"
 """The command that rates the matches of a round-robin; no bot may take its name."""
@@ -189,6 +195,9 @@ def _check_name(name: str) -> None:
         raise InvalidConfigurationError(msg)
     if name == RATINGS:
         msg = f"{RATINGS} is the ratings command: no bot may take its name"
+        raise InvalidConfigurationError(msg)
+    if name == LLM_REPORT:
+        msg = f"{LLM_REPORT} is the tournament report command: no bot may take its name"
         raise InvalidConfigurationError(msg)
     if _NAME.fullmatch(name) is None:
         msg = (

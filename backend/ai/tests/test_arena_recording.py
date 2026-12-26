@@ -1,5 +1,6 @@
 """Recording: the tape, the writer, the reader, and replaying a game with the engine."""
 
+import contextlib
 import dataclasses
 import gzip
 import json
@@ -35,6 +36,7 @@ from backgammon_ai.arena.recording import (
     replay_session,
     settings_from_json,
     settings_to_json,
+    walk_session,
 )
 from backgammon_ai.arena.seats import PolicySeat, Seat
 from backgammon_ai.decisions import Decision, DecisionRequest
@@ -404,6 +406,22 @@ def test_the_writer_numbers_its_files_and_starts_each_with_the_header(
         assert rest[0]["type"] == "session"
 
 
+def test_a_session_written_is_readable_before_the_file_is_closed(
+    tmp_path: Path,
+) -> None:
+    writer = RecordWriter(tmp_path / "out", "a-vs-b", {"bots": ["a", "b"]})
+    writer.write([{"type": "session", "index": 0}, {"type": "end"}])
+
+    # The run dies here: the gzip stream has no end marker, but holds the session.
+    with gzip.open(writer.paths[0], "rb") as stream:
+        lines: list[bytes] = []
+        with contextlib.suppress(EOFError):
+            lines.extend(stream)
+    writer.close()
+
+    assert [json.loads(line)["type"] for line in lines] == ["header", "session", "end"]
+
+
 def test_a_file_is_closed_after_the_game_that_makes_it_too_long(tmp_path: Path) -> None:
     writer = RecordWriter(tmp_path, "x", {}, max_bytes=10_000_000)
     big: list[Line] = [{"type": "session", "pad": "x" * 100}] * 50
@@ -518,3 +536,72 @@ def test_a_record_that_ends_inside_a_session_or_lacks_settings_is_refused() -> N
         list(cut.sessions())
     with pytest.raises(InvalidRecordError, match="no settings"):
         _ = cut.settings
+
+
+def test_a_call_reads_back_from_its_json_as_it_was_written() -> None:
+    other = dataclasses.replace(CALL, requested="gpt-6.3-astra", latency=1.235)
+
+    assert CallRecord.from_json(other.to_json()) == dataclasses.replace(
+        other, cost_usd=0.00012346, spent_usd=0.012346
+    )
+
+
+def test_a_call_that_came_back_with_nothing_reads_back_with_nothing() -> None:
+    nothing = dataclasses.replace(
+        CALL, latency=None, cost_usd=None, spent_usd=None, play_id=None, comment=None
+    )
+
+    assert CallRecord.from_json(nothing.to_json()) == nothing
+
+
+def test_whole_numbers_stand_for_the_numbers_of_a_call() -> None:
+    line = {**CALL.to_json(), "latency": 2, "cost_usd": 0}
+
+    call = CallRecord.from_json(line)
+
+    assert (call.latency, call.cost_usd) == (2.0, 0.0)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"model": None}, "model is not a text"),
+        ({"input_tokens": "12"}, "input_tokens is not a whole number"),
+        ({"input_tokens": True}, "input_tokens is not a whole number"),
+        ({"latency": "fast"}, "latency is not a number"),
+        ({"cost_usd": True}, "cost_usd is not a number"),
+        ({"comment": 7}, "comment is not a text"),
+    ],
+)
+def test_a_malformed_call_is_refused(change: dict[str, object], message: str) -> None:
+    with pytest.raises(InvalidRecordError, match=message):
+        CallRecord.from_json({**CALL.to_json(), **change})
+
+
+def test_a_call_with_a_missing_field_is_refused() -> None:
+    line = CALL.to_json()
+    del line["effort"]
+
+    with pytest.raises(InvalidRecordError, match="malformed"):
+        CallRecord.from_json(line)
+
+
+def test_walking_a_session_gives_each_step_the_match_before_it() -> None:
+    lines, final = record_game()
+
+    walked = list(walk_session(ARENA_SETTINGS, lines))
+
+    steps = [line for line in lines if line["type"] == "step"]
+    assert [line for line, _ in walked] == steps
+    assert walked[0][1].game is None
+    assert walked[0][0]["kind"] == "opening"
+    last_line, last_state = walked[-1]
+    assert last_state.game is not None
+    assert last_state.game.turn.value == last_line["side"]
+    assert final is not None
+    assert final.phase.name == "GAME_OVER"
+
+
+def test_walking_a_step_without_a_command_is_refused() -> None:
+    with pytest.raises(InvalidRecordError, match="no command"):
+        list(walk_session(ARENA_SETTINGS, [{"type": "step", "command": None}]))

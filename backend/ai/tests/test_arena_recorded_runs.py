@@ -442,6 +442,37 @@ def test_a_round_robin_records_each_pair_and_replays_it(
     assert "2 workers" in errors
 
 
+def test_a_money_round_robin_records_single_games_in_duplicate_pairs(
+    tmp_path: Path, dotenv: Path
+) -> None:
+    status, output, errors = run(
+        "roundrobin",
+        "fake",
+        "heuristic",
+        "--money",
+        "--duplicate",
+        "--games",
+        "4",
+        "--seed",
+        "1",
+        "--workers",
+        "2",
+        *options(tmp_path, dotenv),
+    )
+
+    assert status == 0
+    assert "Round-robin of fake and heuristic: 4 games for each of 1 pair" in output
+    (path,) = record_files(tmp_path)
+    recorded = read_record(path)
+    assert recorded.settings.length is None
+    sessions = list(recorded.sessions())
+    assert [session["index"] for session, _ in sessions] == [0, 1, 2, 3]
+    for _, lines in sessions:
+        replay = check_session(recorded.settings, lines)
+        assert len(replay.won) == 1
+    assert "4 games in " in errors
+
+
 def test_a_round_robin_stops_at_the_cap_and_keeps_the_prefix(
     tmp_path: Path, dotenv: Path
 ) -> None:

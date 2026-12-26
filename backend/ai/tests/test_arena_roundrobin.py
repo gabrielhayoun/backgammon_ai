@@ -7,6 +7,7 @@ import pytest
 from ai_test_arena import InlineAgent, InterruptingPolicy
 
 from backgammon_ai.arena.errors import UnknownBotError
+from backgammon_ai.arena.games import GameRecord
 from backgammon_ai.arena.match_report import MatchLog, Pairing, PlayedMatch
 from backgammon_ai.arena.matches import (
     MatchRecord,
@@ -35,7 +36,7 @@ from backgammon_ai.arena.roundrobin import (
 from backgammon_ai.arena.seats import PolicySeat
 from backgammon_ai.errors import InvalidConfigurationError
 from backgammon_ai.policies import RandomPolicy
-from backgammon_engine import MatchSettings, Side
+from backgammon_engine import MatchSettings, Side, WinLevel
 
 ONE_POINT = MatchSettings(length=1, crawford=True, jacoby=False, max_cube=1)
 """A 1-point match without the cube: one game decides it."""
@@ -80,10 +81,6 @@ def test_a_plan_has_as_many_units_as_each_pair_plays() -> None:
         ({"names": ("amy", "bob", "amy")}, "more than once"),
         ({"matches": 0}, "at least one match"),
         ({"matches": 3}, "must be even"),
-        (
-            {"settings": MatchSettings(length=None, crawford=False, jacoby=False)},
-            "money",
-        ),
     ],
 )
 def test_a_plan_refuses_what_cannot_be_played(
@@ -429,3 +426,94 @@ def test_the_report_of_a_run_that_played_nothing_says_so() -> None:
     text = format_round_robin(plan(("amy", "bob"), duplicate=False), log)
 
     assert text.endswith("No match was completed.")
+
+
+MONEY = MatchSettings(length=None, crawford=False, jacoby=False, max_cube=1)
+"""Single money games without the cube."""
+
+
+def money_log(results: dict[tuple[str, str], list[int]]) -> MatchLog:
+    """Return a log of money games: each result is the first bot's points, signed."""
+    played: list[PlayedMatch] = []
+    pairings: list[Pairing] = []
+    for number, ((first, second), points) in enumerate(results.items()):
+        pairings.append(Pairing(first=first, second=second, seed=number))
+        for index, signed in enumerate(points):
+            side = Side.WHITE if index % 2 == 0 else Side.BLACK
+            first_won = signed > 0
+            winner = side if first_won else side.opponent
+            game = GameRecord(
+                index=0,
+                first=side,
+                winner=winner,
+                level=WinLevel.SINGLE,
+                points=abs(signed),
+            )
+            played.append(
+                PlayedMatch(
+                    order=len(played),
+                    first=first,
+                    second=second,
+                    record=MatchRecord(
+                        index=index,
+                        first=side,
+                        winner=winner,
+                        first_score=max(signed, 0),
+                        second_score=max(-signed, 0),
+                        games=(game,),
+                    ),
+                )
+            )
+    return MatchLog(
+        seed=1,
+        settings=MONEY,
+        duplicate=False,
+        matches=max(len(points) for points in results.values()),
+        pairings=tuple(pairings),
+        played=tuple(played),
+    )
+
+
+def test_the_standings_of_money_games_count_the_points_each_game_won() -> None:
+    log = money_log({("amy", "bob"): [2, 1, -1, 3]})
+
+    amy, bob = standings(log)
+
+    assert (amy.wins, amy.matches) == (3, 4)
+    assert amy.points_per_match == 1.25
+    assert bob.points_per_match == -1.25
+
+
+def test_the_report_of_money_games_speaks_of_games_and_points_per_game() -> None:
+    log = money_log({("amy", "bob"): [2, 1, -1, 3], ("amy", "cat"): [-2, 1, 1, -1]})
+    run = plan(("amy", "bob", "cat"), matches=4, duplicate=False, settings=MONEY)
+
+    text = format_round_robin(run, log)
+
+    lines = text.split("\n")
+    assert lines[0] == (
+        "Round-robin of amy, bob and cat: 4 games for each of 3 pairs, from seed 1."
+    )
+    assert lines[1].startswith("Single money games without the cube; in each pair")
+    assert "White in even games and Black in odd ones." in lines[1]
+    assert lines[2] == "Each game has its own dice."
+    assert "Results by pair, from the first-named bot's side" in lines
+    assert "Ranking by share of games won, all pairs pooled" in lines
+    header = next(line for line in lines if line.startswith("Pair"))
+    assert "Games won" in header
+    assert "Points per game" in header
+    amy_bob = next(line for line in lines if line.startswith("amy v bob"))
+    assert "3 of 4" in amy_bob
+    assert "+1.250" in amy_bob
+    assert "Points per game: the points each bot won less the points" in text
+
+
+def test_duplicate_money_games_say_their_dice_are_shared_in_pairs() -> None:
+    log = money_log({("amy", "bob"): [1, -1]})
+
+    text = format_round_robin(plan(("amy", "bob"), matches=2, settings=MONEY), log)
+
+    assert (
+        "Each pair of games has the same dice, with the sides swapped."
+        in text.split("\n")
+    )

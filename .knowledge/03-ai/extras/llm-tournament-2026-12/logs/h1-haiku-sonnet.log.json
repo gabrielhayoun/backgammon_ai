@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "seed": 20261225,
+  "length": null,
+  "crawford": false,
+  "jacoby": false,
+  "max_cube": 1,
+  "duplicate": true,
+  "matches_per_pair": 20,
+  "bots": ["claude-haiku-5-5", "claude-sonnet-5-5"],
+  "pairs": [
+    {"first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "seed": 433981019}
+  ],
+  "matches": [
+    {"order": 0, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 0, "white": "claude-haiku-5-5", "winner": "claude-sonnet-5-5", "first_score": 0, "second_score": 2, "games": 1},
+    {"order": 1, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 1, "white": "claude-sonnet-5-5", "winner": "claude-haiku-5-5", "first_score": 2, "second_score": 0, "games": 1},
+    {"order": 2, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 2, "white": "claude-haiku-5-5", "winner": "claude-haiku-5-5", "first_score": 2, "second_score": 0, "games": 1},
+    {"order": 3, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 3, "white": "claude-sonnet-5-5", "winner": "claude-haiku-5-5", "first_score": 1, "second_score": 0, "games": 1},
+    {"order": 4, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 4, "white": "claude-haiku-5-5", "winner": "claude-haiku-5-5", "first_score": 1, "second_score": 0, "games": 1},
+    {"order": 5, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 5, "white": "claude-sonnet-5-5", "winner": "claude-haiku-5-5", "first_score": 2, "second_score": 0, "games": 1},
+    {"order": 6, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 6, "white": "claude-haiku-5-5", "winner": "claude-sonnet-5-5", "first_score": 0, "second_score": 2, "games": 1},
+    {"order": 7, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 7, "white": "claude-sonnet-5-5", "winner": "claude-sonnet-5-5", "first_score": 0, "second_score": 1, "games": 1},
+    {"order": 8, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 8, "white": "claude-haiku-5-5", "winner": "claude-haiku-5-5", "first_score": 1, "second_score": 0, "games": 1},
+    {"order": 9, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 9, "white": "claude-sonnet-5-5", "winner": "claude-haiku-5-5", "first_score": 1, "second_score": 0, "games": 1},
+    {"order": 10, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 10, "white": "claude-haiku-5-5", "winner": "claude-sonnet-5-5", "first_score": 0, "second_score": 1, "games": 1},
+    {"order": 11, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 11, "white": "claude-sonnet-5-5", "winner": "claude-sonnet-5-5", "first_score": 0, "second_score": 2, "games": 1},
+    {"order": 12, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 12, "white": "claude-haiku-5-5", "winner": "claude-sonnet-5-5", "first_score": 0, "second_score": 1, "games": 1},
+    {"order": 13, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 13, "white": "claude-sonnet-5-5", "winner": "claude-haiku-5-5", "first_score": 2, "second_score": 0, "games": 1},
+    {"order": 14, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 14, "white": "claude-haiku-5-5", "winner": "claude-haiku-5-5", "first_score": 1, "second_score": 0, "games": 1},
+    {"order": 15, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 15, "white": "claude-sonnet-5-5", "winner": "claude-haiku-5-5", "first_score": 1, "second_score": 0, "games": 1},
+    {"order": 16, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 16, "white": "claude-haiku-5-5", "winner": "claude-haiku-5-5", "first_score": 2, "second_score": 0, "games": 1},
+    {"order": 17, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 17, "white": "claude-sonnet-5-5", "winner": "claude-haiku-5-5", "first_score": 3, "second_score": 0, "games": 1},
+    {"order": 18, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 18, "white": "claude-haiku-5-5", "winner": "claude-haiku-5-5", "first_score": 2, "second_score": 0, "games": 1},
+    {"order": 19, "first": "claude-haiku-5-5", "second": "claude-sonnet-5-5", "index": 19, "white": "claude-sonnet-5-5", "winner": "claude-haiku-5-5", "first_score": 2, "second_score": 0, "games": 1}
+  ]
+}
