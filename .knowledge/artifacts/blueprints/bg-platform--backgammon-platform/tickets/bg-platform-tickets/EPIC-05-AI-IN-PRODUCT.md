@@ -20,7 +20,8 @@ the live arena), then the screens that use them, then the end-to-end proof.
     and leaderboard pages (BG-68 to BG-71);
   - end-to-end tests and acceptance (BG-72).
 - **External AI lane:** Claude in the product, with its global guards: an API key, a live
-  kill switch and the operator's daily budget, and a record of every call's usage (BG-65).
+  kill switch and the operator's daily budget, and a record of every call's usage (BG-65);
+  then ChatGPT beside it, once the owner's OpenAI account has credit (BG-84).
 - **Done when:**
   - an end-to-end test picks the heuristic bot in the picker and plays a match to its end
     (BG-72);
@@ -85,6 +86,7 @@ the live arena), then the screens that use them, then the end-to-end proof.
 | BG-72 | M5 end-to-end tests and acceptance runs | Platform | Medium | `test/BG-72-m5-acceptance-e2e` |
 | BG-82 | ChatGPT player, one arena bot per LLM model, recorded games and a spend guard | Built-in AI | High | `ft/BG-82-llm-players-recorded-arena` |
 | BG-83 | Recorded tournament of the LLM models and the TD network, and the comparison report | Built-in AI | Medium | `test/BG-83-llm-tournament` |
+| BG-84 | ChatGPT bots in the server's catalogue, beside Claude | External AI | Medium | `ft/BG-84-chatgpt-seats` |
 
 - [ ] **BG-63: Built-in bot catalogue: the ladder as server seats, with ratings**
 
@@ -1273,6 +1275,81 @@ and committed (each file under 500 KB), so the report can be checked against the
 - [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-83/`
 - [ ] The report and its records reviewed in a pull request from `test/BG-83-llm-tournament`
 - [ ] `make check` passes
+- [ ] Meets acceptance criteria
+
+---
+
+- [ ] **BG-84: ChatGPT bots in the server's catalogue, beside Claude**
+
+**Issue Type:** Task
+
+**Summary:** ChatGPT bots in the server's catalogue, beside Claude
+
+**Effort Estimate:** Medium (for reference only)
+
+**Labels:** m5, external-ai, backend, llm, cost
+
+**Parent Epic:** EPIC-05-AI-IN-PRODUCT (M5 AI in the Product)
+
+**Milestone / Lane:** M5 AI in the product / External AI lane
+
+**Branch:** `ft/BG-84-chatgpt-seats`
+
+**Description:**
+The owner wants every model in the menu, so that they can play each other (decisions of
+2026-12-24 and 2026-12-25). BG-82 made a ChatGPT player for the arena's command line, and BG-65
+put Claude in the server with a money cap shared by every provider, a live kill switch and a
+record of every call. This ticket seats the ChatGPT models in the server's catalogue the same way,
+beside the Claude bots, so that a guest can play GPT and the arena can match GPT against Claude or
+TD-Gammon. It waits on credit on the owner's OpenAI account: every call so far was answered 429
+`credit_balance_exhausted`. It was recorded on 2026-12-26, at the owner's request.
+
+**Acceptance Criteria:**
+- [ ] With `BG_OPENAI_API_KEY` set, the catalogue lists one bot for each OpenAI model of BG-82's
+  price table, after the Claude bots, each with its difficulties; without the key they are absent,
+  as the Claude bots are without theirs
+- [ ] The seats reuse BG-65's `MeteredSeat` and `LlmGuard`: the same daily cap, shared by every
+  provider (`BG_LLM_DAILY_BUDGET_USD`); the live kill switch (`backgammon-bots llm off`) and
+  `BG_OPENAI_KILL_SWITCH`; a usage record of every call; the deadline and the heuristic fallback,
+  with its notice in the Commentary panel
+- [ ] GPT's comments reach the Commentary panel as Claude's do (BG-66, BG-69), and the catalogue's
+  `commentary` field says `comment`
+- [ ] Compose passes `BG_OPENAI_API_KEY` and `BG_OPENAI_KILL_SWITCH` to the app, and the image
+  installs what the OpenAI client needs
+- [ ] Every test uses a fake OpenAI client; one recorded live game is played only once the owner
+  has added credit and approved the spend
+
+**Technical Details:**
+
+**Packages and Paths:**
+- `backend/server/src/backgammon_server/infrastructure/catalogue.py` (OpenAI entries beside the
+  Claude ones), `infrastructure/llm.py`, `main.py`, `backend/server/tests/`
+- `compose.yaml`, `AGENTS.md` (settings), `.knowledge/03-ai/16-llm-players.md`
+
+**Dependencies:**
+- Blocks: none
+- Is Blocked By: BG-65, BG-82, and credit on the owner's OpenAI account
+- Related To: BG-66, BG-69 (comments), BG-71 (the arena's pickers), BG-86 (strategy notes for any
+  LLM player)
+
+**Testing Requirements:**
+- Unit Tests: the catalogue with and without the key; the cap and the kill switch shared across
+  providers
+- Integration Tests: a match against a fake GPT seat, with its comments, a kill switch and a spent
+  budget
+- E2E Tests: BG-72's fake-endpoint pattern, extended to OpenAI if needed
+- Manual Testing: one recorded live game, after the owner adds credit and approves the spend
+
+**Implementation Notes:**
+- Spend needs the owner's OK; never log the key; the fallback keeps every match playable.
+- Standards: Y415, Z303, PY102, PY500.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-84/`
+- [ ] Code implemented test-first (Y415) and reviewed in a pull request from
+  `ft/BG-84-chatgpt-seats`
+- [ ] `make check` passes
+- [ ] Documentation updated (`AGENTS.md`, the LLM players page)
 - [ ] Meets acceptance criteria
 
 ---
