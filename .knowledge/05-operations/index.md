@@ -16,7 +16,7 @@ The server's log format (JSON or text) and its two settings, the request, connec
 The metrics endpoint (`GET /metrics`): when it is on and who may read it, every metric with its labels and the bound on cardinality, and the optional Compose profile with Prometheus, one Grafana dashboard and the alert rules.
 
 ## 06-deployment.md - Deployment
-What ships (one image, one process, a health check, a Compose stack), what a production run needs, the hosting decision, and the documentation site: how it is built and read, why it is not published, and how to publish it later.
+What ships (one image, one process, a health check, a Compose stack), what a production run needs, the free-host check of ADR-016 and where the proposal stands, the security review before any public exposure, the runbook for an approved deployment, and the documentation site: how it is built and read, why it is not published, and how to publish it later.
 
 ## 07-performance.md - Performance
 What the server promises (PRD OQ-04): the targets for the command round trip, the throughput, a 200-event catch-up, the bots' deadlines and the memory, the benchmark's numbers with the machine and its load, where the time goes, the engine and search figures beside them, and how to run `make bench-server` and its check.
