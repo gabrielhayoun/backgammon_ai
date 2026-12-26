@@ -22,7 +22,9 @@ The image defaults to production, which refuses to start when one of these is wr
 | Metrics, if wanted | `BG_METRICS_ENABLED=true` and `BG_METRICS_TOKEN` | A token of at least 16 characters is required; keep the endpoint on a private network |
 | No paid model, unless approved | leave `BG_ANTHROPIC_API_KEY` and `BG_OPENAI_API_KEY` unset | Claude and ChatGPT then do not show. With a key, `BG_LLM_DAILY_BUDGET_USD` and `BG_ARENA_PAID_MATCHES` cap the spend |
 
-Then check the health endpoint, play one game, and read the first log lines (`server.*` events). The operator's commands run in the container (`docker compose exec app backgammon-bots list`).
+Then check the health endpoint, play one game, and read the first log lines (`server.*` events).
+
+Size the host from the [performance page](07-performance.md): the server is one core and about 105 MiB, each match adds about 0.15 MiB, and each pool worker about 53 MiB (set `BG_POOL_WORKERS`, and the arena's `BG_ARENA_WORKERS`, to the memory the host has, not to its processors). With two workers and a hundred matches the whole server was 233 MiB on a Mac; those numbers are the starting point, and the first run on the host is the check. The operator's commands run in the container (`docker compose exec app backgammon-bots list`).
 
 ## The hosting decision
 

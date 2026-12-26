@@ -85,6 +85,19 @@ and writes the replay endpoint's answer, one frame to a line, to
 committed pair (TD 2-ply against TD 0-ply) and seed (2); `ARGS="--check"` compares only.
 Its tests are in `tests/test_record_landing_match.py`.
 
+`benchmarks/` (BG-75) is not part of the package either: the server's performance
+benchmark, a client of the server as a browser is. `make bench-server` starts the real
+application as a process of its own (`bench_serve.py`: the composition root with seeded dice,
+served by uvicorn on port 8175), plays guests against it with the protocol package's own
+models (`bench_guest.py`), and reports the commands' round trip, the throughput and the
+resident memory with N matches at once, a reconnect that catches up 200 events, and every
+rung of the bot ladder against its deadline through a process pool, on the in-memory store
+and, with `BG_BENCH_DATABASE_URL`, on PostgreSQL. `targets.json` records the targets that
+close PRD OQ-04, and `make bench-server-check` holds a short run to them with a tolerance and
+prints a verdict. The figures, their margins and how to read them are in
+`.knowledge/05-operations/07-performance.md`; the tests are `tests/test_bench_*.py` and
+`tests/test_server_benchmark.py`.
+
 Each command is one unit of work: load the match's snapshot and newer events, decide with
 the engine, append the events with the expected version together with the new snapshot,
 commit, and only then publish. Dice are drawn from the dice source and committed as events

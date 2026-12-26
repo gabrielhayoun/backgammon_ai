@@ -55,7 +55,7 @@ line-length = 88 # PY406
 target-version = "py313"
 src = [
     "backend/engine/src", "backend/ai/src", "backend/protocol/src", "backend/server/src",
-    "backend/training/src",
+    "backend/server/benchmarks", "backend/training/src",
     "sdk/python/src", "sdk/mcp/src",
 ]
 extend-exclude = [".agents", ".claude", "docs/_build", "docs/knowledge", "frontend"]
@@ -90,10 +90,12 @@ plugins = ["pydantic.mypy"]
 # The server's tests import the AI's test policies, which spawned workers can unpickle.
 # The SDK's tests import its example bot, and the MCP server's end-to-end tests the SDK's
 # real-server helper; its acceptance tests import the server's PostgreSQL helper (BG-62).
-# The server's tests import the landing page's recording script (BG-76).
+# The server's tests import the landing page's recording script (BG-76) and the server
+# benchmark's modules (BG-75).
 mypy_path = [
     "backend/engine/tests", "backend/ai/tests", "backend/server/tests",
-    "backend/server/scripts", "sdk/python/examples", "sdk/python/tests",
+    "backend/server/scripts", "backend/server/benchmarks", "sdk/python/examples",
+    "sdk/python/tests",
 ]
 
 [tool.pydantic-mypy]
@@ -119,8 +121,8 @@ addopts = [
 # SDK's helper (BG-61).
 pythonpath = [
     "backend/engine/tests", "backend/ai/tests", "backend/protocol/tests",
-    "backend/server/tests", "backend/server/scripts", "backend/training/tests",
-    "sdk/python/tests", "sdk/python/examples", "sdk/mcp/tests",
+    "backend/server/tests", "backend/server/scripts", "backend/server/benchmarks",
+    "backend/training/tests", "sdk/python/tests", "sdk/python/examples", "sdk/mcp/tests",
 ]
 xfail_strict = true
 filterwarnings = ["error"]

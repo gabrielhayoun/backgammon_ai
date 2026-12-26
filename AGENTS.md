@@ -70,6 +70,7 @@ People play as guests, against the AIs or hot-seat on one device: there are no a
 - `3000`: frontend dev server (`make dev`, or Vite in the Compose development stack);
 - `3100`: the dev server of the browser suite (`make e2e`);
 - `8001`: docs preview;
+- `8175`: the server of the performance benchmark (`make bench-server`), on loopback only;
 - `9090` and `3300`: Prometheus and Grafana of the optional observability profile (`make observability-up`), on `127.0.0.1` only.
 
 ---
@@ -133,6 +134,8 @@ make api     # backend API on http://localhost:8000, with reload and development
 - `BG_GUEST_RETENTION_DAYS`: how long after its last session expired a guest that never started a match is removed by `uv run backgammon-guests clean-up` (the operator's command, on `BG_DATABASE_URL`), `30` by default; a guest with a match is never removed;
 - `BG_BOT_DEADLINE`, `BG_BOT_BUDGET` and `BG_POOL_WORKERS`: how the built-in bots think in the process pool (BG-63): the seconds a decision may take before the heuristic bot decides instead, `5` by default; the seconds the TD 2-ply bot's search may take, `4` by default and under the deadline; and the worker processes, one for each processor by default (`2` on a one-core host);
 - `BG_GUEST_SESSIONS_PER_HOUR`: how many guests one client address may create an hour, `120` by default; behind a reverse proxy, uvicorn's own `FORWARDED_ALLOW_IPS` makes the address the visitor's.
+
+The server benchmark (`make bench-server`, BG-75) is a client of the server too, not of its settings: it starts the server itself, on port 8175, and reads `BG_BENCH_DATABASE_URL` (optional: a PostgreSQL URL of a database made for it, where it creates guests and matches; without it the PostgreSQL rows are not made). The numbers and the targets it sets are in `.knowledge/05-operations/07-performance.md`.
 
 The bot SDK's example and the MCP server (`backgammon-mcp`, BG-61) are clients of the Bot API, not of the server's settings: they read `BG_BOT_TOKEN` (required: the token the operator issued with `backgammon-bots issue`) and `BG_SERVER_URL` (`http://localhost:8000` by default).
 
@@ -222,7 +225,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 │   ├── ai/               # backgammon_ai: Policy and Agent contracts, bots, process-pool agents (M2), the TD network and its committed champion in models/champion/ (M4)
 │   ├── engine/           # backgammon_engine: pure rules (M1)
 │   ├── protocol/         # backgammon_protocol: the wire contract (Pydantic models, mappers)
-│   ├── server/           # backgammon_server: use cases, ports, in-memory adapters, main.py (M2)
+│   ├── server/           # backgammon_server: use cases, ports, in-memory adapters, main.py (M2); its performance benchmark in benchmarks/ (BG-75)
 │   └── training/         # backgammon_training: offline TD(λ) self-play, the gate and the promotion of a champion: the backgammon-train, backgammon-gate and backgammon-promote commands (M4; never in the server image)
 ├── contracts/            # Golden fixtures (fixtures/) and the generated wire contract (openapi.json)
 ├── docs/                 # Sphinx site (conf.py mirrors .knowledge pages at build time)
@@ -324,6 +327,8 @@ make docker-down       # stop it; the database volume stays (docker compose down
 make docker-logs       # follow its logs
 make observability-up  # the stack with Prometheus (:9090, alert rules at /alerts) and Grafana (:3300, one dashboard), on 127.0.0.1 only; make observability-down stops the two (BG-74)
 make bench             # move-generation benchmark: reference vs fast generator
+make bench-server      # the real server over loopback: commands' round trip, throughput, memory, a 200-event catch-up and the ladder against its deadlines, on the in-memory store and, with BG_BENCH_DATABASE_URL, PostgreSQL; a few minutes, never part of check; ARGS passes options (BG-75)
+make bench-server-check  # a short run against backend/server/benchmarks/targets.json with a tolerance, a verdict per target, exit 1 if one fails; local only (BG-75)
 make record-landing    # record the landing page's hero match again (TD 2-ply against TD 0-ply, seed 2, about half a minute, no paid model); ARGS="--check" only compares with the committed file (BG-76)
 make e2e               # Playwright browser suite here (screenshots compare only in the image)
 make e2e-docker        # the whole browser suite in the Linux image, screenshots included

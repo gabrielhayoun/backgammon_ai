@@ -33,7 +33,7 @@ The server's own list is the `Settings` class of `backend/server/src/backgammon_
 |---|---|---|
 | `BG_BOT_DEADLINE` | `5` | The seconds a bot's decision may take in the process pool before the heuristic bot decides instead |
 | `BG_BOT_BUDGET` | `4` | The seconds the TD 2-ply bot's search may take; under the deadline |
-| `BG_POOL_WORKERS` | one for each processor (`2` on a one-core host) | The worker processes of the guests' pool |
+| `BG_POOL_WORKERS` | one for each processor (`2` on a one-core host) | The worker processes of the guests' pool; each costs about 53 MiB resident once started (the performance page) |
 
 ## The arena
 

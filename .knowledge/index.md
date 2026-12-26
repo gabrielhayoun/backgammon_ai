@@ -16,7 +16,7 @@ The bots and how they are measured: the policy and agent contracts, the process 
 The browser client: what it is made of and the rule that it implements no game rules, the board, the themes and the theme editor, move input, the session layer that talks to the server, and accessibility.
 
 ## 05-operations - Operations
-Running the platform: the ways to run it, every setting, the operator's guide, how to read the logs and the metrics, and deployment, with how the documentation site is built and published.
+Running the platform: the ways to run it, every setting, the operator's guide, how to read the logs and the metrics, deployment with how the documentation site is built and published, and the server's performance targets and the benchmark behind them.
 
 ## artifacts - Workflow Artifacts
 Design documents, specs, plans, blueprints, and architecture decisions produced by agent workflows
