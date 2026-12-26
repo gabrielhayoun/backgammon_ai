@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { commandIdSequence } from "../../test/command-ids";
 import { FakeSocketServer } from "../../test/fake-socket";
 import { ManualScheduler } from "../../test/manual-scheduler";
+import { commentedEvent, commentedSnapshot, wireLine } from "../../test/commentary";
 import {
   ackFrame,
   decisionFrame,
@@ -75,6 +76,7 @@ describe("GameSession's state, in seq order", () => {
       match: null,
       lastEvent: null,
       log: [],
+      commentary: [],
       decision: null,
       answering: null,
       presence: null,
@@ -428,5 +430,78 @@ describe("GameSession's actions", () => {
       kind: "refused",
       reason: "not-found",
     });
+  });
+});
+
+describe("GameSession's commentary (BG-69)", () => {
+  const texts = (session: GameSession) =>
+    session.store
+      .getState()
+      .commentary.map((each) => `${String(each.seq)}:${each.kind}`);
+
+  it("keeps the lines of the events it applies, in order, beside the log", () => {
+    const { session, connection } = setup({ loadSeq: 1 });
+
+    connection.deliver(eventFrame("event-dice-rolled", 2));
+    connection.deliver(commentedEvent(3, wireLine(3)));
+    connection.deliver(
+      commentedEvent(
+        4,
+        wireLine(4),
+        wireLine(4, { kind: "analysis", text: "TD: wins 51%" }),
+      ),
+    );
+
+    expect(texts(session)).toEqual(["3:comment", "4:comment", "4:analysis"]);
+    expect(session.store.getState().log).toHaveLength(3);
+  });
+
+  it("ignores the lines of an event it has already applied", () => {
+    const { session, connection } = setup({ loadSeq: 1 });
+
+    connection.deliver(commentedEvent(2, wireLine(2)));
+    connection.deliver(commentedEvent(2, wireLine(2, { text: "again" })));
+
+    expect(session.store.getState().commentary.map((each) => each.text)).toEqual([
+      "Comment on event 2.",
+    ]);
+  });
+
+  it("takes the recent lines of a snapshot and keeps each line once when events bring it again", () => {
+    const { session, connection } = setup({ loadSeq: 1 });
+
+    connection.deliver(commentedSnapshot(10, wireLine(6), wireLine(10)));
+    connection.deliver(commentedEvent(11, wireLine(11)));
+    // A resynchronisation repeats what the snapshot carried.
+    connection.deliver(commentedSnapshot(11, wireLine(10), wireLine(11)));
+
+    expect(texts(session)).toEqual(["6:comment", "10:comment", "11:comment"]);
+  });
+
+  it("keeps the lines held before a snapshot that jumps over a gap", () => {
+    const { session, connection } = setup({ loadSeq: 1 });
+    connection.deliver(commentedEvent(2, wireLine(2)));
+
+    connection.deliver(commentedSnapshot(9, wireLine(6), wireLine(8)));
+
+    expect(texts(session)).toEqual(["2:comment", "6:comment", "8:comment"]);
+    expect(session.store.getState().log).toEqual([]);
+  });
+
+  it("does not keep the lines of an event it asks for again after a gap", () => {
+    const { session, connection, helloSeqs } = setup({ loadSeq: 1 });
+
+    connection.deliver(commentedEvent(4, wireLine(4)));
+
+    expect(texts(session)).toEqual([]);
+    expect(helloSeqs()).toEqual([1, 1]);
+  });
+
+  it("says nothing for a match whose bots said nothing", () => {
+    const { session, connection } = setup({ loadSeq: 1 });
+
+    connection.deliver(eventFrame("event-dice-rolled", 2));
+
+    expect(session.store.getState().commentary).toEqual([]);
   });
 });

@@ -10,18 +10,19 @@ import {
   useConnectionStatus,
   useSessionState,
 } from "../../shared/game-session";
-import type { User } from "../../shared/match";
+import { type BotCatalogue, speakersOf, type User } from "../../shared/match";
 import {
+  BotNotices,
   describeEvent,
+  MatchTabs,
   matchTitle,
   OUTLINED_BUTTON,
   outcomeText,
   PANEL,
-  MovesTab,
   PlayerCards,
   ScoreBoard,
 } from "../../shared/match-ui";
-import type { Preferences } from "../../shared/preferences";
+import { type Preferences, usePreferences } from "../../shared/preferences";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { FeelSettings } from "./FeelSettings";
 import { GameTable } from "./GameTable";
@@ -45,6 +46,11 @@ export interface GameRoomProps {
   readonly feel: GameFeel;
   /** The guest this page plays as. */
   readonly me: User;
+  /**
+   * The bot catalogue, which says which bot comments (BG-69); `null` while it loads or
+   * when it could not be read: the commentary tab then makes no claim about a bot.
+   */
+  readonly bots: BotCatalogue | null;
   /** Reloads the page, for a client the server no longer speaks to. */
   readonly onReload: () => void;
   /** Shown at the top of the room's header, such as the app's link to a new game. */
@@ -60,9 +66,17 @@ export interface GameRoomProps {
  * the board and the pip counts show the moves made before they are confirmed. In
  * hot-seat, the board turns to the side that acts (BG-27 spec Q004). The board, the
  * score and the cards show the animation queue's state, which follows the session event
- * by event (BG-28); while it plays, the actions wait.
+ * by event (BG-28); while it plays, the actions wait. Against a bot, the tabs add what it
+ * says about its plays, and the connection area says when a seat fell back (BG-69).
  */
-export function GameRoom({ session, feel, me, onReload, children }: GameRoomProps) {
+export function GameRoom({
+  session,
+  feel,
+  me,
+  bots,
+  onReload,
+  children,
+}: GameRoomProps) {
   useConnectedSession(session);
   useAudioUnlock(feel.sounds);
   const shown = useAnimationQueue(feel.animations);
@@ -72,6 +86,11 @@ export function GameRoom({ session, feel, me, onReload, children }: GameRoomProp
   const answering = useSessionState(session, (state) => state.answering);
   const lastEvent = useSessionState(session, (state) => state.lastEvent);
   const log = useSessionState(session, (state) => state.log);
+  const commentary = useSessionState(session, (state) => state.commentary);
+  const announce = usePreferences(
+    feel.preferences,
+    (state) => state.announceCommentary,
+  );
   const presence = useSessionState(session, (state) => state.presence);
   const notice = useSessionState(session, (state) => state.notice);
   const status = useConnectionStatus(session);
@@ -112,6 +131,7 @@ export function GameRoom({ session, feel, me, onReload, children }: GameRoomProp
           />
         )}
         <ConnectionBanner status={status} onReload={onReload} />
+        <BotNotices lines={commentary} />
       </header>
       {notice === null ? null : (
         <Notice
@@ -142,7 +162,15 @@ export function GameRoom({ session, feel, me, onReload, children }: GameRoomProp
           : describeEvent(lastEvent.event)}
       </p>
       {outcome === null ? null : <p className={`${PANEL} font-semibold`}>{outcome}</p>}
-      <MovesTab log={log} />
+      {seats === null ? null : (
+        <MatchTabs
+          log={log}
+          seats={seats}
+          lines={commentary}
+          speakers={speakersOf(seats, bots)}
+          announce={announce}
+        />
+      )}
       <FeelSettings preferences={feel.preferences} />
     </div>
   );

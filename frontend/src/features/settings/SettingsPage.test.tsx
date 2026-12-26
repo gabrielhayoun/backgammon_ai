@@ -35,6 +35,24 @@ describe("SettingsPage", () => {
     expect(screen.getByRole("link", { name: "Design your own theme" })).toBeVisible();
     expect(screen.getByRole("group", { name: "Animation speed" })).toBeVisible();
     expect(screen.getByRole("checkbox", { name: "Sound effects" })).toBeChecked();
+    expect(
+      screen.getByRole("checkbox", {
+        name: "Announce new commentary to screen readers",
+      }),
+    ).toBeChecked();
+  });
+
+  it("turns the announcement of commentary off and on in the preferences", async () => {
+    const preferences = renderPage();
+    const box = screen.getByRole("checkbox", {
+      name: "Announce new commentary to screen readers",
+    });
+
+    await userEvent.click(box);
+    expect(preferences.store.getState().announceCommentary).toBe(false);
+
+    await userEvent.click(box);
+    expect(preferences.store.getState().announceCommentary).toBe(true);
   });
 
   it("changes the animation speed and the sound in the preferences", async () => {

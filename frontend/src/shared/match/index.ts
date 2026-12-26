@@ -11,6 +11,7 @@ export { toExhibition, toExhibitions } from "./arena-mapping";
 export { toBotCatalogue } from "./bot-mapping";
 export type {
   BotCatalogue,
+  BotCommentary,
   BotEntry,
   BotRating,
   Difficulty,
@@ -18,6 +19,8 @@ export type {
   RatingsRun,
 } from "./bot-types";
 export { helloMessage, toClientMessage } from "./client-messages";
+export type { CommentarySpeaker, Talk } from "./commentary";
+export { linesAt, mergeCommentary, noticesOf, speakersOf } from "./commentary";
 export {
   toHistoryPage,
   toMatchSummary,
@@ -27,11 +30,13 @@ export {
 export {
   boardViewOf,
   toDecision,
+  toEventCommentary,
   toMatchEvent,
   toMatchSnapshot,
   toMatchState,
   toPlayGraph,
   toServerMessage,
+  toSnapshotCommentary,
   toUser,
   toWatcherMessage,
   viewerOf,
@@ -40,6 +45,8 @@ export {
 export type {
   CheckerMove,
   CommandType,
+  CommentaryKind,
+  CommentaryLine,
   CrawfordStatus,
   Decision,
   Exhibition,

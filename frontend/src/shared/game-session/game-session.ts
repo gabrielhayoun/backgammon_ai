@@ -1,7 +1,9 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import type { MatchId, TurnId } from "../api/wire-ids";
+import { mergeCommentary } from "../match/commentary";
 import type {
+  CommentaryLine,
   Decision,
   ErrorCode,
   GameCommand,
@@ -21,6 +23,8 @@ import {
 } from "./session-notice";
 
 export type { SessionNotice };
+
+type EventMessage = Extract<MatchMessage, { readonly type: "event" }>;
 
 /** An event the session applied, with its place in the match's log. */
 export interface AppliedEvent {
@@ -44,6 +48,12 @@ export interface GameSessionState {
    * first: the room's moves tab (BG-27).
    */
   readonly log: readonly AppliedEvent[];
+  /**
+   * What the bots said (BG-69), in `seq` order and once each: the lines of the events
+   * applied and of the snapshots taken. The notices, the lines of one event and the
+   * words about a silent bot are derived from it, never stored beside it (TY713).
+   */
+  readonly commentary: readonly CommentaryLine[];
   /** The decision this page owes now, if any. */
   readonly decision: Decision | null;
   /** The turn a command was sent for and has no answer yet; actions wait for it. */
@@ -71,6 +81,7 @@ function initialState(matchId: MatchId): GameSessionState {
     match: null,
     lastEvent: null,
     log: [],
+    commentary: [],
     decision: null,
     answering: null,
     presence: null,
@@ -198,10 +209,10 @@ export class GameSession {
     switch (message.type) {
       case "snapshot":
         this.#resyncPending = false;
-        this.#takeSnapshot(message.snapshot);
+        this.#takeSnapshot(message.snapshot, message.commentary);
         return;
       case "event":
-        this.#applyEvent(message.seq, message.event, message.state);
+        this.#applyEvent(message);
         return;
       case "presence":
         // The server sends the presence after every catch-up.
@@ -214,19 +225,24 @@ export class GameSession {
     }
   }
 
-  #takeSnapshot(snapshot: MatchSnapshot): void {
-    const { decision } = this.#store.getState();
+  #takeSnapshot(
+    snapshot: MatchSnapshot,
+    commentary: readonly CommentaryLine[] = [],
+  ): void {
+    const state = this.#store.getState();
     this.#update({
       seats: snapshot.seats,
       seq: snapshot.seq,
       match: snapshot.state,
       lastEvent: null,
       log: [],
-      decision: currentDecision(decision, snapshot.seq),
+      // The recent lines may repeat lines already held: the merge keeps each once.
+      commentary: mergeCommentary(state.commentary, commentary),
+      decision: currentDecision(state.decision, snapshot.seq),
     });
   }
 
-  #applyEvent(seq: number, event: MatchEvent, match: MatchState): void {
+  #applyEvent({ seq, event, state: match, commentary }: EventMessage): void {
     const state = this.#store.getState();
     if (seq <= state.seq) {
       return;
@@ -242,6 +258,7 @@ export class GameSession {
       match,
       lastEvent: applied,
       log: [...state.log, applied],
+      commentary: mergeCommentary(state.commentary, commentary),
       decision: currentDecision(state.decision, seq),
     });
   }

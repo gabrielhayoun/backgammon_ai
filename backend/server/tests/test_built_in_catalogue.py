@@ -431,6 +431,7 @@ def a_metered_entry(bot_id: str, *, available: bool) -> CatalogueEntry:
         default_difficulty="medium",
         metered=True,
         hidden_when_unavailable=True,
+        commentary="comment",
     )
 
 
@@ -465,6 +466,27 @@ async def test_the_ladder_bots_have_no_levels_and_are_not_metered() -> None:
     assert {
         (bot.difficulties, bot.default_difficulty, bot.metered) for bot in bots
     } == {((), None, False)}
+
+
+@run_async
+async def test_the_catalogue_says_how_each_bot_talks_about_its_plays() -> None:
+    entries = (*ladder_entries(), a_metered_entry("bot-claude-a", available=True))
+
+    bots = await BuiltInCatalogue(entries).bots()
+
+    assert {bot.id: bot.commentary for bot in bots} == {
+        "bot-random": "none",
+        "bot-heuristic": "none",
+        "bot-pubeval": "none",
+        "bot-heuristic-1ply": "none",
+        "bot-td-0ply": "analysis",
+        "bot-td-1ply": "analysis",
+        "bot-td-2ply": "analysis",
+        "bot-claude-a": "comment",
+    }
+    found = await BuiltInCatalogue(entries).find(UserId("bot-td-1ply"))
+    assert found is not None
+    assert found.commentary == "analysis"
 
 
 def test_the_seating_builds_a_seat_per_match_with_its_options() -> None:

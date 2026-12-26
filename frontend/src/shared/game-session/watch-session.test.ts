@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { botMatchSnapshot, welcomeFrame } from "../../test/arena-fixtures";
+import { commentedEvent, commentedSnapshot, wireLine } from "../../test/commentary";
 import {
   errorFrame,
   eventFrame,
@@ -153,5 +154,40 @@ describe("WatchSession", () => {
     expect("decision" in session.store.getState()).toBe(false);
     // The player's session, by contrast, can act.
     expectTypeOf<GameSession>().toHaveProperty("act");
+  });
+});
+
+describe("WatchSession's commentary (BG-69)", () => {
+  it("keeps what the bots said as a player's session does: in order, once each", () => {
+    const { session, connection } = opened();
+
+    connection.deliver(commentedEvent(2, wireLine(2, { side: "white" })));
+    connection.deliver(commentedEvent(3, wireLine(3)));
+    connection.deliver(
+      commentedSnapshot(3, wireLine(2, { side: "white" }), wireLine(3)),
+    );
+
+    expect(
+      session.store
+        .getState()
+        .commentary.map((each) => `${String(each.seq)}:${each.side}`),
+    ).toEqual(["2:white", "3:black"]);
+  });
+
+  it("holds the recent lines of a snapshot that jumps ahead, and the lines before it", () => {
+    const { session, connection } = opened();
+    connection.deliver(commentedEvent(2, wireLine(2)));
+
+    connection.deliver(commentedSnapshot(12, wireLine(9), wireLine(12)));
+
+    expect(session.store.getState().commentary.map((each) => each.seq)).toEqual([
+      2, 9, 12,
+    ]);
+  });
+
+  it("starts with no lines", () => {
+    const { session } = createTestWatch(botMatchSnapshot(1));
+
+    expect(session.store.getState().commentary).toEqual([]);
   });
 });

@@ -10,19 +10,24 @@ import {
   useWatchState,
 } from "../../shared/game-session";
 import type { MatchId } from "../../shared/api";
-import { boardViewOf } from "../../shared/match";
+import { type BotCatalogue, boardViewOf, speakersOf } from "../../shared/match";
 import {
   BADGE,
+  BotNotices,
   describeEvent,
+  MatchTabs,
   matchTitle,
-  MovesTab,
   OUTLINED_BUTTON,
   outcomeText,
   PANEL,
   PlayerCards,
   ScoreBoard,
 } from "../../shared/match-ui";
-import { FeelControls, type Preferences } from "../../shared/preferences";
+import {
+  FeelControls,
+  type Preferences,
+  usePreferences,
+} from "../../shared/preferences";
 import { WatchConnection } from "./WatchConnection";
 
 /** How the watch view feels: its animation queue, the preferences, the sounds. */
@@ -47,6 +52,11 @@ export interface WatchRoomProps {
   readonly session: WatchSession;
   /** The view's animations, preferences and sounds. */
   readonly feel: WatchFeel;
+  /**
+   * The bot catalogue, which says which bot comments (BG-69); `null` while it loads or
+   * when it could not be read.
+   */
+  readonly bots: BotCatalogue | null;
   /** Reloads the page, for a client the server no longer speaks to. */
   readonly onReload: () => void;
   readonly links: WatchLinks;
@@ -58,12 +68,12 @@ export interface WatchRoomProps {
  * title, a banner that says that the visitor is watching, the score with its Crawford
  * badge, the player cards, the connection's status, the board from the fixed perspective
  * the server sent, the last event in words in a live region, the match's end with a link
- * to its replay, and the moves tab. It has no action bar, no move input and no shortcut
+ * to its replay, and the tabs (the moves, and what the bots say about their plays: BG-69). It has no action bar, no move input and no shortcut
  * that acts: the session it reads has no way to send a command. The board and the cards
  * show the animation queue's state, which follows the session event by event, with the
  * speed and the reduced-motion setting of the preferences.
  */
-export function WatchRoom({ session, feel, onReload, links }: WatchRoomProps) {
+export function WatchRoom({ session, feel, bots, onReload, links }: WatchRoomProps) {
   useConnectedSession(session);
   useAudioUnlock(feel.sounds);
   const shown = useAnimationQueue(feel.animations);
@@ -71,6 +81,11 @@ export function WatchRoom({ session, feel, onReload, links }: WatchRoomProps) {
   const perspective = useWatchState(session, (state) => state.perspective);
   const lastEvent = useWatchState(session, (state) => state.lastEvent);
   const log = useWatchState(session, (state) => state.log);
+  const commentary = useWatchState(session, (state) => state.commentary);
+  const announce = usePreferences(
+    feel.preferences,
+    (state) => state.announceCommentary,
+  );
   const presence = useWatchState(session, (state) => state.presence);
   const notice = useWatchState(session, (state) => state.notice);
   const status = useConnectionStatus(session);
@@ -104,6 +119,7 @@ export function WatchRoom({ session, feel, onReload, links }: WatchRoomProps) {
           />
         )}
         <WatchConnection status={status} onReload={onReload} />
+        <BotNotices lines={commentary} />
       </header>
       {notice === null ? null : (
         <div role="alert" className={PANEL}>
@@ -134,7 +150,15 @@ export function WatchRoom({ session, feel, onReload, links }: WatchRoomProps) {
           {outcome} {links.replay(session.matchId, "Replay this match")}
         </p>
       )}
-      <MovesTab log={log} />
+      {seats === null ? null : (
+        <MatchTabs
+          log={log}
+          seats={seats}
+          lines={commentary}
+          speakers={speakersOf(seats, bots)}
+          announce={announce}
+        />
+      )}
       <details className="mx-4 rounded-xl border border-ui-border bg-ui-surface px-4 py-2 sm:mx-0">
         <summary className="cursor-pointer rounded-md font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus">
           Settings

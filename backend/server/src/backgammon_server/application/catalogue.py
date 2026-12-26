@@ -32,6 +32,7 @@ from backgammon_server.application.ids import MatchId, UserId
 
 __all__ = [
     "DIFFICULTIES",
+    "BotCommentary",
     "BotRating",
     "BotSeating",
     "Catalogue",
@@ -48,6 +49,12 @@ __all__ = [
 
 type Difficulty = Literal["easy", "medium", "hard"]
 """How hard a bot that has levels plays: the effort Claude's calls take (BG-65)."""
+
+type BotCommentary = Literal["none", "comment", "analysis"]
+"""How a bot talks about its plays (BG-69): ``comment`` says in a line why it played
+(Claude), ``analysis`` says its own numbers after each play (the network bots), ``none``
+says nothing. It is what the catalogue tells clients, who must not know the bots by
+their ids."""
 
 DIFFICULTIES: Final[tuple[Difficulty, ...]] = ("easy", "medium", "hard")
 """Every difficulty, the easiest first."""
@@ -120,6 +127,8 @@ class CatalogueBot:
         ``None`` for a bot without levels.
     :param metered: Whether each of its plays is a paid call, under the operator's
         guards.
+    :param commentary: How it talks about its plays; ``none`` unless it says
+        something with each of them.
     """
 
     id: UserId
@@ -131,6 +140,7 @@ class CatalogueBot:
     difficulties: tuple[Difficulty, ...] = ()
     default_difficulty: Difficulty | None = None
     metered: bool = False
+    commentary: BotCommentary = "none"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

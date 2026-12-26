@@ -35,6 +35,11 @@ export interface PreferencesState {
   readonly customTheme: ThemeV1 | null;
   readonly speed: AnimationSpeed;
   readonly sound: boolean;
+  /**
+   * Whether the room's live region announces what the bots say (BG-69); the lines are
+   * listed either way.
+   */
+  readonly announceCommentary: boolean;
   /** The last opponent, difficulty and format of a new game (BG-68). */
   readonly newGame: NewGamePreferences;
 }
@@ -45,6 +50,7 @@ export const DEFAULT_PREFERENCES: PreferencesState = Object.freeze({
   customTheme: null,
   speed: "normal",
   sound: true,
+  announceCommentary: true,
   newGame: DEFAULT_NEW_GAME,
 });
 
@@ -74,10 +80,12 @@ const STORED_ENVELOPE = z.object({
   customTheme: z.unknown().optional(),
   speed: z.unknown().optional(),
   sound: z.unknown().optional(),
+  announceCommentary: z.unknown().optional(),
   newGame: z.unknown().optional(),
 });
 const STORED_SPEED = z.enum(["slow", "normal", "fast"]);
 const STORED_SOUND = z.boolean();
+const STORED_ANNOUNCE = z.boolean();
 
 /**
  * The factor a speed applies to the animations' base durations.
@@ -94,7 +102,8 @@ function parseStored(text: string): PreferencesState {
   if (!envelope.success) {
     return DEFAULT_PREFERENCES;
   }
-  const { theme, customTheme, speed, sound, newGame } = envelope.data;
+  const { theme, customTheme, speed, sound, announceCommentary, newGame } =
+    envelope.data;
   const parsedTheme =
     customTheme === null || customTheme === undefined
       ? undefined
@@ -103,12 +112,16 @@ function parseStored(text: string): PreferencesState {
   const choice = parseThemeChoice(theme) ?? SYSTEM_THEME_CHOICE;
   const speedResult = STORED_SPEED.safeParse(speed);
   const soundResult = STORED_SOUND.safeParse(sound);
+  const announceResult = STORED_ANNOUNCE.safeParse(announceCommentary);
   return {
     // A custom choice needs the theme it refers to.
     theme: choice.kind === "custom" && saved === null ? SYSTEM_THEME_CHOICE : choice,
     customTheme: saved,
     speed: speedResult.success ? speedResult.data : DEFAULT_PREFERENCES.speed,
     sound: soundResult.success ? soundResult.data : DEFAULT_PREFERENCES.sound,
+    announceCommentary: announceResult.success
+      ? announceResult.data
+      : DEFAULT_PREFERENCES.announceCommentary,
     newGame: parseNewGame(newGame),
   };
 }
@@ -125,7 +138,7 @@ function readPreferences(storage: KeyValueStorage | null): PreferencesState {
 
 /**
  * The player's preferences on this device (BG-42): the theme, the animation speed, the
- * sound and the last new game (BG-68), in a Zustand vanilla store (TY712) kept in `localStorage`. Nothing goes to
+ * sound, whether commentary is announced (BG-69) and the last new game (BG-68), in a Zustand vanilla store (TY712) kept in `localStorage`. Nothing goes to
  * the server (ADR-010): another browser, or a cleared site, starts from the defaults.
  * What the storage holds is parsed (TY405), each part on its own, with the theme going
  * through `parseTheme`; a storage that is missing, blocked or full is ignored, and the
@@ -185,6 +198,15 @@ export class Preferences {
    */
   setSound(sound: boolean): void {
     this.#save({ ...this.#store.getState(), sound });
+  }
+
+  /**
+   * Turns the announcement of the bots' commentary on or off (BG-69).
+   *
+   * @param announceCommentary - Whether the live region announces new lines.
+   */
+  setAnnounceCommentary(announceCommentary: boolean): void {
+    this.#save({ ...this.#store.getState(), announceCommentary });
   }
 
   /**

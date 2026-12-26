@@ -327,6 +327,7 @@ trace of every failed test; the playground's config ignores the folder.
 | `bot-picker.spec.ts`        | The play page lists the server's bots in its order, then hot-seat; a guest picks TD 0-ply by name, plays it and finds it chosen after a reload; the arrow keys move the choice; hot-seat starts when the list cannot load, and "Try again" brings the list back (BG-68)                                                            |
 | `arena.spec.ts`             | A guest starts TD 0-ply against Random in the arena and watches them play with nothing to press, finds the match on the arena's list, and a second guest watches it too; a game someone plays cannot be watched, and the guest's own opens its room; the leaderboard sorts by keyboard; both pages fit a 390 px phone; axe (BG-71) |
 | `landing.spec.ts`           | The landing page's hero plays the recorded match by itself, pauses and plays again from the keyboard, takes no focus and announces nothing, and plays with the API down and no call to it; with reduced motion it waits as a still position for Play; the three ways in and the two links; axe, and a 390 px phone (BG-76)         |
+| `commentary.spec.ts`        | A guest plays TD 0-ply and reads its analysis in the Commentary tab (and the live region), the page fits 390 px, the replay marks the events with commentary and shows them with the scrubber; against Random the tab says it does not comment; hot-seat has no tab; axe on each (BG-69)                                           |
 | `persistence.spec.ts`       | A guest keeps its match in the history and its theme on the board after a reload; a second browser starts as a new guest with an empty history and the default theme, and cannot open the first guest's replay                                                                                                                     |
 | `replay.spec.ts`            | A finished match is replayed event by event to its final position, which is the room's board and the API's snapshot; End, Home and the arrow keys reach any event, and the address holds the moment; its win-probability chart (BG-70) is drawn and a click on it moves the replay                                                 |
 
@@ -675,10 +676,18 @@ vanilla store, read with `useSessionState(session, selector)`:
 - **Notices.** A refused command or an `error` frame becomes a notice with the code's
   sentence, then a resync; an unreadable frame becomes a notice with its issues, without
   a resync.
+- **Commentary** (BG-69). `commentary` is one list of what the bots said, beside `log`: the
+  lines of each event applied and of each snapshot taken, in `seq` order and once for each
+  `(seq, author, kind)` (`mergeCommentary`, `src/shared/match/commentary.ts`), so lines that
+  a snapshot carries and an event repeats, or a reconnect brings again, appear once. It is
+  the only copy (TY713): the lines of one event, the latest notice of each seat and the
+  words about a silent bot are functions of it. The room is not told what was said before
+  the page opened: the REST snapshot carries no commentary, so earlier lines are in the
+  replay (a `snapshot` that a catch-up sends carries the last 20, and they are listed).
 
-`WatchSession` (BG-71, `watch-session.ts`) is the watcher's: the same order rules, over a
-`WatchClient`, with the welcome (players and perspective) and no decision, no `answering` and
-no `act`; `useWatchState(session, selector)` reads it. The animation queue follows either
+`WatchSession` (BG-71, `watch-session.ts`) is the watcher's: the same order rules, and the
+same `commentary`, over a `WatchClient`, with the welcome (players and perspective) and no
+decision, no `answering` and no `act`; `useWatchState(session, selector)` reads it. The animation queue follows either
 (`AnimatedSession`).
 
 `GameSessions.open(snapshot)` returns the one session of a match and loads the snapshot
@@ -694,14 +703,50 @@ into it; `useConnectedSession(session)` connects it while a component is mounted
   **Reload the page** for an outdated page);
 - the table: the board, the live region that says what each move did (**Move input**),
   the action bar (**Your decision**) and the keyboard shortcuts;
-- the last event in words, the match's winner, and a tab list whose one tab, **Moves**,
-  lists the events applied since the page loaded or last resynchronised (chat and
-  commentary join it in M4 and M5).
+- the last event in words, the match's winner, and the tabs (`MatchTabs`,
+  `src/shared/match-ui`): **Moves** lists the events applied since the page loaded or last
+  resynchronised, and **Commentary** (BG-69, below) what the bots said, when a seat is held
+  by a bot (chat joins them in M4).
 
 The action bar offers only the actions the decision lists: **Roll the dice**,
 **Double**, the answers to a double or a resignation, **Start the next game**, and
 **Resign**, which shows the three levels. For a play it adds the dice left, **Undo**,
 **Confirm the play** and **Type moves**.
+
+### Commentary
+
+`MatchTabs` is the game room's and the arena's watch view's tab list, built by hand to the
+WAI-ARIA tabs pattern (no package: one tab stop on the selected tab, Left, Right, Home and
+End move and select, the selected tab labels its panel). **Commentary** exists exactly when a
+seat is held by a bot (`speakersOf(seats, catalogue)`), so hot-seat has no such tab. It is the
+selected one at first when a bot comments (Claude), and Moves otherwise; the guest's choice
+then holds.
+
+- **A line** (`CommentaryLineItem`) shows its author, the bot's name and the seat's colour (the
+  same bot may hold both seats of an exhibition), its kind (**Comment** from Claude,
+  **Analysis** from a network bot, **Notice** from a seat that fell back to the heuristic bot)
+  and its text. The text is model output and is rendered as a React text node, wrapped with
+  `overflow-wrap: anywhere` so nothing overflows 390 px; it is never parsed as markup.
+- **The newest in view.** While the guest is at the end of the list, the panel sets its own
+  scroll offset when lines arrive (`useKeepEndInView`): an instant move, so reduced motion needs
+  no case; it never calls `focus()` or `scrollIntoView`, so it cannot take the focus or move the
+  page, and a guest who scrolled up to read is not pulled back.
+- **A bot that does not comment.** Which bots comment is the server's to say: the catalogue's
+  `commentary` field (`comment`, `analysis` or `none`, BG-69; `GET /api/v1/bots`), never a bot
+  id in the sources. The routes read the catalogue (`useBotCatalogue`) and hand it to the room as
+  `bots`; the panel says "Random does not comment on its plays." for a `none` bot, what to
+  expect from a bot that talks before its first line, and nothing about a bot the catalogue does
+  not list (Claude while its switch or budget hides it, or the list not yet loaded).
+- **Notices.** The latest notice of each seat (`noticesOf`) is also a sentence under the
+  connection's status, in the server's own words after the seat's colour (`BotNotices`).
+- **The live region** (`CommentaryAnnouncer`, owned by the tabs, so it speaks whichever tab is
+  shown): polite and atomic, visually hidden and always in the page. It announces a new line as
+  `Claude Opus 5.5, comment: Hitting loose.`, at most once every 4 s; lines that wait are summed
+  up (`3 new lines. Latest, ...`) so a bot with no pace cannot flood a screen reader, and lines
+  present when the page opened are never announced (`useThrottledAnnouncement`, over the pure
+  `pendingLines` and `waitBefore` in `announcement.ts`). **Announce new commentary to screen readers**
+  (the settings page and the room's Settings, preference `announceCommentary`, on by default)
+  turns it off, and back on from the lines then present.
 
 ### Move input
 
@@ -828,6 +873,13 @@ without a gap). It shows, for the event chosen:
   `aria-disabled`, not `disabled`, so the focus stays on it;
 - the list of every event, each a button that jumps to it, the current one marked
   `aria-current="step"`; the list scrolls itself, never the page;
+- the **commentary** of the event shown (BG-69), under the board: a section with the lines the
+  bots said with that event (`ReplayCommentary`, the same lines as the room's), or "Nothing was
+  said with this event."; a note for each bot that does not comment; nothing in a replay of
+  hot-seat. It follows the scrubber, the keys and the chart. The lines are in a polite live
+  region, so a screen reader hears them when the guest moves to an event that has some, and the
+  list of events marks those events with a speech-bubble mark and, for a screen reader, ", with
+  commentary";
 - the **win-probability chart** (BG-70), when the server analysed the match (below).
 
 A turn ends at its `play_made` or `turn_passed` event and a game starts at its
@@ -1008,16 +1060,17 @@ The player's choices live in the browser and nowhere else (BG-42, ADR-010: guest
 vanilla store that components read with `usePreferences(preferences, selector)` and only
 its methods change:
 
-| State         | Holds                                                                                 | Changed by               |
-| ------------- | ------------------------------------------------------------------------------------- | ------------------------ |
-| `theme`       | A `ThemeChoice`: `system` (the default), a `preset` with its id, or `custom`          | `setTheme(choice)`       |
-| `customTheme` | The `ThemeV1` the player designed and saved, or `null`; kept while a preset is chosen | `saveCustomTheme(theme)` |
-| `speed`       | `slow`, `normal` or `fast` (BG-28)                                                    | `setSpeed(speed)`        |
-| `sound`       | Whether the sound effects play (BG-28)                                                | `setSound(sound)`        |
-| `newGame`     | The last opponent, difficulty and format of a new game (BG-68)                        | `setNewGame(newGame)`    |
+| State                | Holds                                                                                 | Changed by                  |
+| -------------------- | ------------------------------------------------------------------------------------- | --------------------------- |
+| `theme`              | A `ThemeChoice`: `system` (the default), a `preset` with its id, or `custom`          | `setTheme(choice)`          |
+| `customTheme`        | The `ThemeV1` the player designed and saved, or `null`; kept while a preset is chosen | `saveCustomTheme(theme)`    |
+| `speed`              | `slow`, `normal` or `fast` (BG-28)                                                    | `setSpeed(speed)`           |
+| `sound`              | Whether the sound effects play (BG-28)                                                | `setSound(sound)`           |
+| `announceCommentary` | Whether the room's live region announces what the bots say (BG-69), on by default     | `setAnnounceCommentary(on)` |
+| `newGame`            | The last opponent, difficulty and format of a new game (BG-68)                        | `setNewGame(newGame)`       |
 
 - **Storage.** After each change the state is written to `localStorage` under
-  `bg.preferences.v1` as `{ version: 1, theme, customTheme, speed, sound, newGame }`. Another
+  `bg.preferences.v1` as `{ version: 1, theme, customTheme, speed, sound, announceCommentary, newGame }`. Another
   browser, or a cleared site, starts from the defaults; nothing goes to the server. The
   older `bg.feel.v1` is not read.
 - **Reading is parsing** (TY405). The envelope is read with Zod, the choice with
@@ -1031,8 +1084,8 @@ scheme)` (`src/domain/theme`) and hands it to the `ThemeProvider`, so a change
   re-themes the page in place.
 - **`/settings`** (`features/settings`): a radio group of "Match my system", the six
   presets and, once saved, "Your theme: <name>", each with a strip of its colours drawn
-  in a nested `ThemeProvider` and a line about it, then the animation speed and the
-  sound (`FeelControls`, which the game room's own "Settings" shows too). The widgets
+  in a nested `ThemeProvider` and a line about it, then the animation speed, the
+  sound and the announcement of commentary (`FeelControls`, which the game room's own "Settings" shows too). The widgets
   are native (radios in fieldsets, TY720), so the arrow keys, names and states come
   with the platform.
 

@@ -81,6 +81,7 @@ from backgammon_server.application.bot_tokens import (
 )
 from backgammon_server.application.catalogue import (
     DIFFICULTIES,
+    BotCommentary,
     BotRating,
     BotSeating,
     Catalogue,
@@ -362,6 +363,7 @@ __all__ = [
     "ApplicationError",
     "AuthenticatedBot",
     "AuthenticationError",
+    "BotCommentary",
     "BotEntry",
     "BotMatchLine",
     "BotMatchPage",

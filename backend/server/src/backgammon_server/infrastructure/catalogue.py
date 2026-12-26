@@ -53,6 +53,7 @@ from backgammon_ai.td import (
     champion_evaluator,
 )
 from backgammon_server.application.catalogue import (
+    BotCommentary,
     CatalogueBot,
     Difficulty,
     RatingsRun,
@@ -127,8 +128,10 @@ class CatalogueEntry:
     :param metered: Whether each of its plays is a paid call.
     :param hidden_when_unavailable: Whether the catalogue lists it only while it is
         available.
-    :param analysed: Whether the bot says the network's chances after each play, as the
-        TD bots do (BG-66); the composition root wraps its seat when it has the network.
+    :param commentary: How the bot talks about its plays (BG-66, BG-69): ``comment``
+        for Claude's line on each play, ``analysis`` for the network's chances after
+        each play, as the TD bots say them (the composition root wraps their seats when
+        it has the network), ``none`` for a bot that says nothing.
     """
 
     id: UserId
@@ -141,7 +144,7 @@ class CatalogueEntry:
     default_difficulty: Difficulty | None = None
     metered: bool = False
     hidden_when_unavailable: bool = False
-    analysed: bool = False
+    commentary: BotCommentary = "none"
 
 
 async def _always() -> bool:
@@ -268,7 +271,7 @@ def ladder_entries() -> tuple[CatalogueEntry, ...]:
             rating_key="td-0ply",
             seat=policy_seat(lambda _tuning: ChampionPolicy(0)),
             available=champion,
-            analysed=True,
+            commentary="analysis",
         ),
         CatalogueEntry(
             id=UserId("bot-td-1ply"),
@@ -277,7 +280,7 @@ def ladder_entries() -> tuple[CatalogueEntry, ...]:
             rating_key="td-1ply",
             seat=policy_seat(lambda _tuning: ChampionPolicy(1)),
             available=champion,
-            analysed=True,
+            commentary="analysis",
         ),
         CatalogueEntry(
             id=UserId("bot-td-2ply"),
@@ -291,7 +294,7 @@ def ladder_entries() -> tuple[CatalogueEntry, ...]:
                 lambda tuning: ChampionPolicy(2, top_k=4, budget=tuning.budget)
             ),
             available=champion,
-            analysed=True,
+            commentary="analysis",
         ),
     )
 
@@ -406,6 +409,7 @@ class BuiltInCatalogue:
             difficulties=entry.difficulties,
             default_difficulty=entry.default_difficulty,
             metered=entry.metered,
+            commentary=entry.commentary,
         )
 
 

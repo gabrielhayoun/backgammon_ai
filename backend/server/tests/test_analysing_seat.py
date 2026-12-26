@@ -230,7 +230,7 @@ async def test_a_failing_agent_is_not_hidden_by_the_seat() -> None:
 
 
 def test_only_the_network_bots_are_marked_as_saying_their_numbers() -> None:
-    marked = {entry.id for entry in ladder_entries() if entry.analysed}
+    marked = {entry.id for entry in ladder_entries() if entry.commentary == "analysis"}
 
     assert marked == {"bot-td-0ply", "bot-td-1ply", "bot-td-2ply"}
 
@@ -243,7 +243,7 @@ def test_with_analysis_wraps_the_seat_of_every_marked_entry_and_no_other() -> No
 
     assert [entry.id for entry in wrapped] == [entry.id for entry in entries]
     for before, after in zip(entries, wrapped, strict=True):
-        if before.analysed:
+        if before.commentary == "analysis":
             assert after.seat is not before.seat
             assert after.display_name == before.display_name
         else:

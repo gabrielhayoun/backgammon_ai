@@ -134,6 +134,14 @@
         "title": "BotCommandMessage",
         "type": "object"
       },
+      "BotCommentary": {
+        "enum": [
+          "none",
+          "comment",
+          "analysis"
+        ],
+        "type": "string"
+      },
       "BotDecision": {
         "additionalProperties": false,
         "description": "A decision one of the bot's seats owes, with what the bot needs to make it.\n\nThe Bot API sends it on the bot socket and lists it in :class:`BotDecisions`.",
@@ -653,6 +661,10 @@
             "title": "Available",
             "type": "boolean"
           },
+          "commentary": {
+            "$ref": "#/components/schemas/BotCommentary",
+            "description": "How the bot talks about its plays (spec BG-69): ``comment`` (a line on why it\nplayed, such as Claude), ``analysis`` (its own numbers after each play, such as the\nnetwork bots) or ``none`` (it says nothing). A client tells a guest that a bot does\nnot comment from this, never from the bot's id."
+          },
           "default_difficulty": {
             "anyOf": [
               {
@@ -716,7 +728,8 @@
           "available",
           "rating",
           "difficulties",
-          "default_difficulty"
+          "default_difficulty",
+          "commentary"
         ],
         "title": "CatalogueBot",
         "type": "object"

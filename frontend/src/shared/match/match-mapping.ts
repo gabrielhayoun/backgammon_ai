@@ -29,6 +29,7 @@ import {
 } from "../api/wire-ids";
 import type {
   CheckerMoveView,
+  CommentaryView,
   CubeView,
   DecisionRequiredMessage,
   GameView,
@@ -43,6 +44,7 @@ import type {
 } from "../api/generated/types.gen";
 import type {
   CheckerMove,
+  CommentaryLine,
   Decision,
   GameState,
   MatchEvent,
@@ -288,6 +290,69 @@ export function toDecision(message: DecisionRequiredMessage): Decision {
   return { ...base, kind: message.kind };
 }
 
+function toCommentaryLine(line: CommentaryView): CommentaryLine {
+  return {
+    seq: line.seq,
+    author: toUserId(line.author),
+    side: line.side,
+    kind: line.kind,
+    text: line.text,
+  };
+}
+
+/**
+ * Maps the lines a bot said with one event (an `event` message's, a replay frame's): each
+ * is said with the event's own `seq`, which the schema cannot say.
+ *
+ * @param lines - The wire's `CommentaryView` values.
+ * @param seq - The event's `seq`.
+ * @returns The lines, in the server's order.
+ * @throws WireMappingError at `commentary[i].seq` for a line of another event, or at
+ *   `commentary[i].author` for an id that is not one.
+ */
+export function toEventCommentary(
+  lines: readonly CommentaryView[],
+  seq: number,
+): readonly CommentaryLine[] {
+  return lines.map((line, index) =>
+    within(`commentary[${String(index)}]`, () => {
+      if (line.seq !== seq) {
+        throw new WireMappingError(
+          "seq",
+          `a line is said with its event, ${String(seq)}, not ${String(line.seq)}`,
+        );
+      }
+      return toCommentaryLine(line);
+    }),
+  );
+}
+
+/**
+ * Maps the recent lines a `snapshot` message carries: each was said with an event the
+ * snapshot already holds.
+ *
+ * @param lines - The wire's `CommentaryView` values, oldest first.
+ * @param seq - The snapshot's `seq`.
+ * @returns The lines, in the server's order.
+ * @throws WireMappingError at `commentary[i].seq` for a line of a later event.
+ */
+export function toSnapshotCommentary(
+  lines: readonly CommentaryView[],
+  seq: number,
+): readonly CommentaryLine[] {
+  return lines.map((line, index) =>
+    within(`commentary[${String(index)}]`, () => {
+      if (line.seq > seq) {
+        throw new WireMappingError(
+          "seq",
+          `a line of event ${String(line.seq)} is later than the snapshot's ${String(seq)}`,
+        );
+      }
+      return toCommentaryLine(line);
+    }),
+  );
+}
+
 /** The messages that both kinds of socket carry: the match's stream and the refusals. */
 type StreamType = "snapshot" | "event" | "error" | "presence";
 
@@ -299,6 +364,7 @@ function toStreamMessage(
       return {
         type: message.type,
         snapshot: within("snapshot", () => toMatchSnapshot(message.snapshot)),
+        commentary: toSnapshotCommentary(message.commentary, message.snapshot.seq),
       };
     case "event":
       return {
@@ -306,6 +372,7 @@ function toStreamMessage(
         seq: message.seq,
         event: within("event", () => toMatchEvent(message.event)),
         state: within("state", () => toMatchState(message.state)),
+        commentary: toEventCommentary(message.commentary, message.seq),
       };
     case "error":
       return {

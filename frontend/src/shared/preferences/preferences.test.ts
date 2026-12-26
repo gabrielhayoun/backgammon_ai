@@ -34,6 +34,7 @@ describe("Preferences when nothing is stored", () => {
       customTheme: null,
       speed: "normal",
       sound: true,
+      announceCommentary: true,
       newGame: DEFAULT_NEW_GAME,
     });
     expect(DEFAULT_PREFERENCES).toEqual(new Preferences(null).store.getState());
@@ -61,6 +62,7 @@ describe("Preferences reading what is stored", () => {
       customTheme: null,
       speed: "fast",
       sound: false,
+      announceCommentary: true,
       newGame: DEFAULT_NEW_GAME,
     });
   });
@@ -110,6 +112,7 @@ describe("Preferences reading what is stored", () => {
       customTheme: null,
       speed: "slow",
       sound: false,
+      announceCommentary: true,
       newGame: DEFAULT_NEW_GAME,
     });
   });
@@ -166,6 +169,7 @@ describe("Preferences reading what is stored", () => {
     expect(new Preferences(storage).store.getState()).toEqual({
       theme: { kind: "preset", id: "midnight" },
       customTheme: null,
+      announceCommentary: true,
       newGame: DEFAULT_NEW_GAME,
       ...expected,
     });
@@ -206,6 +210,7 @@ describe("Preferences changing", () => {
       customTheme: null,
       speed: "fast",
       sound: false,
+      announceCommentary: true,
       newGame: DEFAULT_NEW_GAME,
     });
     expect(storedJson(storage)).toEqual({
@@ -214,6 +219,7 @@ describe("Preferences changing", () => {
       customTheme: null,
       speed: "fast",
       sound: false,
+      announceCommentary: true,
       newGame: DEFAULT_NEW_GAME,
     });
     expect(new Preferences(storage).store.getState()).toEqual(
@@ -356,6 +362,7 @@ describe("the new game's memory (BG-68)", () => {
     expect(new Preferences(storage).store.getState()).toMatchObject({
       speed: "slow",
       sound: false,
+      announceCommentary: true,
       newGame: DEFAULT_NEW_GAME,
     });
   });
@@ -419,5 +426,27 @@ describe("parseNewGame", () => {
     expect(parseNewGame({ opponent: null, difficulty: null })).toEqual(
       DEFAULT_NEW_GAME,
     );
+  });
+});
+
+describe("Preferences and the announcement of commentary (BG-69)", () => {
+  it("announces by default, and keeps the choice to stop", () => {
+    const storage = new MemoryStorage();
+    const preferences = new Preferences(storage);
+    expect(preferences.store.getState().announceCommentary).toBe(true);
+
+    preferences.setAnnounceCommentary(false);
+
+    expect(preferences.store.getState().announceCommentary).toBe(false);
+    expect(storedJson(storage)).toMatchObject({ announceCommentary: false });
+    expect(new Preferences(storage).store.getState().announceCommentary).toBe(false);
+  });
+
+  it("falls back to announcing when the stored value is not a boolean, or absent", () => {
+    for (const announceCommentary of ["no", 0, null, undefined]) {
+      const storage = stored({ version: 1, announceCommentary });
+
+      expect(new Preferences(storage).store.getState().announceCommentary).toBe(true);
+    }
   });
 });

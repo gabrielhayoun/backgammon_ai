@@ -4,6 +4,29 @@ import type { ReplayFrame } from "../../shared/match";
 import { describeEvent } from "../../shared/match-ui";
 import { scrollOffset } from "./replay-view";
 
+/**
+ * The mark of an event a bot said something with (BG-69): a speech bubble for the eye,
+ * and "with commentary" for a screen reader, which reads it after the event.
+ */
+function CommentaryMark() {
+  return (
+    <>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        className="ml-2 inline-block size-4 align-text-bottom"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      >
+        <path d="M2.5 3h11a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H8l-3 2.5v-2.5H2.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
+      </svg>
+      <span className="sr-only">, with commentary</span>
+    </>
+  );
+}
+
 /** Props of {@link ReplayMoveList}. */
 export interface ReplayMoveListProps {
   readonly frames: readonly ReplayFrame[];
@@ -16,7 +39,8 @@ export interface ReplayMoveListProps {
 /**
  * The match's events in words, in step with the viewer (BG-45): an ordered list in which
  * each event is a button that jumps to it, and the current one is marked with
- * `aria-current="step"` (and drawn in the accent colour, bold). The list scrolls inside
+ * `aria-current="step"` (and drawn in the accent colour, bold); an event a bot said
+ * something with carries a speech-bubble mark (BG-69). The list scrolls inside
  * itself to keep the current event in view, by setting its own scroll offset, never the
  * page's and never smoothly.
  */
@@ -56,6 +80,7 @@ export function ReplayMoveList({ frames, index, onSelect }: ReplayMoveListProps)
             }}
           >
             {`${String(frame.seq)}. ${describeEvent(frame.event)}`}
+            {frame.commentary.length === 0 ? null : <CommentaryMark />}
           </button>
         </li>
       ))}

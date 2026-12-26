@@ -108,7 +108,7 @@ def _after(request: DecisionRequest, decision: Decision) -> MatchState:
 def with_analysis(
     entries: tuple[CatalogueEntry, ...], analyser: PositionAnalyser
 ) -> tuple[CatalogueEntry, ...]:
-    """Return the entries, with the seat of each ``analysed`` one saying its numbers.
+    """Return the entries, with the seat of each ``analysis`` one saying its numbers.
 
     :param entries: The catalogue's entries.
     :param analyser: The port to the network.
@@ -116,7 +116,9 @@ def with_analysis(
         :class:`AnalysingSeat`.
     """
     return tuple(
-        replace(entry, seat=_analysing(entry, analyser)) if entry.analysed else entry
+        replace(entry, seat=_analysing(entry, analyser))
+        if entry.commentary == "analysis"
+        else entry
         for entry in entries
     )
 

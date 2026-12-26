@@ -3,7 +3,7 @@ import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { BoardGeometry, centerOf, targetRect, toPointNumber } from "../../domain/board";
-import { toUser } from "../../shared/match";
+import { type BotCatalogue, toUser } from "../../shared/match";
 import {
   type KeyValueStorage,
   PREFERENCES_STORAGE_KEY,
@@ -34,19 +34,27 @@ interface RoomOptions {
   /** Whether the board animates (BG-28); updates are instant by default. */
   readonly motion?: boolean;
   readonly storage?: KeyValueStorage | null;
+  /** The bot catalogue, which says which bot comments (BG-69); not loaded by default. */
+  readonly bots?: BotCatalogue | null;
 }
 
 function renderRoom(
   seq = 1,
   snapshot: WireSnapshot = newMatchSnapshot(seq),
-  { motion = false, storage = null }: RoomOptions = {},
+  { motion = false, storage = null, bots = null }: RoomOptions = {},
 ) {
   setPrefersReducedMotion(!motion);
   const test = createTestSession(snapshot);
   const feel = createTestFeel(test.session, test.scheduler, ALICE.id, storage);
   const onReload = vi.fn<() => void>();
   renderWithProviders(
-    <GameRoom session={test.session} feel={feel} me={ALICE} onReload={onReload} />,
+    <GameRoom
+      session={test.session}
+      feel={feel}
+      me={ALICE}
+      bots={bots}
+      onReload={onReload}
+    />,
   );
   return { ...test, feel, onReload };
 }

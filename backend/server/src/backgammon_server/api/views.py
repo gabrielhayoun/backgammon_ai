@@ -361,6 +361,7 @@ def catalogue_view(listing: CatalogueListing) -> wire.BotCatalogue:
                 rating=None if bot.rating is None else _rating_view(bot.rating),
                 difficulties=bot.difficulties,
                 default_difficulty=bot.default_difficulty,
+                commentary=bot.commentary,
             )
             for bot in listing.bots
         ),

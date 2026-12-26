@@ -63,6 +63,7 @@ def ladder(
             unavailable=unavailable,
             ratings=ratings,
             run=run,
+            analysing=(TD.id, TD2.id),
         ),
     )
 
@@ -108,6 +109,19 @@ def test_the_list_needs_no_session_and_answers_the_bots_weakest_first() -> None:
     ]
     assert all(bot.available and bot.rating is None for bot in catalogue.bots)
     assert catalogue.ratings_run is None
+
+
+def test_each_bot_says_whether_it_comments_analyses_or_says_nothing() -> None:
+    client = client_for(api_for(ladder()))
+
+    bots = client.get(BOTS).json()["bots"]
+
+    assert {bot["id"]: bot["commentary"] for bot in bots} == {
+        "bot-random": "none",
+        "bot-heuristic": "none",
+        "bot-td-1ply": "analysis",
+        "bot-td-2ply": "analysis",
+    }
 
 
 def test_a_rated_bot_carries_its_rating_and_an_unavailable_one_says_so() -> None:

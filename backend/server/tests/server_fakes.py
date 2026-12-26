@@ -48,7 +48,8 @@ class FakeCatalogue:
     :param ratings: The rating of each bot that has one.
     :param run: The rating run behind the ratings; none by default.
     :param metered: The ids of the bots whose plays are paid calls, like Claude's: they
-        offer the three difficulties, ``medium`` by default (BG-65).
+        offer the three difficulties, ``medium`` by default (BG-65), and comment.
+    :param analysing: The ids of the bots that say the network's numbers (BG-69).
     """
 
     def __init__(
@@ -58,6 +59,7 @@ class FakeCatalogue:
         ratings: dict[UserId, BotRating] | None = None,
         run: RatingsRun | None = None,
         metered: Collection[UserId] = (),
+        analysing: Collection[UserId] = (),
     ) -> None:
         self._run = run
         self._bots = tuple(
@@ -71,6 +73,13 @@ class FakeCatalogue:
                 difficulties=DIFFICULTIES if bot_id in metered else (),
                 default_difficulty="medium" if bot_id in metered else None,
                 metered=bot_id in metered,
+                commentary=(
+                    "comment"
+                    if bot_id in metered
+                    else "analysis"
+                    if bot_id in analysing
+                    else "none"
+                ),
             )
             for rung, bot_id in enumerate(bot_ids, start=1)
         )

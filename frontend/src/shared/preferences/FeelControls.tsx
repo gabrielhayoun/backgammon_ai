@@ -19,8 +19,9 @@ const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus";
 
 /**
- * The controls of how the game feels (BG-28, BG-42): the animation speed and the sound
- * effects, a native radio group and a checkbox. The settings page and the game room's
+ * The controls of how the game feels (BG-28, BG-42): the animation speed, the sound
+ * effects and (BG-69) whether the bots' commentary is announced to screen readers, a
+ * native radio group and two checkboxes. The settings page and the game room's
  * own settings both show them, over the same preferences. When the system asks for
  * reduced motion, the board moves at once whatever the speed, and the controls say so.
  */
@@ -28,6 +29,7 @@ export function FeelControls({ preferences }: FeelControlsProps) {
   const name = useId();
   const speed = usePreferences(preferences, (state) => state.speed);
   const sound = usePreferences(preferences, (state) => state.sound);
+  const announce = usePreferences(preferences, (state) => state.announceCommentary);
   const reducedMotion = usePrefersReducedMotion();
   return (
     <div className="grid gap-3">
@@ -66,6 +68,17 @@ export function FeelControls({ preferences }: FeelControlsProps) {
           }}
         />
         Sound effects
+      </label>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={announce}
+          className={FOCUS}
+          onChange={(event) => {
+            preferences.setAnnounceCommentary(event.target.checked);
+          }}
+        />
+        Announce new commentary to screen readers
       </label>
     </div>
   );

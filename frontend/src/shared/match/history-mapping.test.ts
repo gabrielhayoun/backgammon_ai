@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  COMMENTED_REPLAY,
   FINISHED_REPLAY,
   HISTORY_PAGE,
   type WireSummary,
@@ -122,6 +123,40 @@ describe("toHistoryPage", () => {
     );
 
     expect(error.path).toBe("matches[1].winner");
+  });
+});
+
+describe("toReplayFrame and commentary (BG-66, BG-69)", () => {
+  it("maps what a bot said with a frame, and no lines for a frame nobody commented on", () => {
+    const frames = COMMENTED_REPLAY.frames.map(toReplayFrame);
+
+    expect(
+      frames.filter((frame) => frame.commentary.length > 0).map((f) => f.seq),
+    ).toEqual([6, 10]);
+    expect(frames[5]?.commentary).toEqual([
+      {
+        seq: 6,
+        author: toUserId("bot-claude-opus-5-5"),
+        side: "black",
+        kind: "comment",
+        text: "Splitting my back checkers to meet him.",
+      },
+    ]);
+    expect(frames[0]?.commentary).toEqual([]);
+  });
+
+  it("refuses a line that belongs to another frame, at the line", () => {
+    const frame = COMMENTED_REPLAY.frames[5];
+    const line = frame?.commentary[0];
+    if (frame === undefined || line === undefined) {
+      throw new Error("the commented match has no comment at frame 6");
+    }
+
+    const error = failure(() =>
+      toReplayFrame({ ...frame, commentary: [{ ...line, seq: 7 }] }),
+    );
+
+    expect(error.path).toBe("commentary[0].seq");
   });
 });
 
