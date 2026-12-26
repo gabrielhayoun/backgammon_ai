@@ -2,12 +2,21 @@ import { defineConfig } from "@playwright/test";
 
 import { BROWSER_PROFILES } from "./e2e/support/profiles";
 
+/** The specs of the operator project: a folder of their own, which no profile runs. */
+const OPERATOR_SPECS = "**/operator/*.spec.ts";
+
 // The stack suite (BG-30): a guest plays the platform's real server, in the four browser
 // profiles, against a stack that is already running: the app image with PostgreSQL
 // (`compose.e2e.yaml`, `make e2e-stack`), or any server that serves the app, such as
 // `make docker-up` (`E2E_BASE_URL=http://localhost:8000 npm run e2e:stack`). No dev
 // server starts here: the page, its API and its sockets come from one origin, as in
 // production. See the BG-30 spec, Q001 to Q010.
+//
+// The `operator` project (BG-72) holds the specs that change what every guest sees: the
+// operator's kill switch and the day's budget hide Claude from everyone, and a spent budget
+// stays spent. It runs in Chromium only, after the four profiles have finished
+// (`dependencies`), so that no other spec is playing Claude meanwhile; `--no-deps` runs it
+// alone. See the BG-72 spec, Q004.
 
 /** Where the app answers; the Compose runner shares the app's network (spec Q001). */
 const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:8000";
@@ -42,5 +51,17 @@ export default defineConfig({
     // A trace of every failed test, kept for the report (the ticket's notes).
     trace: "retain-on-failure",
   },
-  projects: BROWSER_PROFILES.map(({ name, use }) => ({ name, use })),
+  projects: [
+    ...BROWSER_PROFILES.map(({ name, use }) => ({
+      name,
+      use,
+      testIgnore: OPERATOR_SPECS,
+    })),
+    {
+      name: "operator",
+      use: BROWSER_PROFILES[0]?.use ?? {},
+      testMatch: OPERATOR_SPECS,
+      dependencies: BROWSER_PROFILES.map(({ name }) => name),
+    },
+  ],
 });

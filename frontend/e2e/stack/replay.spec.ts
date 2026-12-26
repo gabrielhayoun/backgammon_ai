@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { axeViolations } from "../support/axe";
 import { boardAsRead, playAMatchToItsEnd } from "../support/matches";
 import { openTheNewestReplay, ReplayViewer } from "../support/replay";
 
@@ -138,4 +139,8 @@ test("draws the win-probability chart of a finished match, and a click on it mov
   await expect(
     page.getByRole("table", { name: /Your chance to win by event/ }),
   ).toBeVisible();
+
+  // The replay with its chart, the click's result and the open table have no axe violations
+  // (BG-72).
+  expect(await axeViolations(page)).toEqual([]);
 });

@@ -16,10 +16,15 @@ It is also a portfolio project: the code is meant to be read. The rules engine i
 - **Full match play.** Doubling cube, gammons and backgammons, matches to N points with the Crawford rule, and money games with the Jacoby rule.
 - **Play at once, no sign-up.** Everyone plays as a guest: your match history and replays are tied to your browser, which also keeps your themes. Play the bots, or a friend on the same device.
 - **A board that feels good.** SVG board, animated moves, click or drag, keyboard play, and sounds. Six themes, including colour-blind-safe and high-contrast ones, plus a theme editor for colours and backgrounds, with contrast warnings and a colour-blind preview. Your choices stay in your browser, and a theme travels as a file or a link.
+- **A landing page** with a hero board that replays a real bot match, and three ways in: play a bot, watch the arena, or play on one device.
 - **AI players:**
-  - built-in: random → heuristic → PubEval → n-ply search → a TD-Gammon network trained by self-play;
-  - external: a Claude opponent with commentary, a Python bot SDK, and an MCP server so Claude Code or Claude Desktop can play;
-  - an AI arena with a bot leaderboard.
+  - **a bot picker** with the whole ladder in order: random → heuristic → PubEval → n-ply search → a TD-Gammon network trained by self-play, each with its measured rating;
+  - **Claude opponents** (Haiku, Sonnet and Opus) that choose each play and say a line about it. They are guarded by the operator: a daily budget, a kill switch on the command line (`backgammon-bots llm off`) and a record of every paid call. When one is switched off or the budget is spent, Claude leaves the picker and a running game goes on with the heuristic bot, with a notice;
+  - **a Commentary panel** in the game room, the arena and the replay: what a bot says, line by line, announced politely to screen readers; the TD network gives its win and gammon chances after each play;
+  - **replays with a win-probability chart** of the network's estimate, linked to the event you step to;
+  - **an AI arena**: pick any two bots, Claude against Claude or against the TD network included, and watch the match live from any browser (watchers can only watch), then replay it;
+  - **a bot leaderboard** with each bot's rating and its points per game against PubEval, with confidence intervals;
+  - external: a Python bot SDK and an MCP server so Claude Code or Claude Desktop can play, with bot tokens that the operator issues and revokes on the command line.
 
 ## Architecture at a glance
 

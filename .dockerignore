@@ -17,6 +17,7 @@ backend/training
 backend/conftest.py
 backend/*/tests
 backend/*/benchmarks
+backend/*/scripts
 **/__pycache__
 **/.DS_Store
 frontend/node_modules
