@@ -95,6 +95,8 @@ type EventName = Literal[
     "llm.spend_unreadable",
     # The arena.
     "arena.started",
+    # The metrics' levels, read when they are scraped (BG-74).
+    "metrics.sample_failed",
     # Reports and analyses read from the disk or computed off the path.
     "ratings.unreadable",
     "ratings.invalid",

@@ -85,7 +85,7 @@ from backgammon_ai.policies import (
 )
 from backgammon_ai.policy import CubeAction, DoubleResponse, Policy, policy_decision
 from backgammon_ai.policy_agent import PolicyAgent
-from backgammon_ai.pool import PolicyPool
+from backgammon_ai.pool import PolicyPool, PoolLoad
 from backgammon_ai.resignation import answer_resignation, best_reachable_level
 
 __all__ = [
@@ -112,6 +112,7 @@ __all__ = [
     "PolicyPool",
     "PolicyPoolError",
     "PoolClosedError",
+    "PoolLoad",
     "PubEvalPolicy",
     "RandomPolicy",
     "WorkerLostError",

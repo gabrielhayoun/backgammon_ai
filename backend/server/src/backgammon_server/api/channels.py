@@ -72,6 +72,7 @@ from backgammon_server.application import (
     UserKind,
 )
 from backgammon_server.application.logs import bind, event
+from backgammon_server.application.metrics import NO_METRICS, Metrics
 
 __all__ = [
     "MAX_WATCHERS_PER_CLIENT",
@@ -194,6 +195,7 @@ class MatchChannels:
         watches, and a stranger to a match is refused as always.
     :param watchers_per_match: How many watchers a match's channel serves at once.
     :param watchers_per_client: How many watchers one client address has open at once.
+    :param metrics: Counts the sockets and the commands they refuse (BG-74).
     """
 
     __slots__ = (
@@ -218,6 +220,7 @@ class MatchChannels:
         watching: GetWatching | None = None,
         watchers_per_match: int = MAX_WATCHERS_PER_MATCH,
         watchers_per_client: int = MAX_WATCHERS_PER_CLIENT,
+        metrics: Metrics = NO_METRICS,
     ) -> None:
         """Keep the use cases; no socket is open yet."""
         self._use_cases = use_cases
@@ -231,6 +234,7 @@ class MatchChannels:
             sessions=use_cases.match_sessions,
             catch_up=use_cases.catch_up,
             queue_limit=queue_limit,
+            metrics=metrics,
         )
         self._rooms: dict[MatchId, _Room] = {}
         self._connections: set[Connection] = set()

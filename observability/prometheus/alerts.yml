@@ -1,0 +1,83 @@
+# The alert rules of the observability profile (BG-74, ADR-018). Prometheus loads them
+# and shows them at http://localhost:9090/alerts; nothing is notified, since there is no
+# alert manager. Every rule reads the metrics' raw names, so a test
+# (test_observability_files.py) can check each one against the server's registry.
+#
+# The deadlines are the settings' defaults: BG_BOT_DEADLINE is 5 seconds and
+# BG_LLM_DEADLINE 45 seconds. A server that sets others changes the two numbers below,
+# and the test says when they stop matching the defaults.
+groups:
+  - name: backgammon
+    rules:
+      - alert: BackendDown
+        expr: up{job="backgammon"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The server's metrics cannot be scraped"
+          description: "Prometheus has not reached the app's /metrics for a minute: the app is down, or the endpoint is off or asks for a token."
+
+      - alert: DatabaseDown
+        expr: backgammon_database_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The database does not answer"
+          description: "The server's probe of its database has failed for a minute; the health check answers 503 too."
+
+      - alert: BotFallbackRateHigh
+        expr: >
+          sum by (bot_id) (rate(backgammon_bot_fallbacks_total[10m]))
+          / sum by (bot_id) (rate(backgammon_bot_decision_seconds_count[10m])) > 0.2
+          and sum by (bot_id) (increase(backgammon_bot_decision_seconds_count[10m])) >= 10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A bot's fallback decides more than one decision in five"
+          description: "{{ $labels.bot_id }} has had its fallback decide over 20% of its decisions for ten minutes. Read the reasons in backgammon_bot_fallbacks_total, and the bot.decided lines in the logs."
+
+      - alert: BotDecisionSlow
+        expr: >
+          histogram_quantile(0.95, sum by (bot_id, le)
+          (rate(backgammon_bot_decision_seconds_bucket{bot_id!~"bot-claude-.*"}[10m]))) > 5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A built-in bot's decisions take longer than its 5 second deadline"
+          description: "The slowest 5% of {{ $labels.bot_id }}'s decisions take over BG_BOT_DEADLINE (5 seconds by default): the pool is saturated or the host is slow."
+
+      - alert: PaidModelDecisionSlow
+        expr: >
+          histogram_quantile(0.95, sum by (bot_id, le)
+          (rate(backgammon_bot_decision_seconds_bucket{bot_id=~"bot-claude-.*"}[10m]))) > 45
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A paid model's decisions take longer than its 45 second deadline"
+          description: "The slowest 5% of {{ $labels.bot_id }}'s decisions take over BG_LLM_DEADLINE (45 seconds by default)."
+
+      - alert: ErrorRateRising
+        expr: >
+          sum(rate(backgammon_http_requests_total{status=~"5.."}[5m]))
+          / sum(rate(backgammon_http_requests_total[5m])) > 0.05
+          and sum(rate(backgammon_http_requests_total[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% of the requests fail with a 5xx"
+          description: "The share of 5xx answers has been over 5% for five minutes, at more than one request in ten seconds. Read the http.failed lines in the logs."
+
+      - alert: LlmBudgetAbove80Percent
+        expr: backgammon_llm_budget_used_ratio > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The paid models have used over 80% of the day's budget"
+          description: "The UTC day's paid calls have cost over 80% of BG_LLM_DAILY_BUDGET_USD. At 100% Claude is hidden and its matches fall back to the heuristic bot until the next UTC day."

@@ -1,0 +1,13 @@
+# Grafana loads the dashboards of this folder from the files mounted at `path` (BG-74).
+# They are read-only in the interface: change the JSON in the repository.
+apiVersion: 1
+
+providers:
+  - name: backgammon
+    orgId: 1
+    folder: Backgammon
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

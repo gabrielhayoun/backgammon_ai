@@ -70,6 +70,7 @@ from backgammon_server.application import (
     VerifyBotToken,
 )
 from backgammon_server.application.logs import bind, event
+from backgammon_server.application.metrics import NO_METRICS, Metrics, SocketKind
 
 __all__ = [
     "REFUSED_BOT_REASON",
@@ -111,6 +112,7 @@ class BotConnectionPorts:
     :param calls: Counts each token's calls (Q009).
     :param queue_limit: How many items a socket's queue holds.
     :param token_check_interval: Seconds between two checks of a socket's token.
+    :param metrics: Counts the sockets and the commands they refuse (BG-74).
     """
 
     feed: BotFeed
@@ -120,6 +122,7 @@ class BotConnectionPorts:
     calls: RateLimiter
     queue_limit: int = SEND_QUEUE_LIMIT
     token_check_interval: float = TOKEN_CHECK_INTERVAL
+    metrics: Metrics = NO_METRICS
 
 
 class BotConnection(SocketConnection[_Listing | _Changed]):
@@ -142,7 +145,7 @@ class BotConnection(SocketConnection[_Listing | _Changed]):
         ports: BotConnectionPorts,
     ) -> None:
         """Keep the collaborators; nothing runs until :meth:`serve`."""
-        super().__init__(socket, queue_limit=ports.queue_limit)
+        super().__init__(socket, queue_limit=ports.queue_limit, metrics=ports.metrics)
         self._caller = caller
         self._presented = presented
         self._ports = ports
@@ -217,6 +220,7 @@ class BotConnection(SocketConnection[_Listing | _Changed]):
             return False
         except Exception as error:  # every refusal goes back to the command's sender
             refusal = refusal_for(error)
+            self._ports.metrics.command_refused(refusal.error.code)
             user_id = self._user()
             if refusal.is_failure:
                 _LOGGER.error(
@@ -326,7 +330,7 @@ class BotConnection(SocketConnection[_Listing | _Changed]):
         """Name the connection: its bot."""
         return f"the bot socket of {self._caller.principal.user_id}"
 
-    def _kind(self) -> str:
+    def _kind(self) -> SocketKind:
         """Say that this is a bot's socket."""
         return "bot"
 

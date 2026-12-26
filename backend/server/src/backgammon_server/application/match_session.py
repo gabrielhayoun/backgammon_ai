@@ -35,7 +35,7 @@ from backgammon_ai.decisions import (
     pending_decision,
 )
 from backgammon_ai.fallbacks import watching_fallbacks
-from backgammon_engine import MatchState
+from backgammon_engine import MatchState, Phase
 from backgammon_server.application.actions import (
     StartNextGame,
     TurnAction,
@@ -57,6 +57,7 @@ from backgammon_server.application.logs import (
     event,
     fresh,
 )
+from backgammon_server.application.metrics import NO_METRICS, Metrics
 from backgammon_server.application.ports import (
     DecisionNotifier,
     IdSource,
@@ -84,12 +85,14 @@ class SessionPorts:
     :param unit_of_work: Opens a unit of work, to load a match and to read it again.
     :param notifier: Tells client seats what they must decide.
     :param ids: Names the commands the sessions send themselves.
+    :param metrics: Counts the exhibitions that end (BG-74).
     """
 
     handle_turn_command: HandleTurnCommand
     unit_of_work: UnitOfWorkFactory
     notifier: DecisionNotifier
     ids: IdSource
+    metrics: Metrics = NO_METRICS
 
 
 class _Submission:
@@ -157,6 +160,7 @@ class MatchSession:
         "_queue",
         "_task",
         "closed",
+        "exhibition",
         "match_id",
         "pending",
         "seats",
@@ -175,6 +179,7 @@ class MatchSession:
     ) -> None:
         """Keep the match and the ports; nothing runs until :meth:`start`."""
         self.match_id = loaded.record.match_id
+        self.exhibition = loaded.record.is_exhibition
         self.seats = seats
         self.state = loaded.state
         self.version = loaded.version
@@ -347,7 +352,14 @@ class MatchSession:
         """
         for task in self._agent_tasks:
             task.cancel()
+        ended = (
+            self.exhibition
+            and self.state.phase is not Phase.MATCH_OVER
+            and state.phase is Phase.MATCH_OVER
+        )
         self.state, self.version = state, version
+        if ended:
+            self._ports.metrics.exhibition_finished()
         acting = acting_seats(state, self.seats)
         self.pending = tuple(
             PendingDecision(

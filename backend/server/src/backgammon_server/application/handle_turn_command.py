@@ -66,6 +66,7 @@ from backgammon_server.application.errors import (
 from backgammon_server.application.identity import Principal
 from backgammon_server.application.loading import load_match
 from backgammon_server.application.logs import bind, event
+from backgammon_server.application.metrics import NO_METRICS, Metrics
 from backgammon_server.application.ports import (
     Clock,
     DiceSource,
@@ -89,9 +90,17 @@ class HandleTurnCommand:
     :param publisher: Publishes the command's events after the commit.
     :param dice: Rolls the dice of ``RollDice`` and ``StartNextGame``.
     :param clock: Stamps the events and the snapshot.
+    :param metrics: Counts each command carried out, or repeated (BG-74).
     """
 
-    __slots__ = ("_clock", "_decider", "_dice", "_publisher", "_unit_of_work")
+    __slots__ = (
+        "_clock",
+        "_decider",
+        "_dice",
+        "_metrics",
+        "_publisher",
+        "_unit_of_work",
+    )
 
     def __init__(
         self,
@@ -100,12 +109,14 @@ class HandleTurnCommand:
         publisher: EventPublisher,
         dice: DiceSource,
         clock: Clock,
+        metrics: Metrics = NO_METRICS,
     ) -> None:
         """Keep the ports."""
         self._unit_of_work = unit_of_work
         self._publisher = publisher
         self._dice = dice
         self._clock = clock
+        self._metrics = metrics
         self._decider = MatchDecider()
 
     async def execute(self, principal: Principal, command: TurnCommand) -> TurnOutcome:
@@ -130,6 +141,9 @@ class HandleTurnCommand:
             except (VersionConflictError, DuplicateCommandError):
                 outcome = await self._attempt(principal, command)
             _log(principal, command, outcome)
+            self._metrics.command_applied(
+                type(command.action).__name__, repeated=outcome.duplicate
+            )
         return outcome
 
     async def _attempt(self, principal: Principal, command: TurnCommand) -> TurnOutcome:

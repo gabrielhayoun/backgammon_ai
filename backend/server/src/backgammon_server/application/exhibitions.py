@@ -41,6 +41,7 @@ from backgammon_server.application.loading import load_players
 from backgammon_server.application.logs import bind, event
 from backgammon_server.application.match_sessions import MatchSessions
 from backgammon_server.application.matches import MatchRecord, Player, Seats
+from backgammon_server.application.metrics import NO_METRICS, Metrics
 from backgammon_server.application.ports import (
     Clock,
     EventPublisher,
@@ -202,6 +203,7 @@ class StartExhibition:
     :param sessions: Builds and starts the new match's session.
     :param catalogue: The built-in bots, which say which can play and which are paid.
     :param limits: How many exhibitions may play at once.
+    :param metrics: Counts each exhibition started (BG-74).
     """
 
     __slots__ = (
@@ -210,6 +212,7 @@ class StartExhibition:
         "_ids",
         "_limits",
         "_lock",
+        "_metrics",
         "_publisher",
         "_sessions",
         "_unit_of_work",
@@ -225,6 +228,7 @@ class StartExhibition:
         sessions: MatchSessions,
         catalogue: Catalogue,
         limits: ExhibitionLimits | None = None,
+        metrics: Metrics = NO_METRICS,
     ) -> None:
         """Keep the ports and the limits."""
         self._unit_of_work = unit_of_work
@@ -234,6 +238,7 @@ class StartExhibition:
         self._sessions = sessions
         self._catalogue = catalogue
         self._limits = ExhibitionLimits() if limits is None else limits
+        self._metrics = metrics
         self._lock = asyncio.Lock()
 
     async def execute(self, principal: Principal, request: NewExhibition) -> Exhibition:
@@ -295,6 +300,7 @@ class StartExhibition:
                     paid=paid,
                 ),
             )
+        self._metrics.exhibition_started(paid=paid)
         await self._publisher.publish(snapshot.match_id, recorded)
         await self._sessions.session(snapshot.match_id)
         return Exhibition(

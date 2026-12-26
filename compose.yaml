@@ -43,6 +43,22 @@
 #   BG_LOG_FORMAT               json or text
 #   BG_LOG_LEVEL                DEBUG, INFO, WARNING, ERROR or CRITICAL
 #
+# The metrics (BG-74) read these: on by default here, since BG_ENV is development, and
+# served at /metrics beside the API; a BG_ENV=production run must set a token:
+#   BG_METRICS_ENABLED          true or false (the server's default follows BG_ENV)
+#   BG_METRICS_TOKEN            the Bearer token /metrics asks for, a secret of at least 16
+#                               characters: keep it in the .env file
+#
+# The observability profile (BG-74) is not part of the default stack: `make
+# observability-up` starts it, with the services below that name it. Prometheus scrapes
+# the app and shows the alert rules, and Grafana shows one dashboard, both from files in
+# observability/. They are published on 127.0.0.1 only:
+#   BG_PROMETHEUS_PORT          the port of Prometheus (9090)
+#   BG_GRAFANA_PORT             the port of Grafana (3300)
+#   BG_GRAFANA_ADMIN_PASSWORD   the password of Grafana's admin, for development only
+#                               ("admin"); anyone on this machine may also read the
+#                               dashboard without a login
+#
 # The app's BG_DATABASE_URL is built here from the password, and the host's own is never
 # read. Production refuses to start without one, so a BG_ENV=production run of this
 # file has it. `make db-up` starts the database alone, for `make api` and `make
@@ -120,6 +136,8 @@ services:
       BG_ARENA_PACE: ${BG_ARENA_PACE:-}
       BG_ARENA_PAID_MATCHES: ${BG_ARENA_PAID_MATCHES:-}
       BG_ARENA_WORKERS: ${BG_ARENA_WORKERS:-}
+      BG_METRICS_ENABLED: ${BG_METRICS_ENABLED:-}
+      BG_METRICS_TOKEN: ${BG_METRICS_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy
@@ -131,8 +149,57 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # The observability profile (BG-74, ADR-018): started only by `make observability-up`
+  # (docker compose --profile observability), never by `make docker-up`. Both run the
+  # projects' unmodified images, pinned to releases older than two weeks, and read their
+  # configuration from observability/. Prometheus keeps a week of data in a named volume;
+  # Grafana keeps nothing that matters (its data source and dashboard are provisioned).
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:${BG_PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      app:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:13.3.3
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${BG_GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/backgammon.json
+    ports:
+      - "127.0.0.1:${BG_GRAFANA_PORT:-3300}:3000"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
 volumes:
   db-data:
+  prometheus-data:
+  grafana-data:
 
 # The root certificate of a network that intercepts TLS, for the image's downloads only:
 # the Makefile points BG_BUILD_CA_FILE at the file NODE_EXTRA_CA_CERTS names. Elsewhere

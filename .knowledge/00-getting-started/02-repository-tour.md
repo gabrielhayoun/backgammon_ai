@@ -37,6 +37,7 @@ backgammon_ai/
 | `.claude/context/` | The coding-standards packs: general (Y/Z), Python (PY/PZ) and TypeScript (TY/TZ) | Cite rules by ID; `make validate-context` checks the packs |
 | `.claude/rules/` | Path-scoped rules for the backend, the frontend, the contracts and the docs | Read the rule for the area you change |
 | `.claude/skills/` | The workflow skills: `/prd`, `/blueprint`, `/spec`, `/plan`, `/implement`, `/adr` and more | `.claude/skills/SKILLS.md` lists them all |
+| `observability/` | The optional Compose profile's files: Prometheus's configuration and alert rules, Grafana's provisioning and its one dashboard (BG-74) | `make observability-up`; "Reading the Metrics" explains them |
 | `Dockerfile`, `compose.yaml`, `compose.override.yaml`, `compose.e2e.yaml` | The multi-stage image (the frontend's build, the server's dependency closure, a non-root runtime) and the Compose stack: PostgreSQL, the migration job and the app, with Vite and reload in the development override, and the browser tests' stack, which adds a runner in the Playwright image | `make docker-up`, `make e2e-stack`; the daily workflow's "Running the stack in Docker" and "The stack suite" explain them |
 | `.github/workflows/` | `ci.yml` (path-filtered jobs rolled up into the `ci-ok` check), `e2e.yml` (the playground and the stack browser suites on pull requests that touch the frontend or the app image's inputs, and the nightly run with the 100,000-example properties and the benchmark), `docs.yml` and `pr-summary.yml` | Changes to CI need the maintainer's approval |
 

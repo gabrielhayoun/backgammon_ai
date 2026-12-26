@@ -24,6 +24,11 @@ from backgammon_server.api.app import create_api
 from backgammon_server.api.sessions import SESSION_COOKIE_NAME, SessionCookie
 from backgammon_server.application.identity import Session, User
 from backgammon_server.application.ids import SessionId, UserId
+from backgammon_server.application.metrics import (
+    NO_METRICS,
+    Metrics,
+    MetricsExposition,
+)
 
 SECURE_BASE_URL: Final = "https://testserver"
 """Where clients send requests by default: over HTTPS, as Secure cookies need."""
@@ -32,12 +37,15 @@ PLAIN_BASE_URL: Final = "http://testserver"
 """Where clients send requests for cookies without the Secure attribute."""
 
 
-def api_for(
+def api_for(  # noqa: PLR0913 (the app's knobs, all keyword-only)
     harness: Harness,
     *,
     secure: bool = True,
     random_bot_id: UserId = RANDOM.id,
     allowed_origins: Iterable[str] = (),
+    metrics: Metrics = NO_METRICS,
+    exposition: MetricsExposition | None = None,
+    metrics_token: str | None = None,
 ) -> FastAPI:
     """Return the REST API over the harness's use cases.
 
@@ -47,12 +55,18 @@ def api_for(
         default.
     :param allowed_origins: The origins whose pages may change something with a
         cookie; none by default, so a request that names its origin is refused.
+    :param metrics: What each request is recorded to; nothing by default (BG-74).
+    :param exposition: Serves ``/metrics``; without it the route does not exist.
+    :param metrics_token: The token ``/metrics`` asks for; none lets anyone read.
     """
     return create_api(
         harness,
         session_cookie=SessionCookie(secure=secure),
         random_bot_id=random_bot_id,
         allowed_origins=allowed_origins,
+        metrics=metrics,
+        exposition=exposition,
+        metrics_token=metrics_token,
     )
 
 

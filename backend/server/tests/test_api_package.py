@@ -26,6 +26,7 @@ MODULES = [
     "identity",
     "limits",
     "matches",
+    "metrics",
     "origins",
     "paths",
     "renewal",

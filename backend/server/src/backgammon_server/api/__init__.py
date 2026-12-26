@@ -18,6 +18,8 @@ role, and the routes hold no rule.
 - :mod:`~backgammon_server.api.views`: application values to wire values;
 - :mod:`~backgammon_server.api.paths`: where everything lives, under ``/api/v1`` and
   ``/ws``;
+- :mod:`~backgammon_server.api.metrics`: ``GET /metrics``, the Prometheus text format,
+  off unless asked and behind a token outside development (BG-74);
 - one router per resource: :mod:`~backgammon_server.api.health`,
   :mod:`~backgammon_server.api.identity` (guest sessions and the current user),
   :mod:`~backgammon_server.api.catalogue` (the built-in bots, BG-63),
@@ -134,6 +136,7 @@ from backgammon_server.api.history import history_router
 from backgammon_server.api.identity import identity_router
 from backgammon_server.api.limits import UNKNOWN_CLIENT, admit, client_key
 from backgammon_server.api.matches import matches_router
+from backgammon_server.api.metrics import METRICS_PATH, metrics_router
 from backgammon_server.api.origins import (
     MAX_LOGGED_ORIGIN,
     UNSAFE_METHODS,
@@ -235,6 +238,7 @@ __all__ = [
     "MAX_WAIT",
     "MAX_WATCHERS_PER_CLIENT",
     "MAX_WATCHERS_PER_MATCH",
+    "METRICS_PATH",
     "NO_SESSION",
     "OPENAPI_URL",
     "QUIET_ROUTES",
@@ -322,6 +326,7 @@ __all__ = [
     "match_channel_router",
     "match_path",
     "matches_router",
+    "metrics_router",
     "mount_single_page_app",
     "new_exhibition",
     "new_match",

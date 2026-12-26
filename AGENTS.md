@@ -61,6 +61,7 @@ People play as guests, against the AIs or hot-seat on one device: there are no a
 | AI | numpy (built-in bots, TD training), Anthropic SDK (Claude opponent), MCP Python SDK |
 | Testing | pytest + Hypothesis, Vitest + Testing Library; Playwright + axe from M1 (Chromium, Firefox, WebKit, iPhone 13) |
 | Code quality | ruff (lint + format, 88 cols), mypy `--strict`, import-linter, deptry; ESLint + Prettier (88 cols) |
+| Observability | JSON logs (standard library), Prometheus metrics (`prometheus-client`); an optional Compose profile with Prometheus and Grafana (BG-73, BG-74, ADR-018) |
 | Docs | Sphinx + MyST + sphinx-autoapi + Furo + Mermaid |
 | Version control | Git, GitHub, GitHub Actions |
 
@@ -68,7 +69,8 @@ People play as guests, against the AIs or hot-seat on one device: there are no a
 - `8000`: backend API (`make api`; the Compose app, which also serves the built frontend);
 - `3000`: frontend dev server (`make dev`, or Vite in the Compose development stack);
 - `3100`: the dev server of the browser suite (`make e2e`);
-- `8001`: docs preview.
+- `8001`: docs preview;
+- `9090` and `3300`: Prometheus and Grafana of the optional observability profile (`make observability-up`), on `127.0.0.1` only.
 
 ---
 
@@ -109,6 +111,8 @@ make api     # backend API on http://localhost:8000, with reload and development
 **Environment variables:** the server reads its settings from variables with the `BG_` prefix; none is required, and an unset or empty one takes its default:
 - `BG_ENV`: `production` (the default) or `development`;
 - `BG_LOG_FORMAT`: how the server writes a log line, `json` (one JSON object per line, the default in production) or `text` (one readable line, the default in development); `BG_LOG_LEVEL`: the least severe level logged, `DEBUG`, `INFO` (the default), `WARNING`, `ERROR` or `CRITICAL`. Every line has a stable `event` and the request, connection, match and command ids that apply, and never a secret; read them as `.knowledge/00-getting-started/04-reading-the-logs.md` says (BG-73, ADR-018);
+- `BG_METRICS_ENABLED`: whether `GET /metrics` serves the Prometheus metrics (requests, sockets, commands, bots, the pool, the database, the arena, paid calls and the day's budget); `true` in development and `false` in production by default; off, the route does not exist (404);
+- `BG_METRICS_TOKEN`: the Bearer token that `/metrics` asks for, a secret of at least 16 characters, never logged and hidden from every `repr`; a token that is set is always required, in development without one the endpoint is open, and production with the metrics on and no token refuses to start. Do not expose the endpoint publicly. Read the metrics as `.knowledge/00-getting-started/05-reading-the-metrics.md` says (BG-74, ADR-018);
 - `BG_COOKIE_SECURE`: whether the session cookie is `Secure`; `true` by default, and `false` is refused unless `BG_ENV` is `development` (`make api` sets both for local development);
 - `BG_ALLOWED_ORIGINS`: the origins whose pages may open a match's WebSocket and change something with a guest's cookie (a `POST`, `PUT`, `PATCH` or `DELETE` of the REST API), separated by commas; by default the frontend's development server in development, and none in production, which must name its own;
 - `BG_DATABASE_URL`: the PostgreSQL database, a secret never logged. The server keeps its data there. Without it, development keeps everything in memory and warns at startup that nothing survives a restart, and production (`BG_ENV` unset or `production`) refuses to start (BG-37). `make db-migrate` (`backgammon-db`) migrates it, and `make db-up` starts the Compose database and prints its URL;
@@ -137,6 +141,8 @@ Keep secrets out of committed files: the server reads only its process environme
 **Compose variables** (BG-29): `compose.yaml` reads these from the environment, or from a git-ignored `.env` beside it, and each has a safe default for a developer's machine; none is baked into an image:
 - `BG_PORT`: the port the app is published on, on `127.0.0.1` only; `8000` by default;
 - `BG_LOG_FORMAT` and `BG_LOG_LEVEL`: passed to the app; the format is `json` by default here, so that `docker compose logs --no-log-prefix app | jq` reads the logs (BG-73);
+- `BG_METRICS_ENABLED` and `BG_METRICS_TOKEN`: passed to the app as they are, empty (so the server's defaults: on under `BG_ENV=development`) when unset (BG-74);
+- `BG_PROMETHEUS_PORT`, `BG_GRAFANA_PORT` and `BG_GRAFANA_ADMIN_PASSWORD`: for the `observability` profile only (`make observability-up`): the ports on which Prometheus and Grafana are published, on `127.0.0.1` only, `9090` and `3300` by default, and Grafana's admin password, `admin`, for development only; the default stack (`make docker-up`) starts none of it (BG-74);
 - `BG_ENV` and `BG_COOKIE_SECURE`: `development` and `false` by default, because the stack speaks plain HTTP on a developer's machine (the image itself defaults to `production` with secure cookies); behind TLS set `BG_ENV=production BG_COOKIE_SECURE=true`;
 - `BG_ALLOWED_ORIGINS`: the pages that may open a socket; by default the published port's page on `localhost` and `127.0.0.1`, and the development override adds port 3000;
 - `BG_DATABASE_PASSWORD`: the database's password, `backgammon` by default, for development only; the data volume keeps the password it was created with;
@@ -220,6 +226,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 │   └── training/         # backgammon_training: offline TD(λ) self-play, the gate and the promotion of a champion: the backgammon-train, backgammon-gate and backgammon-promote commands (M4; never in the server image)
 ├── contracts/            # Golden fixtures (fixtures/) and the generated wire contract (openapi.json)
 ├── docs/                 # Sphinx site (conf.py mirrors .knowledge pages at build time)
+├── observability/        # The optional Compose profile's files: Prometheus's configuration and alert rules, Grafana's provisioning and its one dashboard (BG-74)
 ├── frontend/             # React + TypeScript app (Vite)
 ├── sdk/                  # Client SDKs: outside AIs reach the server only over the network
 │   ├── mcp/              # backgammon_mcp: the MCP server over stdio, whose tools start, find and play a match through the Bot API; the backgammon-mcp command (BG-61, BG-62)
@@ -312,6 +319,7 @@ uv run backgammon-bots llm off|on|status|clean-up   # the paid models' live kill
 make docker-up         # build and start the Compose stack (dev override: Vite on :3000, API on :8000)
 make docker-down       # stop it; the database volume stays (docker compose down --volumes deletes it)
 make docker-logs       # follow its logs
+make observability-up  # the stack with Prometheus (:9090, alert rules at /alerts) and Grafana (:3300, one dashboard), on 127.0.0.1 only; make observability-down stops the two (BG-74)
 make bench             # move-generation benchmark: reference vs fast generator
 make record-landing    # record the landing page's hero match again (TD 2-ply against TD 0-ply, seed 2, about half a minute, no paid model); ARGS="--check" only compares with the committed file (BG-76)
 make e2e               # Playwright browser suite here (screenshots compare only in the image)
@@ -336,6 +344,6 @@ uv run backgammon-bots snippets                 # copy-ready snippets for the SD
 
 ---
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 **Maintained by:** Solo
 **Project status:** Active development (milestone M0: foundations)

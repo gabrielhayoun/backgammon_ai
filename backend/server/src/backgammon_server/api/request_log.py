@@ -9,7 +9,8 @@ middleware, so it sees the answer of every request, a failure's 500 included:
 - when the response is done it writes one line, ``http.request``: the method, the route
   template (never the path of an unmatched route, never a query string, never a body),
   the status, the duration in milliseconds and, for a refusal, the error code. uvicorn's
-  access log is off, so this is the only line of the request;
+  access log is off, so this is the only line of the request; the same facts, but no
+  line, go to the metrics (BG-74);
 - a WebSocket gets a connection id, in the correlation of every line of the socket and
   of the commands it sends; its connects and closes are logged where the socket is
   served,
@@ -35,6 +36,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from backgammon_server.application.logs import bind, event
+from backgammon_server.application.metrics import NO_METRICS, Metrics
 
 __all__ = [
     "ERROR_CODE_STATE_KEY",
@@ -55,9 +57,10 @@ ERROR_CODE_STATE_KEY: Final = "error_code"
 """The key of the request's state where an error handler leaves the code it answered
 with, for the request line."""
 
-QUIET_ROUTES: Final = frozenset({"/api/v1/health"})
-"""Routes that probes call every few seconds: their request lines are ``DEBUG`` unless
-the request fails, so that a quiet server stays quiet."""
+QUIET_ROUTES: Final = frozenset({"/api/v1/health", "/metrics"})
+"""Routes that probes and scrapes call every few seconds: their request lines are
+``DEBUG`` unless the request fails or is refused (status 400 or more), so that a quiet
+server stays quiet and a wrong token is seen (BG-74)."""
 
 _REQUEST_ID: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{7,63}")
 """A well-formed request id: 8 to 64 of letters, digits, dot, underscore and hyphen,
@@ -111,14 +114,18 @@ class RequestLog:
 
     :param app: The ASGI app it wraps.
     :param new_id: Makes request and connection ids.
+    :param metrics: Counts and times each request by method, route and status (BG-74).
     """
 
-    __slots__ = ("_app", "_new_id")
+    __slots__ = ("_app", "_metrics", "_new_id")
 
-    def __init__(self, app: ASGIApp, *, new_id: IdFactory) -> None:
-        """Keep the app and the id factory."""
+    def __init__(
+        self, app: ASGIApp, *, new_id: IdFactory, metrics: Metrics = NO_METRICS
+    ) -> None:
+        """Keep the app, the id factory and the metrics."""
         self._app = app
         self._new_id = new_id
+        self._metrics = metrics
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Run the app inside the correlation of its request or socket."""
@@ -176,10 +183,13 @@ class RequestLog:
             duration_ms=milliseconds,
             error_code=code if isinstance(code, str) else None,
         )
+        self._metrics.request(
+            method=method, route=route, status=status, seconds=seconds
+        )
         failed = status >= 500 or status == 0  # noqa: PLR2004 (HTTP's server errors)
         if failed:
             level = logging.WARNING
-        elif route in QUIET_ROUTES:
+        elif route in QUIET_ROUTES and status < 400:  # noqa: PLR2004 (a refusal)
             level = logging.DEBUG
         else:
             level = logging.INFO

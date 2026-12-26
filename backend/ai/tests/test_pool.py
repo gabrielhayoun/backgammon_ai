@@ -39,7 +39,7 @@ from backgammon_ai.errors import (
 )
 from backgammon_ai.policies import RandomPolicy
 from backgammon_ai.policy import Policy, policy_decision
-from backgammon_ai.pool import PolicyPool
+from backgammon_ai.pool import PolicyPool, PoolLoad
 from backgammon_engine import MatchState, PlayId
 
 GENEROUS: Final = 60.0
@@ -322,3 +322,51 @@ def test_closing_an_unused_pool_starts_nothing() -> None:
 def test_a_pool_needs_a_worker(workers: int) -> None:
     with pytest.raises(InvalidConfigurationError, match=f"not {workers}"):
         PolicyPool(workers=workers)
+
+
+# ------------------------------------------------------------- load
+
+
+def test_an_idle_pool_has_all_its_workers_free() -> None:
+    with PolicyPool(workers=2) as idle:
+        assert idle.load() == PoolLoad(workers=2, busy=0, queued=0)
+
+
+def test_a_pool_of_the_default_size_counts_the_processors_it_may_use() -> None:
+    with PolicyPool() as default:
+        assert default.load().workers >= 1
+        assert default.load().busy == 0
+
+
+def test_decisions_beyond_the_workers_are_queued_and_the_load_empties_after() -> None:
+    with PolicyPool(workers=1) as alone:
+        warm(alone, 1)
+
+        async def crowded() -> list[PoolLoad]:
+            slow = SlowPolicy(0.6, LAST_PLAY)
+            decisions = [
+                asyncio.ensure_future(alone.decide(slow, PLAY, deadline=GENEROUS))
+                for _ in range(3)
+            ]
+            await asyncio.sleep(0.2)
+            during = alone.load()
+            await asyncio.gather(*decisions)
+            return [during, alone.load()]
+
+        during, after = asyncio.run(crowded())
+
+    assert during == PoolLoad(workers=1, busy=1, queued=2)
+    assert after == PoolLoad(workers=1, busy=0, queued=0)
+
+
+def test_a_decision_that_fails_or_misses_its_deadline_leaves_the_load() -> None:
+    with PolicyPool(workers=1) as alone:
+        warm(alone, 1)
+
+        with pytest.raises(PolicyFailedError):
+            decide(alone, FailingPolicy())
+        with pytest.raises(DeadlineExceededError):
+            decide(alone, SlowPolicy(FOREVER, LAST_PLAY), deadline=STARTED)
+
+        assert alone.load().busy == 0
+        assert alone.load().queued == 0

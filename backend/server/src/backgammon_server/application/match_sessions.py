@@ -22,7 +22,7 @@ from collections.abc import Mapping
 from typing import Final
 
 from backgammon_ai.agent import Agent
-from backgammon_engine import Side
+from backgammon_engine import Phase, Side
 from backgammon_server.application.actions import TurnCommand, TurnOutcome
 from backgammon_server.application.catalogue import (
     BotSeating,
@@ -101,6 +101,14 @@ class MatchSessions:
     def active(self) -> frozenset[MatchId]:
         """The matches whose session is live."""
         return frozenset(self._sessions)
+
+    @property
+    def exhibitions_running(self) -> int:
+        """How many live sessions are of an exhibition that has not ended (BG-74)."""
+        return sum(
+            session.exhibition and session.state.phase is not Phase.MATCH_OVER
+            for session in self._sessions.values()
+        )
 
     async def submit(self, principal: Principal, command: TurnCommand) -> TurnOutcome:
         """Send a command through its match's session, built first if needed.

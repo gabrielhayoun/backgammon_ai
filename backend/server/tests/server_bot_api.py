@@ -70,6 +70,7 @@ from backgammon_server.application.ids import UserId
 from backgammon_server.application.list_bot_matches import ListBotMatches
 from backgammon_server.application.match_session import SessionPorts
 from backgammon_server.application.match_sessions import MatchSessions
+from backgammon_server.application.metrics import NO_METRICS, Metrics
 from backgammon_server.application.operator_bots import (
     IssueBotToken,
     RegisterBot,
@@ -162,6 +163,8 @@ class BotApiRig:
     :param token_check_interval: Seconds between two checks of a socket's token.
     :param queue_limit: How many items each socket's queue holds.
     :param wrap: Wraps the unit-of-work factory of the use cases and the sessions.
+    :param metrics: What the use cases, the sessions and the sockets record to;
+        nothing by default.
     """
 
     def __init__(  # noqa: PLR0913 (the rig's knobs, all keyword-only)
@@ -175,6 +178,7 @@ class BotApiRig:
         token_check_interval: float = TOKEN_CHECK_INTERVAL,
         queue_limit: int = SEND_QUEUE_LIMIT,
         wrap: Callable[[UnitOfWorkFactory], UnitOfWorkFactory] | None = None,
+        metrics: Metrics = NO_METRICS,
     ) -> None:
         self.harness = harness = Harness(dice=dice, wrap=wrap)
         self.events = LocalEventBus()
@@ -204,6 +208,7 @@ class BotApiRig:
             publisher=self.events,
             dice=harness.dice,
             clock=clock,
+            metrics=metrics,
         )
         self.get_participation = GetParticipation(unit_of_work=unit_of_work)
         self.catch_up = CatchUp(unit_of_work=unit_of_work)
@@ -213,6 +218,7 @@ class BotApiRig:
                 unit_of_work=unit_of_work,
                 notifier=self.decisions,
                 ids=ids,
+                metrics=metrics,
             ),
             agents=self.agents,
         )
@@ -255,9 +261,12 @@ class BotApiRig:
             built_in=frozenset(self.agents),
         )
         self.revoke_bot_token = RevokeBotToken(unit_of_work=unit_of_work, clock=clock)
-        self.channels = MatchChannels(self, allowed_origins=(BROWSER,))
+        self.channels = MatchChannels(self, allowed_origins=(BROWSER,), metrics=metrics)
         self.bots = BotChannels(
-            self, queue_limit=queue_limit, token_check_interval=token_check_interval
+            self,
+            queue_limit=queue_limit,
+            token_check_interval=token_check_interval,
+            metrics=metrics,
         )
         self.events.add_listener(self.channels)
         self.decisions.add_listener(self.channels)
@@ -269,6 +278,7 @@ class BotApiRig:
             channels=self.channels,
             bots=self.bots,
             lifespan=self._lifespan,
+            metrics=metrics,
         )
 
     def client(self) -> TestClient:

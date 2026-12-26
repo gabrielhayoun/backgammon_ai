@@ -49,6 +49,7 @@ from backgammon_server.application.match_sessions import (
     DEFAULT_IDLE_TIMEOUT,
     MatchSessions,
 )
+from backgammon_server.application.metrics import NO_METRICS, Metrics
 from backgammon_server.application.ports import (
     BotTokenRepository,
     DiceSource,
@@ -329,6 +330,7 @@ class SessionRig:
     :param agents: The agents of bot users; none by default, so every seat is a client.
     :param idle_timeout: How long a session waits for work before it retires.
     :param wrap: Wraps the unit-of-work factory of the use cases and the sessions.
+    :param metrics: What the use cases and the sessions record to; nothing by default.
     """
 
     def __init__(
@@ -338,8 +340,10 @@ class SessionRig:
         agents: Mapping[UserId, Agent] | None = None,
         idle_timeout: float = DEFAULT_IDLE_TIMEOUT,
         wrap: Wrap | None = None,
+        metrics: Metrics = NO_METRICS,
     ) -> None:
-        self.harness = Harness(dice=dice, wrap=wrap)
+        self.metrics = metrics
+        self.harness = Harness(dice=dice, wrap=wrap, metrics=metrics)
         self.notifier = RecordingNotifier()
         self.agents: Mapping[UserId, Agent] = dict(agents or {})
         self.idle_timeout = idle_timeout
@@ -360,6 +364,7 @@ class SessionRig:
             unit_of_work=self.harness.unit_of_work,
             notifier=self.notifier,
             ids=self.harness.ids,
+            metrics=self.metrics,
         )
 
     async def restart(self) -> None:

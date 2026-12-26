@@ -46,6 +46,7 @@ from backgammon_server.application import (
     VerifyBotToken,
 )
 from backgammon_server.application.logs import event
+from backgammon_server.application.metrics import NO_METRICS, Metrics
 
 __all__ = ["BotChannels", "BotUseCases"]
 
@@ -98,9 +99,11 @@ class BotChannels:
     :param use_cases: The use cases and the limiter the Bot API calls.
     :param queue_limit: How many items each socket's queue holds.
     :param token_check_interval: Seconds between two checks of an open socket's token.
+    :param metrics: Counts the sockets and the commands refused, over a socket or a
+        REST call (BG-74).
     """
 
-    __slots__ = ("_connections", "_ports", "closed", "feed", "use_cases")
+    __slots__ = ("_connections", "_ports", "closed", "feed", "metrics", "use_cases")
 
     def __init__(
         self,
@@ -108,9 +111,11 @@ class BotChannels:
         *,
         queue_limit: int = SEND_QUEUE_LIMIT,
         token_check_interval: float = TOKEN_CHECK_INTERVAL,
+        metrics: Metrics = NO_METRICS,
     ) -> None:
         """Keep the use cases; no socket is open and no poll waits yet."""
         self.use_cases = use_cases
+        self.metrics = metrics
         self.feed = BotFeed(use_cases.list_bot_decisions)
         self._ports = BotConnectionPorts(
             feed=self.feed,
@@ -120,6 +125,7 @@ class BotChannels:
             calls=use_cases.bot_calls,
             queue_limit=queue_limit,
             token_check_interval=token_check_interval,
+            metrics=metrics,
         )
         self._connections: set[BotConnection] = set()
         self.closed = False
