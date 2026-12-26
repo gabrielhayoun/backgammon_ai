@@ -211,7 +211,12 @@ test("the guest has a finished match, a match in progress and an exhibition to s
 });
 
 function chooseTheme(presetId: ThemePresetId): string {
-  return JSON.stringify({ version: 1, theme: { kind: "preset", id: presetId } });
+  // This replaces the stored preferences on every page, so the sound stays off here too.
+  return JSON.stringify({
+    version: 1,
+    sound: false,
+    theme: { kind: "preset", id: presetId },
+  });
 }
 
 for (const preset of THEME_PRESETS) {

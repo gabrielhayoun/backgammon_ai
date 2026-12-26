@@ -86,9 +86,13 @@ export function startServer(
  * Stops a server {@link startServer} started, and waits for it to exit.
  *
  * @param server - The process.
+ * @param graceMs - How long it has to exit after SIGTERM before SIGKILL; 20 s by default.
  */
-export async function stopServer(server: ChildProcess): Promise<void> {
-  if (server.exitCode !== null) {
+export async function stopServer(
+  server: ChildProcess,
+  graceMs = 20_000,
+): Promise<void> {
+  if (server.exitCode !== null || server.signalCode !== null) {
     return;
   }
   const state = { stopped: false };
@@ -99,7 +103,7 @@ export async function stopServer(server: ChildProcess): Promise<void> {
     });
   });
   server.kill("SIGTERM");
-  await Promise.race([exited, sleep(20_000)]);
+  await Promise.race([exited, sleep(graceMs)]);
   if (!state.stopped) {
     server.kill("SIGKILL");
   }

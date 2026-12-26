@@ -59,6 +59,7 @@ Run them from `frontend/`, after `npm ci`.
 | `npm run test:coverage` | Run the unit tests with V8 coverage                                                                      |
 | `npm run e2e`           | Run the browser suite (see [Browser tests](#browser-tests))                                              |
 | `npm run e2e:stack`     | Play games against a running app (see [Stack suite](#stack-suite))                                       |
+| `npm run e2e:native`    | Start the app and play the stack suite in Chromium, with no Docker (see [Stack suite](#stack-suite))     |
 | `npm run gen:api`       | Regenerate the API client (see [API client](#api-client))                                                |
 | `npm run size`          | Check `dist/` against `budgets.json` (see [Quality budgets](#quality-budgets))                           |
 | `npm run lighthouse`    | Lighthouse on the main pages of `dist/` (see [Quality budgets](#quality-budgets))                        |
@@ -360,6 +361,14 @@ trace of every failed test; the playground's config ignores the folder.
   report is in `stack-results/report`. For a quick loop against a stack that is already
   up, such as `make docker-up`'s Vite on port 3000:
   `E2E_BASE_URL=http://localhost:3000 npm run e2e:stack -- --project=chromium`.
+- **Running it with no Docker** (BG-85). `make e2e-native` builds, starts the app over `dist/`
+  (in memory, or on a scratch database of the PostgreSQL that `E2E_DATABASE_URL` names, with the
+  fake Anthropic API and the operator's bridge), runs this suite in **Chromium alone** and stops
+  everything it started. Chromium is the one browser that Playwright launches muted; headless
+  WebKit and Firefox play the game's Web Audio sounds aloud, so `E2E_PROJECTS=chromium,webkit`
+  (or `all`) opts in. Every context of both configs also starts with the stored sound preference
+  off (`e2e/support/sound.ts`: `use.storageState` is `soundOff(baseURL)`); a spec that tests the
+  sound opts back in with `test.use({ storageState: soundOn(baseURL) })`.
 - **Claude and the operator, without a cent** (BG-72). The stack has a **fake Anthropic API**
   (`e2e/fake-anthropic/server.ts`, plain Node with no dependency) and an **operator's
   bridge** (`backend/server/scripts/e2e_operator.py`). The app has a dummy API key and the

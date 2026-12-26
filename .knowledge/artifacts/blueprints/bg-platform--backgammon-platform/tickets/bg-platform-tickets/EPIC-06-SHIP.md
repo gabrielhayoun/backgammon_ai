@@ -23,7 +23,8 @@ it in minutes (G5, US-31, US-32).
     (BG-79);
   - the deployment decision, ADR-016, and a deployment only if a fully free host exists
     (BG-80);
-  - the final end-to-end acceptance (BG-81).
+  - the final end-to-end acceptance (BG-81);
+  - development without Docker, which the owner asked for on 2026-12-26 (BG-85).
 - **Done when:**
   - Lighthouse scores at least 90, with accessibility at least 95, on the main pages, and a
     whole turn can be played by keyboard alone (BG-77);
@@ -79,6 +80,7 @@ it in minutes (G5, US-31, US-32).
 | BG-79 | README hero: a demo video recorded by Playwright, and a strip of the themes | Platform | Medium | `doc/BG-79-readme-hero` |
 | BG-80 | Deployment: the free-host check, ADR-016 and a deployment if one exists | Platform | Medium | `conf/BG-80-deployment` |
 | BG-81 | Final end-to-end acceptance | Platform | Medium | `test/BG-81-final-acceptance` |
+| BG-85 | Docker-free development: PostgreSQL tests, a development database and the browser stack suite, natively | Platform | Medium | `conf/BG-85-docker-free` |
 
 - [ ] **BG-73: Structured logs with request, match and command correlation (ADR-018)**
 
@@ -954,6 +956,96 @@ tag.
 - [ ] `make check`, `make docs` and `make e2e-docker` pass; `ci-ok` is green
 - [ ] Owner-dependent scenarios are run or marked as waiting
 - [ ] Documentation updated (README, `AGENTS.md`, the PRD checklist, the blueprint's status)
+- [ ] Meets acceptance criteria
+
+---
+
+- [ ] **BG-85: Docker-free development: PostgreSQL tests, a development database and the browser stack suite, natively**
+
+**Issue Type:** Task
+
+**Summary:** Docker-free development: PostgreSQL tests, a development database and the browser stack suite, natively
+
+**Effort Estimate:** Medium (for reference only)
+
+**Labels:** m6, platform, conf, testing, e2e, docs
+
+**Parent Epic:** EPIC-06-SHIP (M6 Ship)
+
+**Milestone / Lane:** M6 Ship / Platform lane
+
+**Branch:** `conf/BG-85-docker-free`
+
+**Description:**
+The owner said on 2026-12-26: "do everything without docker you don't need it it makes my computer
+crash". Three things still assumed Docker: the PostgreSQL tests (testcontainers, skipped without
+it), the development database (`make db-up` is Compose) and the browser stack suite
+(`make e2e-stack` runs the Compose stack in a Linux image). This ticket makes each of them run
+natively, so nobody needs Docker to develop, test or check the project. The Docker paths stay for
+anyone who has Docker, and CI keeps using containers: Docker becomes optional everywhere and is
+required nowhere.
+
+**Acceptance Criteria:**
+- [ ] `BG_TEST_DATABASE_URL`, the URL of an existing PostgreSQL server's maintenance database, makes
+  the server's and the MCP server's PostgreSQL tests create their databases on that server and use
+  no container; every database it makes is named after the run (`bg_test_<process id>_...`), the
+  template and any leftover are dropped when the session ends, and no other database is ever
+  touched; unset, nothing changes (a container, or a skip that names the variable as the way to run
+  them, and a failure in CI); a URL that cannot be used fails the test, and the URL is never printed
+- [ ] `make db-local-up`, `make db-local-down` and `make db-local-url` run a development PostgreSQL
+  from the programs on the `PATH` (`initdb`, `pg_ctl`), in a git-ignored folder of the repository,
+  on `127.0.0.1` and a port that clashes with none of the project's (not 5432 or 55432), over TCP
+  only (no Unix socket, whose path can pass 103 bytes), with trust authentication for the local
+  user; `make db-migrate` and `make api` work with the URL it prints; a missing PostgreSQL gets a
+  message that says how to install it; it never stops a server other than its own
+- [ ] `make e2e-native` runs the whole stack suite with no Docker: it builds the frontend, serves
+  it from the app, starts the app in memory or, when `E2E_DATABASE_URL` names a PostgreSQL server,
+  on a scratch database that it drops afterwards, with the fake Anthropic API and the operator's
+  bridge set up as `compose.e2e.yaml` sets them; it runs Chromium, which Playwright launches
+  muted (WebKit, the iPhone profile and Firefox play sound aloud, so they run only on request),
+  and the operator's specs when there is a database; every Playwright context starts with the app's
+  sound preference off; it stops everything
+  it started, even on failure, and its ports clash with nothing
+- [ ] The documents put the native path first and describe Docker as optional: the getting-started
+  setup and daily-workflow pages, `AGENTS.md` (Environment Setup, Testing, Quick Reference) and the
+  operations chapter's running page
+- [ ] `make check` passes with `BG_TEST_DATABASE_URL` set, the PostgreSQL tests running and not
+  skipped, and without it, where they skip and say how to run them
+
+**Technical Details:**
+
+**Packages and Paths:**
+- `backend/server/tests/server_postgres.py` and its tests, `backend/server/scripts/`
+  (`scratch_database.py`, `local_postgres.py`), `frontend/scripts/` (`native-stack.ts`,
+  `e2e-native.ts`), `Makefile`, `.gitignore`
+- `AGENTS.md`, `.knowledge/00-getting-started/`, `.knowledge/05-operations/01-running-it.md`
+- Not changed: `.github/`, the Dockerfile and the Compose files
+
+**Dependencies:**
+- Blocks: none
+- Is Blocked By: BG-35, BG-37, BG-30, BG-72, BG-77
+- Related To: BG-81 (the acceptance run can use the native paths), BG-79 (the README, which is
+  rewritten there)
+
+**Testing Requirements:**
+- Unit Tests: the test server's naming, clean-up and failures; the scratch-database and local-server
+  helpers; the stack runner's settings, choice of browsers and process handling
+- Integration Tests: a real server started in a temporary folder on a free port
+- E2E Tests: `make e2e-native` in memory and on PostgreSQL
+- Manual Testing: `make db-local-up`, `make db-migrate`, the API on it, `make db-local-down`
+
+**Implementation Notes:**
+- Spec and plan: `.knowledge/artifacts/tickets/BG-85/`. Standards: Y415, Z303, PY102, PY500.
+- The browser suite's visual baselines still need the Linux image (`make e2e-docker`): they are
+  compared only there, and no native run changes that.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-85/`
+- [ ] Code implemented test-first (Y415) and reviewed in a pull request from
+  `conf/BG-85-docker-free`
+- [ ] `make check` passes with and without `BG_TEST_DATABASE_URL`; `make docs` passes
+- [ ] No linter errors
+- [ ] Documentation updated (setup, daily workflow, running it, `AGENTS.md`)
 - [ ] Meets acceptance criteria
 
 ---

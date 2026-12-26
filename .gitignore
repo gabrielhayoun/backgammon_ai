@@ -18,6 +18,9 @@ htmlcov/
 # Node
 node_modules/
 
+# A development PostgreSQL that runs with no Docker (BG-85, make db-local-up): its data
+/.local/
+
 # Training runs (BG-54): checkpoints and curves written by backgammon-train, never committed
 /runs/
 

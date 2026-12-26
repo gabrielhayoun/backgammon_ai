@@ -57,7 +57,7 @@ People play as guests, against the AIs or hot-seat on one device: there are no a
 |---|---|
 | Backend | Python 3.13, uv workspace; FastAPI, Pydantic v2; SQLAlchemy 2 (async) + Alembic over psycopg 3 (M3, ADR-009) |
 | Frontend | React 19 + TypeScript (strict), Vite, React Compiler, Tailwind CSS 4, Zod 4 |
-| Database | PostgreSQL 17 (from M3; tests run `postgres:17.11` with testcontainers) |
+| Database | PostgreSQL 17 (from M3; tests run on a server that `BG_TEST_DATABASE_URL` names, or `postgres:17.11` with testcontainers; a development database with `make db-local-up`, no Docker) |
 | AI | numpy (built-in bots, TD training), Anthropic SDK (Claude opponent), MCP Python SDK |
 | Testing | pytest + Hypothesis, Vitest + Testing Library; Playwright + axe from M1 (Chromium, Firefox, WebKit, iPhone 13) |
 | Code quality | ruff (lint + format, 88 cols), mypy `--strict`, import-linter, deptry; ESLint + Prettier (88 cols) |
@@ -70,6 +70,7 @@ People play as guests, against the AIs or hot-seat on one device: there are no a
 - `3000`: frontend dev server (`make dev`, or Vite in the Compose development stack);
 - `3100`: the dev server of the browser suite (`make e2e`);
 - `8001`: docs preview;
+- `55440`: the development database of `make db-local-up` (no Docker), on `127.0.0.1` only; the Compose database's `55432` is Docker's. `make e2e-native` takes free ports from the operating system, so it clashes with none;
 - `8175`: the server of the performance benchmark (`make bench-server`), on loopback only;
 - `9090` and `3300`: Prometheus and Grafana of the optional observability profile (`make observability-up`), on `127.0.0.1` only.
 
@@ -99,8 +100,9 @@ People play as guests, against the AIs or hot-seat on one device: there are no a
 - Node.js 24 LTS with npm;
 - GNU make, git;
 - xmllint (preinstalled on macOS; `libxml2-utils` on Debian/Ubuntu);
-- Docker: from M1 for the browser suite's visual baselines (`make e2e-docker`, `make e2e-update`), from M3 for the PostgreSQL tests (skipped locally without it, failed in CI) and `make db-up`, and for the Compose stack (`make docker-up`, BG-29) and the stack suite (`make e2e-stack`, BG-30, which needs Docker Compose 2.24.4 or later);
-- Playwright's browsers, for `make e2e`: `npx --prefix frontend playwright install chromium firefox webkit` (into the user cache).
+- PostgreSQL's programs (`initdb`, `pg_ctl`; `brew install postgresql@17`, or `sudo apt install postgresql`, with `BG_PG_BIN` naming their folder when it is off the `PATH`), optional: for the PostgreSQL tests (`BG_TEST_DATABASE_URL`) and the development database (`make db-local-up`) with no Docker, from M3;
+- Playwright's browsers, for `make e2e` and `make e2e-native`: `npx --prefix frontend playwright install chromium firefox webkit` (into the user cache);
+- **Docker is optional, and nothing needs it** (the owner's request of 2026-12-26, BG-85): the PostgreSQL tests run on a server that `BG_TEST_DATABASE_URL` names, the development database is `make db-local-up`, and the browser stack suite is `make e2e-native`. Docker stays for whoever has it, and CI uses it: the browser suite's visual baselines, compared only in a Linux image (`make e2e-docker`, `make e2e-update`), the PostgreSQL tests' container when the variable is unset, the Compose stack (`make docker-up`, BG-29), the Compose database (`make db-up`) and the containerised stack suite (`make e2e-stack`, BG-30, which needs Docker Compose 2.24.4 or later).
 
 ```bash
 make setup   # uv sync + npm ci + pre-commit hooks
@@ -138,6 +140,11 @@ make api     # backend API on http://localhost:8000, with reload and development
 The server benchmark (`make bench-server`, BG-75) is a client of the server too, not of its settings: it starts the server itself, on port 8175, and reads `BG_BENCH_DATABASE_URL` (optional: a PostgreSQL URL of a database made for it, where it creates guests and matches; without it the PostgreSQL rows are not made). The numbers and the targets it sets are in `.knowledge/05-operations/07-performance.md`.
 
 The bot SDK's example and the MCP server (`backgammon-mcp`, BG-61) are clients of the Bot API, not of the server's settings: they read `BG_BOT_TOKEN` (required: the token the operator issued with `backgammon-bots issue`) and `BG_SERVER_URL` (`http://localhost:8000` by default).
+
+**Variables of the native tooling, with no Docker** (BG-85); none is required:
+- `BG_TEST_DATABASE_URL`: the URL of the maintenance database of a PostgreSQL server that runs already, on which the PostgreSQL tests create and drop their own `bg_test_<process id>_*` databases instead of starting a container (see Testing); a secret, never printed;
+- `E2E_DATABASE_URL`: the same kind of URL for `make e2e-native`, which makes a `bg_e2e_*` database of its own on that server, runs the stack suite and the operator project on it, and drops it; unset, the run keeps everything in memory; `E2E_PROJECTS` names the Playwright projects instead of Chromium (`chromium,webkit`, or `all`; WebKit and Firefox play sound aloud);
+- `BG_LOCAL_DB_PORT` (`55440`) and `BG_PG_BIN`: the port of `make db-local-up`'s database, and the folder of the PostgreSQL programs when they are off the `PATH`.
 
 Keep secrets out of committed files: the server reads only its process environment, and a git-ignored `.env` is for Docker Compose. To give `make api` the Anthropic key that lives there, export the file for the command: `set -a; . ./.env; set +a; make api` (BG-65).
 
@@ -190,10 +197,15 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
   - Python: pytest and Hypothesis.
   - Frontend: Vitest and Testing Library.
   - End-to-end: Playwright, from M1 (visual baselines and axe checks of the board playground), in `frontend/e2e/`. `make e2e` runs it on this machine; screenshots are compared only in the Linux image (`make e2e-docker`), and `make e2e-update` regenerates the baselines there. `make check` starts no browser. CI runs it in the image (`e2e.yml`) on pull requests that touch `frontend/`, `contracts/fixtures/`, the backend's sources, the image's and the stack's files or the `Makefile`; that check is not part of the required `ci-ok` yet.
-  - Stack suite (BG-30): `frontend/e2e/stack/` plays real games on the same four profiles against the production image with PostgreSQL, laid out in `compose.e2e.yaml` (a guest against the Random bot, a reconnect mid-turn, a duplicated command, a keyboard-only turn, hot-seat, axe on the game room; since M3, a guest's history and theme across a reload, a second browser as a new guest, a replay to its final position, axe on the settings, theme editor, history and replay; a restart of the app is a recorded manual run, not a spec). `make e2e-stack` runs it in the Linux image (`E2E_STACK_PROJECT`, `E2E_APP_IMAGE` and `E2E_IMAGE` name the project and the images), `E2E_BASE_URL=http://localhost:3000 npm --prefix frontend run e2e:stack` runs it against a stack already up, and `e2e.yml` runs it after the playground suite. The dice are random: specs read the legal moves the page offers and never assume a roll. Since BG-72 the stack also has a fake Anthropic API (`frontend/e2e/fake-anthropic/`, behind the SDK's own `ANTHROPIC_BASE_URL`; nothing is billed and no real key is used) and an operator's bridge that runs `backgammon-bots` (`backend/server/scripts/e2e_operator.py`), so the specs cover Claude's comments, the kill switch, the budget and UAT-24; the specs that change what every guest sees are the one serial `operator` project.
+  - Stack suite (BG-30): `frontend/e2e/stack/` plays real games on the same four profiles against the production image with PostgreSQL, laid out in `compose.e2e.yaml`. **`make e2e-native` (BG-85) runs it with no Docker**: it builds the frontend, serves it from the app, starts the app in memory, or on a scratch database of the server `E2E_DATABASE_URL` names (with the fake Anthropic API and the operator's bridge, as `compose.e2e.yaml` sets them), runs Chromium (and the operator project with a database) on free ports, and stops everything it started. Chromium alone, because Playwright mutes only Chromium and headless WebKit and Firefox play the game's Web Audio sounds aloud: `E2E_PROJECTS=chromium,webkit` or `all` opts in. Every Playwright context also starts with the stored sound preference off (`use.storageState` of both configs, `frontend/e2e/support/sound.ts`; a spec of the sound opts back in with `soundOn`), verified in Chromium only. The suite (a guest against the Random bot, a reconnect mid-turn, a duplicated command, a keyboard-only turn, hot-seat, axe on the game room; since M3, a guest's history and theme across a reload, a second browser as a new guest, a replay to its final position, axe on the settings, theme editor, history and replay; a restart of the app is a recorded manual run, not a spec). `make e2e-stack` runs it in the Linux image (`E2E_STACK_PROJECT`, `E2E_APP_IMAGE` and `E2E_IMAGE` name the project and the images), `E2E_BASE_URL=http://localhost:3000 npm --prefix frontend run e2e:stack` runs it against a stack already up, and `e2e.yml` runs it after the playground suite. The dice are random: specs read the legal moves the page offers and never assume a roll. Since BG-72 the stack also has a fake Anthropic API (`frontend/e2e/fake-anthropic/`, behind the SDK's own `ANTHROPIC_BASE_URL`; nothing is billed and no real key is used) and an operator's bridge that runs `backgammon-bots` (`backend/server/scripts/e2e_operator.py`), so the specs cover Claude's comments, the kill switch, the budget and UAT-24; the specs that change what every guest sees are the one serial `operator` project.
 - **Nightly:** `e2e.yml`'s nightly run (by hand, or every night once the repository variable `NIGHTLY_ENABLED` is `true`) runs the browser suites, the properties at 100,000 examples (`HYPOTHESIS_PROFILE=nightly`, one job per backend package) and `make bench`.
 - **Approach:** TDD (Y415). Use in-memory fakes rather than mocks (Z303), and test behaviour, not implementation (Z300).
-- **PostgreSQL:** the repository contract suite runs against the in-memory store and against PostgreSQL 17 in a testcontainer (ADR-009): one container per test session, a fresh database per test. Without Docker a local run skips those tests and says why; with `CI` set it fails them. The reaper container (Ryuk) stays off (`TESTCONTAINERS_RYUK_DISABLED=true`, exported by the Makefile). The MCP server's acceptance test (`sdk/mcp/tests/test_acceptance.py`, BG-62) uses the same container: it starts the real server as a separate process over it, issues a token with `backgammon-bots`, and plays whole matches through `backgammon-mcp` over stdio, so `make test-backend` needs Docker for it as well.
+- **PostgreSQL:** the repository contract suite runs against the in-memory store and against PostgreSQL (ADR-009): a template database migrated once per test session, a fresh copy per test. The server is found in this order (BG-85):
+  1. **`BG_TEST_DATABASE_URL`**, no Docker: the URL of the maintenance database of a server that runs already (`make db-local-up` prints one: `postgresql://backgammon@127.0.0.1:55440/postgres`). The tests create `bg_test_<process id>_template` and `bg_test_<process id>_<n>` on it, drop each after its test and the template, and any leftover, when the session ends, and never touch another database. A URL that cannot be used fails the test, in or out of CI. The URL is a secret and is never printed.
+  2. **A container**, when it is unset: PostgreSQL 17 (`postgres:17.11`) in a testcontainer, one per session. The reaper container (Ryuk) stays off (`TESTCONTAINERS_RYUK_DISABLED=true`, exported by the Makefile). CI uses this.
+  3. **Neither:** a local run skips those tests and says how to run them; with `CI` set it fails them.
+
+  The MCP server's acceptance test (`sdk/mcp/tests/test_acceptance.py`, BG-62) uses the same helper: it starts the real server as a separate process over the database, issues a token with `backgammon-bots`, and plays whole matches through `backgammon-mcp` over stdio, so `make test-backend` runs it on the same server.
 - **Coverage:**
   - backend ≥ 90%, with the engine at 100% branch coverage from M1;
   - frontend: domain ≥ 95%, shared ≥ 90%, features ≥ 80%.
@@ -313,7 +325,11 @@ make size-frontend     # build the frontend, fail if its gzipped JavaScript or C
 make lighthouse        # Lighthouse on the ten main pages, mobile and desktop, median of 3; fails under 90 performance or 95 accessibility; about 25 minutes (BG-77)
 make e2e-prod ARGS="accessibility-sweep keyboard --project=chromium"  # stack specs against the production build that the app serves, no Docker (BG-77)
 make docs              # build the docs site (make docs-serve to preview on :8001)
-make db-up             # the Compose database alone, on 127.0.0.1:55432; prints its BG_DATABASE_URL
+make db-local-up       # a PostgreSQL with no Docker: .local/postgres on 127.0.0.1:55440 (initdb and pg_ctl on the PATH); prints its BG_DATABASE_URL and BG_TEST_DATABASE_URL (BG-85)
+make db-local-url      # print that BG_DATABASE_URL and nothing else: export BG_DATABASE_URL="$(make -s db-local-url)"
+make db-local-down     # stop it; its data stays
+BG_TEST_DATABASE_URL=postgresql://backgammon@127.0.0.1:55440/postgres make test-backend  # the PostgreSQL tests on that server, no container
+make db-up             # with Docker: the Compose database alone, on 127.0.0.1:55432; prints its BG_DATABASE_URL
 make db-migrate        # apply the migrations to BG_DATABASE_URL (refuses when it is unset)
 make db-down           # stop it; the data volume stays
 uv run backgammon-bots create NAME    # register an outside bot (needs BG_DATABASE_URL, e.g. make db-up); prints its id
@@ -333,7 +349,8 @@ make record-landing    # record the landing page's hero match again (TD 2-ply ag
 make e2e               # Playwright browser suite here (screenshots compare only in the image)
 make e2e-docker        # the whole browser suite in the Linux image, screenshots included
 make e2e-update        # regenerate the visual baselines in the Linux image
-make e2e-stack         # real games in four browser profiles against the production image with PostgreSQL (compose.e2e.yaml)
+make e2e-native        # the whole stack suite with no Docker: builds, serves the production build from the app, runs Chromium (E2E_PROJECTS=all adds the browsers that play sound aloud); E2E_DATABASE_URL=... adds PostgreSQL, the fake Anthropic API and the operator project (BG-85)
+make e2e-stack         # with Docker: real games in four browser profiles against the production image with PostgreSQL (compose.e2e.yaml)
 make validate-context  # validate .claude/context XML packs
 make clean             # delete caches and build outputs
 uv run backgammon-arena random random --seed 1  # two bots, 100 games; human plays one
