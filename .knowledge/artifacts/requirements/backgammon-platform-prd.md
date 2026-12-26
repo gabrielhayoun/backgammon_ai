@@ -199,7 +199,7 @@ Status legend: ✅ Complete · 🟡 In Progress · ⬜ To Be Built · Removed (s
 | PRE-10 | GitHub and Google OAuth apps registered | Removed | No accounts, so no OAuth sign-in (scope change of 2026-12-24) |
 | PRE-11 | Anthropic API key and approved spend | ⬜ To Be Built | Needed to play Claude live (M5); the M2 agent is tested with a fake client |
 | PRE-12 | License confirmed | ⬜ To Be Built | MIT is suggested (OQ-02) |
-| PRE-13 | A fully free host confirmed | ⬜ To Be Built | Checked at M6 (OQ-01) |
+| PRE-13 | A fully free host confirmed | ⬜ To Be Built | Checked 2026-12-26 (OQ-01, ADR-016): Railway Free with Neon Free passes on paper; confirmed only at sign-up, with the owner's approval |
 
 ### 5.2 Assumptions
 
@@ -269,7 +269,7 @@ Status legend: ✅ Complete · 🟡 In Progress · ⬜ To Be Built · Removed (s
 
 | ID | Question | Owner | Needed By |
 |---|---|---|---|
-| OQ-01 | Will a fully free host exist (Hugging Face Spaces or Render, with Neon Postgres)? If not, the local-only decision goes into ADR-016 | Hayoun-Gabriel | M6 |
+| OQ-01 | **Closed (2026-12-26, BG-80):** checked against a written list of "fully free" (ADR-016). Hugging Face Spaces needs a paid plan to create a Docker Space, and Render Free has 0.1 CPU and a database that is deleted after 44 days, so neither passes; Koyeb, Fly.io, Google Cloud Run, Oracle, Northflank and AWS ask for a card or give a credit that ends. One pair passes every line on the providers' pages: Railway Free for the app with Neon Free for the database. ADR-016 is Proposed, and nothing is deployed until the owner approves the two accounts (no card) and how the private source reaches Railway; the platform stays local (`make docker-up`) and the README's demo video stands in for a live link. Was: will a fully free host exist (Hugging Face Spaces or Render, with Neon Postgres)? If not, the local-only decision goes into ADR-016 | Hayoun-Gabriel | None |
 | OQ-02 | Confirm the license; MIT is suggested | Hayoun-Gabriel | M0 (BG-3) |
 | OQ-03 | Budget for the Claude opponent: the operator's daily budget and the overall spend cap (re-scoped 2026-12-24: no per-user quota without accounts) | Hayoun-Gabriel | M5 |
 | OQ-04 | **Closed (2026-12-26, BG-75):** the server's targets come from `make bench-server`, on an Apple M4 Max with two pool workers, one uvicorn worker and PostgreSQL 16 on the host: the command round trip's p95 at 25 matches that never pause at most 60 ms in memory and 120 ms on PostgreSQL (measured 21 and 78 ms; 9 and 15 ms at the pace of people), throughput at least 500 and 120 commands a second (measured 967 and 228, the server's one core full), a 200-event catch-up's p95 at most 70 and 400 ms with 25 such matches in play (23 and 160 ms; 19 and 21 ms idle), at least 99% of the bots' decisions made without the fallback and the slowest within 40% of the 5 s deadline (100% and 18% measured), a match at most 0.75 MiB of the server process (0.32 and 0.36; 0.15 once open) and the whole server, with two pool workers, at most 330 MiB (218 and 219). The move-generation throughput is BG-9's baseline (31,045 positions a second). Margins, the machine and its load, the profile and the follow-ups are on `.knowledge/05-operations/07-performance.md`; `backend/server/benchmarks/targets.json` records the limits and `make bench-server-check` holds a run to them. Was: numeric performance targets (command round trip, move-generation throughput) beyond the Lighthouse budget | Hayoun-Gabriel | None |

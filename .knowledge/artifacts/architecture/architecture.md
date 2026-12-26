@@ -432,7 +432,7 @@ flowchart LR
 
 ### Hosting
 
-The platform is deployed only if a fully free host exists when M6 arrives, and every candidate is checked again at that point. Otherwise it stays local (`docker compose up`), an ADR records the decision, and a demo video in the README stands in for a live link. The documentation site is built with `make docs` and read locally with `make docs-serve`; it is not published, and [ADR-015](ADR-015-docs-stack.md) says why and how to publish it later.
+The platform is deployed only on a host that is fully free, and every candidate was checked again on 2026-12-26 against a written list ([ADR-016](ADR-016-deployment.md)): Hugging Face Spaces needs a paid plan for a Docker app, Render's free web service has a tenth of a core and its free database is deleted after 44 days, and Koyeb, Fly.io, Google Cloud Run, Oracle, Northflank and AWS ask for a card or give a credit that ends. One pair passes every line on the providers' pages: Railway Free for the app with Neon Free for the database. ADR-016 is Proposed: nothing is deployed, the platform stays local (`make docker-up`) and a demo video in the README stands in for a live link until the owner approves the two accounts. The documentation site is built with `make docs` and read locally with `make docs-serve`; it is not published, and [ADR-015](ADR-015-docs-stack.md) says why and how to publish it later.
 
 ### Documentation (BG-78, ADR-015)
 
@@ -483,6 +483,6 @@ The site is Sphinx with MyST Markdown, sphinx-autoapi, Furo and Mermaid, built w
 - [ADR-017: The live arena and watch-only connections](ADR-017-live-arena-and-watch-only-connections.md)
 - [ADR-018: Observability: structured logs, then metrics, nothing hosted](ADR-018-observability.md)
 
-### Planned
+### Proposed
 
-- ADR-016: Deployment (M6)
+- [ADR-016: Deployment: stay local until the owner approves one free host, Railway Free with Neon Free](ADR-016-deployment.md)

@@ -1,6 +1,6 @@
 # Deployment
 
-What the platform ships as, what a production run needs, and where the project stands on hosting. The image and the stack are built; whether the platform is put on a public host is a separate decision that costs money or exposes the app, so it is the owner's, and a hosting ticket records it.
+What the platform ships as, what a production run needs, and where the project stands on hosting. The image and the stack are built and run locally. Putting the platform on a public host exposes the app and needs accounts, so it is the owner's decision; ADR-016 records the check of the free hosts, and this page holds the security review and the runbook for the day the owner approves one.
 
 ## What ships
 
@@ -28,7 +28,57 @@ Size the host from the [performance page](07-performance.md): the server is one 
 
 ## The hosting decision
 
-The project is solo and free, so it deploys only to a host that costs nothing and needs no card. At the time of writing the platform runs locally (`make docker-up`), and the demo video and the docs stand in for a live link. The choice of host, or the decision to stay local, belongs to ADR-016 in the Architecture chapter (ticket BG-80), which supersedes this paragraph once it is written. The Anthropic key stays unset in any public deployment.
+The project is solo and free, so it deploys only to a host that costs nothing and needs no card. ADR-016 in the Architecture chapter (`.knowledge/artifacts/architecture/ADR-016-deployment.md`, ticket BG-80) wrote a checklist of "fully free" first and applied it on 2026-12-26 to each candidate, from the providers' own public pages.
+
+| Candidate | Result |
+|---|---|
+| Hugging Face Spaces (Docker) | Fails: a Docker Space needs a paid plan (PRO, $9 a month) to create |
+| Render Free | Fails: 0.1 CPU against the one core BG-75 measured, and its free database is deleted 44 days after creation |
+| Koyeb, Fly.io, Google Cloud Run, Oracle Cloud, Northflank | Fail: a payment card at sign-up, or a credit that expires |
+| AWS Free Plan | Fails: $100 to $200 of credit and the account closes after six months |
+| **Railway Free (app) with Neon Free (database)** | **No line fails** on the pages as read: no card, up to 1 vCPU and 0.5 GB, WebSockets, a database that is never deleted |
+
+**Where the project stands.** ADR-016 is **Proposed**. Nothing is deployed and no deployment configuration is in the repository; the platform runs locally, and the demo video and the documentation stand in for a live link. To run what a host would run:
+
+- `make docker-up` builds and starts the Compose stack (the production image, PostgreSQL and the migration job; Vite on port 3000 with the development override), and `make docker-down` stops it. The Running it page lists the other ways: two terminals (`make api` and `make dev`), or the production image alone;
+- play on <http://localhost:8000> (the published port, which also serves the built app) or <http://localhost:3000> (development).
+
+**What would change.** The owner approves, in the ticket, a Neon account and a Railway account (neither needs a card; Railway wants a GitHub account for its verification) and how the private source reaches Railway (its GitHub app, or an upload from the owner's machine: both give a third party the code). The sign-up then confirms four things, and any failure ends the proposal and makes the decision local-only: no card is asked anywhere, the Trial switches to the Free plan, Railway reaches Neon, and Railway's full terms allow the use. A follow-up ticket adds the host's configuration, the migration run, the smoke test below and the live link. The Anthropic and OpenAI keys stay unset.
+
+## Before any public exposure
+
+The security review, done on paper on 2026-12-26 against the code and `SECURITY.md`. The settings are the production defaults, which the image already has; what a host adds is in the third column.
+
+| Area | Production default | What a public host needs | Finding |
+|---|---|---|---|
+| Session cookie | `HttpOnly`, `SameSite=Lax`, `Secure`; the id is stored as a SHA-256 hash and never logged | Nothing: TLS ends at the host and the flag stays | Holds. `BG_COOKIE_SECURE=false` is refused outside development |
+| Origin allowlist | No origin: no page may open a socket or change anything | `BG_ALLOWED_ORIGINS` the one public origin, exactly as a browser writes it | Holds. A second hostname (a preview, a custom domain) needs its own entry |
+| Rate limits | 120 guests an hour for each address, 600 cookie calls a minute and 60 match starts an hour for each guest, 1,200 bot calls a minute for each token | The visitor's address behind the host's proxy | **Check.** Without `FORWARDED_ALLOW_IPS` every visitor shares the proxy's address and the guest limit locks the world out after 120 guests an hour; with `*` a client can write the address the limit counts if the proxy appends to `X-Forwarded-For` instead of replacing it. Set it to the proxy's addresses, and test a forged header on the first run |
+| Metrics | Off in production; on only with a token of 16 characters or more | Leave them off | Holds. `GET /metrics` answers 404 |
+| Logs | JSON, one request line, a redactor and a canary test that no secret passes (BG-73); no client address is logged | The host's log store | Holds. The host keeps them for days only (Railway Free: three) |
+| Paid models | Hidden without a key | `BG_ANTHROPIC_API_KEY` and `BG_OPENAI_API_KEY` unset | Holds. Also set `BG_LLM_DAILY_BUDGET_USD=0`, so a key added by mistake is inert |
+| Guest clean-up and the arena | `backgammon-guests clean-up` is a command; finished exhibitions are kept (ADR-017) | A scheduler, which free plans lack | **Gap.** The clean-up runs by hand from the owner's machine, and nothing prunes the arena's matches, which a 1 GB database will one day hold. Prune before a long-lived deployment |
+| Security headers | None set by the server | HSTS, a content security policy, `X-Content-Type-Options`, `frame-ancestors`, a referrer policy | **Gap.** The host's edge may add some, which is unverified. Add them (in the server) before the address is announced |
+| Bot API | Tokens are issued only by the operator's command, stored as hashes and revocable; Bearer calls carry no cookie | Run the commands from the owner's machine with the database URL | Holds. The URL is a secret: keep it out of the shell history and any file in git |
+| The container | Non-root user 10001; the image writes nothing | A writable root file system (Compose's read-only one is not reproduced) and no capability limits | Accepted: the app writes nothing at run time |
+| Denial of service | The limits above; one core | The host's own edge | Accepted: a determined flood is stopped by stopping the service. A demo on one core has no more |
+
+`SECURITY.md` was brought up to date with this review: the secrets, the metrics endpoint, the paid models and the reporting channel.
+
+## Runbook, for a deployment the owner approves
+
+Not run: no account exists. It assumes ADR-016's pair, with every command run on the owner's machine against Neon's direct (not pooled) URL as `BG_DATABASE_URL`.
+
+| Task | How |
+|---|---|
+| Deploy | Set the variables of the production table above on the host, plus `BG_POOL_WORKERS=2` and `BG_ARENA_WORKERS=1` (the default counts the processors the container can see, and each worker holds about 53 MiB of the 512 MiB), the one origin and `BG_DATABASE_URL`. Run `backgammon-db upgrade head` from the owner's machine before the first start and before any release that adds a migration. Deploy the image, then check `GET /api/v1/health` and the `server.ready` log line |
+| Smoke test, once | A guest plays a match to its end; the host is made to sleep, or the service is restarted by hand since Railway keeps a service that holds a database connection awake, and the match resumes without a new roll; a bot token from `backgammon-bots issue` plays; the cookie is `Secure`, `HttpOnly` and `SameSite=Lax`; a page of another origin is refused (socket 1006); a forged `X-Forwarded-For` does not reset the guest limit; `/metrics` is 404; Claude is not in the picker; a log line shows no secret |
+| Roll back | Redeploy the previous commit. If the release added a migration, `backgammon-db downgrade REVISION` (Alembic's own command, with `backgammon-db current` and `history` to find it) undoes it, and a downgrade may drop what its tables hold (the paid-call tables do). Neon Free has a six-hour history and no instant restore, so take a `pg_dump` before any migration |
+| Rotate a secret | The database password: reset it in Neon, set the new `BG_DATABASE_URL` on the host, redeploy; sessions survive, since they live in the database. A bot token: `backgammon-bots revoke PREFIX`, then `issue`. There is no signing key, no metrics token (the endpoint is off) and no model key |
+| A sleeping host | Nothing to do: the first request wakes it, the session is rebuilt from the database and a bot's turn resumes (BG-36). If a room says the match does not exist, the server has no database (the settings) |
+| The credit runs out | The services stop until the next cycle and nothing is billed, since no card is on file. Lower the load (`BG_ARENA_MATCHES=0`, `BG_POOL_WORKERS=1`), and never add a card |
+| The database is full | At 1 GB Neon blocks writes and deletes nothing. Run `backgammon-guests clean-up`; turn the arena off (`BG_ARENA_MATCHES=0`) so no more exhibitions are stored; as a last resort create a new database, run `backgammon-db upgrade head` and lose the matches |
+| Neon's hours | 100 compute-hours a month is about 17 days of a compute that never sleeps. Keep every monitor off `GET /api/v1/health`, which asks the database, so that it can sleep when nobody plays |
 
 ## The documentation site
 
