@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 import { BROWSER_PROFILES } from "./e2e/support/profiles";
+import { soundOff } from "./e2e/support/sound";
 
 /** The specs of the operator project: a folder of their own, which no profile runs. */
 const OPERATOR_SPECS = "**/operator/*.spec.ts";
@@ -45,6 +46,9 @@ export default defineConfig({
   outputDir: "stack-results/traces",
   use: {
     baseURL: BASE_URL,
+    // Headless WebKit plays the game's Web Audio sounds aloud: every context starts with
+    // the sound preference off (BG-85); a spec of the sound opts back in with `soundOn`.
+    storageState: soundOff(BASE_URL),
     colorScheme: "light",
     // Reduced motion makes the animation queue play at once: faster, and stable (spec Q006).
     reducedMotion: "reduce",

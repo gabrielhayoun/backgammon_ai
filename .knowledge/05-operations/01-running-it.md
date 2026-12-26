@@ -1,18 +1,19 @@
 # Running It
 
-The ways to run the platform, from a developer's two terminals to the production image in Docker Compose. Setting up the toolchain is the Setup page of Getting started; every variable named here is on the Settings page of this chapter.
+The ways to run the platform, from a developer's two terminals, with or without a database of their own, to the production image in Docker Compose. Docker is optional: every way but the last two runs without it. Setting up the toolchain is the Setup page of Getting started; every variable named here is on the Settings page of this chapter.
 
 ## Which way to run it
 
 | Way | Command | What runs | Where the data lives |
 |---|---|---|---|
 | Two terminals | `make api` and `make dev` | The API on port 8000 with reload and the development settings, and the frontend on port 3000 | In memory: restarting the API forgets every guest and match |
-| The same, with a database | `make db-up`, `export BG_DATABASE_URL=...` (the command prints it), `make db-migrate`, then `make api` | As above, with the Compose database on `127.0.0.1:55432` | PostgreSQL: a match survives a restart |
+| The same, with a database, no Docker | `make db-local-up`, `export BG_DATABASE_URL="$(make -s db-local-url)"`, `make db-migrate`, then `make api` | As above, with a PostgreSQL server that the programs on your `PATH` run, on `127.0.0.1:55440` | PostgreSQL, in `.local/postgres` (git-ignored): a match survives a restart |
+| The same, with Docker's database | `make db-up`, `export BG_DATABASE_URL=...` (the command prints it), `make db-migrate`, then `make api` | As above, with the Compose database on `127.0.0.1:55432` | PostgreSQL in a named volume: a match survives a restart |
 | The whole stack | `make docker-up` | PostgreSQL, the migration job, the app and, in development, Vite on port 3000 | PostgreSQL in a named volume |
 | The production image alone | `COMPOSE_FILE=compose.yaml make docker-up` | The app serving the built frontend itself on port 8000 | PostgreSQL in a named volume |
 | The metrics profile | `make observability-up` | The stack plus Prometheus and Grafana | As the stack |
 
-`make db-down` and `make docker-down` stop what they started and keep the data volume. Only `docker compose down --volumes` deletes it, with every match in it.
+`make db-local-down`, `make db-down` and `make docker-down` stop what they started and keep the data. Only `docker compose down --volumes` (the Compose volume) or deleting `.local/postgres` (the native database) removes it, with every match in it.
 
 ## Two terminals
 
@@ -22,6 +23,22 @@ make dev   # http://localhost:3000, forwarding /api and /ws to the API
 ```
 
 Open <http://localhost:3000>. The page, its session cookie and its socket stay on port 3000, the origin the API admits in development. To play against Claude, export the key for the command: `set -a; . ./.env; set +a; make api`.
+
+## A database without Docker
+
+`make db-local-up` runs a PostgreSQL server from the programs on your `PATH` (`initdb` and `pg_ctl`: `brew install postgresql@17`, or `sudo apt install postgresql` and `BG_PG_BIN` for Debian's folder), and prints the two URLs to export:
+
+```bash
+make db-local-up                                   # the first time it creates .local/postgres
+export BG_DATABASE_URL="$(make -s db-local-url)"   # postgresql://backgammon@127.0.0.1:55440/backgammon
+make db-migrate
+make api
+make db-local-down                                 # the data stays; db-local-up starts it again
+```
+
+- **Local only.** It listens on `127.0.0.1:55440` (`BG_LOCAL_DB_PORT` changes the port) over TCP, with no Unix socket and with trust authentication for the local user `backgammon`: there is no password, and nothing else on the machine can reach it. It is development data, not a deployment (the Deployment page).
+- **Its own data, its own server.** The folder is `.local/postgres` of the checkout, which git ignores, so each worktree has a database of its own. `make db-local-down` stops the server of that folder and no other: a PostgreSQL that runs elsewhere is never touched.
+- **For the tests too.** `export BG_TEST_DATABASE_URL=postgresql://backgammon@127.0.0.1:55440/postgres` lets the PostgreSQL tests create and drop their own `bg_test_*` databases on this server, with no container; they never touch `backgammon`.
 
 ## The stack in Docker
 
@@ -42,7 +59,7 @@ Open <http://localhost:3000>. The page, its session cookie and its socket stay o
 ## The database
 
 - `make db-migrate` applies the migrations to the database `BG_DATABASE_URL` names (`backgammon-db`, which wraps Alembic) and refuses when the variable is unset. The Compose `migrate` job does the same before the app starts.
-- The PostgreSQL tests run against a container of their own, started by testcontainers, and never against this database.
+- The PostgreSQL tests never use this database: they create databases of their own on the server `BG_TEST_DATABASE_URL` names, or, when it is unset, in a container that testcontainers starts.
 - Production refuses to start without `BG_DATABASE_URL`, and a server without it in development says so at start-up.
 
 ## Ports
@@ -54,6 +71,7 @@ Open <http://localhost:3000>. The page, its session cookie and its socket stay o
 | 3100 | The dev server of the browser suite (`make e2e`) |
 | 8001 | The docs preview (`make docs-serve`) |
 | 55432 | The Compose database, on `127.0.0.1` only (`BG_DB_PORT`) |
+| 55440 | The database of `make db-local-up`, on `127.0.0.1` only (`BG_LOCAL_DB_PORT`) |
 | 9090 and 3300 | Prometheus and Grafana, with the `observability` profile (`BG_PROMETHEUS_PORT`, `BG_GRAFANA_PORT`) |
 
 `make api` and `make dev` use the ports of the Compose app and Vite, so stop one before starting the other. Everything the Compose stack publishes listens on `127.0.0.1` only.

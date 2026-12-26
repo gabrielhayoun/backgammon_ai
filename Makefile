@@ -12,9 +12,11 @@ FRONTEND := frontend
 NPM := npm --prefix $(FRONTEND)
 DOCS_OUT := docs/_build/html
 
-# The backend's PostgreSQL tests run postgres:17.11 with testcontainers (BG-35). Its
-# reaper container (Ryuk) would mount the Docker socket, so it stays off: the tests stop
-# their container themselves.
+# The backend's PostgreSQL tests run postgres:17.11 with testcontainers (BG-35), unless
+# BG_TEST_DATABASE_URL names a PostgreSQL server that runs already (make db-local-up
+# starts one with no Docker, BG-85): then they create their own databases on it and use no
+# container. The container's reaper (Ryuk) would mount the Docker socket, so it stays off:
+# the tests stop their container themselves.
 export TESTCONTAINERS_RYUK_DISABLED := true
 
 # The development database (BG-37) is compose.yaml's `db` service, which the override
@@ -73,7 +75,8 @@ E2E_STACK_SUITE = result=0; \
 .PHONY: help setup dev test test-backend test-properties test-frontend e2e e2e-image \
 	e2e-image-tag e2e-docker e2e-docker-run e2e-update e2e-update-run e2e-stack \
 	e2e-stack-build e2e-stack-run lint lint-backend lint-frontend format typecheck \
-	typecheck-backend typecheck-frontend size-frontend lighthouse e2e-prod check bench \
+	typecheck-backend typecheck-frontend size-frontend lighthouse e2e-prod e2e-native \
+	check bench \
 	bench-search bench-server bench-server-check docs docs-serve \
 	validate-context format-context clean
 
@@ -239,6 +242,19 @@ e2e-prod: ## Run stack specs here against the production build that the app serv
 	$(NPM) run build
 	$(NPM) run e2e:prod -- $(ARGS)
 
+# The whole stack suite with no Docker (BG-85): what `make e2e-stack` runs in containers,
+# run here as processes, on the production build that the app serves. The build comes
+# first; the script (frontend/scripts/e2e-native.ts) starts the app, in memory or on a
+# scratch database of the PostgreSQL that E2E_DATABASE_URL names (with the fake Anthropic
+# API and the operator's bridge, for the operator's specs), runs Playwright and stops what
+# it started. It runs Chromium alone, which Playwright launches muted: headless WebKit and
+# Firefox play the game's Web Audio sounds aloud, so E2E_PROJECTS=chromium,webkit (or all)
+# opts in. ARGS goes to Playwright, as in:
+# make e2e-native ARGS="keyboard --workers=2"
+e2e-native: ## Run the stack suite here with no Docker, in Chromium (the one muted browser; E2E_PROJECTS=all adds WebKit and Firefox, which play sound aloud), in memory or (E2E_DATABASE_URL=...) on PostgreSQL with the operator's specs (ARGS passes Playwright options)
+	$(NPM) run build
+	$(NPM) run e2e:native -- $(ARGS)
+
 bench: ## Time the move generators on a fixed, seeded workload (never part of check)
 	uv run python backend/engine/benchmarks/movegen_benchmark.py
 
@@ -280,6 +296,25 @@ docs: ## Build the documentation site (warnings are errors)
 
 docs-serve: docs ## Build the docs and serve them on http://localhost:8001
 	uv run python -m http.server 8001 --directory $(DOCS_OUT)
+
+# The development database with no Docker (BG-85): the PostgreSQL programs on the PATH
+# (initdb, pg_ctl) run a server in .local/postgres, which git ignores, on 127.0.0.1:55440
+# (BG_LOCAL_DB_PORT changes it), over TCP only, with trust for the local user. It is what
+# db-up gives, without a container: db-migrate and make api work with its URL, and
+# BG_TEST_DATABASE_URL points the PostgreSQL tests at it. The script only ever stops the
+# server of its own data folder. A missing PostgreSQL gets a message that says how to
+# install it (BG_PG_BIN names the folder of programs that are off the PATH).
+LOCAL_POSTGRES := uv run python backend/server/scripts/local_postgres.py
+
+.PHONY: db-local-up db-local-down db-local-url
+db-local-up: ## Start a PostgreSQL on 127.0.0.1:55440 with no Docker (the PostgreSQL programs on the PATH; data in .local/postgres) and print its URLs
+	@$(LOCAL_POSTGRES) up
+
+db-local-down: ## Stop the PostgreSQL that db-local-up started; its data stays in .local/postgres
+	@$(LOCAL_POSTGRES) down
+
+db-local-url: ## Print the BG_DATABASE_URL of db-local-up's database, and nothing else, so that a shell can export it (use make -s)
+	@$(LOCAL_POSTGRES) url
 
 # The database is the Compose stack's `db` service: it has the stack's pinned image, its
 # health check and its named volume, so what a developer builds survives `make db-down`

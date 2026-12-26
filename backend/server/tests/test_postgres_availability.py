@@ -1,9 +1,9 @@
-"""Without Docker, a local run skips the PostgreSQL tests; CI fails them (BG-35, U014).
+"""Without PostgreSQL, a local run skips the tests; CI fails them (BG-35, U014, BG-85).
 
 The rule lives in ``server_postgres``: when the container cannot start, a test that
-needs PostgreSQL is skipped with the reason, unless the ``CI`` variable is set, as
-GitHub Actions sets it; then the test fails, so CI never stops testing PostgreSQL
-unnoticed.
+needs PostgreSQL is skipped with the reason and the two ways to run it (a server that
+``BG_TEST_DATABASE_URL`` names, or Docker), unless the ``CI`` variable is set, as GitHub
+Actions sets it; then the test fails, so CI never stops testing PostgreSQL unnoticed.
 """
 
 import pytest
@@ -36,7 +36,9 @@ def test_outside_ci_a_missing_postgresql_skips_the_test_saying_why(
 
     message = str(raised.value)
     assert REASON in message
-    assert "Start Docker" in message
+    assert "BG_TEST_DATABASE_URL" in message
+    assert "make db-local-up" in message
+    assert "start Docker" in message
 
 
 @pytest.mark.parametrize("value", ["true", "TRUE", "1", "yes"])
