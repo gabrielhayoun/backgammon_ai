@@ -19,13 +19,16 @@ from backgammon_ai.arena.registry import (
     AgentBot,
     PolicyBot,
     Registry,
+    _build_td,
     bot_seat,
 )
 from backgammon_ai.arena.seats import AgentSeat, PolicySeat, Seat
 from backgammon_ai.decisions import Action, Decision, DecisionRequest, pending_decision
 from backgammon_ai.errors import InvalidConfigurationError
+from backgammon_ai.model_names import PLIES, bot_name, display_name, installed_models
 from backgammon_ai.policies import HeuristicPolicy, PubEvalPolicy, RandomPolicy
 from backgammon_ai.policy import Policy, policy_decision
+from backgammon_ai.search import SearchPolicy
 from backgammon_engine import MatchSettings, MatchState
 
 
@@ -220,3 +223,36 @@ def test_an_agent_bot_gets_a_seat_on_the_runners_loop(runner: asyncio.Runner) ->
 
     assert seat.decide(PLAY).play_id == 5
     assert agents[0].loops == [runner.get_loop()]
+
+
+# ------------------------------------------------------ named TD models (BG-87)
+
+
+def test_every_named_td_model_has_a_bot_at_0_1_and_2_plies() -> None:
+    names = [bot_name(model, plies) for model in installed_models() for plies in PLIES]
+
+    assert "td-raw-80" in installed_models()  # the champion, under the family's name
+    assert REGISTRY.names[11 : 11 + len(names)] == tuple(names)
+    assert "td-raw-80-1ply" in names
+
+
+@pytest.mark.parametrize("plies", [0, 1, 2])
+def test_the_alias_of_the_champion_plays_as_the_ladders_bot(plies: int) -> None:
+    alias = REGISTRY.get(bot_name("td-raw-80", plies))
+    assert isinstance(alias, PolicyBot)
+    original = REGISTRY.get(f"td-{plies}ply")
+    assert isinstance(original, PolicyBot)
+
+    built = alias.build(random.Random(0))  # noqa: S311
+    reference = original.build(random.Random(0))  # noqa: S311
+
+    assert isinstance(built, SearchPolicy)
+    assert isinstance(reference, SearchPolicy)
+    assert (built.plies, built.top_k) == (reference.plies, reference.top_k)
+    assert built.evaluator is reference.evaluator  # one network per process
+    assert display_name("td-raw-80", plies) in alias.summary
+
+
+def test_a_named_model_that_cannot_be_loaded_is_refused_when_its_bot_is_built() -> None:
+    with pytest.raises(InvalidConfigurationError, match="td-nothing-here"):
+        _build_td(0, 8, model="td-nothing-here")

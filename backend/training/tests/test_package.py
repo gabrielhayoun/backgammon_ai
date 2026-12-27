@@ -16,6 +16,7 @@ from backgammon_training.errors import (
     ForeignReportError,
     GatingReportError,
     InvalidResultError,
+    ModelNameError,
     RunFolderError,
     ShortGateError,
     StaleReportError,
@@ -83,6 +84,7 @@ def test_every_exported_name_is_importable(name: str) -> None:
         FailedGateError,
         ShortGateError,
         StaleReportError,
+        ModelNameError,
     ],
 )
 def test_every_error_is_a_training_error(error: type[Exception]) -> None:

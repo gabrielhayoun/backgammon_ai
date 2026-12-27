@@ -77,3 +77,48 @@ def test_weights_with_other_shapes_make_no_network() -> None:
 
     with pytest.raises(InvalidNetworkError, match="output_biases"):
         weights.network()
+
+
+# ------------------------------------------------------- two layers, other inputs
+
+
+def test_the_forward_pass_of_two_layers_is_the_networks_to_the_last_bit() -> None:
+    network = random_network(4, hidden_layers=(7, 5), inputs=229, scale=0.7)
+    weights = Weights.from_network(network)
+    inputs = np.random.default_rng(1).uniform(0.0, 2.0, (9, 229))
+
+    first, last, outputs = weights.forward_layers(inputs)
+
+    np.testing.assert_array_equal(outputs, network.forward(inputs))
+    np.testing.assert_array_equal(first, network.hidden_layer(inputs))
+    np.testing.assert_array_equal(last, network.second_layer(first))
+    np.testing.assert_array_equal(weights.forward(inputs)[0], last)
+    assert (weights.layers, weights.inputs, weights.second_units) == ((7, 5), 229, 5)
+
+
+def test_the_two_layers_of_weights_survive_a_copy_a_network_and_a_draw() -> None:
+    weights = Weights.random(3, hidden_layers=(4, 2), inputs=229, scale=0.5)
+    copy = weights.copy()
+    assert copy.second_weights is not None
+    assert weights.second_weights is not None
+    copy.second_weights += 1.0
+    network = weights.network()
+
+    assert not np.array_equal(copy.second_weights, weights.second_weights)
+    assert network.layers == (4, 2)
+    assert network.second_weights is not None
+    np.testing.assert_array_equal(network.second_weights, weights.second_weights)
+    assert Weights.from_network(network).layers == (4, 2)
+    np.testing.assert_array_equal(
+        Weights.random(3, hidden_layers=(4, 2), inputs=229, scale=0.5).second_biases,
+        weights.second_biases,
+    )
+
+
+def test_weights_of_one_layer_have_no_second_one() -> None:
+    weights = Weights.random(3, hidden_units=4, scale=0.5)
+
+    assert weights.second_weights is None
+    assert weights.second_units is None
+    assert weights.layers == (4,)
+    assert weights.copy().second_biases is None

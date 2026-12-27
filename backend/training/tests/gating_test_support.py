@@ -13,6 +13,7 @@ from backgammon_ai.td import (
     GatingSummary,
     Model,
     Provenance,
+    get_encoding,
     load_model,
     random_network,
     save_model,
@@ -53,11 +54,22 @@ def write_model(  # noqa: PLR0913 (a model's few moving parts, by keyword)
     run_id: str = "candidate",
     gating: GatingSummary | None = None,
     hidden_units: int = 4,
+    hidden_layers: tuple[int, ...] | None = None,
+    encoding: str = "tesauro-196-v1",
 ) -> Path:
-    """Write a model of ``hidden_units`` units drawn from ``seed`` into ``folder``."""
+    """Write a model of ``hidden_units`` units drawn from ``seed`` into ``folder``.
+
+    ``hidden_layers`` replaces the units with one or two layers, and ``encoding`` is the
+    one the network reads (BG-87).
+    """
     provenance = Provenance(run_id, games=100, seed=seed, hyperparameters={"x": 1})
-    network = random_network(seed, hidden_units=hidden_units)
-    model = Model(network, provenance, dtype, gating)
+    network = random_network(
+        seed,
+        hidden_units=hidden_units,
+        hidden_layers=hidden_layers,
+        inputs=get_encoding(encoding).inputs,
+    )
+    model = Model(network, provenance, dtype, gating, encoding)
     save_model(model, folder)
     return folder
 
@@ -80,7 +92,9 @@ def write_champion(
 def shipped_digest(folder: Path) -> str:
     """Return the SHA-256 of the weights file the model in ``folder`` ships as."""
     model = load_model(folder)
-    return weights_digest(Model(model.network, model.provenance, "float32"))
+    return weights_digest(
+        Model(model.network, model.provenance, "float32", encoding=model.encoding)
+    )
 
 
 def make_report(  # noqa: PLR0913 (a report's few moving parts, by keyword)

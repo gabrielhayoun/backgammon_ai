@@ -41,6 +41,7 @@ from backgammon_ai.arena import REGISTRY, PolicyBot, main
 from backgammon_ai.cube import STANDARD_STRATEGY, Chances
 from backgammon_ai.decisions import Action, Decision, DecisionRequest, pending_decision
 from backgammon_ai.errors import InvalidConfigurationError
+from backgammon_ai.model_names import PLIES, bot_name, installed_models
 from backgammon_ai.notation import play_notation
 from backgammon_ai.policies import RandomPolicy
 from backgammon_ai.policies.cube_baseline import (
@@ -552,7 +553,9 @@ def test_the_td_bots_follow_the_heuristic_bots_and_the_llm_bots_come_last() -> N
         "td-0ply-baseline",
         "td-1ply-baseline",
     )
-    assert names[start + 5] == "claude"
+    models = [bot_name(model, plies) for model in installed_models() for plies in PLIES]
+    assert names[start + 5 : start + 5 + len(models)] == tuple(models)
+    assert names[start + 5 + len(models)] == "claude"
     assert names[-1] == "gpt-6-luna"
 
 

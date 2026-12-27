@@ -31,6 +31,21 @@ uv run backgammon-promote runs/first
 
 The first champion was made with these commands (BG-55); see `.knowledge/03-ai/12-td-champion.md` for the report, the refusals and the history.
 
+Variants (BG-87) are made with the same commands and a few more flags, and never replace the champion:
+
+```bash
+# the expert inputs (229) and two hidden layers; --hidden-layers 160 is --hidden-units 160
+uv run backgammon-train runs/deep --games 300000 --seed 1 --encoding expert-v1 --hidden-layers 128,64
+
+# head to head against any model's folder, each network on its own encoding
+uv run backgammon-gate runs/deep --opponent champion --champion runs/raw-160 --games 10000
+
+# writes models/td-expert-deep/ in the AI package, and leaves models/champion/ alone
+uv run backgammon-promote runs/deep --name td-expert-deep
+```
+
+See `.knowledge/03-ai/19-td-variants.md` for the inputs, the names and the speeds.
+
 ## What it does
 
 - **The learner**: TD(λ) with eligibility traces, λ = 0.7, a learning rate falling from 0.1 to 0.01 over the planned games, updating the weights after each move, with a hand-written backward pass proved by a finite-difference test, by a hand-worked game and by an independent learner.

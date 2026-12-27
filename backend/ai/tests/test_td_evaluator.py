@@ -19,7 +19,13 @@ from typing import Final, override
 import pytest
 from ai_test_matches import new_match, run
 from ai_test_search import first_best, seeded_decisions
-from ai_test_td import TOLERANCE, drawn_positions, seeded_network, write_seeded_model
+from ai_test_td import (
+    SEEDED_PROVENANCE,
+    TOLERANCE,
+    drawn_positions,
+    seeded_network,
+    write_seeded_model,
+)
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -36,11 +42,17 @@ from backgammon_ai.search import (
     SearchPolicy,
 )
 from backgammon_ai.td import (
+    EXPERT_INPUTS,
+    InvalidNetworkError,
+    Model,
     Probabilities,
     TDEvaluator,
     clamp_outputs,
     encode_batch,
+    encode_expert_batch,
     load_model,
+    random_network,
+    save_model,
 )
 from backgammon_engine import STANDARD, Dice, Side, StartGame
 
@@ -131,6 +143,27 @@ def test_it_keeps_no_state_between_calls() -> None:
 
 
 # ------------------------------------------------- loading and pickling
+
+
+def test_it_reads_the_encoding_its_model_was_trained_on(tmp_path: Path) -> None:
+    network = random_network(7, hidden_layers=(6, 3), inputs=EXPERT_INPUTS, scale=0.5)
+    save_model(
+        Model(network, SEEDED_PROVENANCE, "float64", None, "expert-v1"), tmp_path
+    )
+
+    evaluator = TDEvaluator.from_folder(tmp_path)
+
+    assert evaluator.encoding == "expert-v1"
+    outputs = clamp_outputs(network.forward(encode_expert_batch([START])))
+    assert evaluator.probabilities([START]) == [Probabilities(*outputs[0].tolist())]
+    assert TDEvaluator(SEEDED).encoding == "tesauro-196-v1"
+
+
+def test_an_encoding_that_does_not_fit_the_network_is_refused() -> None:
+    with pytest.raises(InvalidNetworkError, match="makes 229 inputs, but the network"):
+        TDEvaluator(SEEDED, "expert-v1")
+    with pytest.raises(InvalidNetworkError, match="no encoding is named"):
+        TDEvaluator(SEEDED, "nope")
 
 
 def test_it_loads_its_model_once_from_a_folder(folder: Path) -> None:

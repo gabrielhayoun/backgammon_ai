@@ -21,7 +21,9 @@ from pathlib import Path
 from typing import Self, override
 
 from backgammon_ai.search.evaluator import Evaluator, Position
-from backgammon_ai.td.encoding import FloatArray, encode_batch
+from backgammon_ai.td.encoding import ENCODING_ID, FloatArray
+from backgammon_ai.td.encodings import get_encoding
+from backgammon_ai.td.errors import InvalidNetworkError
 from backgammon_ai.td.model import load_model
 from backgammon_ai.td.network import TDNetwork
 from backgammon_ai.td.outputs import Probabilities, clamp_outputs, equities
@@ -37,6 +39,10 @@ class TDEvaluator(Evaluator):
     position exactly as the original (ADR-012).
 
     :param network: The network that values the positions.
+    :param encoding: The name of the encoding the network reads
+        (:mod:`~backgammon_ai.td.encodings`): Tesauro's by default.
+    :raises InvalidNetworkError: If the encoding is unknown, or makes another number of
+        inputs than the network reads.
 
     >>> from backgammon_ai.td import random_network
     >>> from backgammon_engine import STANDARD
@@ -48,11 +54,19 @@ class TDEvaluator(Evaluator):
     (True, True)
     """
 
-    __slots__ = ("network",)
+    __slots__ = ("encoding", "network")
 
-    def __init__(self, network: TDNetwork) -> None:
-        """Keep the network."""
+    def __init__(self, network: TDNetwork, encoding: str = ENCODING_ID) -> None:
+        """Keep the network and the name of its encoding, checking that they fit."""
+        inputs = get_encoding(encoding).inputs
+        if network.inputs != inputs:
+            msg = (
+                f"encoding {encoding!r} makes {inputs} inputs, but the network "
+                f"reads {network.inputs}"
+            )
+            raise InvalidNetworkError(msg)
         self.network = network
+        self.encoding = encoding
 
     @classmethod
     def from_folder(cls, folder: Path) -> Self:
@@ -62,7 +76,8 @@ class TDEvaluator(Evaluator):
         :return: The evaluator, which never reads the folder again.
         :raises ModelFileError: If the folder does not hold a model this code reads.
         """
-        return cls(load_model(folder).network)
+        model = load_model(folder)
+        return cls(model.network, model.encoding)
 
     @override
     def evaluate(self, positions: Sequence[Position]) -> list[float]:
@@ -80,4 +95,5 @@ class TDEvaluator(Evaluator):
 
     def _outputs(self, positions: Sequence[Position]) -> FloatArray:
         """Return the network's clamped outputs for each position: one batch."""
-        return clamp_outputs(self.network.forward(encode_batch(positions)))
+        inputs = get_encoding(self.encoding).encode_batch(positions)
+        return clamp_outputs(self.network.forward(inputs))

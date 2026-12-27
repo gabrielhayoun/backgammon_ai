@@ -66,3 +66,35 @@ def test_a_network_against_itself_ends_every_pair_level() -> None:
 def test_a_network_against_a_network_needs_an_even_number_of_games() -> None:
     with pytest.raises(InvalidConfigurationError, match="even"):
         evaluate_against_network(NETWORK, NETWORK, games=3, seed=1)
+
+
+# ----------------------------------------- the expert encoding, two layers (BG-87)
+
+
+def test_an_expert_network_plays_pubeval_by_its_own_encoding() -> None:
+    network = random_network(2, hidden_layers=(6, 3), inputs=229, scale=0.5)
+
+    summary = evaluate_against_pubeval(network, games=4, seed=1, encoding="expert-v1")
+
+    assert (summary.games, summary.units) == (4, 2)
+    again = evaluate_against_pubeval(network, games=4, seed=1, encoding="expert-v1")
+    assert summary == again
+
+
+def test_networks_of_two_encodings_play_each_other_and_themselves_level() -> None:
+    expert = random_network(2, hidden_units=6, inputs=229, scale=0.5)
+
+    summary = evaluate_against_network(
+        expert, NETWORK, games=4, seed=1, encoding="expert-v1"
+    )
+    itself = evaluate_against_network(
+        expert,
+        expert,
+        games=4,
+        seed=1,
+        encoding="expert-v1",
+        opponent_encoding="expert-v1",
+    )
+
+    assert summary.games == 4
+    assert itself.points_per_game == 0.0

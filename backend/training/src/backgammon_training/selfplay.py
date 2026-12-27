@@ -26,11 +26,13 @@ import numpy as np
 from backgammon_ai.arena import dice_roller
 from backgammon_ai.search import Position, child, points_won
 from backgammon_ai.td import (
+    ENCODING_ID,
     FloatArray,
+    InvalidNetworkError,
     TDNetwork,
     clamp_outputs,
-    encode_batch,
     equities,
+    get_encoding,
 )
 from backgammon_engine import STANDARD, Board, Dice, Side, legal_plays
 from backgammon_training.errors import UnfinishedGameError
@@ -49,8 +51,9 @@ class Trajectory:
     """A finished game, as the learner replays it.
 
     :param inputs: The network's inputs for the position before each move, ``x_0`` to
-        ``x_{T-1}``: shape ``(T, 196)``, each row for the side on roll. The sides
-        alternate, from the one that opened the game.
+        ``x_{T-1}``: shape ``(T, I)``, with ``I`` 196 for Tesauro's encoding and 229 for
+        the expert one, each row for the side on roll. The sides alternate, from the one
+        that opened the game.
     :param points: What the last mover won: 1, 2 or 3. The last mover is the winner.
     """
 
@@ -79,7 +82,11 @@ def game_dice(seed: int, game: int) -> Callable[[], Dice]:
 
 
 def play_game(
-    network: TDNetwork, roll: Callable[[], Dice], *, most_plies: int = MOST_PLIES
+    network: TDNetwork,
+    roll: Callable[[], Dice],
+    *,
+    most_plies: int = MOST_PLIES,
+    encoding: str = ENCODING_ID,
 ) -> Trajectory:
     """Play one game of ``network`` against itself, greedily at 0 plies.
 
@@ -88,11 +95,22 @@ def play_game(
     :param network: The network that values the positions, for both sides.
     :param roll: Draws the dice of every roll.
     :param most_plies: How many moves the game may take.
+    :param encoding: The name of the encoding the network reads.
     :return: The game.
     :raises UnfinishedGameError: If the game has not ended after ``most_plies`` moves.
+    :raises ~backgammon_ai.td.InvalidNetworkError: If the encoding makes another number
+        of inputs than the network reads.
     """
+    chosen = get_encoding(encoding)
+    if network.inputs != chosen.inputs:
+        msg = (
+            f"encoding {encoding!r} makes {chosen.inputs} inputs, but the network "
+            f"reads {network.inputs}"
+        )
+        raise InvalidNetworkError(msg)
+    encode_batch = chosen.encode_batch
     position = _START
-    rows = [_encode(position)]
+    rows = [encode_batch([position])[0]]
     dice = roll()
     while dice.is_double:
         dice = roll()
@@ -110,12 +128,6 @@ def play_game(
         dice = roll()
     msg = f"the game did not end within {most_plies} moves"
     raise UnfinishedGameError(msg)
-
-
-def _encode(position: Position) -> FloatArray:
-    """Return the inputs of one position."""
-    inputs: FloatArray = encode_batch([position])[0]
-    return inputs
 
 
 def _best(network: TDNetwork, inputs: FloatArray, won: list[int]) -> int:

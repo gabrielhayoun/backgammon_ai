@@ -45,6 +45,8 @@ __all__ = [
     "FloatArray",
     "encode",
     "encode_batch",
+    "position_counts",
+    "raw_inputs",
 ]
 
 type FloatArray = npt.NDArray[np.float64]
@@ -133,6 +135,22 @@ def encode_batch(positions: Sequence[Position]) -> FloatArray:
     >>> float(inputs[1, OFF_INPUT]), inputs[1, 98 + 4 : 98 + 8].tolist()
     (0.8666666666666667, [1.0, 1.0, 1.0, 2.0])
     """
+    return raw_inputs(position_counts(positions))
+
+
+def position_counts(positions: Sequence[Position]) -> npt.NDArray[np.uint8]:
+    """Return the checkers of each position as one array of bytes.
+
+    :param positions: Positions, each seen by its side on roll; any number of them.
+    :return: An array of shape ``(len(positions), 2, 26)``: for each position, the
+        side on roll's 26 counts, then its opponent's.
+    :raises InvalidNetworkError: If a count lies outside 0 to 255.
+
+    >>> from backgammon_engine import STANDARD
+    >>> start = Position(STANDARD.start_layout, STANDARD.start_layout)
+    >>> position_counts([start]).shape
+    (1, 2, 26)
+    """
     try:
         raw = b"".join(
             [bytes(position.on_roll + position.opponent) for position in positions]
@@ -140,8 +158,21 @@ def encode_batch(positions: Sequence[Position]) -> FloatArray:
     except ValueError as error:
         msg = f"a position's counts must lie between 0 and {MAX_COUNT}: {error}"
         raise InvalidNetworkError(msg) from error
-    count = len(positions)
-    counts = np.frombuffer(raw, dtype=np.uint8).reshape(count, _SIDES, SLOTS)
+    counts: npt.NDArray[np.uint8] = np.frombuffer(raw, dtype=np.uint8).reshape(
+        len(positions), _SIDES, SLOTS
+    )
+    return counts
+
+
+def raw_inputs(counts: npt.NDArray[np.uint8]) -> FloatArray:
+    """Return the 196 inputs of each position, from :func:`position_counts`'s array.
+
+    Every unit of every position is computed at once.
+
+    :param counts: An array of shape ``(n, 2, 26)``.
+    :return: An array of shape ``(n, 196)``.
+    """
+    count = counts.shape[0]
     points = counts[:, :, POINTS[0] : POINTS[-1] + 1]
     units = np.empty((count, _SIDES, len(POINTS), UNITS_PER_POINT))
     for unit in range(_COUNTED):

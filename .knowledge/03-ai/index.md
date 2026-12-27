@@ -53,3 +53,6 @@ The recorded tournament of the Claude models and the TD-Gammon network, and the 
 
 ## 18-llm-strategy.md - LLM Strategy
 Does strategy knowledge read through retrieval help the Claude models play better against TD-Gammon (BG-86)? The question, a verified reading list of the best-regarded backgammon books, the original corpus of strategy notes and its BM25 retriever, the three modes (`none`, `rag`, `primer`), the recorded experiment on the same dice as the tournament's baseline, the results beside it (points per game, equity lost per play, blunders, the hit bias, cost and latency), what the numbers say, the caveats, and the commands to reproduce it.
+
+## 19-td-variants.md - TD Variants
+Models that differ from the champion in one stated way (BG-87, ADR-019): the `expert-v1` encoding with its 33 hand-crafted inputs, each defined in a table, and how shots and escapes are counted by the rules and checked against the engine; networks of other sizes and with a second hidden layer; the five names (`td-raw-80` to `td-expert-deep`) and their arena bots; the speed of each shape and the smoke trainings that show they learn; how to train, gate and promote a variant; and the plan for BG-88's full campaign.

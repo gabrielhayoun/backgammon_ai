@@ -17,7 +17,9 @@ ratings from round-robins. The external AI lane builds the MCP server on the Pyt
   `backgammon_training` package with TD(λ) self-play and a finite-difference gradient test
   (BG-54); gating and the committed champion (BG-55); the champion on the ladder at 0, 1
   and 2 plies (BG-56); `CubeStrategy` (BG-58); matches to n points in the arena (BG-57);
-  FIBS ratings for bots (BG-59).
+  FIBS ratings for bots (BG-59); then the variants, added beside the champion and never
+  replacing it: hand-crafted inputs, wider and deeper networks and the names they ship
+  under (BG-87), and their full training and comparison (BG-88).
 - **External AI lane:** Bot API reads and matches the operator sets up (BG-60), the
   `backgammon_mcp` server with its tools and its rules resource (BG-61), and the tools that
   find a game plus the Claude Code acceptance run (BG-62).
@@ -76,6 +78,8 @@ ratings from round-robins. The external AI lane builds the MCP server on the Pyt
 | BG-60 | Bot API match reads and matches the operator sets up | External AI | Medium | `ft/BG-60-bot-match-reads` |
 | BG-61 | `backgammon_mcp`: the server, its read and act tools and the rules resource | External AI | High | `ft/BG-61-mcp-server` |
 | BG-62 | MCP game finding and the Claude Code acceptance run | External AI | Medium | `ft/BG-62-mcp-game-finding` |
+| BG-87 | TD model variants: expert inputs, larger and deeper networks, named models | Built-in AI | High | `ft/BG-87-td-variants` |
+| BG-88 | Train, compare and promote the TD variants | Built-in AI | High | `test/BG-88-td-variants-campaign` |
 
 - [ ] **BG-53: TD network: Tesauro encoding, forward pass, model files and `TDEvaluator`**
 
@@ -1113,3 +1117,200 @@ The ticket also adds the operator's copy-ready snippets.
 - [ ] Meets acceptance criteria
 
 ---
+
+---
+
+- [ ] **BG-87: TD model variants: expert inputs, larger and deeper networks, named models**
+
+**Issue Type:** Task
+
+**Summary:** TD model variants: expert inputs, larger and deeper networks, named models
+
+**Effort Estimate:** High (for reference only)
+
+**Labels:** m4, ai-builtin, backend, ai, training
+
+**Parent Epic:** EPIC-04-TD-GAMMON-MCP (M4 TD-Gammon and the MCP Server)
+
+**Milestone / Lane:** M4 TD-Gammon and the MCP server / Built-in AI lane
+
+**Branch:** `ft/BG-87-td-variants`
+
+**Description:**
+The owner asked to improve the TD methodology without replacing the champion: add the
+hand-crafted inputs that strong programs use (pips, blots and their exposure, escapes,
+primes, anchors, home-board strength and more), a larger network and a network with two
+hidden layers, each as a model of its own with a name that says how it differs. This ticket
+builds the machinery and proves it learns; BG-88 runs the full trainings and the
+comparison. The champion, its files, its bots and the server's catalogue do not change.
+
+**Acceptance Criteria:**
+- [ ] ADR-019 (TD model variants: encodings, architectures, naming, and how variants are
+  compared) is written and accepted
+- [ ] A second encoding, `expert-v1`, is the 196 raw inputs and 33 hand-crafted ones (15 for
+  each side from its own point of view, and 3 shared: contact, the race lead, the pip
+  ratio). Each is normalised to about 0 to 1, and the batch encoder needs no Python loop
+  for each position
+- [ ] The shots on blots and the escapes of the encoding agree with the engine's
+  `legal_plays` on positions of real games: escapes exactly, shots but for the rule that a
+  player must use both dice, whose rate and direction are recorded (the count can only
+  over-count)
+- [ ] `TDNetwork` takes any number of inputs and hidden units and an optional second hidden
+  layer; the learner's hand-written backward pass and traces, flip trick included, work for
+  both shapes, with the proof tests extended (finite differences on every parameter, the
+  worked game, the independent learner); the champion's outputs do not change by a bit
+- [ ] The manifest records the encoding and the layers (format 3); the loader still reads
+  the champion's format 2 unchanged
+- [ ] `backgammon-train` takes `--encoding` and `--hidden-layers` (`--hidden-units` stays as
+  an alias, so old run folders resume); `backgammon-gate` plays any model head to head;
+  `backgammon-promote --name` writes `models/<name>/` and never the champion's folder
+- [ ] The five names are fixed (`td-raw-80`, an alias of the champion, `td-raw-160`,
+  `td-expert-80`, `td-expert-160`, `td-expert-deep`) and the arena has `<name>-0ply`,
+  `-1ply` and `-2ply` for each model whose folder exists
+- [ ] A smoke training of about 2,000 games for each of the four new shapes learns, with its
+  speed in games per second recorded; no trained weights are committed
+
+**Technical Details:**
+
+**Packages and Paths:**
+- `backend/ai/src/backgammon_ai/td/` (`expert.py`, `encodings.py`, `network.py`, `model.py`,
+  `evaluator.py`), `backend/ai/src/backgammon_ai/model_names.py`,
+  `backend/ai/src/backgammon_ai/arena/registry.py`
+- `backend/training/src/backgammon_training/` (`weights.py`, `learner.py`, `settings.py`,
+  `selfplay.py`, `campaign.py`, `cli.py`, `gating.py`, `promotion.py`, `gating_cli.py`)
+- `.knowledge/artifacts/architecture/` (ADR-019), `.knowledge/03-ai/19-td-variants.md`
+
+**Dependencies:**
+- Blocks: BG-88
+- Is Blocked By: BG-53, BG-54, BG-55, BG-56
+- Related To: BG-58 (the cube strategy reads any model's chances), BG-63 (the server's
+  catalogue gets variants in BG-88)
+
+**Testing Requirements:**
+- Unit Tests: every expert input on hand-built positions; the layers and the formats; the
+  two-layer gradient by finite differences; the flags, the gate and the promotion
+- Property Tests (Hypothesis): every value within its bounds; swapping the sides swaps the
+  blocks; the raw block equals `tesauro-196-v1`; a row of a batch is the row alone
+- Integration Tests: the shots and escapes against `legal_plays` on seeded real games
+- E2E Tests: none
+- Manual Testing: four smoke trainings and a 200-game check against PubEval and Random
+
+**Related Sections from Blueprint:**
+- Technical Decisions > Decision 6: TD-Gammon Training in numpy
+- Major Components > Component 5: Built-in AI
+
+**Implementation Notes:**
+- Speed matters: the encoding runs on every candidate position, thousands for each game;
+  it is computed in batches with 64-bit masks over the 21 distinct rolls.
+- The champion is not touched: its folder, its manifest and the bots `td-0ply`, `td-1ply`
+  and `td-2ply` stay as they are, and so do the server's `bot-td-*`.
+- Standards: PY301, PY302, PY400, Y414, Y415, Z300, Z304.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-87/`
+- [ ] Code implemented test-first (Y415) and reviewed in a pull request from
+  `ft/BG-87-td-variants`
+- [ ] Tests written and passing; the engine at 100% branch coverage and the AI and training
+  packages at their gates
+- [ ] `make check` passes
+- [ ] The smoke trainings and the speeds are recorded in the spec
+- [ ] Documentation updated (reST docstrings; the variants page; the AI chapter's index)
+- [ ] ADR written and accepted
+- [ ] No linter errors
+- [ ] Meets acceptance criteria
+
+---
+
+- [ ] **BG-88: Train, compare and promote the TD variants**
+
+**Issue Type:** Task
+
+**Summary:** Train, compare and promote the TD variants
+
+**Effort Estimate:** High (for reference only; hours of training on the owner's machine)
+
+**Labels:** m4, ai-builtin, ai, training, ratings
+
+**Parent Epic:** EPIC-04-TD-GAMMON-MCP (M4 TD-Gammon and the MCP Server)
+
+**Milestone / Lane:** M4 TD-Gammon and the MCP server / Built-in AI lane
+
+**Branch:** `test/BG-88-td-variants-campaign`
+
+**Description:**
+Run the full campaign of the variants BG-87 built, so that only the variable under test
+changes between a variant and the champion, and write down which ones are better. Each
+variant is trained for 300,000 games from seed 1, with the champion's schedule (lambda 0.7,
+the rate falling from 0.1 to 0.01 over the 300,000 games, initial weights in plus or minus
+0.1): `td-raw-160` changes only the width, `td-expert-80` only the inputs, `td-expert-160`
+both, and `td-expert-deep` the inputs and a second hidden layer of 64 units after 128.
+Plan:
+1. Train the four, one or two at a time, under `nice`, the owner's machine free for other
+   work; each run keeps its curve against PubEval on the same dice.
+2. Gate each at 10,000 duplicate-dice games against PubEval and against the champion.
+3. Measure the speed of each model's bots at 0 and 1 ply.
+4. Play a round-robin and compute FIBS ratings with the models in the field.
+5. Promote each to its named folder, `models/<name>/`, on its report.
+6. Add the best ones to the server's catalogue as new bots beside the current ones.
+7. Write a report page with the verdict.
+
+**Acceptance Criteria:**
+- [ ] The four runs are 300,000 games each from seed 1, with the champion's settings but the
+  variable under test; their learning curves against PubEval, on the same dice, are kept
+  and plotted in the report
+- [ ] Each model has a 10,000-game duplicate gate against PubEval and one against the
+  champion, with the report files; a model that fails the PubEval gate is not promoted
+- [ ] Each promoted model is committed in `models/<name>/` with its gating report; the
+  champion's folder is byte for byte as before
+- [ ] The speed of each model's bots at 0 and 1 ply is measured and recorded (decisions a
+  second), beside the champion's
+- [ ] A seeded round-robin and FIBS ratings place the variants on the ladder; the committed
+  ratings report gains their rows
+- [ ] The best variants are added to the server's bot catalogue under new keys, beside the
+  current `bot-td-*`, which do not change, with the catalogue's tests and the bot picker
+  showing them; the decision, and its cost in decision time, are written down
+- [ ] A report page in the AI chapter gives the verdict: which change helped (width, the
+  inputs, depth), by how much, with the intervals, and what it costs in speed
+
+**Technical Details:**
+
+**Packages and Paths:**
+- `backend/ai/src/backgammon_ai/models/<name>/` (the promoted models and their reports),
+  `backend/ai/src/backgammon_ai/models/ratings.json`
+- `backend/server/src/backgammon_server/infrastructure/catalogue.py` and the protocol's
+  catalogue vocabulary, for the new bot keys
+- `.knowledge/03-ai/` (the report page, the champion and ladder pages)
+
+**Dependencies:**
+- Blocks: none
+- Is Blocked By: BG-87
+- Related To: BG-59 (ratings), BG-63 (the catalogue), BG-83 (the tournament report)
+
+**Testing Requirements:**
+- Unit Tests: the catalogue's tests for the new keys
+- Integration Tests: the arena bots of each promoted model play a short game
+- E2E Tests: none beyond the existing stack suite
+- Manual Testing: the campaign itself, on the owner's machine, with its timings
+
+**Related Sections from Blueprint:**
+- Technical Decisions > Decision 6: TD-Gammon Training in numpy
+- Major Components > Component 5: Built-in AI
+
+**Implementation Notes:**
+- The campaign is long: about 6 hours for a model of 80 units and more for the larger
+  ones (BG-87 records the games a second of each shape). A run saves a checkpoint every
+  1,000 games and resumes exactly, so it can stop at any time.
+- One process for each run, one or two runs at a time, so the machine stays usable.
+- A variant is promoted on its gate against PubEval, as the champion was; whether it
+  also beats the champion is the result, not a condition.
+- Costs of money: none. No model is called over a network.
+- Standards: Y404, Z304.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-88/`
+- [ ] The four campaigns run, gated and promoted, with their reports committed
+- [ ] The catalogue's new bots are tested and the picker shows them
+- [ ] `make check` passes
+- [ ] The report page is written, with the verdict
+- [ ] No linter errors
+- [ ] Meets acceptance criteria

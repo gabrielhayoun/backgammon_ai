@@ -1,6 +1,7 @@
 """The ``backgammon-train`` command line, run through ``main`` with scripted streams."""
 
 import io
+import json
 import os
 import signal
 from collections.abc import Iterator
@@ -201,3 +202,117 @@ def test_the_handler_is_restored_when_no_ctrl_c_comes() -> None:
         assert not asked()
 
     assert signal.getsignal(signal.SIGINT) is before
+
+
+# ------------------------------------------------ the network's shape (BG-87, Q007)
+
+FAST = ["--evaluate-every", "0", "--checkpoint-every", "2", "--log-every", "2"]
+
+
+def test_the_expert_encoding_and_two_layers_are_flags(tmp_path: Path) -> None:
+    folder = tmp_path / "deep"
+
+    status, output, errors = run_cli(
+        str(folder),
+        "--games",
+        "2",
+        "--seed",
+        "3",
+        "--encoding",
+        "expert-v1",
+        "--hidden-layers",
+        "6,3",
+        *FAST,
+    )
+
+    assert (status, errors) == (0, "")
+    assert output.splitlines()[1] == (
+        "seed 3, 6-3 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to "
+        "0.01 over 2 games, rounds of 1"
+    )
+    model = load_model(folder)
+    assert (model.encoding, model.network.layers, model.network.inputs) == (
+        "expert-v1",
+        (6, 3),
+        229,
+    )
+    assert json.loads((folder / MANIFEST_FILE).read_text())["format_version"] == 3
+
+
+def test_a_new_run_with_no_shape_flag_is_the_default_network(tmp_path: Path) -> None:
+    folder = tmp_path / "default"
+
+    status, output, _ = run_cli(str(folder), "--games", "2", "--seed", "3", *FAST)
+
+    assert status == 0
+    assert output.splitlines()[1].startswith("seed 3, 80 hidden units, lambda")
+    model = load_model(folder)
+    assert (model.encoding, model.network.layers) == ("tesauro-196-v1", (80,))
+
+
+def test_hidden_layers_of_one_number_is_hidden_units(tmp_path: Path) -> None:
+    layers = tmp_path / "layers"
+    units = tmp_path / "units"
+
+    run_cli(str(layers), "--games", "2", "--seed", "3", "--hidden-layers", "5", *FAST)
+    run_cli(str(units), "--games", "2", "--seed", "3", "--hidden-units", "5", *FAST)
+
+    assert (layers / "weights.npz").read_bytes() == (units / "weights.npz").read_bytes()
+    assert load_model(layers).network.layers == (5,)
+
+
+def test_an_old_run_folder_resumes_with_hidden_units(tmp_path: Path) -> None:
+    folder = tmp_path / "old"
+    run_cli(str(folder), "--games", "2", "--seed", "3", *QUICK)
+
+    status, output, _ = run_cli(str(folder), "--games", "4", *QUICK)
+
+    assert status == 0
+    assert output.startswith("resuming run 'old' from 2 games\nseed 3, 4 hidden units")
+
+
+def test_a_resumed_run_refuses_another_shape(tmp_path: Path) -> None:
+    folder = tmp_path / "shape"
+    run_cli(str(folder), "--games", "2", "--seed", "3", "--hidden-layers", "4,2", *FAST)
+
+    for flags in (["--hidden-layers", "4"], ["--hidden-units", "4"]):
+        status, _, errors = run_cli(str(folder), "--games", "4", *flags, *FAST)
+        assert status == 2
+        assert "keeps its network's shape" in errors
+    status, _, errors = run_cli(
+        str(folder), "--games", "4", "--encoding", "expert-v1", *FAST
+    )
+    assert (status, "encoding" in errors) == (2, True)
+    status, _, _ = run_cli(str(folder), "--games", "4", "--hidden-layers", "4,2", *FAST)
+    assert status == 0
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ["--hidden-layers", "4,2,1"],
+        ["--hidden-layers", "0"],
+        ["--hidden-layers", "a"],
+        ["--hidden-layers", ""],
+        ["--hidden-layers", "4", "--hidden-units", "4"],
+    ],
+)
+def test_bad_layers_are_a_usage_error_and_leave_nothing(
+    tmp_path: Path, flags: list[str]
+) -> None:
+    folder = tmp_path / "bad"
+
+    status, _, errors = run_cli(str(folder), "--games", "2", *flags, *FAST)
+
+    assert status == 2
+    assert errors.startswith("backgammon-train: error:")
+    assert not folder.exists()
+
+
+def test_an_unknown_encoding_is_refused_by_the_parser(tmp_path: Path) -> None:
+    status, _, errors = run_cli(
+        str(tmp_path / "x"), "--games", "2", "--encoding", "nope"
+    )
+
+    assert status == 2
+    assert "invalid choice" in errors

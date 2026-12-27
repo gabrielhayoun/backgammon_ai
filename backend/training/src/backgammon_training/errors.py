@@ -31,6 +31,7 @@ __all__ = [
     "ForeignReportError",
     "GatingReportError",
     "InvalidResultError",
+    "ModelNameError",
     "PromotionError",
     "RunFolderError",
     "ShortGateError",
@@ -66,7 +67,7 @@ class GatingReportError(TrainingError):
 
 
 class PromotionError(TrainingError):
-    """A candidate cannot be promoted: base class of the four refusals.
+    """A candidate cannot be promoted: base class of the five refusals.
 
     The message names the report and says what is wrong with it. Nothing is written
     when a promotion is refused.
@@ -86,6 +87,15 @@ class FailedGateError(PromotionError):
 
 class ShortGateError(PromotionError):
     """The report's gate played fewer games than the gate's standard of 10,000."""
+
+
+class ModelNameError(PromotionError):
+    """The name a candidate is promoted to cannot be used (BG-87).
+
+    It is not a model's name, it is the champion's alias (``td-raw-80``, which only a
+    promotion to the champion's folder writes), or the candidate is not the shape the
+    planned model of that name has.
+    """
 
 
 class StaleReportError(PromotionError):

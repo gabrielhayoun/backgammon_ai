@@ -6,7 +6,8 @@ image never installs it. Its pieces, from the bottom up:
 
 - :mod:`~backgammon_training.targets`: the perspective flip, and the targets of a
   finished game, the part of a TD-Gammon learner where the sign errors hide;
-- :mod:`~backgammon_training.weights`: the network's four arrays, writable;
+- :mod:`~backgammon_training.weights`: the network's arrays, writable: one hidden layer
+  or two, on any encoding's inputs (BG-87);
 - :mod:`~backgammon_training.learner`: the hand-written backward pass and TD(lambda)
   with eligibility traces, checked by a finite-difference test;
 - :mod:`~backgammon_training.selfplay`: greedy self-play at 0 plies on the engine, with
@@ -21,8 +22,8 @@ image never installs it. Its pieces, from the bottom up:
 - :mod:`~backgammon_training.gating` and :mod:`~backgammon_training.gating_report`: the
   gate, which plays a candidate against the champion or PubEval over 10,000
   duplicate-dice games, and the report it writes (spec BG-55);
-- :mod:`~backgammon_training.promotion`: the champion's folder, written only on a report
-  that passed, belongs to the candidate and is the newest;
+- :mod:`~backgammon_training.promotion`: the champion's folder, or a named model's,
+  written only on a report that passed, belongs to the candidate and is the newest;
 - :mod:`~backgammon_training.gating_cli`: the ``backgammon-gate`` and
   ``backgammon-promote`` commands.
 
@@ -55,6 +56,7 @@ from backgammon_training.errors import (
     ForeignReportError,
     GatingReportError,
     InvalidResultError,
+    ModelNameError,
     PromotionError,
     RunFolderError,
     ShortGateError,
@@ -137,6 +139,7 @@ __all__ = [
     "GatingReport",
     "GatingReportError",
     "InvalidResultError",
+    "ModelNameError",
     "PromotionError",
     "RunFolderError",
     "RunOptions",

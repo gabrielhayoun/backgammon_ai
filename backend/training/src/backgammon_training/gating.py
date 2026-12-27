@@ -164,8 +164,11 @@ def run_gate(  # noqa: PLR0913 (a gate's parts, all keyword-only)
     duplicate-dice pairs. The report goes into ``candidate_folder/gating`` under the
     next number, whatever its verdict.
 
-    :param candidate_folder: A model's folder, usually a training run's.
-    :param champion_folder: The champion's folder, which may not hold one.
+    :param candidate_folder: A model's folder, usually a training run's; the network may
+        read any encoding and have one or two hidden layers (BG-87).
+    :param champion_folder: The champion's folder, which may not hold one. It may be
+        any model's folder, to play a variant head to head against another model; each
+        network reads its own encoding.
     :param opponent: ``champion``, ``pubeval``, or ``auto``: the champion if the folder
         holds one, else PubEval.
     :param games: The games to play: even, 4 or more.
@@ -188,7 +191,9 @@ def run_gate(  # noqa: PLR0913 (a gate's parts, all keyword-only)
         msg = f"opponent: one of {', '.join(CHOICES)}, not {opponent!r}"
         raise TrainingSettingsError(msg)
     loaded = load_model(candidate_folder)
-    shipped = Model(loaded.network, loaded.provenance, "float32")
+    shipped = Model(
+        loaded.network, loaded.provenance, "float32", encoding=loaded.encoding
+    )
     digest = weights_digest(shipped)
     champion = _champion(champion_folder, opponent)
     name = "PubEval" if champion is None else repr(champion.provenance.run_id)
@@ -199,10 +204,17 @@ def run_gate(  # noqa: PLR0913 (a gate's parts, all keyword-only)
     started = clock()
     network = stored_network(shipped)
     if champion is None:
-        summary = evaluate_against_pubeval(network, games=games, seed=seed)
+        summary = evaluate_against_pubeval(
+            network, games=games, seed=seed, encoding=loaded.encoding
+        )
     else:
         summary = evaluate_against_network(
-            network, champion.network, games=games, seed=seed
+            network,
+            champion.network,
+            games=games,
+            seed=seed,
+            encoding=loaded.encoding,
+            opponent_encoding=champion.encoding,
         )
     seconds = clock() - started
     interval = summary.points_interval

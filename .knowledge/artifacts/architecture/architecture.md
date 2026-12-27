@@ -482,6 +482,7 @@ The site is Sphinx with MyST Markdown, sphinx-autoapi, Furo and Mermaid, built w
 - [ADR-015: The documentation stack: Sphinx over the knowledge base, published only when it costs nothing](ADR-015-docs-stack.md)
 - [ADR-017: The live arena and watch-only connections](ADR-017-live-arena-and-watch-only-connections.md)
 - [ADR-018: Observability: structured logs, then metrics, nothing hosted](ADR-018-observability.md)
+- [ADR-019: TD model variants: encodings, architectures, naming, and how variants are compared](ADR-019-td-model-variants.md)
 
 ### Proposed
 

@@ -360,9 +360,9 @@ uv run backgammon-arena roundrobin claude-haiku-5-5 td-1ply --money --duplicate 
 uv run backgammon-arena roundrobin claude-haiku-5-5 td-1ply --money --duplicate --games 20 --env-file .env --record runs/ --max-spend-usd 5 --strategy rag  # the same, with the LLM bot reading strategy notes: `rag` (the notes that fit each position), `primer` (the whole corpus) or `none`, the default (BG-86)
 uv run backgammon-arena llm-report runs/ --judgments judgements.jsonl.gz --results results.json --ratings-log log.json  # report recorded LLM games from their records alone: points per game, cost, latency, and the equity each play gave away against the TD champion (BG-83)
 uv run backgammon-arena ratings LOG.json --out ratings.json  # FIBS ratings of a round-robin's --json log, with each bot's points per game against PubEval (BG-59); add `--pubeval-games 0` for a log with LLM bots
-uv run backgammon-train runs/first --games 10000 --seed 1  # train the TD network (resumes if the folder holds a run)
+uv run backgammon-train runs/first --games 10000 --seed 1  # train the TD network (resumes if the folder holds a run); a variant: --encoding expert-v1 --hidden-layers 128,64 (BG-87, ADR-019)
 uv run backgammon-gate runs/first --seed 0      # 10,000 duplicate-dice games against the champion (PubEval if none); writes a gating report, exits 1 if not passed
-uv run backgammon-promote runs/first            # copy the candidate into models/champion/ only on a passing, matching, newest report
+uv run backgammon-promote runs/first            # copy the candidate into models/champion/ only on a passing, matching, newest report; --name td-expert-80 writes models/td-expert-80/ instead and never the champion
 uv run backgammon-guests clean-up   # the operator's removal of guests that never played (BG_DATABASE_URL)
 BG_BOT_TOKEN=bgb_... uv run python sdk/python/examples/random_bot.py --length 3  # the SDK's example bot plays a match on the server at :8000
 BG_BOT_TOKEN=bgb_... uv run backgammon-mcp      # the MCP server over stdio (an MCP client starts it: claude mcp add --env BG_BOT_TOKEN=... backgammon -- uv run backgammon-mcp; the owner's step)

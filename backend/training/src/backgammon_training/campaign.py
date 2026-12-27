@@ -35,6 +35,7 @@ from typing import Final, NamedTuple
 
 from backgammon_ai.arena import Summary
 from backgammon_ai.td import (
+    ENCODING_ID,
     MANIFEST_FILE,
     WEIGHTS_FILE,
     Model,
@@ -82,7 +83,7 @@ CURVE_HEADER: Final = (
 its points per game against PubEval with the 95% interval, its win rate and the games of
 the measure."""
 
-_FIXED: Final = ("seed", "hidden_units", "initial_scale")
+_FIXED: Final = ("seed", "hidden_units", "initial_scale", "second_units", "encoding")
 """The settings a resumed run keeps: they define its weights and its dice."""
 
 _MIN_EVALUATION_GAMES: Final = 4
@@ -188,12 +189,14 @@ class GameJob(NamedTuple):
     :param seed: The run's seed.
     :param game: The game's index in the run.
     :param most_plies: How many moves the game may take.
+    :param encoding: The name of the encoding the network reads.
     """
 
     network: TDNetwork
     seed: int
     game: int
     most_plies: int
+    encoding: str = ENCODING_ID
 
 
 def play_job(job: GameJob) -> Trajectory | None:
@@ -206,7 +209,10 @@ def play_job(job: GameJob) -> Trajectory | None:
     """
     try:
         return play_game(
-            job.network, game_dice(job.seed, job.game), most_plies=job.most_plies
+            job.network,
+            game_dice(job.seed, job.game),
+            most_plies=job.most_plies,
+            encoding=job.encoding,
         )
     except UnfinishedGameError:
         return None
@@ -290,7 +296,8 @@ class TrainingRun:
             raise RunFolderError(msg)
         weights = Weights.random(
             settings.seed,
-            hidden_units=settings.hidden_units,
+            hidden_layers=settings.hidden_layers,
+            inputs=settings.inputs,
             scale=settings.initial_scale,
         )
         run = cls(folder, settings, run_id or folder.resolve().name, weights, 0)
@@ -299,15 +306,15 @@ class TrainingRun:
 
     @classmethod
     def resume(
-        cls, folder: Path, *, changes: Mapping[str, float] | None = None
+        cls, folder: Path, *, changes: Mapping[str, float | str] | None = None
     ) -> "TrainingRun":
         """Continue the run in ``folder`` from its checkpoint, exactly where it left.
 
         :param folder: A run's folder.
         :param changes: Settings to give the run, by name, over those its checkpoint
             records: the trace decay, the rates, the planned games and the round size
-            may be tuned. The seed, the hidden units and the initial scale may be
-            given too, but must be the run's own.
+            may be tuned. The seed, the network's shape (hidden units, second layer and
+            encoding) and the initial scale may be given too, but must be the run's own.
         :raises RunFolderError: If the folder holds no checkpoint, the checkpoint is
             not one this package wrote, or a setting that cannot change does.
         :raises ~backgammon_ai.td.ModelFileError: If the model's files are corrupt.
@@ -319,13 +326,13 @@ class TrainingRun:
         if model.dtype != "float64":
             msg = f"{folder} holds a {model.dtype} model, not a float64 checkpoint"
             raise RunFolderError(msg)
-        recorded = TrainingSettings.from_provenance(model.provenance)
+        recorded = TrainingSettings.from_provenance(model.provenance, model.encoding)
         tuned = dict(changes or {})
         for name in _FIXED:
             if name in tuned and tuned.pop(name) != getattr(recorded, name):
                 msg = (
                     f"{folder} has {name} {getattr(recorded, name)!r}: a resumed run "
-                    "keeps its seed, its hidden units and its initial scale"
+                    "keeps its seed, its network's shape and its initial scale"
                 )
                 raise RunFolderError(msg)
         return cls(
@@ -348,7 +355,12 @@ class TrainingRun:
             seed=self.settings.seed,
             hyperparameters=self.settings.hyperparameters(),
         )
-        model = Model(self.weights.network(), provenance, dtype="float64")
+        model = Model(
+            self.weights.network(),
+            provenance,
+            dtype="float64",
+            encoding=self.settings.encoding,
+        )
         self.folder.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=self.folder) as scratch:
             save_model(model, Path(scratch))
@@ -391,7 +403,10 @@ class TrainingRun:
             while self.games_done < options.games and not stopped:
                 games = range(self.games_done, self.games_done + round_size)
                 trajectories = players.play(
-                    self.weights.network(), self.settings.seed, games
+                    self.weights.network(),
+                    self.settings.seed,
+                    games,
+                    self.settings.encoding,
                 )
                 moves = unfinished = 0
                 for game, trajectory in zip(games, trajectories, strict=True):
@@ -424,6 +439,7 @@ class TrainingRun:
             self.weights.network(),
             games=options.evaluation_games,
             seed=self.settings.seed,
+            encoding=self.settings.encoding,
         )
         self.folder.mkdir(parents=True, exist_ok=True)
         path = self.folder / CURVE_FILE
@@ -554,10 +570,10 @@ class _Players:
             self._pool.shutdown()
 
     def play(
-        self, network: TDNetwork, seed: int, games: range
+        self, network: TDNetwork, seed: int, games: range, encoding: str = ENCODING_ID
     ) -> list[Trajectory | None]:
         """Play the games with the frozen network, and return them in order."""
-        jobs = [GameJob(network, seed, game, MOST_PLIES) for game in games]
+        jobs = [GameJob(network, seed, game, MOST_PLIES, encoding) for game in games]
         if self._pool is None:
             return [play_job(job) for job in jobs]
         return list(self._pool.map(play_job, jobs))
