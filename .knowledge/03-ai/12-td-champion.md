@@ -167,6 +167,10 @@ A refusal exits 1 and writes nothing. The ticket names three refusals (stale, fa
 
 A promotion writes the three files into the champion's folder: the weights in float32, the manifest of format 2 with the report's summary, and the report. They go through a scratch folder and are moved into place, the manifest last, so a failure leaves the old champion, or a folder whose manifest the loader refuses, never a manifest that vouches for other weights. The champion's provenance is the candidate's.
 
+## Beside the champion (BG-87)
+
+Models that differ from the champion in one way, a wider network, the expert inputs, a second layer, are committed in folders of their own, `models/<name>/`, and never replace it: `backgammon-gate` plays them against PubEval or head to head against it, and `backgammon-promote --name` writes their folder and leaves `champion/` as it is. See [TD variants](19-td-variants.md).
+
 ## Replacing the champion
 
 A later candidate is gated against the champion with the same command (`auto` picks it), and promoted with the same one; its manifest's summary then names the champion it beat by hash (`opponent_sha256`). The three files are replaced and the repository's history is the history of champions: no file is renamed and no history is kept beside the champion. A candidate that is only as good as the champion fails: the lower end of the interval must be above zero.

@@ -11,20 +11,19 @@ carries it. Three files:
   ``backgammon-promote`` (the ``backgammon_training`` package) beside the model.
 
 A later champion replaces the three files; the repository's history is the history of
-champions. The bots of the ladder (BG-56) load it with :func:`load_champion`, once, when
-they are built.
+champions. The other committed models, the named variants (BG-87), live in folders of
+their own beside it (:mod:`backgammon_ai.model_names`) and never replace it. The bots
+of the ladder (BG-56) load it with :func:`load_champion`, once, when they are built.
 """
 
 from pathlib import Path
 from typing import Final
 
+from backgammon_ai.model_names import CHAMPION_FOLDER
 from backgammon_ai.td.errors import ModelFormatError
 from backgammon_ai.td.model import MANIFEST_FILE, Model, load_model
 
 __all__ = ["CHAMPION_FOLDER", "REPORT_FILE", "has_champion", "load_champion"]
-
-CHAMPION_FOLDER: Final = Path(__file__).resolve().parents[1] / "models" / "champion"
-"""The folder of the committed champion, next to the package's code."""
 
 REPORT_FILE: Final = "gating-report.json"
 """The name of the gating report that sits beside a champion's model."""

@@ -3,7 +3,7 @@
 .. code-block:: text
 
     backgammon-gate CANDIDATE [--opponent auto|pubeval|champion] [--games N] [--seed S]
-    backgammon-promote CANDIDATE [--report FILE]
+    backgammon-promote CANDIDATE [--report FILE] [--name NAME]
 
 ``backgammon-gate`` plays the candidate, a model's folder (usually a training run's),
 against the reigning champion, or PubEval when none reigns, over ``--games`` games in
@@ -21,7 +21,16 @@ foreign, failed, short or stale report, each with its own message; nothing is wr
 and 2 for a usage error or files that cannot be used.
 
 Both take ``--champion FOLDER``, the champion's folder: the one committed in the AI
-package by default.
+package by default. For ``backgammon-gate`` it may be any model's folder (BG-87), so
+that a variant plays another model head to head with ``--opponent champion``: each
+network reads its own encoding.
+
+``backgammon-promote --name NAME`` (BG-87, ADR-019) writes the candidate as the named
+model ``models/NAME/`` of the AI package instead (``--models FOLDER`` for another
+folder), on a report against PubEval or against the champion that reigns, and never
+writes the champion's folder. The name is ``td-`` and words, such as ``td-expert-80``;
+``td-raw-80`` is the champion's own alias and is refused, and a planned name wants its
+planned shape. Such a refusal exits with 1, like the others.
 """
 
 import argparse
@@ -32,6 +41,7 @@ from pathlib import Path
 from typing import Final, TextIO
 
 from backgammon_ai.arena import ArenaError
+from backgammon_ai.model_names import MODELS_FOLDER
 from backgammon_ai.td import CHAMPION_FOLDER, ModelFileError
 from backgammon_training.errors import PromotionError, TrainingError
 from backgammon_training.gating import (
@@ -68,6 +78,8 @@ class _PromoteArguments(argparse.Namespace):
     candidate: Path
     report: Path | None
     champion: Path
+    name: str | None
+    models: Path
 
 
 def _parser(program: str, description: str) -> argparse.ArgumentParser:
@@ -80,7 +92,8 @@ def _parser(program: str, description: str) -> argparse.ArgumentParser:
         "--champion",
         type=Path,
         default=CHAMPION_FOLDER,
-        help="the champion's folder (the one committed in the AI package)",
+        help="the champion's folder (the one committed in the AI package); for the "
+        "gate, any model's folder to play head to head",
     )
     return parser
 
@@ -178,6 +191,17 @@ def promote_main(
     parser.add_argument(
         "--report", type=Path, help="the report to promote on (the newest by default)"
     )
+    parser.add_argument(
+        "--name",
+        help="promote to the named model models/NAME, such as td-expert-80, and leave "
+        "the champion alone (the champion by default)",
+    )
+    parser.add_argument(
+        "--models",
+        type=Path,
+        default=MODELS_FOLDER,
+        help="the folder of the named models (the one committed in the AI package)",
+    )
     writer = sys.stdout if stdout is None else stdout
     errors = sys.stderr if stderr is None else stderr
     try:
@@ -190,6 +214,8 @@ def promote_main(
             arguments.candidate,
             champion_folder=arguments.champion,
             report=arguments.report,
+            name=arguments.name,
+            models_folder=arguments.models,
         )
     except PromotionError as error:
         errors.write(f"backgammon-promote: refused: {error}\n")
@@ -199,9 +225,14 @@ def promote_main(
         return _USAGE_ERROR
     gating = champion.gating
     assert gating is not None  # noqa: S101 (promote gives the champion its gate)
+    where = (
+        f"the champion in {arguments.champion}"
+        if arguments.name is None
+        else f"the model {arguments.name!r} in {arguments.models / arguments.name}"
+    )
     writer.write(
-        f"promoted {champion.provenance.run_id!r} to the champion in "
-        f"{arguments.champion}: {gating.points_per_game:+.3f} points a game, 95% "
+        f"promoted {champion.provenance.run_id!r} to {where}: "
+        f"{gating.points_per_game:+.3f} points a game, 95% "
         f"interval {gating.points_low:+.3f} to {gating.points_high:+.3f}, over "
         f"{gating.games:,} games from seed {gating.seed}\n"
     )

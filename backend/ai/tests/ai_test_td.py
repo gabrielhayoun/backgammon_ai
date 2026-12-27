@@ -229,3 +229,61 @@ def zip_of(members: Mapping[str, bytes]) -> bytes:
         for name, data in members.items():
             archive.writestr(name, data)
     return buffer.getvalue()
+
+
+# ------------------------------------------------- the expert encoding's references
+
+
+def reference_expert(position: Position) -> list[float]:
+    """Return the 33 expert inputs but the shots, point by point, in plain Python.
+
+    The side on roll's 15, its opponent's 15 and the 3 shared, as ``backgammon_ai.td.
+    expert`` documents them, with the exposure and the escapes left at ``nan`` for the
+    caller to fill in: they are counted by the engine, not by this reference.
+    """
+    sides = (position.on_roll, position.opponent)
+    pips = []
+    rearmost = []
+    blocks: list[list[float]] = []
+    for counts in sides:
+        points = counts[1:25]
+        made = [count >= 2 for count in points]
+        run = longest = 0
+        for point_made in made:
+            run = run + 1 if point_made else 0
+            longest = max(longest, run)
+        total = sum(point * counts[point] for point in range(1, 25)) + 25 * counts[25]
+        occupied = [slot for slot in range(1, 26) if counts[slot] > 0]
+        deepest = max(occupied) if occupied else 0
+        pips.append(total)
+        rearmost.append(deepest)
+        blocks.append(
+            [
+                total / 200,
+                min(sum(count == 1 for count in points), 4) / 4,
+                math.nan,
+                math.nan,
+                min(longest, 6) / 6,
+                sum(made[0:6]) / 6,
+                sum(made[18:24]) / 6,
+                float(made[19] or made[20]),
+                (sum(points[18:24]) + counts[25]) / 15,
+                sum(points[0:6]) / 15,
+                sum(max(count - 2, 0) for count in points) / 13,
+                max(points) / 15,
+                sum(made) / 7,
+                deepest / 25,
+                (
+                    sum(((point + 5) // 6) * counts[point] for point in range(1, 25))
+                    + 4 * counts[25]
+                )
+                / 60,
+            ]
+        )
+    own, theirs = pips
+    shared = [
+        float(rearmost[0] + rearmost[1] > 25),
+        max(-1.0, min(1.0, (theirs - own) / 100)),
+        own / (own + theirs) if own + theirs else 0.5,
+    ]
+    return [*blocks[0], *blocks[1], *shared]

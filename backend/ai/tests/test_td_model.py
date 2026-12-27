@@ -17,6 +17,7 @@ import numpy as np
 import pytest
 from ai_test_td import (
     SEED,
+    SEEDED_GATING,
     SEEDED_PROVENANCE,
     Manifest,
     archive_of,
@@ -31,11 +32,15 @@ from ai_test_td import (
 
 from backgammon_ai.td import (
     ARRAY_NAMES,
+    CHAMPION_FOLDER,
+    DEEP_ARRAY_NAMES,
     ENCODING_ID,
     FORMAT,
     FORMAT_VERSION,
     MANIFEST_FILE,
     WEIGHTS_FILE,
+    Dtype,
+    GatingSummary,
     InvalidNetworkError,
     Model,
     ModelChecksumError,
@@ -45,9 +50,12 @@ from backgammon_ai.td import (
     ModelVersionError,
     Provenance,
     TDNetwork,
+    get_encoding,
     load_model,
     random_network,
     save_model,
+    stored_network,
+    weights_digest,
 )
 
 SEEDED: Final = seeded_network()
@@ -274,18 +282,18 @@ def in_provenance(**fields: object) -> Callable[[Manifest], Manifest]:
     return change
 
 
-@pytest.mark.parametrize("version", [3, 0, "1", "2", 2.0, True, None], ids=repr)
+@pytest.mark.parametrize("version", [4, 0, "1", "2", 2.0, True, None], ids=repr)
 def test_an_unknown_format_version_is_refused(folder: Path, version: object) -> None:
     tamper(folder, manifest=changed(format_version=version))
 
-    with pytest.raises(ModelVersionError, match="reads versions 1 and 2 only"):
+    with pytest.raises(ModelVersionError, match="reads versions 1, 2 and 3 only"):
         load_model(folder)
 
 
 def test_a_newer_version_is_refused_before_its_unknown_fields_are_read(
     folder: Path,
 ) -> None:
-    tamper(folder, manifest=lambda _: {"format": FORMAT, "format_version": 3})
+    tamper(folder, manifest=lambda _: {"format": FORMAT, "format_version": 4})
 
     with pytest.raises(ModelVersionError):
         load_model(folder)
@@ -493,3 +501,187 @@ def test_a_manifest_written_by_hand_is_read_as_well(folder: Path) -> None:
     write_manifest(folder, read_manifest(folder))
 
     assert load_model(folder).provenance == SEEDED_PROVENANCE
+
+
+# ----------------------------------------- format 3: another encoding, two layers
+
+
+def layered(
+    folder: Path,
+    *,
+    encoding: str = "expert-v1",
+    layers: tuple[int, ...] = (6,),
+    gating: GatingSummary | None = None,
+    dtype: Dtype = "float32",
+) -> Model:
+    """Save a model of the given encoding and hidden layers into ``folder``."""
+    inputs = get_encoding(encoding).inputs
+    network = random_network(SEED, hidden_layers=layers, inputs=inputs)
+    model = Model(network, SEEDED_PROVENANCE, dtype, gating, encoding)
+    save_model(model, folder)
+    return model
+
+
+@pytest.mark.parametrize(
+    ("encoding", "layers", "version"),
+    [
+        ("expert-v1", (6,), 3),
+        ("expert-v1", (6, 4), 3),
+        ("tesauro-196-v1", (6, 4), 3),
+        ("tesauro-196-v1", (6,), 1),
+    ],
+)
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
+def test_a_model_of_any_encoding_and_layers_round_trips(
+    tmp_path: Path, encoding: str, layers: tuple[int, ...], version: int, dtype: Dtype
+) -> None:
+    saved = layered(tmp_path, encoding=encoding, layers=layers, dtype=dtype)
+
+    loaded = load_model(tmp_path)
+    manifest = read_manifest(tmp_path)
+
+    assert manifest["format_version"] == version == saved.format_version
+    assert loaded.encoding == encoding
+    assert loaded.network.layers == layers
+    assert loaded.dtype == dtype
+    assert loaded.gating is None
+    assert "gating" not in manifest
+    if version == 3:
+        inputs = get_encoding(encoding).inputs
+        assert manifest["layers"] == [inputs, *layers, 5]
+    else:
+        assert "layers" not in manifest
+    stored = stored_network(saved)
+    for name in ("hidden_weights", "hidden_biases", "output_weights", "output_biases"):
+        np.testing.assert_array_equal(
+            getattr(loaded.network, name), getattr(stored, name)
+        )
+    assert weights_digest(saved) == manifest["weights_sha256"]
+
+
+def test_a_deep_model_keeps_six_arrays_in_its_weights_file(tmp_path: Path) -> None:
+    layered(tmp_path, layers=(6, 4))
+
+    assert list(read_arrays(tmp_path)) == list(DEEP_ARRAY_NAMES)
+    assert read_manifest(tmp_path)["shapes"] == {
+        "hidden_weights": [229, 6],
+        "hidden_biases": [6],
+        "second_weights": [6, 4],
+        "second_biases": [4],
+        "output_weights": [4, 5],
+        "output_biases": [5],
+    }
+
+
+def test_a_gated_model_of_format_3_carries_its_gating_summary(tmp_path: Path) -> None:
+    layered(tmp_path, gating=SEEDED_GATING)
+
+    loaded = load_model(tmp_path)
+
+    assert read_manifest(tmp_path)["format_version"] == 3
+    assert loaded.gating == SEEDED_GATING
+
+
+def test_the_manifest_of_format_3_has_exactly_its_fields(tmp_path: Path) -> None:
+    layered(tmp_path)
+    assert list(read_manifest(tmp_path)) == [
+        "format",
+        "format_version",
+        "encoding",
+        "dtype",
+        "shapes",
+        "weights_sha256",
+        "provenance",
+        "layers",
+    ]
+    layered(tmp_path, gating=SEEDED_GATING)
+    assert list(read_manifest(tmp_path))[-2:] == ["layers", "gating"]
+
+
+def test_format_1_and_2_models_still_read_exactly_as_before(tmp_path: Path) -> None:
+    for gating, version in ((None, 1), (SEEDED_GATING, 2)):
+        write_seeded_model(tmp_path, gating=gating)
+        manifest = read_manifest(tmp_path)
+        loaded = load_model(tmp_path)
+
+        assert manifest["format_version"] == version
+        assert manifest["encoding"] == ENCODING_ID
+        assert "layers" not in manifest
+        assert loaded.encoding == ENCODING_ID
+        assert loaded.network.layers == (80,)
+
+
+def test_the_committed_champion_is_unchanged() -> None:
+    folder = CHAMPION_FOLDER
+    manifest = read_manifest(folder)
+    champion = load_model(folder)
+
+    assert manifest["format_version"] == 2
+    assert manifest["encoding"] == ENCODING_ID
+    assert (
+        hashlib.sha256((folder / WEIGHTS_FILE).read_bytes()).hexdigest()
+        == (manifest["weights_sha256"])
+    )
+    assert weights_digest(champion) == manifest["weights_sha256"]
+    assert champion.network.layers == (80,)
+    assert champion.network.inputs == 196
+
+
+@pytest.mark.parametrize(
+    ("change", "error", "message"),
+    [
+        (without("layers"), ModelFormatError, "missing layers"),
+        (changed(layers=[229, 6]), ModelFormatError, "layers: a list of the inputs"),
+        (changed(layers=[229, 6, 4]), ModelFormatError, "layers: a list of the inputs"),
+        (changed(layers=[229, 0, 5]), ModelFormatError, "layers: a list of the inputs"),
+        (changed(layers="229-6-5"), ModelFormatError, "layers: a list of the inputs"),
+        (changed(layers=[196, 6, 5]), ModelShapeError, "read 196 inputs"),
+        (changed(encoding="expert-v9"), ModelFormatError, "encoding 'expert-v9'"),
+        (changed(extra=1), ModelFormatError, "unexpected extra"),
+    ],
+)
+def test_a_model_of_format_3_that_breaks_its_format_is_refused(
+    tmp_path: Path,
+    change: Callable[[Manifest], object],
+    error: type[Exception],
+    message: str,
+) -> None:
+    layered(tmp_path)
+    tamper(tmp_path, manifest=change)
+
+    with pytest.raises(error, match=message):
+        load_model(tmp_path)
+
+
+def test_format_3_refuses_shapes_that_are_not_its_layers(tmp_path: Path) -> None:
+    layered(tmp_path, layers=(6, 4))
+    tamper(tmp_path, manifest=changed(layers=[229, 6, 5, 5]))
+
+    with pytest.raises(ModelShapeError, match="do not make the network"):
+        load_model(tmp_path)
+
+
+def test_format_3_refuses_shapes_for_the_wrong_number_of_layers(tmp_path: Path) -> None:
+    layered(tmp_path, layers=(6, 4))
+    tamper(tmp_path, manifest=changed(layers=[229, 6, 5]))
+
+    with pytest.raises(ModelFormatError, match="shapes: an object that gives each of"):
+        load_model(tmp_path)
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_format_1_and_2_refuse_another_encoding(tmp_path: Path, version: int) -> None:
+    write_seeded_model(tmp_path, gating=SEEDED_GATING if version == 2 else None)
+    tamper(tmp_path, manifest=changed(encoding="expert-v1"))
+
+    with pytest.raises(ModelFormatError, match="encoding 'expert-v1'"):
+        load_model(tmp_path)
+
+
+def test_a_model_refuses_an_encoding_that_does_not_fit_its_network() -> None:
+    with pytest.raises(InvalidNetworkError, match="makes 229 inputs"):
+        Model(
+            random_network(1, hidden_units=3), SEEDED_PROVENANCE, encoding="expert-v1"
+        )
+    with pytest.raises(InvalidNetworkError, match="no encoding is named"):
+        Model(random_network(1, hidden_units=3), SEEDED_PROVENANCE, encoding="nope")

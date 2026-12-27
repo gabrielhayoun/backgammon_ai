@@ -40,46 +40,60 @@ _OFFSET: Final = np.array([1.0, 0.0, 0.0, 0.0, 0.0])
 """What the flip adds: the 1 of ``1 - win``."""
 
 
+type Layers = int | tuple[int, ...]
+"""The hidden units of a network: one number, or one for each of two hidden layers."""
+
+
 def flatten(weights: Weights) -> FloatArray:
-    """Return the weights' parameters as one vector: W1, b1, W2, b2."""
-    return np.concatenate(
-        [
-            weights.hidden_weights.ravel(),
-            weights.hidden_biases,
-            weights.output_weights.ravel(),
-            weights.output_biases,
-        ]
-    )
+    """Return the weights' parameters as one vector: W1, b1, [W2, b2,] W3, b3."""
+    parts = [weights.hidden_weights.ravel(), weights.hidden_biases]
+    if weights.second_weights is not None and weights.second_biases is not None:
+        parts += [weights.second_weights.ravel(), weights.second_biases]
+    parts += [weights.output_weights.ravel(), weights.output_biases]
+    return np.concatenate(parts)
 
 
-def unflatten(vector: FloatArray, hidden_units: int) -> Weights:
+def unflatten(vector: FloatArray, layers: Layers, inputs: int = INPUTS) -> Weights:
     """Return the weights that :func:`flatten` made ``vector`` of."""
-    first = INPUTS * hidden_units
-    second = first + hidden_units
-    third = second + hidden_units * OUTPUTS
-    return Weights(
-        vector[:first].reshape(INPUTS, hidden_units),
-        vector[first:second],
-        vector[second:third].reshape(hidden_units, OUTPUTS),
-        vector[third:],
-    )
+    units = (layers,) if isinstance(layers, int) else layers
+    shapes = [(inputs, units[0]), (units[0],)]
+    if len(units) == 2:
+        shapes += [(units[0], units[1]), (units[1],)]
+    shapes += [(units[-1], OUTPUTS), (OUTPUTS,)]
+    arrays: list[FloatArray] = []
+    start = 0
+    for shape in shapes:
+        size = int(np.prod(shape))
+        arrays.append(vector[start : start + size].reshape(shape))
+        start += size
+    if len(units) == 2:
+        first_weights, first_biases, second_weights, second_biases = arrays[:4]
+        return Weights(
+            first_weights,
+            first_biases,
+            arrays[4],
+            arrays[5],
+            second_weights,
+            second_biases,
+        )
+    return Weights(arrays[0], arrays[1], arrays[2], arrays[3])
 
 
 def numeric_jacobian(
-    vector: FloatArray, hidden_units: int, inputs: FloatArray
+    vector: FloatArray, layers: Layers, inputs: FloatArray
 ) -> FloatArray:
     """Return the outputs' derivatives by central differences: shape ``(5, P)``.
 
     :param vector: The parameters, as :func:`flatten` writes them.
-    :param hidden_units: The network's hidden units.
-    :param inputs: One position's 196 inputs.
+    :param layers: The network's hidden units: one number, or two.
+    :param inputs: One position's inputs.
     """
     jacobian = np.empty((OUTPUTS, vector.size))
     for index in range(vector.size):
         step = np.zeros(vector.size)
         step[index] = EPSILON
-        _, above = unflatten(vector + step, hidden_units).forward(inputs)
-        _, below = unflatten(vector - step, hidden_units).forward(inputs)
+        _, above = unflatten(vector + step, layers, inputs.size).forward(inputs)
+        _, below = unflatten(vector - step, layers, inputs.size).forward(inputs)
         jacobian[:, index] = (above - below) / (2 * EPSILON)
     return jacobian
 
@@ -98,23 +112,24 @@ def reference_learn_game(
     side's point of view before adding that side's gradient.
 
     :param weights: The weights before the game; not changed.
-    :param inputs: The inputs of the position before each move, ``(T, 196)``.
+    :param inputs: The inputs of the position before each move, ``(T, I)``.
     :param points: What the last mover won: 1, 2 or 3.
     :param trace_decay: Lambda.
     :param rate: The learning rate.
     """
-    hidden_units = weights.hidden_units
+    layers = weights.layers
+    width = weights.inputs
     vector = flatten(weights)
     trace = np.zeros((OUTPUTS, vector.size))
     last = len(inputs) - 1
     for move in range(last + 1):
-        _, outputs = unflatten(vector, hidden_units).forward(inputs[move])
+        _, outputs = unflatten(vector, layers, width).forward(inputs[move])
         if move < last:
-            _, following = unflatten(vector, hidden_units).forward(inputs[move + 1])
+            _, following = unflatten(vector, layers, width).forward(inputs[move + 1])
             target = _ROTATION @ following + _OFFSET
         else:
             target = np.array([1.0, float(points >= 2), float(points == 3), 0.0, 0.0])
-        gradient = numeric_jacobian(vector, hidden_units, inputs[move])
+        gradient = numeric_jacobian(vector, layers, inputs[move])
         trace = trace_decay * (_ROTATION @ trace) + gradient
         vector = vector + rate * ((target - outputs) @ trace)
-    return unflatten(vector, hidden_units)
+    return unflatten(vector, layers, width)

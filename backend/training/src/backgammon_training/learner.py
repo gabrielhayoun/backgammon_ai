@@ -33,11 +33,21 @@ the update is the same whichever side is taken as the first.
 The hidden weights' gradient of each output is an outer product, so a trace keeps only
 the factors that the inputs multiply. A finite-difference test checks the whole pass
 (``test_gradient``).
+
+**Two hidden layers** (BG-87, Q004). With ``h1 = s(x W1 + b1)``, ``h2 = s(h1 W2 + b2)``
+and ``o = s(h2 W3 + b3)``, the signal that reaches the second layer is
+``S2[k, j] = W3[j, k] o_k (1 - o_k) h2_j (1 - h2_j)``, the one the first layer got in
+the network of one; and the signal that reaches the first is ``S1[k, i] = (sum_j
+S2[k, j] W2[i, j]) h1_i (1 - h1_i)``. Then ``do_k/db2 = S2[k]``, ``do_k/dW2[i, j] = h1_i
+S2[k, j]``, ``do_k/db1 = S1[k]`` and ``do_k/dW1[a, i] = x_a S1[k, i]``. The traces keep
+each of them with the same flip for the other side's moves, and the update is the same
+sum; the finite-difference test covers every parameter of both shapes.
 """
 
 import numpy as np
 
 from backgammon_ai.td import INPUTS, OUTPUTS, FloatArray
+from backgammon_training.errors import TrainingError
 from backgammon_training.selfplay import Trajectory
 from backgammon_training.targets import flip_outputs, flip_rows, result_vector
 from backgammon_training.weights import Weights
@@ -52,20 +62,44 @@ class Traces:
     and each has the shape of a parameter array, so the arrays carry a leading axis of
     five.
 
-    :param hidden_units: The network's hidden units.
+    :param hidden_units: The network's first hidden units.
+    :param inputs: The network's inputs: 196 for Tesauro's encoding.
+    :param second_units: The second hidden layer's units, or ``None`` for a network of
+        one hidden layer.
 
     >>> Traces(hidden_units=3).hidden_weights.shape
     (5, 196, 3)
+    >>> Traces(hidden_units=3, second_units=2).second_weights.shape
+    (5, 3, 2)
     """
 
-    __slots__ = ("hidden_biases", "hidden_weights", "output_biases", "output_weights")
+    __slots__ = (
+        "hidden_biases",
+        "hidden_weights",
+        "output_biases",
+        "output_weights",
+        "second_biases",
+        "second_weights",
+    )
 
-    def __init__(self, hidden_units: int) -> None:
+    def __init__(
+        self,
+        hidden_units: int,
+        *,
+        inputs: int = INPUTS,
+        second_units: int | None = None,
+    ) -> None:
         """Start with every trace zero."""
-        self.hidden_weights = np.zeros((OUTPUTS, INPUTS, hidden_units))
+        last = hidden_units if second_units is None else second_units
+        self.hidden_weights = np.zeros((OUTPUTS, inputs, hidden_units))
         self.hidden_biases = np.zeros((OUTPUTS, hidden_units))
-        self.output_weights = np.zeros((OUTPUTS, hidden_units, OUTPUTS))
+        self.output_weights = np.zeros((OUTPUTS, last, OUTPUTS))
         self.output_biases = np.zeros((OUTPUTS, OUTPUTS))
+        self.second_weights: FloatArray | None = None
+        self.second_biases: FloatArray | None = None
+        if second_units is not None:
+            self.second_weights = np.zeros((OUTPUTS, hidden_units, second_units))
+            self.second_biases = np.zeros((OUTPUTS, second_units))
 
     def reset(self) -> None:
         """Set every trace to zero, as at the start of a game."""
@@ -73,6 +107,9 @@ class Traces:
         self.hidden_biases.fill(0.0)
         self.output_weights.fill(0.0)
         self.output_biases.fill(0.0)
+        if self.second_weights is not None and self.second_biases is not None:
+            self.second_weights.fill(0.0)
+            self.second_biases.fill(0.0)
 
 
 class TDLearner:
@@ -97,7 +134,11 @@ class TDLearner:
         """Keep the weights, and start with zero traces."""
         self.weights = weights
         self.trace_decay = trace_decay
-        self.traces = Traces(weights.hidden_units)
+        self.traces = Traces(
+            weights.hidden_units,
+            inputs=weights.inputs,
+            second_units=weights.second_units,
+        )
 
     def learn_game(self, trajectory: Trajectory, rate: float) -> None:
         """Replay a finished game, changing the weights after each move.
@@ -116,14 +157,21 @@ class TDLearner:
         for move in range(last + 1):
             flipped = move % 2 == 1
             if move < last:
-                hidden, outputs = self.weights.forward(inputs[move : move + 2])
+                first, hidden, outputs = self.weights.forward_layers(
+                    inputs[move : move + 2]
+                )
                 target = flip_outputs(outputs[1])
-                hidden, outputs = hidden[0], outputs[0]
+                first, hidden, outputs = first[0], hidden[0], outputs[0]
             else:
-                hidden, outputs = self.weights.forward(inputs[move])
+                first, hidden, outputs = self.weights.forward_layers(inputs[move])
                 target = result_vector(trajectory.points)
             delta = target - outputs
-            self.accumulate(inputs[move], hidden, outputs, flipped=flipped)
+            if self.weights.second_weights is None:
+                self.accumulate(inputs[move], hidden, outputs, flipped=flipped)
+            else:
+                self.accumulate_deep(
+                    inputs[move], first, hidden, outputs, flipped=flipped
+                )
             self.update(flip_rows(delta) if flipped else delta, rate)
 
     def accumulate(
@@ -161,6 +209,59 @@ class TDLearner:
         traces.output_biases *= decay
         traces.output_biases += diagonal
 
+    def accumulate_deep(
+        self,
+        inputs: FloatArray,
+        first: FloatArray,
+        second: FloatArray,
+        outputs: FloatArray,
+        *,
+        flipped: bool,
+    ) -> None:
+        """Decay the traces, and add one position's gradient, for two hidden layers.
+
+        :param inputs: The position's inputs.
+        :param first: The first hidden layer's activations.
+        :param second: The second hidden layer's activations.
+        :param outputs: The raw outputs the weights give them.
+        :param flipped: Whether the position's side on roll is the opponent of the side
+            that opened the game: the gradient is then that of the flipped outputs.
+        :raises TrainingError: If the weights have no second layer.
+        """
+        weights, traces = self.weights, self.traces
+        if (
+            weights.second_weights is None
+            or traces.second_weights is None
+            or traces.second_biases is None
+        ):
+            msg = "the weights have one hidden layer: use accumulate"
+            raise TrainingError(msg)
+        slope = outputs * (1.0 - outputs)
+        signal_second = (weights.output_weights.T * slope[:, None]) * (
+            second * (1.0 - second)
+        )
+        signal_first = (signal_second @ weights.second_weights.T) * (
+            first * (1.0 - first)
+        )
+        diagonal = np.diag(slope)
+        if flipped:
+            signal_second = flip_rows(signal_second)
+            signal_first = flip_rows(signal_first)
+            diagonal = flip_rows(diagonal)
+        decay = self.trace_decay
+        traces.hidden_weights *= decay
+        traces.hidden_weights += inputs[None, :, None] * signal_first[:, None, :]
+        traces.hidden_biases *= decay
+        traces.hidden_biases += signal_first
+        traces.second_weights *= decay
+        traces.second_weights += first[None, :, None] * signal_second[:, None, :]
+        traces.second_biases *= decay
+        traces.second_biases += signal_second
+        traces.output_weights *= decay
+        traces.output_weights += second[None, :, None] * diagonal[:, None, :]
+        traces.output_biases *= decay
+        traces.output_biases += diagonal
+
     def update(self, delta: FloatArray, rate: float) -> None:
         """Move the weights along the traces: ``w += rate * sum_k delta[k] * z[k]``.
 
@@ -172,6 +273,14 @@ class TDLearner:
         weights.hidden_biases += rate * (delta @ traces.hidden_biases)
         weights.output_weights += rate * _combine(delta, traces.output_weights)
         weights.output_biases += rate * (delta @ traces.output_biases)
+        if (
+            weights.second_weights is not None
+            and weights.second_biases is not None
+            and traces.second_weights is not None
+            and traces.second_biases is not None
+        ):
+            weights.second_weights += rate * _combine(delta, traces.second_weights)
+            weights.second_biases += rate * (delta @ traces.second_biases)
 
 
 def _combine(delta: FloatArray, trace: FloatArray) -> FloatArray:

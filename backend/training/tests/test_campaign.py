@@ -465,9 +465,11 @@ def test_the_speed_leaves_the_evaluations_out(
         now[0] += 1.0
         return real_play(job)
 
-    def slow_evaluate(network: TDNetwork, *, games: int, seed: int) -> Summary:
+    def slow_evaluate(
+        network: TDNetwork, *, games: int, seed: int, encoding: str
+    ) -> Summary:
         now[0] += 100.0
-        return real_evaluate(network, games=games, seed=seed)
+        return real_evaluate(network, games=games, seed=seed, encoding=encoding)
 
     monkeypatch.setattr(campaign, "play_job", slow_play)
     monkeypatch.setattr(campaign, "evaluate_against_pubeval", slow_evaluate)
@@ -521,3 +523,94 @@ def test_a_report_of_no_time_or_no_game_has_no_rates() -> None:
 
     assert report.games_per_second == 0.0
     assert report.moves_per_game == 0.0
+
+
+# ------------------------------------------------ the network's shape (BG-87, Q007)
+
+SHAPES = [
+    pytest.param({"hidden_units": 5}, 3, id="tesauro-5"),
+    pytest.param({"hidden_units": 6, "encoding": "expert-v1"}, 3, id="expert-6"),
+    pytest.param(
+        {"hidden_units": 6, "second_units": 3, "encoding": "expert-v1"}, 3, id="deep"
+    ),
+    pytest.param({"hidden_units": 5, "second_units": 3}, 3, id="tesauro-deep"),
+]
+
+
+@pytest.mark.parametrize(("shape", "version"), SHAPES)
+def test_a_run_of_any_shape_trains_and_checkpoints_it(
+    tmp_path: Path, shape: dict[str, object], version: int
+) -> None:
+    settings = TrainingSettings(seed=2, planned_games=100, **shape)  # type: ignore[arg-type]
+    run = trained(tmp_path, settings, 2)
+
+    model = load_model(tmp_path)
+    manifest = json.loads((tmp_path / MANIFEST_FILE).read_text(encoding="utf-8"))
+
+    assert model.encoding == settings.encoding
+    assert model.network.layers == settings.hidden_layers
+    assert model.network.inputs == settings.inputs
+    assert model.dtype == "float64"
+    assert model.provenance.games == run.games_done == 2
+    plain = settings.encoding == "tesauro-196-v1" and settings.second_units is None
+    assert manifest["format_version"] == (1 if plain else version)
+
+
+@pytest.mark.parametrize("shape", [pytest.param(s.values[0], id=s.id) for s in SHAPES])
+def test_a_resumed_run_of_any_shape_equals_an_uninterrupted_one(
+    tmp_path: Path, shape: dict[str, object]
+) -> None:
+    settings = TrainingSettings(seed=5, planned_games=100, **shape)  # type: ignore[arg-type]
+    trained(tmp_path / "straight", settings, 4)
+    trained(tmp_path / "broken", settings, 2)
+
+    resumed = TrainingRun.resume(tmp_path / "broken")
+    assert resumed.settings == settings
+    resumed.train(options(4), log=quiet)
+
+    assert checksum(tmp_path / "broken") == checksum(tmp_path / "straight")
+
+
+def test_a_resumed_run_keeps_its_encoding_and_its_layers(tmp_path: Path) -> None:
+    settings = TrainingSettings(
+        seed=1, hidden_units=4, second_units=2, encoding="expert-v1", planned_games=50
+    )
+    trained(tmp_path, settings, 2)
+
+    with pytest.raises(RunFolderError, match="encoding"):
+        TrainingRun.resume(tmp_path, changes={"encoding": "tesauro-196-v1"})
+    with pytest.raises(RunFolderError, match="second_units"):
+        TrainingRun.resume(tmp_path, changes={"second_units": 3})
+    same = TrainingRun.resume(
+        tmp_path, changes={"encoding": "expert-v1", "second_units": 2}
+    )
+    assert same.settings.hidden_layers == (4, 2)
+
+
+def test_a_run_started_by_the_old_code_resumes_as_before(tmp_path: Path) -> None:
+    """A version 1 checkpoint of Tesauro's encoding has neither a layers list nor a
+    second layer, and resumes as the one-layer network it is."""
+    trained(tmp_path, tiny(seed=9), 2)
+    manifest = json.loads((tmp_path / MANIFEST_FILE).read_text(encoding="utf-8"))
+
+    assert manifest["format_version"] == 1
+    assert "layers" not in manifest
+    assert "second_units" not in manifest["provenance"]["hyperparameters"]
+    resumed = TrainingRun.resume(tmp_path)
+    assert (resumed.settings.hidden_layers, resumed.settings.encoding) == (
+        (HIDDEN,),
+        "tesauro-196-v1",
+    )
+
+
+def test_the_curve_of_an_expert_run_measures_the_expert_network(tmp_path: Path) -> None:
+    settings = TrainingSettings(
+        seed=3, hidden_units=4, encoding="expert-v1", planned_games=10
+    )
+    run = TrainingRun.create(tmp_path, settings)
+
+    run.train(options(2, evaluate_every=2, evaluation_games=4), log=quiet)
+
+    with (tmp_path / CURVE_FILE).open(encoding="utf-8") as stream:
+        rows = list(csv.reader(stream))
+    assert [row[0] for row in rows[1:]] == ["0", "2"]

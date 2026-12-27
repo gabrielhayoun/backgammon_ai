@@ -121,3 +121,86 @@ def test_a_provenance_with_a_setting_of_the_wrong_type_is_refused() -> None:
 
     with pytest.raises(TrainingSettingsError, match="hidden_units"):
         TrainingSettings.from_provenance(provenance)
+
+
+# ------------------------------------- the network's shape: layers and encoding (BG-87)
+
+
+def test_the_default_network_is_tesauros_196_80_5() -> None:
+    settings = TrainingSettings(seed=1)
+
+    assert (settings.hidden_layers, settings.inputs) == ((80,), 196)
+    assert settings.second_units is None
+    assert settings.encoding == "tesauro-196-v1"
+
+
+def test_a_second_layer_and_the_expert_encoding_are_settings() -> None:
+    settings = TrainingSettings(
+        seed=1, hidden_units=128, second_units=64, encoding="expert-v1"
+    )
+
+    assert (settings.hidden_layers, settings.inputs) == ((128, 64), 229)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"second_units": 0}, "second_units: a whole number, 1 or more"),
+        ({"second_units": True}, "second_units: a whole number, 1 or more"),
+        ({"encoding": "expert-v9"}, "no encoding is named 'expert-v9'"),
+    ],
+)
+def test_a_shape_out_of_range_is_refused(
+    change: dict[str, object], message: str
+) -> None:
+    with pytest.raises(TrainingSettingsError, match=message):
+        TrainingSettings(seed=1, **change)  # type: ignore[arg-type]
+
+
+def test_the_manifest_of_one_layer_records_what_it_always_did() -> None:
+    recorded = TrainingSettings(seed=1, planned_games=10).hyperparameters()
+
+    assert list(recorded) == [
+        "algorithm",
+        "hidden_units",
+        "initial_scale",
+        "trace_decay",
+        "rate_start",
+        "rate_end",
+        "planned_games",
+        "round_size",
+    ]
+
+
+def test_two_layers_are_recorded_and_read_back_with_the_manifests_encoding() -> None:
+    settings = TrainingSettings(
+        seed=4, hidden_units=12, second_units=6, encoding="expert-v1", planned_games=20
+    )
+    recorded = settings.hyperparameters()
+    provenance = Provenance(run_id="r", games=0, seed=4, hyperparameters=recorded)
+
+    assert recorded["second_units"] == 6
+    assert "encoding" not in recorded  # the manifest's own field
+    assert TrainingSettings.from_provenance(provenance, "expert-v1") == settings
+
+
+def test_a_manifest_of_an_old_run_reads_as_one_layer_of_tesauros_encoding() -> None:
+    old = Provenance(
+        run_id="old",
+        games=5,
+        seed=2,
+        hyperparameters={
+            "algorithm": ALGORITHM,
+            "hidden_units": 80,
+            "initial_scale": 0.1,
+            "trace_decay": 0.7,
+            "rate_start": 0.1,
+            "rate_end": 0.01,
+            "planned_games": 100,
+            "round_size": 1,
+        },
+    )
+
+    settings = TrainingSettings.from_provenance(old)
+
+    assert (settings.hidden_layers, settings.encoding) == ((80,), "tesauro-196-v1")

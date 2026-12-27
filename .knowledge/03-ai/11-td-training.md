@@ -119,6 +119,10 @@ done: 2,000 games in the run; this call played 2,000 in 0:00:30, 0:00:08 of it e
 
 The network climbs from -2.34 points a game against PubEval to -1.73: it is learning, and far from PubEval, which is expected: TD-Gammon needed tens of thousands of games. Against the Random bot the picture is clearer. A 5,000-game run (seed 2, rates from 0.1 to 0.01 over 5,000 games), measured on 200 duplicate games every 500: 58% of wins before training (an untrained network is already ahead of Random), then 41% at 500 games and 48% at 1,000 (it gets worse first), then 73% at 1,500 games, and 100% of wins and +2.65 points a game from 2,000 games on, still +2.54 at 5,000. That is why the suite has no test that a few hundred games beat Random: they do not reliably.
 
+## Other shapes (BG-87)
+
+`backgammon-train` also takes `--encoding tesauro-196-v1|expert-v1` and `--hidden-layers 160` or `128,64` (`--hidden-units` stays as an alias), for the variants of the [TD variants](19-td-variants.md) page; the learner's backward pass covers a second hidden layer, proved by the same finite-difference test, the worked game and the independent learner. A run's encoding and layers are fixed once it starts, and a run folder started before BG-87 resumes as before.
+
 ## Speed
 
 Recorded on 2026-12-25 on an Apple M4 Max (14 cores), numpy 2.5.5 on Accelerate, 80 hidden units, evaluation off, other work on the machine:

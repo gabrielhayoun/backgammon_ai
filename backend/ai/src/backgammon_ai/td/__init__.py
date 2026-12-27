@@ -1,10 +1,14 @@
 """The TD network: what the bots need to use a TD-Gammon network, not to train one.
 
 A 196-80-5 network, learned by self-play (BG-54), values a position for its side on
-roll (spec BG-53; ADR-013):
+roll (spec BG-53; ADR-013); networks of other sizes, with a second hidden layer, and
+reading the expert encoding's 229 inputs do the same (BG-87; ADR-019):
 
 - :mod:`~backgammon_ai.td.encoding` turns a position into Tesauro's 196 inputs,
   always from the side on roll, and a batch of positions into one matrix;
+- :mod:`~backgammon_ai.td.expert` and :mod:`~backgammon_ai.td.encodings` hold the
+  expert encoding, ``expert-v1`` (the 196 raw inputs and 33 hand-crafted ones), and
+  the registry of encodings by name;
 - :mod:`~backgammon_ai.td.network` holds :class:`TDNetwork`, the four parameter
   arrays and the forward pass, vectorised over a batch, in float64;
 - :mod:`~backgammon_ai.td.outputs` names the five outputs (the chances of a win, of
@@ -12,7 +16,8 @@ roll (spec BG-53; ADR-013):
   consistent set and reads the cubeless equity from them;
 - :mod:`~backgammon_ai.td.model` writes and reads a model's files, ``weights.npz``
   and a versioned ``manifest.json`` (format 2 carries the summary of the gate a
-  champion passed), and refuses what it does not understand;
+  champion passed, format 3 the encoding and the layers), and refuses what it does not
+  understand;
 - :mod:`~backgammon_ai.td.champion` says where the committed champion lives and loads
   it;
 - :mod:`~backgammon_ai.td.evaluator` holds :class:`TDEvaluator`, which implements
@@ -63,7 +68,10 @@ from backgammon_ai.td.encoding import (
     FloatArray,
     encode,
     encode_batch,
+    position_counts,
+    raw_inputs,
 )
+from backgammon_ai.td.encodings import ENCODING_IDS, ENCODINGS, Encoding, get_encoding
 from backgammon_ai.td.errors import (
     InvalidNetworkError,
     ModelChecksumError,
@@ -74,12 +82,25 @@ from backgammon_ai.td.errors import (
     NetworkError,
 )
 from backgammon_ai.td.evaluator import TDEvaluator
+from backgammon_ai.td.expert import (
+    EXPERT_ID,
+    EXPERT_INPUTS,
+    EXPERT_SIDE_INPUTS,
+    SHARED_FEATURES,
+    SIDE_FEATURES,
+    Feature,
+    encode_expert_batch,
+    expert_features,
+    shots_and_escapes,
+)
 from backgammon_ai.td.model import (
     ARRAY_NAMES,
+    DEEP_ARRAY_NAMES,
     DTYPES,
     FORMAT,
     FORMAT_VERSION,
     GATED_FORMAT_VERSION,
+    LAYERED_FORMAT_VERSION,
     MANIFEST_FILE,
     OPPONENTS,
     WEIGHTS_FILE,
@@ -114,15 +135,22 @@ __all__ = [
     "BAR_SCALE",
     "CHAMPION_FOLDER",
     "DEADLINE_BUDGET",
+    "DEEP_ARRAY_NAMES",
     "DTYPES",
+    "ENCODINGS",
     "ENCODING_ID",
+    "ENCODING_IDS",
     "EXCESS_SCALE",
+    "EXPERT_ID",
+    "EXPERT_INPUTS",
+    "EXPERT_SIDE_INPUTS",
     "FORMAT",
     "FORMAT_VERSION",
     "GATED_FORMAT_VERSION",
     "HIDDEN_UNITS",
     "INITIAL_SCALE",
     "INPUTS",
+    "LAYERED_FORMAT_VERSION",
     "MANIFEST_FILE",
     "MAX_COUNT",
     "OFF_INPUT",
@@ -131,11 +159,15 @@ __all__ = [
     "OUTPUTS",
     "OUTPUT_NAMES",
     "REPORT_FILE",
+    "SHARED_FEATURES",
+    "SIDE_FEATURES",
     "SIDE_INPUTS",
     "UNITS_PER_POINT",
     "WEIGHTS_FILE",
     "ChampionPolicy",
     "Dtype",
+    "Encoding",
+    "Feature",
     "FloatArray",
     "GatingSummary",
     "Hyperparameter",
@@ -156,12 +188,18 @@ __all__ = [
     "clamp_outputs",
     "encode",
     "encode_batch",
+    "encode_expert_batch",
     "equities",
+    "expert_features",
+    "get_encoding",
     "has_champion",
     "load_champion",
     "load_model",
+    "position_counts",
     "random_network",
+    "raw_inputs",
     "save_model",
+    "shots_and_escapes",
     "stored_network",
     "td_policy",
     "warm_champion",

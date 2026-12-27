@@ -248,6 +248,10 @@ td           300     40,314    1,124,826          0.9
 - **Importing** `backgammon_ai.td`, numpy included, takes about 70 ms, which the bots that do not use the network never pay.
 - **Pickling.** A `SearchPolicy` on the network pickles into 129,823 bytes, and a round trip takes about 30 µs in-process, against milliseconds for a decision. Through a real one-worker pool the arrays add 24 µs to a round trip of 0.27 ms at 0 plies, which is why the arena's TD bots stay plain search policies (BG-56, Q003). The server's seats are the exception, `ChampionPolicy` values whose workers load the champion once at their start (BG-63, Q004).
 
+## Other inputs and a second layer (BG-87)
+
+Everything above describes the champion's network, 196-80-5 on Tesauro's encoding, and it is unchanged. `TDNetwork` also takes any number of inputs and hidden units and an optional second hidden layer, a `TDEvaluator` takes the name of the encoding its network reads (`tesauro-196-v1` by default, or `expert-v1`, 229 inputs), and a model's manifest records both in a third format version, written only for models that are not Tesauro's encoding with one hidden layer. The [TD variants](19-td-variants.md) page has the inputs, the shapes and the names.
+
 ## How it is tested
 
 - **The encoding**: hand-written vectors for the starting position, a checker on the bar, a point of 7 and a bear-off; every unit boundary (0 to 5 and 15 checkers on a point), the bar and the tray for 0 to 15 checkers, and the input each lone checker lights. Properties on drawn positions of any variant: 196 finite inputs equal to a pure-Python reference written from Tesauro's description; binary units that never rise and a fourth unit only above three checkers; inputs that count every checker and decode back to the position; standard positions within their ranges; the halves swap with the other side on roll; the colours do not matter; a batch is its rows; counts outside 0 to 255 refused.

@@ -8,7 +8,15 @@ import pytest
 from backgammon_ai.arena import PolicySeat
 from backgammon_ai.arena import play_game as arena_game
 from backgammon_ai.search import Position, SearchPolicy
-from backgammon_ai.td import INPUTS, TDEvaluator, encode, random_network
+from backgammon_ai.td import (
+    EXPERT_INPUTS,
+    INPUTS,
+    InvalidNetworkError,
+    TDEvaluator,
+    encode,
+    encode_expert_batch,
+    random_network,
+)
 from backgammon_engine import STANDARD, Dice
 from backgammon_training.errors import UnfinishedGameError
 from backgammon_training.selfplay import Trajectory, game_dice, play_game
@@ -116,3 +124,28 @@ def test_the_dice_of_a_game_depend_on_its_seed_and_index_only() -> None:
 
 def test_a_trajectory_counts_its_moves() -> None:
     assert Trajectory(np.zeros((4, INPUTS)), points=2).moves == 4
+
+
+# ----------------------------------------- the expert encoding, two layers (BG-87)
+
+
+def test_a_game_on_the_expert_encoding_has_229_inputs_a_row() -> None:
+    network = random_network(3, hidden_layers=(8, 4), inputs=EXPERT_INPUTS, scale=0.5)
+
+    game = play_game(network, game_dice(1, 0), encoding="expert-v1")
+
+    assert game.inputs.shape == (game.moves, EXPERT_INPUTS)
+    np.testing.assert_array_equal(
+        game.inputs[0],
+        encode_expert_batch([Position(STANDARD.start_layout, STANDARD.start_layout)])[
+            0
+        ],
+    )
+    assert game.points in {1, 2, 3}
+    again = play_game(network, game_dice(1, 0), encoding="expert-v1")
+    np.testing.assert_array_equal(game.inputs, again.inputs)
+
+
+def test_a_network_that_does_not_fit_the_encoding_cannot_play() -> None:
+    with pytest.raises(InvalidNetworkError, match="makes 229 inputs"):
+        play_game(NETWORK, game_dice(1, 0), encoding="expert-v1")

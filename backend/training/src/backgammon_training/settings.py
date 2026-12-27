@@ -14,13 +14,27 @@ The learning rate falls in a straight line, from :data:`RATE_START` at game 0 to
 The settings travel in a checkpoint's manifest, as the provenance's hyperparameters
 (:meth:`TrainingSettings.hyperparameters`), so a run resumes with what it had
 (:meth:`TrainingSettings.from_provenance`).
+
+**The network's shape** (BG-87, Q007) is ``hidden_units`` hidden units, and, for a
+network of two hidden layers, ``second_units`` more in a second layer; ``encoding`` is
+the name of the encoding it reads. A manifest records ``hidden_units``, as it always
+did, and ``second_units`` only for two layers; the encoding is the manifest's own field,
+so an old run folder, which has neither, resumes as the one-layer Tesauro network it is.
 """
 
 import math
 from dataclasses import dataclass
 from typing import Final
 
-from backgammon_ai.td import HIDDEN_UNITS, INITIAL_SCALE, Hyperparameter, Provenance
+from backgammon_ai.td import (
+    ENCODING_ID,
+    HIDDEN_UNITS,
+    INITIAL_SCALE,
+    Hyperparameter,
+    InvalidNetworkError,
+    Provenance,
+    get_encoding,
+)
 from backgammon_training.errors import TrainingSettingsError
 
 __all__ = [
@@ -65,7 +79,8 @@ class TrainingSettings:
 
     :param seed: The run's seed: 0 or more. It draws the first weights, and the dice of
         every game.
-    :param hidden_units: The network's hidden units: 1 or more.
+    :param hidden_units: The network's hidden units, in its first hidden layer: 1 or
+        more.
     :param initial_scale: The first weights are drawn uniformly between minus this and
         this: a positive, finite number.
     :param trace_decay: Lambda, from 0 to 1.
@@ -77,6 +92,10 @@ class TrainingSettings:
         the learner replays them: 1 or more. With 1, each game is played on the
         weights the last one left; a larger round lets worker processes play its games
         at once, at the price of games played on weights a round old.
+    :param second_units: The units of a second hidden layer: 1 or more, or ``None`` for
+        a network of one hidden layer.
+    :param encoding: The name of the encoding the network reads
+        (:mod:`~backgammon_ai.td.encodings`).
     :raises TrainingSettingsError: If a setting is out of range or of the wrong type;
         ``True`` and ``False`` are refused as numbers.
 
@@ -97,11 +116,19 @@ class TrainingSettings:
     rate_end: float = RATE_END
     planned_games: int = PLANNED_GAMES
     round_size: int = 1
+    second_units: int | None = None
+    encoding: str = ENCODING_ID
 
     def __post_init__(self) -> None:
         """Check every setting."""
         _whole("seed", self.seed, 0)
         _whole("hidden_units", self.hidden_units, 1)
+        if self.second_units is not None:
+            _whole("second_units", self.second_units, 1)
+        try:
+            get_encoding(self.encoding)
+        except InvalidNetworkError as error:
+            raise TrainingSettingsError(str(error)) from error
         _whole("planned_games", self.planned_games, 1)
         _whole("round_size", self.round_size, 1)
         _number("initial_scale", self.initial_scale)
@@ -121,6 +148,18 @@ class TrainingSettings:
             )
             raise TrainingSettingsError(msg)
 
+    @property
+    def hidden_layers(self) -> tuple[int, ...]:
+        """The units of each hidden layer: one number, or two."""
+        if self.second_units is None:
+            return (self.hidden_units,)
+        return (self.hidden_units, self.second_units)
+
+    @property
+    def inputs(self) -> int:
+        """How many inputs the encoding makes."""
+        return get_encoding(self.encoding).inputs
+
     def learning_rate(self, game: int) -> float:
         """Return the learning rate of the game with index ``game``, from 0.
 
@@ -134,18 +173,25 @@ class TrainingSettings:
     def hyperparameters(self) -> dict[str, Hyperparameter]:
         """Return the settings as a manifest's provenance records them.
 
-        The seed is the provenance's own field, so it is not among them.
+        The seed is the provenance's own field, so it is not among them, nor is the
+        encoding, which is the manifest's. ``second_units`` is there only for a network
+        of two hidden layers.
         """
         values: dict[str, Hyperparameter] = {"algorithm": ALGORITHM}
         for name in _FIELDS:
             values[name] = getattr(self, name)
+        if self.second_units is not None:
+            values["second_units"] = self.second_units
         return values
 
     @classmethod
-    def from_provenance(cls, provenance: Provenance) -> "TrainingSettings":
+    def from_provenance(
+        cls, provenance: Provenance, encoding: str = ENCODING_ID
+    ) -> "TrainingSettings":
         """Return the settings a checkpoint's provenance records.
 
         :param provenance: The provenance of a model this package wrote.
+        :param encoding: The name of the encoding of the checkpoint's manifest.
         :raises TrainingSettingsError: If the hyperparameters are not those of this
             learner: another algorithm, a setting missing or out of range.
         """
@@ -169,6 +215,12 @@ class TrainingSettings:
             rate_end=_number("rate_end", recorded["rate_end"]),
             planned_games=_whole("planned_games", recorded["planned_games"], 1),
             round_size=_whole("round_size", recorded["round_size"], 1),
+            second_units=(
+                _whole("second_units", recorded["second_units"], 1)
+                if "second_units" in recorded
+                else None
+            ),
+            encoding=encoding,
         )
 
 

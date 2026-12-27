@@ -70,7 +70,8 @@ def champion_evaluator(folder: Path | None = None) -> TDEvaluator:
 @functools.cache
 def _evaluator(folder: Path) -> TDEvaluator:
     """Load the champion in ``folder`` and return its evaluator; kept per folder."""
-    return TDEvaluator(load_champion(folder).network)
+    model = load_champion(folder)
+    return TDEvaluator(model.network, model.encoding)
 
 
 def td_policy(

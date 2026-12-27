@@ -168,6 +168,8 @@ has a command line and no page; clocks and an admin console are not built.
 | BG-84 | ChatGPT bots in the server's catalogue, beside Claude | Task | M5 / External AI | Medium | `ft/BG-84-chatgpt-seats` |
 | BG-85 | Docker-free development: PostgreSQL tests, a development database and the browser stack suite, natively | Task | M6 / Platform | Medium | `conf/BG-85-docker-free` |
 | BG-86 | Strategy knowledge for the LLM players through retrieval, and a recorded experiment against TD-Gammon | Task | M5 / Built-in AI | Medium | `test/BG-86-llm-strategy-rag` |
+| BG-87 | TD model variants: expert inputs, larger and deeper networks, named models | Task | M4 / Built-in AI | High | `ft/BG-87-td-variants` |
+| BG-88 | Train, compare and promote the TD variants | Task | M4 / Built-in AI | High | `test/BG-88-td-variants-campaign` |
 | BG-89 | Shareable clips of the recorded games | Task | M6 / Platform | Medium | `ft/BG-89-shareable-clips` |
 
 **Recommended Implementation Order:**
@@ -278,6 +280,7 @@ EPIC-04 (M4)
                 BG-12, BG-31, BG-32, BG-33 -> BG-57
                 BG-12, BG-53, BG-56, BG-57 -> BG-58
                 BG-56, BG-57, BG-58 -> BG-59
+                BG-53, BG-54, BG-55, BG-56 -> BG-87 -> BG-88
   External AI:  BG-49, BG-50 -> BG-60
                 BG-51, BG-60 -> BG-61 -> BG-62
 

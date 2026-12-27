@@ -34,6 +34,13 @@ champion is loaded once per process, however many times a bot is built. They dec
 the doubling cube by the cube strategy (BG-58); ``td-0ply-baseline`` and
 ``td-1ply-baseline`` play the same moves with the baseline rule of the other bots, to
 measure it against.
+
+Every named TD model (BG-87; ADR-019) adds three bots, ``<name>-0ply``, ``<name>-1ply``
+and ``<name>-2ply``, as long as its folder holds a manifest: ``td-raw-80-0ply`` is
+``td-0ply`` under the family's name, and ``td-expert-80-1ply`` is the search on the
+expert network of 80 hidden units, once that model is committed. They come after the
+``td-*`` bots above, which are unchanged, and before the LLM bots. Their names come
+from :mod:`backgammon_ai.model_names`, which reads no model and imports no numpy.
 """
 
 import asyncio
@@ -52,6 +59,13 @@ from backgammon_ai.arena.llm_bots import SPECS, build_agent, installed
 from backgammon_ai.arena.seats import AgentSeat, PolicySeat, Seat
 from backgammon_ai.errors import InvalidConfigurationError
 from backgammon_ai.evaluators import HeuristicEvaluator
+from backgammon_ai.model_names import (
+    PLIES,
+    bot_name,
+    display_name,
+    installed_models,
+    model_folder,
+)
 from backgammon_ai.policies import HeuristicPolicy, PubEvalPolicy, RandomPolicy
 from backgammon_ai.policy import Policy
 from backgammon_ai.search import DEFAULT_TOP_K, SearchPolicy
@@ -81,6 +95,12 @@ name (BG-83)."""
 
 RATINGS: Final = "ratings"
 """The command that rates the matches of a round-robin; no bot may take its name."""
+
+_DEEP: Final = 2
+"""The depth of the bots that search with a top-4 filter."""
+
+_DEEP_TOP_K: Final = 4
+"""The plays a 2-ply bot searches at each node."""
 
 _NAME: Final = re.compile(r"[a-z][a-z0-9-]*")
 """A bot's name: a lower-case word of letters, digits and hyphens."""
@@ -245,28 +265,56 @@ def _llm_bots() -> tuple[AgentBot, ...]:
     )
 
 
-def _build_td(plies: int, top_k: int, *, baseline: bool = False) -> Policy:
+def _build_td(
+    plies: int, top_k: int, *, baseline: bool = False, model: str | None = None
+) -> Policy:
     """Build the TD bot that searches ``plies`` plies, or say why it cannot play.
 
     :param baseline: Whether the bot keeps the baseline cube rule instead of the cube
         strategy.
-    :raises InvalidConfigurationError: If the committed champion cannot be loaded;
-        the message names the file that is wrong.
+    :param model: The name of the named model to play on; the champion when omitted.
+    :raises InvalidConfigurationError: If the committed champion, or the named model,
+        cannot be loaded; the message names the file that is wrong.
     """
     from backgammon_ai.td import (  # noqa: PLC0415 - numpy, for the TD bots only
         ModelFileError,
         td_policy,
     )
 
+    folder = None if model is None else model_folder(model)
     try:
         if baseline:
-            return td_policy(plies, top_k=top_k, cube_strategy=None)
-        return td_policy(plies, top_k=top_k)
+            return td_policy(plies, top_k=top_k, cube_strategy=None, folder=folder)
+        return td_policy(plies, top_k=top_k, folder=folder)
     except ModelFileError as error:
-        msg = (
-            f"the td bots need the committed champion, which cannot be loaded: {error}"
-        )
+        what = "the committed champion" if model is None else f"the model {model}"
+        msg = f"the td bots need {what}, which cannot be loaded: {error}"
         raise InvalidConfigurationError(msg) from error
+
+
+def _model_bots() -> tuple[PolicyBot, ...]:
+    """Return three bots, at 0, 1 and 2 plies, for each named TD model that exists."""
+    return tuple(
+        PolicyBot(
+            name=bot_name(name, plies),
+            summary=(
+                f"{display_name(name, plies)}: the search at {plies} "
+                f"{'ply' if plies == 1 else 'plies'} on the {name} network"
+                + (", with a top-4 filter" if plies == _DEEP else "")
+                + "; doubles by Janowski's model and match equity."
+            ),
+            build=partial(_build_model_bot, name, plies),
+        )
+        for name in installed_models()
+        for plies in PLIES
+    )
+
+
+def _build_model_bot(name: str, plies: int, _source: random.Random) -> Policy:
+    """Build the bot that searches ``plies`` plies on the named model ``name``."""
+    return _build_td(
+        plies, _DEEP_TOP_K if plies == _DEEP else DEFAULT_TOP_K, model=name
+    )
 
 
 REGISTRY: Final = Registry(
@@ -356,6 +404,7 @@ REGISTRY: Final = Registry(
             ),
             build=lambda _source: _build_td(1, DEFAULT_TOP_K, baseline=True),
         ),
+        *_model_bots(),
         *_llm_bots(),
     )
 )
@@ -363,6 +412,6 @@ REGISTRY: Final = Registry(
 search bots on the heuristic evaluator at 0 and 1 ply (BG-47) and at 2 plies with a
 top-4 filter (BG-48), the same search on the committed TD champion at 0, 1 and 2 plies
 (BG-56), which decide the cube by the cube strategy, two of them again with the
-baseline cube rule (BG-58), and the LLM bots (BG-34, BG-82) when the ``llm`` extra is
-installed. The search bots search a fixed depth, so a seed always gives the same
-games."""
+baseline cube rule (BG-58), the three bots of each named TD model that exists
+(BG-87), and the LLM bots (BG-34, BG-82) when the ``llm`` extra is installed. The
+search bots search a fixed depth, so a seed always gives the same games."""

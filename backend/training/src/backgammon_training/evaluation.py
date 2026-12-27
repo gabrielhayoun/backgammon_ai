@@ -21,12 +21,14 @@ from backgammon_ai.arena import (
 )
 from backgammon_ai.policies import PubEvalPolicy
 from backgammon_ai.search import SearchPolicy
-from backgammon_ai.td import TDEvaluator, TDNetwork
+from backgammon_ai.td import ENCODING_ID, TDEvaluator, TDNetwork
 
 __all__ = ["evaluate_against_network", "evaluate_against_pubeval"]
 
 
-def evaluate_against_pubeval(network: TDNetwork, *, games: int, seed: int) -> Summary:
+def evaluate_against_pubeval(
+    network: TDNetwork, *, games: int, seed: int, encoding: str = ENCODING_ID
+) -> Summary:
     """Play ``network`` against PubEval and sum the games up, from the network's side.
 
     :param network: The network, which plays both its games of each pair as White and
@@ -34,6 +36,7 @@ def evaluate_against_pubeval(network: TDNetwork, *, games: int, seed: int) -> Su
     :param games: How many games: even, at least 4, so that there are two pairs.
     :param seed: The series' seed: the same seed gives the same dice at every call,
         so the points of two networks are measured on the same games.
+    :param encoding: The name of the encoding the network reads.
     :return: The summary: points per game with its 95% interval over the pairs, the
         win rate and the gammons and backgammons.
     :raises ~backgammon_ai.errors.InvalidConfigurationError: If ``games`` is odd or
@@ -46,11 +49,17 @@ def evaluate_against_pubeval(network: TDNetwork, *, games: int, seed: int) -> Su
     >>> summary.games, summary.units
     (4, 2)
     """
-    return _play(network, PolicySeat(PubEvalPolicy()), games, seed)
+    return _play(network, PolicySeat(PubEvalPolicy()), games, seed, encoding)
 
 
-def evaluate_against_network(
-    network: TDNetwork, opponent: TDNetwork, *, games: int, seed: int
+def evaluate_against_network(  # noqa: PLR0913 - two networks and their encodings
+    network: TDNetwork,
+    opponent: TDNetwork,
+    *,
+    games: int,
+    seed: int,
+    encoding: str = ENCODING_ID,
+    opponent_encoding: str = ENCODING_ID,
 ) -> Summary:
     """Play ``network`` against another network and sum the games up, as the first's.
 
@@ -62,6 +71,9 @@ def evaluate_against_network(
     :param opponent: The second network, such as the reigning champion.
     :param games: How many games: even, at least 4, so that there are two pairs.
     :param seed: The series' seed.
+    :param encoding: The name of the encoding the first network reads.
+    :param opponent_encoding: The name of the encoding the second network reads: a
+        network of the expert encoding may play one of Tesauro's.
     :return: The summary, from ``network``'s side.
     :raises ~backgammon_ai.errors.InvalidConfigurationError: If ``games`` is odd or
         less than one.
@@ -72,12 +84,16 @@ def evaluate_against_network(
     >>> summary.points_per_game
     0.0
     """
-    benchmark = PolicySeat(SearchPolicy(TDEvaluator(opponent), plies=0))
-    return _play(network, benchmark, games, seed)
+    benchmark = PolicySeat(
+        SearchPolicy(TDEvaluator(opponent, opponent_encoding), plies=0)
+    )
+    return _play(network, benchmark, games, seed, encoding)
 
 
-def _play(network: TDNetwork, opponent: Seat, games: int, seed: int) -> Summary:
+def _play(
+    network: TDNetwork, opponent: Seat, games: int, seed: int, encoding: str
+) -> Summary:
     """Play ``network`` against ``opponent`` in duplicate pairs, from its side."""
     series = Series(games=games, seed=seed, duplicate=True)
-    candidate = PolicySeat(SearchPolicy(TDEvaluator(network), plies=0))
+    candidate = PolicySeat(SearchPolicy(TDEvaluator(network, encoding), plies=0))
     return summarize(list(play_series(candidate, opponent, series)), series)

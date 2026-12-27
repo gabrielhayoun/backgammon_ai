@@ -9,8 +9,14 @@ checkpoint, the run is resumed from it, exactly, and plays on until it has ``--g
 games in all; otherwise a new run starts there. Settings that a flag does not give are
 the defaults of :class:`~backgammon_training.settings.TrainingSettings` for a new run,
 and the run's own for a resumed one; the trace decay, the rates, the planned games and
-the round size may be changed on resume (tuning), the seed, the hidden units and the
-initial scale may not.
+the round size may be changed on resume (tuning), the seed, the network's shape (its
+encoding and hidden layers) and the initial scale may not.
+
+**The network's shape** (BG-87): ``--encoding tesauro-196-v1|expert-v1`` chooses the
+inputs (Tesauro's 196 by default, or the expert encoding's 229), and ``--hidden-layers
+160`` or ``--hidden-layers 128,64`` the units of one or two hidden layers (80 by
+default). ``--hidden-units N`` is the old spelling of ``--hidden-layers N``, so a run
+folder started with it resumes as before; giving both is an error.
 
 The command logs to standard output: the run's start, a progress line every
 ``--log-every`` games with the speed in games per second, every evaluation against
@@ -31,14 +37,18 @@ from pathlib import Path
 from types import FrameType
 from typing import Final, TextIO
 
-from backgammon_ai.td import ModelFileError
+from backgammon_ai.td import ENCODING_ID, ENCODING_IDS, ModelFileError
 from backgammon_training.campaign import (
     RunOptions,
     TrainingRun,
     check_options,
     has_checkpoint,
 )
-from backgammon_training.errors import TrainingError
+from backgammon_training.errors import (
+    RunFolderError,
+    TrainingError,
+    TrainingSettingsError,
+)
 from backgammon_training.settings import TrainingSettings
 
 __all__ = ["main"]
@@ -46,12 +56,15 @@ __all__ = ["main"]
 INTERRUPTED: Final = 130
 """The exit status after Ctrl-C, as shells report a process stopped by SIGINT."""
 
+_MOST_LAYERS: Final = 2
+"""The most hidden layers a network has."""
+
 _USAGE_ERROR: Final = 2
 """The exit status of a usage error, as argparse's, and of a run that cannot go on."""
 
 _SETTINGS: Final = (
     "seed",
-    "hidden_units",
+    "encoding",
     "initial_scale",
     "trace_decay",
     "rate_start",
@@ -70,6 +83,8 @@ class _Arguments(argparse.Namespace):
     run_id: str | None
     seed: int | None
     hidden_units: int | None
+    hidden_layers: str | None
+    encoding: str | None
     initial_scale: float | None
     trace_decay: float | None
     rate_start: float | None
@@ -105,7 +120,20 @@ def _parser() -> argparse.ArgumentParser:
     learner.add_argument(
         "--seed", type=int, help="the seed of the weights and dice (0)"
     )
-    learner.add_argument("--hidden-units", type=int, help="the hidden units (80)")
+    learner.add_argument(
+        "--hidden-units",
+        type=int,
+        help="the hidden units of one hidden layer (80): --hidden-layers N",
+    )
+    learner.add_argument(
+        "--hidden-layers",
+        help="the units of each hidden layer: 160, or 128,64 for two (80)",
+    )
+    learner.add_argument(
+        "--encoding",
+        choices=ENCODING_IDS,
+        help="the inputs: tesauro-196-v1 (196) or expert-v1 (229) (tesauro-196-v1)",
+    )
     learner.add_argument(
         "--initial-scale", type=float, help="the first weights' range (0.1)"
     )
@@ -196,6 +224,32 @@ def main(
     return INTERRUPTED if report.stopped else 0
 
 
+def _layers(arguments: _Arguments) -> tuple[int, ...] | None:
+    """Return the hidden layers the arguments ask for, or ``None`` if they ask for none.
+
+    :raises TrainingSettingsError: If both spellings are given, or the text is not one
+        or two whole numbers of 1 or more.
+    """
+    if arguments.hidden_units is not None and arguments.hidden_layers is not None:
+        msg = "--hidden-units is --hidden-layers with one number: give one of them"
+        raise TrainingSettingsError(msg)
+    if arguments.hidden_units is not None:
+        return (arguments.hidden_units,)
+    if arguments.hidden_layers is None:
+        return None
+    try:
+        layers = tuple(int(part) for part in arguments.hidden_layers.split(","))
+    except ValueError:
+        layers = ()
+    if not 1 <= len(layers) <= _MOST_LAYERS or min(layers) < 1:
+        msg = (
+            "--hidden-layers: one or two whole numbers of 1 or more, such as 160 or "
+            f"128,64, not {arguments.hidden_layers!r}"
+        )
+        raise TrainingSettingsError(msg)
+    return layers
+
+
 def _open(
     arguments: _Arguments, options: RunOptions, log: Callable[[str], None]
 ) -> TrainingRun:
@@ -204,24 +258,41 @@ def _open(
     A new run is checked against the options before its folder is written, so a
     command that cannot go leaves nothing behind.
     """
-    given = {
+    given: dict[str, float | str] = {
         name: value
         for name in _SETTINGS
         if (value := getattr(arguments, name)) is not None
     }
+    layers = _layers(arguments)
     if has_checkpoint(arguments.folder):
         run = TrainingRun.resume(arguments.folder, changes=given)
+        if layers is not None and layers != run.settings.hidden_layers:
+            msg = (
+                f"{arguments.folder} has hidden layers {run.settings.hidden_layers}: "
+                "a resumed run keeps its network's shape"
+            )
+            raise RunFolderError(msg)
         log(f"resuming run {run.run_id!r} from {run.games_done:,} games")
     else:
         given.setdefault("seed", 0)
         given.setdefault("planned_games", arguments.games)
-        settings = TrainingSettings(**given)
+        if layers is not None:
+            given["hidden_units"] = layers[0]
+            if len(layers) == _MOST_LAYERS:
+                given["second_units"] = layers[1]
+        settings = TrainingSettings(**given)  # type: ignore[arg-type]
         check_options(options, settings, 0)
         run = TrainingRun.create(arguments.folder, settings, run_id=arguments.run_id)
         log(f"starting run {run.run_id!r}")
     settings = run.settings
+    shape = "-".join(str(units) for units in settings.hidden_layers)
+    inputs = (
+        ""
+        if settings.encoding == ENCODING_ID
+        else f" on the {settings.encoding} inputs"
+    )
     log(
-        f"seed {settings.seed}, {settings.hidden_units} hidden units, lambda "
+        f"seed {settings.seed}, {shape} hidden units{inputs}, lambda "
         f"{settings.trace_decay}, rate {settings.rate_start} to {settings.rate_end} "
         f"over {settings.planned_games:,} games, rounds of {settings.round_size}"
     )

@@ -24,6 +24,7 @@ from backgammon_ai.llm import (
     LlmCall,
     LlmClient,
 )
+from backgammon_ai.model_names import PLIES, bot_name, installed_models
 from backgammon_ai.policies import HeuristicPolicy
 
 
@@ -69,8 +70,10 @@ POLICY_BOTS = (
     "td-2ply",
     "td-0ply-baseline",
     "td-1ply-baseline",
+    *(bot_name(name, plies) for name in installed_models() for plies in PLIES),
 )
-"""The built-in policy bots, which come before Claude in the registry."""
+"""The built-in policy bots, which come before Claude in the registry: the three bots of
+each named TD model (BG-87) come after the ladder's."""
 
 
 LLM_BOTS = (
