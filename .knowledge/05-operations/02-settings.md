@@ -51,11 +51,11 @@ The Claude and ChatGPT bots are off unless a key is set. The daily budget and th
 | Setting | Default | What it does |
 |---|---|---|
 | `BG_ANTHROPIC_API_KEY` | none | Enables the three Claude bots, one for each model. A secret, never logged |
-| `BG_OPENAI_API_KEY` | none | Enables the ChatGPT bots of the arena. A secret, never logged |
-| `BG_CLAUDE_KILL_SWITCH`, `BG_OPENAI_KILL_SWITCH` | `false` | `true` turns that provider off, even with a key. In the server `BG_CLAUDE_KILL_SWITCH` is the initial value of the live switch that `backgammon-bots llm off` and `on` set in the database (read within five seconds) |
+| `BG_OPENAI_API_KEY` | none | Enables the two ChatGPT bots of the catalogue, one for each model, after Claude's (BG-84), and the arena command's ChatGPT bots. A secret, never logged |
+| `BG_CLAUDE_KILL_SWITCH`, `BG_OPENAI_KILL_SWITCH` | `false` | `true` turns that provider off, even with a key. In the server `BG_CLAUDE_KILL_SWITCH` is the initial value of the live switch, which stops every paid model and that `backgammon-bots llm off` and `on` set in the database (read within five seconds); `BG_OPENAI_KILL_SWITCH` is the ChatGPT bots' own, fixed at start-up: it hides them and hands their running matches to the heuristic bot, and leaves Claude alone |
 | `BG_CLAUDE_MODEL`, `BG_OPENAI_MODEL` | `claude-opus-5-5`, `gpt-6.3-astra` | The model of the arena command's LLM bot; the server seats one bot for each model and ignores them |
 | `BG_CLAUDE_DIFFICULTY`, `BG_OPENAI_DIFFICULTY` | `medium` | `easy`, `medium` or `hard`, which sets the effort of the calls; in the server, the difficulty of a match that chooses none |
-| `BG_LLM_DAILY_BUDGET_USD` | `100` | The most the paid calls of a UTC day may cost, in US dollars, for every provider together. `0` turns the paid models off. Once a call would pass it, Claude is hidden, no Claude match starts and running ones fall back to the heuristic bot until the next UTC day |
+| `BG_LLM_DAILY_BUDGET_USD` | `100` | The most the paid calls of a UTC day may cost, in US dollars, for every provider together. `0` turns the paid models off. Once a call would pass it, the paid bots are hidden, no match against one starts and running ones fall back to the heuristic bot until the next UTC day |
 | `BG_LLM_DEADLINE` | `45` | The seconds a paid model's call may take in the server before the heuristic bot plays instead |
 | `BG_LLM_USAGE_RETENTION_DAYS` | `90` | How long the record of a paid call is kept before `backgammon-bots llm clean-up` removes it |
 
@@ -76,7 +76,7 @@ The arena command `backgammon-arena` loads the `BG_*` variables of a git-ignored
 | `BG_PROMETHEUS_PORT`, `BG_GRAFANA_PORT` | `9090`, `3300` | The ports of the optional `observability` profile, on `127.0.0.1` only |
 | `BG_GRAFANA_ADMIN_PASSWORD` | `admin` | Grafana's admin password, for development only |
 
-Compose also passes these to the app as they are, empty (so the server's defaults) when unset: `BG_LOG_FORMAT` (`json` here), `BG_LOG_LEVEL`, `BG_METRICS_ENABLED`, `BG_METRICS_TOKEN`, the four `BG_ARENA_*` settings, `BG_ANTHROPIC_API_KEY`, `BG_CLAUDE_KILL_SWITCH`, `BG_CLAUDE_DIFFICULTY`, `BG_LLM_DAILY_BUDGET_USD`, `BG_LLM_DEADLINE` and `BG_LLM_USAGE_RETENTION_DAYS`. The image installs the server's `llm` extra, so the key is all Claude needs.
+Compose also passes these to the app as they are, empty (so the server's defaults) when unset: `BG_LOG_FORMAT` (`json` here), `BG_LOG_LEVEL`, `BG_METRICS_ENABLED`, `BG_METRICS_TOKEN`, the four `BG_ARENA_*` settings, `BG_ANTHROPIC_API_KEY`, `BG_CLAUDE_KILL_SWITCH`, `BG_CLAUDE_DIFFICULTY`, `BG_OPENAI_API_KEY`, `BG_OPENAI_KILL_SWITCH`, `BG_OPENAI_DIFFICULTY`, `BG_LLM_DAILY_BUDGET_USD`, `BG_LLM_DEADLINE` and `BG_LLM_USAGE_RETENTION_DAYS`. The image installs the server's `llm` extra, which holds both providers' SDKs, so a key is all a provider's bots need.
 
 ## Clients of the server
 

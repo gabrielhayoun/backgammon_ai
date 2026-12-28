@@ -22,12 +22,17 @@
 #   BG_DB_PORT           the port the override publishes the database on, on 127.0.0.1
 #                        only (55432); this file publishes no database port
 #
-# The Claude bots (BG-65) read these, passed to the app as they are; unset or empty, a
-# setting takes its default, and without a key Claude is not offered:
+# The Claude bots (BG-65) and the ChatGPT bots (BG-84) read these, passed to the app as
+# they are; unset or empty, a setting takes its default, and without a provider's key
+# its bots are not offered:
 #   BG_ANTHROPIC_API_KEY        the Anthropic API key, a secret: keep it in the .env file
 #   BG_CLAUDE_KILL_SWITCH       the kill switch's value until `backgammon-bots llm` sets it
 #   BG_CLAUDE_DIFFICULTY        a Claude match's difficulty when it chooses none (medium)
-#   BG_LLM_DAILY_BUDGET_USD     the most the paid calls of a UTC day may cost (100)
+#   BG_OPENAI_API_KEY           the OpenAI API key, a secret: keep it in the .env file
+#   BG_OPENAI_KILL_SWITCH       true turns the ChatGPT bots off, and them alone (false)
+#   BG_OPENAI_DIFFICULTY        a ChatGPT match's difficulty when it chooses none (medium)
+#   BG_LLM_DAILY_BUDGET_USD     the most the paid calls of a UTC day may cost (100), for
+#                               both providers together
 #   BG_LLM_DEADLINE             the seconds a call may take before the heuristic bot
 #                               plays (45)
 #   BG_LLM_USAGE_RETENTION_DAYS how long a call's record is kept (90)
@@ -129,6 +134,9 @@ services:
       BG_ANTHROPIC_API_KEY: ${BG_ANTHROPIC_API_KEY:-}
       BG_CLAUDE_KILL_SWITCH: ${BG_CLAUDE_KILL_SWITCH:-}
       BG_CLAUDE_DIFFICULTY: ${BG_CLAUDE_DIFFICULTY:-}
+      BG_OPENAI_API_KEY: ${BG_OPENAI_API_KEY:-}
+      BG_OPENAI_KILL_SWITCH: ${BG_OPENAI_KILL_SWITCH:-}
+      BG_OPENAI_DIFFICULTY: ${BG_OPENAI_DIFFICULTY:-}
       BG_LLM_DAILY_BUDGET_USD: ${BG_LLM_DAILY_BUDGET_USD:-}
       BG_LLM_DEADLINE: ${BG_LLM_DEADLINE:-}
       BG_LLM_USAGE_RETENTION_DAYS: ${BG_LLM_USAGE_RETENTION_DAYS:-}

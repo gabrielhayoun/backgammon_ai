@@ -23,6 +23,29 @@ A bot's name holds no dot, so `gpt-6.3-astra` is the bot `gpt-6-3-astra`. All of
 
 `OpenAIResponsesClient` makes one call to the Responses API for each play with a real choice: the instructions as the system prompt (OpenAI caches a long enough prefix by itself), the decision as the input, the reasoning effort, `max_output_tokens` of 8,000, `store=False`, and the answer's schema as a strict `json_schema` format. The answer is read by its status: a text message is a complete answer; a refusal item or a response stopped by the content filter is a `refusal`; the output cap is `max_tokens`; any other status is an invalid answer; a failed response is an API error. The 60 s timeout and the one retry are the SDK's. An error names its status, its machine-readable `code` when it has one (`credit_balance_exhausted`, say) and the request id, never the API's message. OpenAI counts cached and cache-write tokens inside its input tokens, so they are taken out of it before pricing.
 
+## In the product (BG-84)
+
+The server seats ChatGPT as BG-65 seated Claude, so that a guest can play GPT and the [arena](04-arena.md) can match GPT against Claude or TD-Gammon. With `BG_OPENAI_API_KEY` set and the `llm` extra installed, the catalogue (`GET /api/v1/bots`) lists, after the Claude bots, one bot for each OpenAI model of the price table, weakest first:
+
+| Bot id | Name | Model | Call bound |
+|---|---|---|---|
+| `bot-gpt-6-luna` | GPT-6 Luna | `gpt-6-luna` | $0.0105 |
+| `bot-gpt-6-3-astra` | GPT-6.3 Astra | `gpt-6.3-astra` | $0.84 |
+
+Each offers `easy`, `medium` and `hard` (`BG_OPENAI_DIFFICULTY` is the default, `medium`), which are sent as the reasoning effort `low`, `medium` and `high`, and its `commentary` field says `comment`, so the Commentary panel shows GPT's one-line comment on each play exactly as it shows Claude's (BG-66, BG-69). The server ignores `BG_OPENAI_MODEL`: it seats one bot for each model. Without the key or the extra the bots do not exist (a match against one is refused as unknown), a key without the extra is logged by the variable's name, and their users are seeded all the same, so a stored ChatGPT match is finished by the heuristic bot with one notice.
+
+**One set of guards.** A ChatGPT seat is the same `MeteredSeat` as Claude's, and its guard is built on the same switch and the same budget:
+
+- the **daily cap**, `BG_LLM_DAILY_BUDGET_USD`, counts the calls of both providers together: what Claude spends leaves less for GPT and the other way round, and the day's spend is read from the one `llm_usage` table;
+- the **live kill switch**, `backgammon-bots llm off`, stops every paid model within five seconds, ChatGPT's too; `BG_OPENAI_KILL_SWITCH=true` is ChatGPT's own, fixed at start-up: it hides the ChatGPT bots and hands a running ChatGPT match to the heuristic bot, and leaves Claude playing (`llm status` says when it is on);
+- a **usage record** of every call, with provider `openai`, the model, effort, tokens, latency and cost at the model's own price; a call that timed out is recorded at its bound, and one the API answered with an error at nothing;
+- the **deadline**, `BG_LLM_DEADLINE`, past which the call is dropped and the heuristic bot plays, and the **fallback notice**: when the switch or the budget makes a seat fall back, it says so once in the Commentary panel, naming the bot ("GPT-6.3 Astra is switched off by the operator: the heuristic bot plays for now.");
+- one **paid match at a time** for a guest or an outside bot, across both providers, and the arena's paid-exhibition limit counts ChatGPT bots too.
+
+The bound of a call is Claude's formula at the model's own price: two attempts (the call and the SDK's retry), 10,000 input tokens at the cache-write price and the 8,000-token output cap. The two ChatGPT bots are listed together while the guard would let the dearest one's call start, so Astra's bound makes them leave before Claude's do as the day's budget runs low. Compose passes `BG_OPENAI_API_KEY`, `BG_OPENAI_KILL_SWITCH` and `BG_OPENAI_DIFFICULTY` to the app, and the image's `llm` extra already holds the OpenAI SDK.
+
+**Tested without a call.** Every server test uses a fake client behind the agent's port, and the real SDK client is built only to check that a key builds it. The owner's account has no credit (every live call was answered 429 `credit_balance_exhausted`), so one recorded live game, `gpt-6-luna` against the Random bot with the arena command under Running it, waits for the owner to add credit and approve the spend; its figures will join the table below.
+
 ## Recording a run
 
 `--record DIR` on `backgammon-arena` and `backgammon-arena roundrobin` writes every game or match as JSON Lines, gzipped: `FIRST-vs-SECOND-seedN-001.jsonl.gz` for a series, `FIRST-vs-SECOND-001.jsonl.gz` for each pair of a round-robin. A file is closed after the game that makes it 400 KB, and the next part is numbered, so every file stays under 500 KB. A record holds no prompt, no answer text, no key and no wall-clock time, so a record of two policy bots is the same bytes on every run of a seed, whatever the number of workers.

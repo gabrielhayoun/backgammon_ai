@@ -10,24 +10,21 @@ stand-ins that finish its stored matches. No test reaches the network.
 import logging
 import sys
 from dataclasses import replace
-from datetime import UTC, datetime
-from typing import Final, override
+from typing import Final
 
 import pytest
-from ai_test_claude import LastPlayClaude, answer_text, listed_plays, reply
+from ai_test_claude import LastPlayClaude
 from fastapi.testclient import TestClient
 from server_builders import ONE_POINT, run_async
-from server_fakes import CountingIds, ManualClock
-from server_sessions import ScriptedPerson, play_client_seat
+from server_paid import NOW, CostlyClient, Rig, said_in
+from server_sessions import ScriptedPerson
 
 from backgammon_ai.llm.agent import FallbackReason, LlmCall
-from backgammon_ai.llm.client import LlmClient, LlmReply, LlmRequest, TokenUsage
+from backgammon_ai.llm.client import TokenUsage
 from backgammon_engine import Phase, PlayMade
 from backgammon_server import main
 from backgammon_server.application import (
     CALL_OUTCOMES,
-    LLM_KILL_SWITCH,
-    SWITCH_REFRESH,
     AgainstBot,
     BotNotFoundError,
     BotUnavailableError,
@@ -35,7 +32,6 @@ from backgammon_server.application import (
     MatchId,
     NewMatch,
     NotAParticipantError,
-    OperatorSetting,
     PendingDecision,
     SeatOptions,
     TokenCounts,
@@ -43,101 +39,23 @@ from backgammon_server.application import (
     TurnAction,
     UserId,
 )
-from backgammon_server.infrastructure.dice import SeededDiceSource
-from backgammon_server.infrastructure.llm import MeteredSeat, StandbySeat
+from backgammon_server.infrastructure.llm import CLAUDE_MODELS, MeteredSeat, StandbySeat
 from backgammon_server.infrastructure.memory import InMemoryDatabase
-from backgammon_server.infrastructure.ratings import Ratings
 from backgammon_server.infrastructure.settings import Settings
 from backgammon_server.main import (
-    Application,
-    build_application,
     call_bound,
     claude_client_from,
     create_app,
     log_notice,
-    shutdown_application,
     standby_entries,
     start_application,
     usage_of,
 )
 
-NOW: Final = datetime(2026, 12, 25, 12, 0, tzinfo=UTC)
 HAIKU: Final = UserId("bot-claude-haiku-5-5")
 SONNET: Final = UserId("bot-claude-sonnet-5-5")
 OPUS: Final = UserId("bot-claude-opus-5-5")
 CLAUDE_IDS: Final = (HAIKU, SONNET, OPUS)
-
-
-class CostlyClaude(LlmClient):
-    """Chooses the last play, and bills two-tenths of a dollar a call, as Opus."""
-
-    def __init__(self) -> None:
-        self.requests: list[LlmRequest] = []
-
-    @override
-    async def ask(self, request: LlmRequest) -> LlmReply:
-        self.requests.append(request)
-        last = len(listed_plays(request.message)) - 1
-        return reply(answer_text(last), usage=TokenUsage(output_tokens=10_000))
-
-
-class Rig:
-    """The wired server over one in-memory database, with a fake Claude client."""
-
-    def __init__(
-        self,
-        client: LlmClient | None,
-        *,
-        database: InMemoryDatabase | None = None,
-        settings: Settings | None = None,
-        clock: ManualClock | None = None,
-    ) -> None:
-        self.database = InMemoryDatabase() if database is None else database
-        self.clock = ManualClock(NOW) if clock is None else clock
-        self.notices: list[FallbackNotice] = []
-        self.app: Application = build_application(
-            database=self.database,
-            dice=SeededDiceSource(2026),
-            clock=self.clock,
-            ids=CountingIds(),
-            ratings=Ratings(),
-            settings=settings,
-            claude_client=client,
-            notices=self.notices.append,
-        )
-
-    async def start(self, bot: UserId, difficulty: str | None = None) -> MatchId:
-        await start_application(self.app)
-        guest = await self.app.create_guest.execute()
-        self.guest = guest.principal
-        started = await self.app.start_match.execute(
-            guest.principal,
-            NewMatch(
-                settings=ONE_POINT,
-                opponent=AgainstBot(bot_id=bot, difficulty=difficulty),  # type: ignore[arg-type]
-            ),
-        )
-        return started.match_id
-
-    async def play(self, match_id: MatchId, answer: object = None) -> Phase:
-        session = await self.app.match_sessions.session(match_id)
-        await play_client_seat(
-            self.app.match_sessions,
-            session,
-            self.guest,
-            ScriptedPerson().answer if answer is None else answer,  # type: ignore[arg-type]
-        )
-        return session.state.phase
-
-    def switch_now(self, *, on: bool) -> None:
-        """Set the switch as the operator's command does, and let it be read."""
-        self.database.operator_settings._settings[LLM_KILL_SWITCH] = OperatorSetting(
-            key=LLM_KILL_SWITCH, value="true" if on else "false", updated_at=NOW
-        )
-        self.clock.advance(SWITCH_REFRESH)
-
-    async def stop(self) -> None:
-        await shutdown_application(self.app)
 
 
 # --------------------------------------------------------------------- catalogue
@@ -161,7 +79,7 @@ async def test_with_a_client_the_three_claude_bots_follow_the_ladder() -> None:
         (bot.difficulties, bot.default_difficulty, bot.available, bot.commentary)
         for bot in claude
     } == {(("easy", "medium", "hard"), "medium", True, "comment")}
-    assert [user.id for user in rig.app.bots][-3:] == list(CLAUDE_IDS)
+    assert [user.id for user in rig.app.bots][-5:-2] == list(CLAUDE_IDS)
     await rig.stop()
 
 
@@ -213,7 +131,7 @@ async def test_without_a_client_claude_is_unknown_and_unlisted() -> None:
 
     assert not [bot for bot in listing.bots if bot.metered]
     assert await rig.app.catalogue.find(HAIKU) is None
-    assert [user.id for user in rig.app.bots][-3:] == list(CLAUDE_IDS)
+    assert [user.id for user in rig.app.bots][-5:-2] == list(CLAUDE_IDS)
     with pytest.raises(BotNotFoundError):
         await rig.app.start_match.execute(
             guest.principal,
@@ -246,20 +164,6 @@ async def test_a_guest_plays_claude_to_the_end_with_a_record_per_call() -> None:
     assert all(record.cost_usd > 0 and record.tokens is not None for record in records)
     assert rig.notices == []
     await rig.stop()
-
-
-async def said_in(
-    rig: Rig, match_id: MatchId
-) -> list[tuple[int, object, str, str, str]]:
-    """What the bots said in a match: the event, the author, the side, the kind and
-    the text of each line, in the order of the log."""
-    async with rig.database.unit_of_work() as uow:
-        log = await uow.matches.events(match_id)
-    return [
-        (line.seq, line.author, line.side.value, line.kind, line.text)
-        for event in log
-        for line in event.commentary
-    ]
 
 
 @run_async
@@ -340,7 +244,7 @@ async def test_the_switch_notice_is_stored_once_at_the_play_it_took_effect() -> 
 async def test_the_budget_notice_is_stored_once_after_the_calls_that_were_paid() -> (
     None
 ):
-    client = CostlyClaude()
+    client = CostlyClient()
     rig = Rig(client, settings=Settings(llm_daily_budget_usd=0.43))
     match_id = await rig.start(HAIKU)
 
@@ -383,7 +287,7 @@ async def test_the_switch_flipped_mid_match_hands_the_plays_to_the_heuristic_bot
 
 @run_async
 async def test_the_budget_spent_mid_match_hands_the_rest_to_the_heuristic_bot() -> None:
-    client = CostlyClaude()
+    client = CostlyClient()
     rig = Rig(client, settings=Settings(llm_daily_budget_usd=0.43))
     match_id = await rig.start(HAIKU)
 
@@ -476,7 +380,7 @@ async def test_the_seats_are_built_per_match_with_its_difficulty() -> None:
 
     assert isinstance(seat, MeteredSeat)
     assert isinstance(standby, StandbySeat)
-    assert seating.bot_ids()[-3:] == CLAUDE_IDS
+    assert seating.bot_ids()[-5:-2] == CLAUDE_IDS
     await rig.stop()
 
 
@@ -534,7 +438,11 @@ def a_call(**changes: object) -> LlmCall:
 
 def test_a_call_s_record_holds_its_tokens_cost_latency_and_match() -> None:
     record = usage_of(
-        a_call(), asked="claude-haiku-5-5", match_id=MatchId("m-1"), at=NOW
+        a_call(),
+        provider="anthropic",
+        asked="claude-haiku-5-5",
+        match_id=MatchId("m-1"),
+        at=NOW,
     )
 
     assert record.recorded_at == NOW
@@ -553,7 +461,9 @@ def test_a_call_that_brought_nothing_back_costs_its_bound_only_if_it_timed_out()
 ):
     def record(reason: FallbackReason) -> tuple[str, float]:
         call = a_call(usage=None, cost_usd=None, fallback=reason, latency=None)
-        made = usage_of(call, asked="claude-opus-5-5", match_id=None, at=NOW)
+        made = usage_of(
+            call, provider="anthropic", asked="claude-opus-5-5", match_id=None, at=NOW
+        )
         assert (made.tokens, made.latency_ms) == (None, None)
         return made.outcome, made.cost_usd
 
@@ -584,7 +494,7 @@ def test_a_notice_is_logged_with_its_match_bot_and_reason(
 
 @run_async
 async def test_the_stand_ins_are_metered_hidden_and_never_available() -> None:
-    entries = standby_entries(log_notice)
+    entries = standby_entries(log_notice, CLAUDE_MODELS)
 
     assert [entry.id for entry in entries] == list(CLAUDE_IDS)
     assert {(entry.metered, entry.hidden_when_unavailable) for entry in entries} == {

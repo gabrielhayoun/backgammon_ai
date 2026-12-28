@@ -79,6 +79,8 @@ services:
     environment:
       BG_GUEST_SESSIONS_PER_HOUR: "1000"
       BG_ANTHROPIC_API_KEY: fake-key-for-the-e2e-stack
+      # No ChatGPT here (BG-84): a key on the host must not reach the suites.
+      BG_OPENAI_API_KEY: ""
       ANTHROPIC_BASE_URL: http://127.0.0.1:8272
       BG_CLAUDE_KILL_SWITCH: "false"
       BG_LLM_DAILY_BUDGET_USD: "2"

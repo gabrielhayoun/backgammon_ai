@@ -2705,7 +2705,7 @@ export type StartMatchErrors = {
      */
     403: ErrorResponse;
     /**
-     * `BOT_UNAVAILABLE`: the bot exists but cannot play now, such as Claude while the kill switch is on or the day's budget is spent; or `LIMIT_REACHED`: the guest already has as many matches against bots in progress as it may, or a match against Claude.
+     * `BOT_UNAVAILABLE`: the bot exists but cannot play now, such as Claude while the kill switch is on or the day's budget is spent; or `LIMIT_REACHED`: the guest already has as many matches against bots in progress as it may, or a match against a paid bot.
      */
     409: ErrorResponse;
     /**

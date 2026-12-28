@@ -151,7 +151,7 @@ export const readBot = <ThrowOnError extends boolean = false>(options?: Options<
 /**
  * List the built-in bots
  *
- * Lists the bots that play inside the server, weakest first: each with its `id`, name, a one-line summary, its `rung` on the ladder, whether it is `available` now and, when the offline ratings report has an entry for it, its FIBS rating, the matches behind it and its points per game against PubEval with the 95% interval. A bot's `id` is what `POST /api/v1/matches` takes as its `opponent`. A bot with levels lists its `difficulties` and its `default_difficulty`. The Claude bots, one per model, are listed only while the server can call Claude: an API key is set, the operator's kill switch is off and the day's budget allows a call. It needs no session.
+ * Lists the bots that play inside the server, weakest first: each with its `id`, name, a one-line summary, its `rung` on the ladder, whether it is `available` now and, when the offline ratings report has an entry for it, its FIBS rating, the matches behind it and its points per game against PubEval with the 95% interval. A bot's `id` is what `POST /api/v1/matches` takes as its `opponent`. A bot with levels lists its `difficulties` and its `default_difficulty`. The paid bots, Claude's and ChatGPT's, one per model, are listed only while the server can call their provider: an API key is set, the operator's kill switch is off and the day's budget allows a call. It needs no session.
  */
 export const listBots = <ThrowOnError extends boolean = false>(options?: Options<ListBotsData, ThrowOnError>): RequestResult<ListBotsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListBotsResponses, unknown, ThrowOnError>({
     responseValidator: async (data) => await zListBotsResponse.parseAsync(data),
@@ -189,7 +189,7 @@ export const checkHealth = <ThrowOnError extends boolean = false>(options?: Opti
 /**
  * Start a match
  *
- * Starts a match against a built-in bot (the user plays White) or in hot-seat (the user plays both sides), to a number of points with the Crawford rule, or for money with or without the Jacoby rule. The `opponent` is `hot_seat` or the `id` of a bot that `GET /api/v1/bots` lists; `random` still names `bot-random`. A bot with levels, such as Claude, plays at the `difficulty` the request chooses, or at its default; the match keeps it. A guest may have only a few matches against bots in progress, and one against Claude. The match starts between games; `Location` names it.
+ * Starts a match against a built-in bot (the user plays White) or in hot-seat (the user plays both sides), to a number of points with the Crawford rule, or for money with or without the Jacoby rule. The `opponent` is `hot_seat` or the `id` of a bot that `GET /api/v1/bots` lists; `random` still names `bot-random`. A bot with levels, such as Claude, plays at the `difficulty` the request chooses, or at its default; the match keeps it. A guest may have only a few matches against bots in progress, and one against a paid bot (Claude or ChatGPT). The match starts between games; `Location` names it.
  */
 export const startMatch = <ThrowOnError extends boolean = false>(options: Options<StartMatchData, ThrowOnError>): RequestResult<StartMatchResponses, StartMatchErrors, ThrowOnError> => (options.client ?? client).post<StartMatchResponses, StartMatchErrors, ThrowOnError>({
     responseValidator: async (data) => await zStartMatchResponse.parseAsync(data),
