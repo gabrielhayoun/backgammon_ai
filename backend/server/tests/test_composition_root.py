@@ -27,7 +27,7 @@ from backgammon_ai.errors import PoolClosedError
 from backgammon_ai.policies import HeuristicPolicy, RandomPolicy
 from backgammon_ai.policy_agent import PolicyAgent
 from backgammon_ai.pool import PolicyPool
-from backgammon_ai.td import ChampionPolicy, ModelFileError
+from backgammon_ai.td import ChampionPolicy, ModelFileError, ModelPolicy
 from backgammon_engine import MatchCreated, OpeningRolled, Phase, PlayId
 from backgammon_server import main
 from backgammon_server.application import (
@@ -105,14 +105,22 @@ LADDER_IDS = (
 )
 """The built-in bots, weakest first (spec BG-63, Q001)."""
 
+VARIANT_IDS = (
+    "bot-td-expert-80-0ply",
+    "bot-td-expert-deep-0ply",
+    "bot-td-expert-80-1ply",
+    "bot-td-expert-deep-1ply",
+)
+"""The bots of the TD variants, beside the ladder, weakest first (spec BG-88, Q007)."""
+
 CLAUDE_IDS = ("bot-claude-haiku-5-5", "bot-claude-sonnet-5-5", "bot-claude-opus-5-5")
 """The Claude bots, one per model, seeded with or without a key (spec BG-65, Q001)."""
 
 
-def test_the_built_in_bots_are_the_ladder_then_claude_as_users_of_kind_bot() -> None:
+def test_the_built_in_bots_are_the_ladder_the_variants_then_claude_as_users() -> None:
     bots = built_in_bots(NOW)
 
-    assert [bot.id for bot in bots] == [*LADDER_IDS, *CLAUDE_IDS]
+    assert [bot.id for bot in bots] == [*LADDER_IDS, *VARIANT_IDS, *CLAUDE_IDS]
     assert bots[0] == User(
         id=RANDOM_BOT_ID,
         kind=UserKind.BOT,
@@ -316,7 +324,7 @@ def test_every_bot_thinks_in_the_pool_within_a_deadline_with_a_fallback() -> Non
     with PolicyPool(workers=1) as pool:
         agents = built_in_agents(pool)
 
-    assert list(agents) == list(LADDER_IDS)
+    assert list(agents) == [*LADDER_IDS, *VARIANT_IDS]
     random_bot = agents[RANDOM_BOT_ID]
     assert isinstance(random_bot, PolicyAgent)
     assert isinstance(random_bot.policy, RandomPolicy)
@@ -535,7 +543,7 @@ async def test_starting_in_memory_warns_that_nothing_survives_a_restart(
         "sessions in memory, and nothing survives a restart"
     ]
     assert (
-        "the server is ready: 10 built-in bots added, 7 of 7 available, "
+        "the server is ready: 14 built-in bots added, 11 of 11 available, "
         "0 matches resumed" in messages
     )
     async with app.database.unit_of_work() as uow:
@@ -645,12 +653,16 @@ async def test_the_application_lists_the_ladder_with_the_ratings_it_is_given() -
     listing = await app.list_bot_catalogue.execute()
     bots = listing.bots
 
-    assert [bot.id for bot in bots] == list(LADDER_IDS)
-    assert [bot.rating for bot in bots].count(None) == 6
+    assert [bot.id for bot in bots] == [*LADDER_IDS, *VARIANT_IDS]
+    assert [bot.rating for bot in bots].count(None) == 10
     assert next(bot for bot in bots if bot.id == "bot-td-1ply").rating == rating
     assert await app.catalogue.bots() == bots
     assert listing.ratings_run == run
-    assert tuple(user.id for user in app.bots) == (*LADDER_IDS, *CLAUDE_IDS)
+    assert tuple(user.id for user in app.bots) == (
+        *LADDER_IDS,
+        *VARIANT_IDS,
+        *CLAUDE_IDS,
+    )
     await shutdown_application(app)
 
 
@@ -664,11 +676,26 @@ async def test_a_missing_ratings_report_is_logged_and_the_list_still_works(
         app = build_application()
         listing = await app.list_bot_catalogue.execute()
 
-    assert len(listing.bots) == 7
+    assert len(listing.bots) == 11
     assert {bot.rating for bot in listing.bots} == {None}
     assert listing.ratings_run is None
     assert "none cannot be read" in caplog.text
     await shutdown_application(app)
+
+
+def test_the_variants_seats_play_their_own_models_and_say_no_numbers() -> None:
+    app = build_application(ratings=Ratings())
+
+    seat = app.match_sessions._seating.agent(
+        UserId("bot-td-expert-deep-1ply"), SeatOptions()
+    )
+
+    # not an AnalysingSeat: the analysis is the champion's network's (spec BG-88, Q007)
+    assert isinstance(seat, PolicyAgent)
+    assert isinstance(seat.policy, ModelPolicy)
+    assert (seat.policy.model, seat.policy.plies) == ("td-expert-deep", 1)
+    assert seat.deadline == BOT_DEADLINE
+    app.pool.close()
 
 
 def test_the_settings_reach_the_pool_and_the_seats() -> None:
@@ -702,7 +729,7 @@ async def test_the_start_up_says_how_many_bots_cannot_play(
         await start_application(app)
 
     assert (
-        "the server is ready: 10 built-in bots added, 4 of 7 available, "
+        "the server is ready: 14 built-in bots added, 4 of 11 available, "
         "0 matches resumed"
     ) in [r.getMessage() for r in caplog.records]
     await shutdown_application(app)

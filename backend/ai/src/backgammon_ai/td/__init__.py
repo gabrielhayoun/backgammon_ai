@@ -44,9 +44,11 @@ from here.
 from backgammon_ai.td.bots import (
     DEADLINE_BUDGET,
     ChampionPolicy,
+    ModelPolicy,
     champion_evaluator,
     td_policy,
     warm_champion,
+    warm_models,
 )
 from backgammon_ai.td.champion import (
     CHAMPION_FOLDER,
@@ -176,6 +178,7 @@ __all__ = [
     "ModelChecksumError",
     "ModelFileError",
     "ModelFormatError",
+    "ModelPolicy",
     "ModelShapeError",
     "ModelVersionError",
     "NetworkError",
@@ -203,5 +206,6 @@ __all__ = [
     "stored_network",
     "td_policy",
     "warm_champion",
+    "warm_models",
     "weights_digest",
 ]

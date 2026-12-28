@@ -156,7 +156,7 @@ async def test_with_a_client_the_three_claude_bots_follow_the_ladder() -> None:
         "Claude Sonnet 5.5",
         "Claude Opus 5.5",
     ]
-    assert [bot.rung for bot in claude] == [8, 9, 10]
+    assert [bot.rung for bot in claude] == [12, 13, 14]
     assert {
         (bot.difficulties, bot.default_difficulty, bot.available, bot.commentary)
         for bot in claude

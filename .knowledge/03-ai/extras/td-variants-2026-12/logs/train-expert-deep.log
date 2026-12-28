@@ -1,0 +1,139 @@
+2026-12-27T20:28:44Z segment to 20000 games, load: load averages: 4.46 3.92 3.81
+starting run 'expert-deep'
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+curve: after 0 games, -2.315 points/game [-2.370, -2.260] against PubEval, win rate 0.0% (400 games)
+games 5,000/20,000  59.6 moves/game  rate 0.0985  32.3 games/s  0:02:41 elapsed, 0:08:04 to go
+games 10,000/20,000  57.7 moves/game  rate 0.0970  32.8 games/s  0:05:12 elapsed, 0:05:12 to go
+games 15,000/20,000  56.3 moves/game  rate 0.0955  33.2 games/s  0:07:39 elapsed, 0:02:33 to go
+curve: after 20,000 games, +0.253 points/game [+0.108, +0.397] against PubEval, win rate 60.2% (400 games)
+games 20,000/20,000  56.6 moves/game  rate 0.0940  34.6 games/s  0:09:51 elapsed, 0:00:00 to go
+done: 20,000 games in the run; this call played 20,000 in 0:09:51, 0:00:13 of it evaluating: 34.6 games/s training, 57.5 moves/game, 0 given up
+2026-12-27T20:41:06Z segment to 40000 games, load: load averages: 2.03 2.73 3.25
+resuming run 'expert-deep' from 20,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 25,000/40,000  55.8 moves/game  rate 0.0925  38.3 games/s  0:02:10 elapsed, 0:06:31 to go
+games 30,000/40,000  54.8 moves/game  rate 0.0910  38.7 games/s  0:04:18 elapsed, 0:04:18 to go
+games 35,000/40,000  54.4 moves/game  rate 0.0895  35.3 games/s  0:07:05 elapsed, 0:02:21 to go
+curve: after 40,000 games, +0.198 points/game [+0.065, +0.330] against PubEval, win rate 57.2% (400 games)
+games 40,000/40,000  54.3 moves/game  rate 0.0880  32.8 games/s  0:10:17 elapsed, 0:00:00 to go
+done: 40,000 games in the run; this call played 20,000 in 0:10:17, 0:00:07 of it evaluating: 32.8 games/s training, 54.8 moves/game, 0 given up
+2026-12-27T20:51:24Z segment to 60000 games, load: load averages: 4.21 3.74 3.51
+resuming run 'expert-deep' from 40,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 45,000/60,000  53.7 moves/game  rate 0.0865  35.9 games/s  0:02:19 elapsed, 0:06:58 to go
+games 50,000/60,000  54.2 moves/game  rate 0.0850  35.1 games/s  0:04:44 elapsed, 0:04:44 to go
+games 55,000/60,000  54.2 moves/game  rate 0.0835  34.6 games/s  0:07:14 elapsed, 0:02:24 to go
+curve: after 60,000 games, +0.330 points/game [+0.204, +0.456] against PubEval, win rate 62.3% (400 games)
+games 60,000/60,000  54.5 moves/game  rate 0.0820  34.1 games/s  0:09:54 elapsed, 0:00:00 to go
+done: 60,000 games in the run; this call played 20,000 in 0:09:54, 0:00:07 of it evaluating: 34.1 games/s training, 54.2 moves/game, 0 given up
+2026-12-27T21:01:19Z segment to 80000 games, load: load averages: 3.53 3.73 3.63
+resuming run 'expert-deep' from 60,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 65,000/80,000  53.8 moves/game  rate 0.0805  33.6 games/s  0:02:28 elapsed, 0:07:26 to go
+games 70,000/80,000  53.7 moves/game  rate 0.0790  31.9 games/s  0:05:13 elapsed, 0:05:13 to go
+games 75,000/80,000  53.4 moves/game  rate 0.0775  33.0 games/s  0:07:34 elapsed, 0:02:31 to go
+curve: after 80,000 games, +0.507 points/game [+0.376, +0.639] against PubEval, win rate 66.2% (400 games)
+games 80,000/80,000  53.2 moves/game  rate 0.0760  33.7 games/s  0:10:01 elapsed, 0:00:00 to go
+done: 80,000 games in the run; this call played 20,000 in 0:10:01, 0:00:07 of it evaluating: 33.7 games/s training, 53.5 moves/game, 0 given up
+2026-12-27T21:11:21Z segment to 100000 games, load: load averages: 3.55 3.94 3.85
+resuming run 'expert-deep' from 80,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 85,000/100,000  53.3 moves/game  rate 0.0745  36.9 games/s  0:02:15 elapsed, 0:06:45 to go
+games 90,000/100,000  53.4 moves/game  rate 0.0730  37.0 games/s  0:04:30 elapsed, 0:04:30 to go
+games 95,000/100,000  53.2 moves/game  rate 0.0715  37.1 games/s  0:06:44 elapsed, 0:02:14 to go
+curve: after 100,000 games, +0.432 points/game [+0.310, +0.555] against PubEval, win rate 64.2% (400 games)
+games 100,000/100,000  53.1 moves/game  rate 0.0700  36.9 games/s  0:09:08 elapsed, 0:00:00 to go
+done: 100,000 games in the run; this call played 20,000 in 0:09:08, 0:00:06 of it evaluating: 36.9 games/s training, 53.3 moves/game, 0 given up
+2026-12-27T21:20:30Z segment to 120000 games, load: load averages: 4.33 4.04 3.90
+resuming run 'expert-deep' from 100,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 105,000/120,000  52.8 moves/game  rate 0.0685  37.1 games/s  0:02:14 elapsed, 0:06:44 to go
+games 110,000/120,000  52.5 moves/game  rate 0.0670  37.1 games/s  0:04:29 elapsed, 0:04:29 to go
+games 115,000/120,000  52.8 moves/game  rate 0.0655  37.0 games/s  0:06:45 elapsed, 0:02:15 to go
+curve: after 120,000 games, +0.417 points/game [+0.291, +0.544] against PubEval, win rate 63.7% (400 games)
+games 120,000/120,000  53.2 moves/game  rate 0.0640  36.7 games/s  0:09:11 elapsed, 0:00:00 to go
+done: 120,000 games in the run; this call played 20,000 in 0:09:11, 0:00:06 of it evaluating: 36.7 games/s training, 52.8 moves/game, 0 given up
+2026-12-27T21:29:42Z segment to 140000 games, load: load averages: 3.48 3.88 3.90
+resuming run 'expert-deep' from 120,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 125,000/140,000  52.9 moves/game  rate 0.0625  37.2 games/s  0:02:14 elapsed, 0:06:42 to go
+games 130,000/140,000  52.8 moves/game  rate 0.0610  37.4 games/s  0:04:27 elapsed, 0:04:27 to go
+games 135,000/140,000  53.7 moves/game  rate 0.0595  37.8 games/s  0:06:36 elapsed, 0:02:12 to go
+curve: after 140,000 games, +0.410 points/game [+0.286, +0.534] against PubEval, win rate 65.5% (400 games)
+games 140,000/140,000  53.2 moves/game  rate 0.0580  38.0 games/s  0:08:52 elapsed, 0:00:00 to go
+done: 140,000 games in the run; this call played 20,000 in 0:08:52, 0:00:06 of it evaluating: 38.0 games/s training, 53.1 moves/game, 0 given up
+2026-12-27T21:38:35Z segment to 160000 games, load: load averages: 3.28 3.71 3.82
+resuming run 'expert-deep' from 140,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 145,000/160,000  52.8 moves/game  rate 0.0565  37.6 games/s  0:02:13 elapsed, 0:06:39 to go
+games 150,000/160,000  52.7 moves/game  rate 0.0550  36.6 games/s  0:04:33 elapsed, 0:04:33 to go
+games 155,000/160,000  52.8 moves/game  rate 0.0535  35.8 games/s  0:06:58 elapsed, 0:02:19 to go
+curve: after 160,000 games, +0.375 points/game [+0.240, +0.510] against PubEval, win rate 64.0% (400 games)
+games 160,000/160,000  52.9 moves/game  rate 0.0520  34.7 games/s  0:09:44 elapsed, 0:00:00 to go
+done: 160,000 games in the run; this call played 20,000 in 0:09:44, 0:00:08 of it evaluating: 34.7 games/s training, 52.8 moves/game, 0 given up
+2026-12-27T21:48:20Z segment to 180000 games, load: load averages: 3.98 3.66 3.73
+resuming run 'expert-deep' from 160,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 165,000/180,000  52.9 moves/game  rate 0.0505  30.2 games/s  0:02:45 elapsed, 0:08:16 to go
+games 170,000/180,000  52.7 moves/game  rate 0.0490  25.3 games/s  0:06:35 elapsed, 0:06:35 to go
+games 175,000/180,000  53.1 moves/game  rate 0.0475  21.8 games/s  0:11:27 elapsed, 0:03:49 to go
+curve: after 180,000 games, +0.315 points/game [+0.194, +0.436] against PubEval, win rate 61.5% (400 games)
+games 180,000/180,000  53.2 moves/game  rate 0.0460  22.3 games/s  0:15:07 elapsed, 0:00:00 to go
+done: 180,000 games in the run; this call played 20,000 in 0:15:07, 0:00:10 of it evaluating: 22.3 games/s training, 53.0 moves/game, 0 given up
+2026-12-27T22:03:29Z segment to 200000 games, load: load averages: 6.26 6.36 5.36
+resuming run 'expert-deep' from 180,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 185,000/200,000  52.6 moves/game  rate 0.0445  26.6 games/s  0:03:08 elapsed, 0:09:24 to go
+games 190,000/200,000  52.7 moves/game  rate 0.0430  28.3 games/s  0:05:53 elapsed, 0:05:53 to go
+games 195,000/200,000  52.6 moves/game  rate 0.0415  29.3 games/s  0:08:32 elapsed, 0:02:50 to go
+curve: after 200,000 games, +0.477 points/game [+0.347, +0.608] against PubEval, win rate 66.5% (400 games)
+games 200,000/200,000  53.0 moves/game  rate 0.0400  30.2 games/s  0:11:07 elapsed, 0:00:00 to go
+done: 200,000 games in the run; this call played 20,000 in 0:11:07, 0:00:06 of it evaluating: 30.2 games/s training, 52.7 moves/game, 0 given up
+2026-12-27T22:20:51Z segment to 220000 games, load: load averages: 2.51 2.89 3.78
+resuming run 'expert-deep' from 200,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 205,000/220,000  53.2 moves/game  rate 0.0385  40.3 games/s  0:02:04 elapsed, 0:06:12 to go
+games 210,000/220,000  53.0 moves/game  rate 0.0370  22.0 games/s  0:07:34 elapsed, 0:07:34 to go
+games 215,000/220,000  53.2 moves/game  rate 0.0355  11.8 games/s  0:21:12 elapsed, 0:07:04 to go
+curve: after 220,000 games, +0.420 points/game [+0.289, +0.551] against PubEval, win rate 66.5% (400 games)
+games 220,000/220,000  53.1 moves/game  rate 0.0340  8.3 games/s  0:40:33 elapsed, 0:00:00 to go
+done: 220,000 games in the run; this call played 20,000 in 0:40:33, 0:00:19 of it evaluating: 8.3 games/s training, 53.2 moves/game, 0 given up
+2026-12-27T23:01:26Z segment to 240000 games, load: load averages: 169.51 191.81 126.98
+resuming run 'expert-deep' from 220,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 225,000/240,000  53.5 moves/game  rate 0.0325  18.5 games/s  0:04:29 elapsed, 0:13:29 to go
+games 230,000/240,000  53.3 moves/game  rate 0.0310  22.8 games/s  0:07:19 elapsed, 0:07:19 to go
+games 235,000/240,000  52.6 moves/game  rate 0.0295  25.8 games/s  0:09:41 elapsed, 0:03:13 to go
+curve: after 240,000 games, +0.495 points/game [+0.370, +0.620] against PubEval, win rate 67.0% (400 games)
+games 240,000/240,000  53.2 moves/game  rate 0.0280  27.6 games/s  0:12:12 elapsed, 0:00:00 to go
+done: 240,000 games in the run; this call played 20,000 in 0:12:12, 0:00:07 of it evaluating: 27.6 games/s training, 53.1 moves/game, 0 given up
+2026-12-27T23:13:43Z segment to 260000 games, load: load averages: 3.83 20.53 56.78
+resuming run 'expert-deep' from 240,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 245,000/260,000  52.8 moves/game  rate 0.0265  35.5 games/s  0:02:20 elapsed, 0:07:02 to go
+games 250,000/260,000  53.4 moves/game  rate 0.0250  35.0 games/s  0:04:46 elapsed, 0:04:46 to go
+games 255,000/260,000  53.1 moves/game  rate 0.0235  34.5 games/s  0:07:14 elapsed, 0:02:24 to go
+curve: after 260,000 games, +0.445 points/game [+0.326, +0.564] against PubEval, win rate 65.2% (400 games)
+games 260,000/260,000  52.6 moves/game  rate 0.0220  34.1 games/s  0:09:53 elapsed, 0:00:00 to go
+done: 260,000 games in the run; this call played 20,000 in 0:09:53, 0:00:07 of it evaluating: 34.1 games/s training, 53.0 moves/game, 0 given up
+2026-12-27T23:23:37Z segment to 280000 games, load: load averages: 3.71 5.87 30.01
+resuming run 'expert-deep' from 260,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 265,000/280,000  52.9 moves/game  rate 0.0205  32.3 games/s  0:02:34 elapsed, 0:07:44 to go
+games 270,000/280,000  53.1 moves/game  rate 0.0190  32.0 games/s  0:05:12 elapsed, 0:05:12 to go
+games 275,000/280,000  52.9 moves/game  rate 0.0175  31.9 games/s  0:07:50 elapsed, 0:02:36 to go
+curve: after 280,000 games, +0.520 points/game [+0.402, +0.638] against PubEval, win rate 69.0% (400 games)
+games 280,000/280,000  53.4 moves/game  rate 0.0160  31.8 games/s  0:10:37 elapsed, 0:00:00 to go
+done: 280,000 games in the run; this call played 20,000 in 0:10:37, 0:00:08 of it evaluating: 31.8 games/s training, 53.1 moves/game, 0 given up
+2026-12-27T23:34:16Z segment to 300000 games, load: load averages: 3.70 4.06 16.23
+resuming run 'expert-deep' from 280,000 games
+seed 1, 128-64 hidden units on the expert-v1 inputs, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 285,000/300,000  53.2 moves/game  rate 0.0145  31.7 games/s  0:02:37 elapsed, 0:07:52 to go
+games 290,000/300,000  53.1 moves/game  rate 0.0130  31.8 games/s  0:05:14 elapsed, 0:05:14 to go
+games 295,000/300,000  52.9 moves/game  rate 0.0115  31.8 games/s  0:07:51 elapsed, 0:02:37 to go
+curve: after 300,000 games, +0.480 points/game [+0.357, +0.603] against PubEval, win rate 67.5% (400 games)
+games 300,000/300,000  53.6 moves/game  rate 0.0100  31.7 games/s  0:10:39 elapsed, 0:00:00 to go
+done: 300,000 games in the run; this call played 20,000 in 0:10:39, 0:00:08 of it evaluating: 31.7 games/s training, 53.2 moves/game, 0 given up
+2026-12-27T23:44:55Z gate against the champion
+2026-12-27T23:48:09Z gate against PubEval
+2026-12-27T23:51:44Z expert-deep done

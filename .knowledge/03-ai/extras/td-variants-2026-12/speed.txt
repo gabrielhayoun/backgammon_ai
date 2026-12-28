@@ -1,0 +1,14 @@
+macOS-27.2.1-arm64-arm-64bit-Mach-O, 14 processors, Python 3.13.15, load average 3.54, 3.18, 3.22, BLAS threads 1
+300 decisions of seeded games (seed 7), 22.7 legal plays on average
+
+model            plies  median ms  mean ms   p95 ms  decisions/s
+td-raw-80            0      0.053    0.071    0.168      14033.9
+td-raw-80            1      6.890    9.691   27.423        103.2
+td-raw-160           0      0.057    0.080    0.202      12576.4
+td-raw-160           1      7.235   10.252   27.250         97.5
+td-expert-80         0      0.212    0.249    0.451       4019.1
+td-expert-80         1     10.560   14.534   39.192         68.8
+td-expert-160        0      0.217    0.257    0.472       3887.7
+td-expert-160        1     10.848   15.315   40.615         65.3
+td-expert-deep       0      0.216    0.258    0.477       3880.5
+td-expert-deep       1     11.188   15.638   41.175         63.9

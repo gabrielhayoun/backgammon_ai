@@ -1,0 +1,36 @@
+{
+  "format": "backgammon-gating-report",
+  "format_version": 1,
+  "number": 1,
+  "opponent_kind": "champion",
+  "plies": 0,
+  "games": 10000,
+  "units": 5000,
+  "seed": 0,
+  "points_per_game": 0.0763,
+  "points_low": 0.051710680422351496,
+  "points_high": 0.10088931957764852,
+  "win_rate": 0.5352,
+  "win_low": 0.5254128459594841,
+  "win_high": 0.5449601205552203,
+  "passed": true,
+  "candidate": {
+    "name": "expert-160",
+    "weights_sha256": "f815e38dffc86213d590275bb4486adf91504e2538e56a0497caa724590c8bcd",
+    "wins": 5352,
+    "gammons": 1296,
+    "backgammons": 38,
+    "points": 6724
+  },
+  "opponent": {
+    "name": "champion-s1",
+    "weights_sha256": "b43149b47395f73d78771e6a03e815068cb9d63d57e4d587cb47c9eee225ffe7",
+    "wins": 4648,
+    "gammons": 1185,
+    "backgammons": 64,
+    "points": 5961
+  },
+  "commit": "64c409b4d122eccaab04acfd6df7e98640126dae-dirty",
+  "seconds": 166.32422208297066,
+  "finished": "2026-12-27T21:32:09+00:00"
+}

@@ -32,8 +32,9 @@ The app's lifespan starts the server before it takes requests
 wait on a bot, whose decisions a restart interrupted (BG-36). Every command of a match
 goes through its match session (BG-22), which asks the built-in bots' agents for their
 decisions: one process pool runs their policies. The built-in bots are the catalogue's
-(BG-63): the whole ladder, from Random to the TD network at two plies, each a user the
-server seeds and an agent in the pool. When the server stops,
+(BG-63): the whole ladder, from Random to the TD network at two plies, and the bots of
+the TD variants beside it (BG-88), each a user the server seeds and an agent in the
+pool. When the server stops,
 :func:`shutdown_application` closes the sessions, waits for the usage records, closes
 the pool, then the database.
 
@@ -85,7 +86,7 @@ from backgammon_ai.llm.pricing import PRICES, TokenUsage, cost_usd
 from backgammon_ai.llm.settings import MAX_TOKENS, ClaudeSettings, Difficulty
 from backgammon_ai.policies import HeuristicPolicy
 from backgammon_ai.pool import PolicyPool
-from backgammon_ai.td import warm_champion
+from backgammon_ai.td import warm_models
 from backgammon_server.api import (
     DATABASE_TIMEOUT,
     BotChannels,
@@ -171,7 +172,7 @@ from backgammon_server.infrastructure.catalogue import (
     BuiltInCatalogue,
     CatalogueEntry,
     CatalogueSeating,
-    ladder_entries,
+    built_in_entries,
     users_of,
 )
 from backgammon_server.infrastructure.clock import SystemClock
@@ -279,12 +280,13 @@ def built_in_bots(created_at: datetime) -> tuple[User, ...]:
     """Return the users of the built-in bots, which the server seeds when it starts.
 
     Bots are users, so seats, history and ratings work the same way for them. The
-    built-in ones belong to nobody: the whole ladder, weakest first (BG-63), then the
-    Claude bots, which are seeded whether or not this server can call Claude (BG-65).
+    built-in ones belong to nobody: the whole ladder, weakest first (BG-63), the bots of
+    the TD variants (BG-88), then the Claude bots, which are seeded whether or not this
+    server can call Claude (BG-65).
 
     :param created_at: When they are created: when the server first starts.
     """
-    return users_of((*ladder_entries(), *standby_entries(log_notice)), created_at)
+    return users_of((*built_in_entries(), *standby_entries(log_notice)), created_at)
 
 
 def log_notice(notice: FallbackNotice) -> None:
@@ -546,19 +548,20 @@ def built_in_agents(
     :param pool: The process pool every bot shares.
     :param tuning: The deadline and the budget; the benchmarks' defaults unless given.
     """
-    catalogue = BuiltInCatalogue(ladder_entries())
+    catalogue = BuiltInCatalogue(built_in_entries())
     return catalogue.agents(pool, BotTuning() if tuning is None else tuning)
 
 
 def catalogue_bot_ids() -> frozenset[str]:
     """Return the ids of the built-in bots: the only bots a metric's label names.
 
-    They are the ladder and the Claude bots (BG-63, BG-65). The metrics count every
+    They are the ladder, the TD variants' bots and the Claude bots (BG-63, BG-88,
+    BG-65). The metrics count every
     other bot as ``external`` (ADR-018): an outside bot's id is its operator's choice,
     and a label never takes one.
     """
     return frozenset(
-        {str(entry.id) for entry in ladder_entries()}
+        {str(entry.id) for entry in built_in_entries()}
         | {str(model.bot_id) for model in CLAUDE_MODELS}
     )
 
@@ -854,10 +857,8 @@ def build_application(  # noqa: PLR0913
         metrics=recording,
     )
     decisions = LocalDecisionBus()
-    pool = PolicyPool(workers=the_settings.pool_workers, initializer=warm_champion)
-    arena_pool = PolicyPool(
-        workers=the_settings.arena_workers, initializer=warm_champion
-    )
+    pool = PolicyPool(workers=the_settings.pool_workers, initializer=warm_models)
+    arena_pool = PolicyPool(workers=the_settings.arena_workers, initializer=warm_models)
     the_notices = log_notice if notices is None else notices
     budget = DailyBudget(
         usage=the_database.llm_usage,
@@ -888,7 +889,7 @@ def build_application(  # noqa: PLR0913
         )
     )
     standby = standby_entries(the_notices) if claude_client is None else ()
-    ladder = ladder_entries()
+    ladder = built_in_entries()
     if the_analyser is not None:
         ladder = with_analysis(ladder, the_analyser)
     catalogue = BuiltInCatalogue(

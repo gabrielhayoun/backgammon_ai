@@ -155,6 +155,16 @@ Points per game against PubEval are for single money games without the cube, wit
 - **By order.** Shuffling the matches of each seed's log 100 times moves a rating by a standard deviation of 16 to 23 points (Random: 6 to 7).
 - **The method.** The blocks are the log's matches with `index` in a range of 25, rated by `rate_matches` from a fresh start; the shuffles are `random.Random(k).shuffle` over the results of `rated_results(read_match_log(text))` before `rate_matches`. Both are a few lines on the package's functions.
 
+## The second run: the TD variants (BG-88)
+
+The first report is continued, not replaced, by a run of 14 bots: the six of the first run and the 0-ply and 1-ply bots of the four TD variants (`td-raw-160`, `td-expert-80`, `td-expert-160`, `td-expert-deep`; see [TD Variants Results](20-td-variants-results.md)), 91 pairs of 60 matches (a reduction from 100, to fit two processes in about 40 minutes), from seed 4, dated 2026-12-28: 5,460 matches and 17,682 games in 2,519.7 s with 2 workers. The report holds both runs, and `ratings_run`, which the catalogue shows, is this one.
+
+What a later run with new bots does to the ratings, which this one showed:
+
+- **A bot that joins starts at 1500 with the faster factor, and rating points are all but conserved**, so eight strong bots that rose to 1645 to 1871 took about 2,000 points from the six that were there: `td-1ply` 2068 to 1868, `td-0ply` 1917 to 1684, `heuristic-1ply` 1612 to 1370, `pubeval` 1382 to 1186, `heuristic` 1459 to 1183, `random` 559 to 256. The order and the points per game against PubEval of the six are unchanged; the first report's table above is the historical run 1.
+- **Every bot a later run should compare must play it.** A first attempt at this run left Random and Heuristic out, and they stayed at 1459 and 559 while the others fell, which put Heuristic above Heuristic 1-ply: the report keeps the ratings of a bot that did not play, and they are then on an older scale. The run that is committed has all fourteen.
+- **PubEval's figures are re-measured from the first run's seed** (`--pubeval-seed 1`), so that the six old bots' numbers are the same games and the new bots' are on the same dice.
+
 ## What a rating says
 
 - **Ratings are relative.** Only differences mean something: a lead of 100 points is a 56% chance in a 5-point match (the formula above), a lead of 500 about 78% and one of 1,000 about 93%. The mean stays near 1500, since each match is almost zero-sum, but not exactly: a match between bots whose factors differ is not.

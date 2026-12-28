@@ -7,7 +7,9 @@ appending to the tuple (Q011): the last tests do that with entries of their own.
 import itertools
 import logging
 import re
+import shutil
 from datetime import date
+from pathlib import Path
 from typing import Final
 
 import pytest
@@ -20,7 +22,12 @@ from backgammon_ai.policy import Policy
 from backgammon_ai.policy_agent import PolicyAgent
 from backgammon_ai.pool import PolicyPool
 from backgammon_ai.search import SearchPolicy
-from backgammon_ai.td import ChampionPolicy, ModelFileError
+from backgammon_ai.td import (
+    CHAMPION_FOLDER,
+    ChampionPolicy,
+    ModelFileError,
+    ModelPolicy,
+)
 from backgammon_protocol import IDENTIFIER_PATTERN, MAX_IDENTIFIER_LENGTH
 from backgammon_server.application import (
     BotRating,
@@ -36,14 +43,19 @@ from backgammon_server.infrastructure import catalogue as catalogue_module
 from backgammon_server.infrastructure.catalogue import (
     BOT_DEADLINE,
     RANDOM_BOT_ID,
+    VARIANT_BOTS,
     BotTuning,
     BuiltInCatalogue,
     CatalogueEntry,
     CatalogueSeating,
     ChampionCheck,
+    ModelCheck,
+    VariantBot,
+    built_in_entries,
     ladder_entries,
     policy_seat,
     users_of,
+    variant_entries,
 )
 from backgammon_server.infrastructure.ratings import Ratings, read_ratings
 
@@ -334,6 +346,179 @@ def test_the_deadline_and_the_budget_of_the_tuning_reach_the_seats() -> None:
     two_ply = seats[UserId("bot-td-2ply")].policy
     assert isinstance(two_ply, ChampionPolicy)
     assert two_ply.budget == 1.5
+
+
+# --------------------------------------------------------------- the variants (BG-88)
+
+EXPERT_80: Final = (
+    VariantBot(model="td-expert-80", plies=0, summary="The expert inputs, greedy."),
+    VariantBot(
+        model="td-expert-80", plies=1, summary="The expert inputs, a roll ahead."
+    ),
+)
+"""Two bots of one model, for the tests that need some."""
+
+
+@pytest.fixture
+def models(tmp_path: Path) -> Path:
+    """A folder of models holding ``td-expert-80``: a copy of the champion's files."""
+    shutil.copytree(CHAMPION_FOLDER, tmp_path / "td-expert-80")
+    return tmp_path
+
+
+def test_a_variants_bot_is_keyed_and_named_by_its_model_and_depth(
+    models: Path,
+) -> None:
+    entries = variant_entries(EXPERT_80, models)
+
+    assert [(e.id, e.rating_key, e.display_name) for e in entries] == [
+        ("bot-td-expert-80-0ply", "td-expert-80-0ply", "TD Expert 80, 0-ply"),
+        ("bot-td-expert-80-1ply", "td-expert-80-1ply", "TD Expert 80, 1-ply"),
+    ]
+    assert [e.summary for e in entries] == [bot.summary for bot in EXPERT_80]
+    assert {e.commentary for e in entries} == {"none"}
+    assert {(e.metered, e.difficulties) for e in entries} == {(False, ())}
+
+
+def test_the_ladder_is_not_the_variants_and_the_built_ins_are_both() -> None:
+    ladder = ladder_entries()
+    built_in = built_in_entries()
+
+    assert [e.id for e in built_in[: len(ladder)]] == [e.id for e in ladder]
+    assert [e.id for e in built_in[len(ladder) :]] == [e.id for e in variant_entries()]
+    assert [e.id for e in ladder] == [bot_id for bot_id, _, _ in LADDER]
+
+
+def test_every_variants_id_is_a_bot_id_the_wire_accepts_and_is_new() -> None:
+    ids = [entry.id for entry in built_in_entries()]
+
+    assert len(set(ids)) == len(ids)
+    for entry in variant_entries():
+        assert re.fullmatch(IDENTIFIER_PATTERN, entry.id)
+        assert len(entry.id) <= MAX_IDENTIFIER_LENGTH
+        assert entry.id.startswith("bot-td-")
+
+
+@pytest.mark.parametrize(
+    ("model", "plies", "why"),
+    [
+        ("td-raw-80", 1, "the champion"),
+        ("td-expert-80", 2, "0 or 1"),
+    ],
+)
+def test_a_variants_bot_is_not_the_champion_and_not_deeper_than_one_ply(
+    model: str, plies: int, why: str
+) -> None:
+    with pytest.raises(ValueError, match=why):
+        variant_entries((VariantBot(model=model, plies=plies, summary="x"),))
+
+
+def test_a_variants_seat_plays_its_own_model_at_its_depth(models: Path) -> None:
+    zero, one = variant_entries(EXPERT_80, models)
+
+    with PolicyPool(workers=1) as pool:
+        seats = [entry.seat(pool, BotTuning(), SeatOptions()) for entry in (zero, one)]
+
+    policies = [seat.policy for seat in seats if isinstance(seat, PolicyAgent)]
+    assert len(policies) == 2
+    assert all(isinstance(policy, ModelPolicy) for policy in policies)
+    assert [
+        (p.model, p.plies, p.models) for p in policies if isinstance(p, ModelPolicy)
+    ] == [("td-expert-80", 0, models), ("td-expert-80", 1, models)]
+    for seat in seats:
+        assert isinstance(seat, PolicyAgent)
+        assert isinstance(seat.fallback, HeuristicPolicy)
+        assert seat.deadline == BOT_DEADLINE
+
+
+@run_async
+async def test_a_variants_bots_are_available_while_the_model_loads(
+    models: Path,
+) -> None:
+    bots = await BuiltInCatalogue(variant_entries(EXPERT_80, models)).bots()
+
+    assert [bot.available for bot in bots] == [True, True]
+
+
+@run_async
+async def test_a_model_that_cannot_load_makes_its_bots_unavailable_and_is_logged_once(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    catalogue = BuiltInCatalogue(variant_entries(EXPERT_80, tmp_path))
+
+    with caplog.at_level(logging.WARNING, logger=catalogue_module.__name__):
+        first = await catalogue.bots()
+        second = await catalogue.bots()
+
+    assert [bot.available for bot in first] == [False, False]
+    assert second == first
+    assert len(caplog.records) == 2, "one for each bot's own check, not one a request"
+    assert "td-expert-80" in caplog.text
+
+
+@run_async
+async def test_the_model_check_keeps_its_answer(models: Path) -> None:
+    check = ModelCheck("td-expert-80", models)
+
+    assert await check() is True
+    assert await check() is True
+
+
+@run_async
+async def test_the_variants_bots_are_listed_after_the_ladder_and_rated_by_key(
+    models: Path,
+) -> None:
+    ratings = Ratings(
+        bots={"td-expert-80-1ply": rating(2150), "td-1ply": rating(2068)}, run=RUN
+    )
+    catalogue = BuiltInCatalogue(
+        (*ladder_entries(), *variant_entries(EXPERT_80, models)), ratings
+    )
+
+    bots = await catalogue.bots()
+
+    assert [bot.id for bot in bots][:7] == [bot_id for bot_id, _, _ in LADDER]
+    assert [(bot.id, bot.rung) for bot in bots[7:]] == [
+        ("bot-td-expert-80-0ply", 8),
+        ("bot-td-expert-80-1ply", 9),
+    ]
+    assert [bot.rating for bot in bots[7:]] == [None, rating(2150)]
+    assert bots[5].rating == rating(2068), "the ladder's rating is its own"
+
+
+@run_async
+async def test_the_committed_variants_are_available_and_rated_with_pubeval() -> None:
+    ratings = read_ratings()
+    bots = await BuiltInCatalogue(variant_entries(), ratings).bots()
+
+    assert [bot.id for bot in bots] == [
+        f"bot-{b.model}-{b.plies}ply" for b in VARIANT_BOTS
+    ]
+    assert all(bot.available for bot in bots)
+    for bot in bots:
+        assert bot.rating is not None, bot.id
+        assert bot.rating.vs_pubeval is not None, bot.id
+        assert bot.rating.vs_pubeval.low > 0, bot.id
+
+
+@run_async
+async def test_the_committed_variants_are_listed_by_depth_and_keep_their_order() -> (
+    None
+):
+    """The catalogue lists the variants' bots 0 ply first, then 1 ply, and the ratings
+    do not reorder them: the two bots of one network are not separated by a rating
+    (spec BG-88, Q007)."""
+    bots = await BuiltInCatalogue(variant_entries(), read_ratings()).bots()
+
+    assert [bot.id for bot in bots] == [
+        "bot-td-expert-80-0ply",
+        "bot-td-expert-deep-0ply",
+        "bot-td-expert-80-1ply",
+        "bot-td-expert-deep-1ply",
+    ]
+    assert [bot.rung for bot in bots] == [1, 2, 3, 4]
+    depths = [bot.id.removesuffix("ply")[-1] for bot in bots]
+    assert depths == sorted(depths)
 
 
 # ------------------------------------------------------------------ more entries

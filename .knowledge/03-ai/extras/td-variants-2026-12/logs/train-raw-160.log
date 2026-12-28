@@ -1,0 +1,155 @@
+2026-12-27T18:43:54Z segment to 20000 games, load: load averages: 2.27 3.14 4.33
+starting run 'raw-160'
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+curve: after 0 games, -2.655 points/game [-2.718, -2.592] against PubEval, win rate 0.5% (400 games)
+games 5,000/20,000  59.4 moves/game  rate 0.0985  67.1 games/s  0:01:18 elapsed, 0:03:56 to go
+games 10,000/20,000  67.0 moves/game  rate 0.0970  62.4 games/s  0:02:44 elapsed, 0:02:44 to go
+games 15,000/20,000  64.4 moves/game  rate 0.0955  42.9 games/s  0:05:53 elapsed, 0:01:57 to go
+curve: after 20,000 games, +0.087 points/game [-0.068, +0.243] against PubEval, win rate 52.2% (400 games)
+games 20,000/20,000  61.9 moves/game  rate 0.0940  41.3 games/s  0:08:39 elapsed, 0:00:00 to go
+done: 20,000 games in the run; this call played 20,000 in 0:08:39, 0:00:34 of it evaluating: 41.3 games/s training, 63.1 moves/game, 0 given up
+2026-12-27T18:52:35Z segment to 40000 games, load: load averages: 7.80 5.46 4.87
+resuming run 'raw-160' from 20,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+curve: after 21,000 games, +0.005 points/game [-0.206, +0.216] against PubEval, win rate 49.0% (200 games)
+curve: after 22,000 games, +0.000 points/game [-0.184, +0.184] against PubEval, win rate 51.5% (200 games)
+curve: after 23,000 games, +0.300 points/game [+0.116, +0.484] against PubEval, win rate 58.5% (200 games)
+curve: after 24,000 games, +0.160 points/game [-0.021, +0.341] against PubEval, win rate 55.0% (200 games)
+curve: after 25,000 games, -0.045 points/game [-0.263, +0.173] against PubEval, win rate 47.0% (200 games)
+games 25,000/40,000  62.2 moves/game  rate 0.0925  44.1 games/s  0:02:06 elapsed, 0:06:18 to go
+curve: after 26,000 games, +0.075 points/game [-0.134, +0.284] against PubEval, win rate 51.0% (200 games)
+curve: after 27,000 games, +0.255 points/game [+0.063, +0.447] against PubEval, win rate 55.5% (200 games)
+curve: after 28,000 games, +0.030 points/game [-0.168, +0.228] against PubEval, win rate 48.0% (200 games)
+curve: after 29,000 games, +0.150 points/game [-0.090, +0.390] against PubEval, win rate 53.0% (200 games)
+curve: after 30,000 games, +0.050 points/game [-0.144, +0.244] against PubEval, win rate 51.0% (200 games)
+games 30,000/40,000  60.6 moves/game  rate 0.0910  38.1 games/s  0:05:04 elapsed, 0:05:04 to go
+curve: after 31,000 games, +0.020 points/game [-0.167, +0.207] against PubEval, win rate 50.5% (200 games)
+curve: after 32,000 games, +0.200 points/game [+0.002, +0.398] against PubEval, win rate 55.0% (200 games)
+curve: after 33,000 games, +0.075 points/game [-0.122, +0.272] against PubEval, win rate 51.5% (200 games)
+curve: after 34,000 games, +0.275 points/game [+0.078, +0.472] against PubEval, win rate 59.5% (200 games)
+2026-12-27T19:02:32Z segment to 40000 games, load: load averages: 7.93 7.52 6.06
+resuming run 'raw-160' from 34,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 39,000/40,000  59.8 moves/game  rate 0.0883  26.3 games/s  0:03:10 elapsed, 0:00:38 to go
+curve: after 40,000 games, +0.110 points/game [-0.024, +0.244] against PubEval, win rate 51.2% (400 games)
+done: 40,000 games in the run; this call played 6,000 in 0:03:53, 0:00:10 of it evaluating: 26.9 games/s training, 59.7 moves/game, 0 given up
+2026-12-27T19:06:26Z segment to 60000 games, load: load averages: 10.60 8.39 6.72
+resuming run 'raw-160' from 40,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 45,000/60,000  60.1 moves/game  rate 0.0865  38.6 games/s  0:02:09 elapsed, 0:06:28 to go
+games 50,000/60,000  59.4 moves/game  rate 0.0850  39.5 games/s  0:04:13 elapsed, 0:04:13 to go
+games 55,000/60,000  58.3 moves/game  rate 0.0835  41.4 games/s  0:06:02 elapsed, 0:02:00 to go
+curve: after 60,000 games, +0.128 points/game [-0.002, +0.257] against PubEval, win rate 53.0% (400 games)
+games 60,000/60,000  57.6 moves/game  rate 0.0820  41.9 games/s  0:08:03 elapsed, 0:00:00 to go
+done: 60,000 games in the run; this call played 20,000 in 0:08:03, 0:00:06 of it evaluating: 41.9 games/s training, 58.9 moves/game, 0 given up
+2026-12-27T19:14:30Z segment to 80000 games, load: load averages: 4.65 5.38 5.79
+resuming run 'raw-160' from 60,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 65,000/80,000  58.3 moves/game  rate 0.0805  37.9 games/s  0:02:11 elapsed, 0:06:35 to go
+games 70,000/80,000  57.9 moves/game  rate 0.0790  40.5 games/s  0:04:06 elapsed, 0:04:06 to go
+games 75,000/80,000  58.3 moves/game  rate 0.0775  40.9 games/s  0:06:07 elapsed, 0:02:02 to go
+curve: after 80,000 games, +0.352 points/game [+0.217, +0.488] against PubEval, win rate 61.0% (400 games)
+games 80,000/80,000  57.5 moves/game  rate 0.0760  41.3 games/s  0:08:11 elapsed, 0:00:00 to go
+done: 80,000 games in the run; this call played 20,000 in 0:08:11, 0:00:07 of it evaluating: 41.3 games/s training, 58.0 moves/game, 0 given up
+2026-12-27T19:22:43Z segment to 100000 games, load: load averages: 5.05 5.63 5.81
+resuming run 'raw-160' from 80,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 85,000/100,000  57.9 moves/game  rate 0.0745  45.5 games/s  0:01:49 elapsed, 0:05:29 to go
+games 90,000/100,000  57.6 moves/game  rate 0.0730  46.6 games/s  0:03:34 elapsed, 0:03:34 to go
+games 95,000/100,000  56.4 moves/game  rate 0.0715  48.0 games/s  0:05:12 elapsed, 0:01:44 to go
+curve: after 100,000 games, +0.380 points/game [+0.249, +0.511] against PubEval, win rate 62.7% (400 games)
+games 100,000/100,000  56.9 moves/game  rate 0.0700  49.1 games/s  0:06:52 elapsed, 0:00:00 to go
+done: 100,000 games in the run; this call played 20,000 in 0:06:52, 0:00:05 of it evaluating: 49.1 games/s training, 57.2 moves/game, 0 given up
+2026-12-27T19:29:37Z segment to 120000 games, load: load averages: 5.22 5.31 5.58
+resuming run 'raw-160' from 100,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 105,000/120,000  56.6 moves/game  rate 0.0685  57.1 games/s  0:01:27 elapsed, 0:04:22 to go
+games 110,000/120,000  56.7 moves/game  rate 0.0670  57.2 games/s  0:02:54 elapsed, 0:02:54 to go
+games 115,000/120,000  56.3 moves/game  rate 0.0655  57.5 games/s  0:04:20 elapsed, 0:01:26 to go
+curve: after 120,000 games, +0.323 points/game [+0.178, +0.467] against PubEval, win rate 61.5% (400 games)
+games 120,000/120,000  56.9 moves/game  rate 0.0640  57.7 games/s  0:05:52 elapsed, 0:00:00 to go
+done: 120,000 games in the run; this call played 20,000 in 0:05:52, 0:00:05 of it evaluating: 57.7 games/s training, 56.6 moves/game, 0 given up
+2026-12-27T19:35:30Z segment to 140000 games, load: load averages: 4.05 4.49 5.09
+resuming run 'raw-160' from 120,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 125,000/140,000  56.6 moves/game  rate 0.0625  58.9 games/s  0:01:24 elapsed, 0:04:14 to go
+games 130,000/140,000  56.7 moves/game  rate 0.0610  58.9 games/s  0:02:49 elapsed, 0:02:49 to go
+games 135,000/140,000  57.0 moves/game  rate 0.0595  58.8 games/s  0:04:15 elapsed, 0:01:25 to go
+curve: after 140,000 games, +0.282 points/game [+0.154, +0.411] against PubEval, win rate 58.8% (400 games)
+games 140,000/140,000  56.0 moves/game  rate 0.0580  58.9 games/s  0:05:44 elapsed, 0:00:00 to go
+done: 140,000 games in the run; this call played 20,000 in 0:05:44, 0:00:05 of it evaluating: 58.9 games/s training, 56.6 moves/game, 0 given up
+2026-12-27T19:41:15Z segment to 160000 games, load: load averages: 3.51 3.83 4.55
+resuming run 'raw-160' from 140,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 145,000/160,000  56.2 moves/game  rate 0.0565  59.4 games/s  0:01:24 elapsed, 0:04:12 to go
+games 150,000/160,000  56.5 moves/game  rate 0.0550  57.4 games/s  0:02:54 elapsed, 0:02:54 to go
+games 155,000/160,000  56.1 moves/game  rate 0.0535  57.7 games/s  0:04:19 elapsed, 0:01:26 to go
+curve: after 160,000 games, +0.365 points/game [+0.234, +0.496] against PubEval, win rate 61.5% (400 games)
+games 160,000/160,000  55.4 moves/game  rate 0.0520  58.5 games/s  0:05:46 elapsed, 0:00:00 to go
+done: 160,000 games in the run; this call played 20,000 in 0:05:46, 0:00:05 of it evaluating: 58.5 games/s training, 56.0 moves/game, 0 given up
+2026-12-27T19:47:02Z segment to 180000 games, load: load averages: 3.65 4.35 4.62
+resuming run 'raw-160' from 160,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 165,000/180,000  56.4 moves/game  rate 0.0505  61.6 games/s  0:01:21 elapsed, 0:04:03 to go
+games 170,000/180,000  55.5 moves/game  rate 0.0490  62.7 games/s  0:02:39 elapsed, 0:02:39 to go
+games 175,000/180,000  55.9 moves/game  rate 0.0475  63.3 games/s  0:03:57 elapsed, 0:01:19 to go
+curve: after 180,000 games, +0.240 points/game [+0.099, +0.381] against PubEval, win rate 58.5% (400 games)
+games 180,000/180,000  55.9 moves/game  rate 0.0460  63.7 games/s  0:05:18 elapsed, 0:00:00 to go
+done: 180,000 games in the run; this call played 20,000 in 0:05:18, 0:00:04 of it evaluating: 63.7 games/s training, 55.9 moves/game, 0 given up
+2026-12-27T19:52:22Z segment to 200000 games, load: load averages: 3.42 3.81 4.29
+resuming run 'raw-160' from 180,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 185,000/200,000  55.9 moves/game  rate 0.0445  65.0 games/s  0:01:16 elapsed, 0:03:50 to go
+games 190,000/200,000  56.1 moves/game  rate 0.0430  65.0 games/s  0:02:33 elapsed, 0:02:33 to go
+games 195,000/200,000  56.0 moves/game  rate 0.0415  65.1 games/s  0:03:50 elapsed, 0:01:16 to go
+curve: after 200,000 games, +0.450 points/game [+0.326, +0.574] against PubEval, win rate 65.0% (400 games)
+games 200,000/200,000  55.4 moves/game  rate 0.0400  65.4 games/s  0:05:10 elapsed, 0:00:00 to go
+done: 200,000 games in the run; this call played 20,000 in 0:05:10, 0:00:04 of it evaluating: 65.4 games/s training, 55.9 moves/game, 0 given up
+2026-12-27T19:57:33Z segment to 220000 games, load: load averages: 3.63 3.64 4.05
+resuming run 'raw-160' from 200,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 205,000/220,000  55.8 moves/game  rate 0.0385  65.3 games/s  0:01:16 elapsed, 0:03:49 to go
+games 210,000/220,000  56.2 moves/game  rate 0.0370  64.4 games/s  0:02:35 elapsed, 0:02:35 to go
+games 215,000/220,000  55.5 moves/game  rate 0.0355  64.3 games/s  0:03:53 elapsed, 0:01:17 to go
+curve: after 220,000 games, +0.233 points/game [+0.096, +0.369] against PubEval, win rate 57.2% (400 games)
+games 220,000/220,000  55.8 moves/game  rate 0.0340  64.2 games/s  0:05:16 elapsed, 0:00:00 to go
+done: 220,000 games in the run; this call played 20,000 in 0:05:16, 0:00:05 of it evaluating: 64.2 games/s training, 55.8 moves/game, 0 given up
+2026-12-27T20:02:50Z segment to 240000 games, load: load averages: 4.03 3.72 3.93
+resuming run 'raw-160' from 220,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 225,000/240,000  55.6 moves/game  rate 0.0325  63.4 games/s  0:01:18 elapsed, 0:03:56 to go
+games 230,000/240,000  55.1 moves/game  rate 0.0310  63.6 games/s  0:02:37 elapsed, 0:02:37 to go
+games 235,000/240,000  55.4 moves/game  rate 0.0295  63.5 games/s  0:03:56 elapsed, 0:01:18 to go
+curve: after 240,000 games, +0.440 points/game [+0.311, +0.569] against PubEval, win rate 65.5% (400 games)
+games 240,000/240,000  55.7 moves/game  rate 0.0280  63.4 games/s  0:05:20 elapsed, 0:00:00 to go
+done: 240,000 games in the run; this call played 20,000 in 0:05:20, 0:00:05 of it evaluating: 63.4 games/s training, 55.5 moves/game, 0 given up
+2026-12-27T20:08:11Z segment to 260000 games, load: load averages: 3.60 3.67 3.83
+resuming run 'raw-160' from 240,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 245,000/260,000  55.0 moves/game  rate 0.0265  63.3 games/s  0:01:19 elapsed, 0:03:57 to go
+games 250,000/260,000  55.0 moves/game  rate 0.0250  63.2 games/s  0:02:38 elapsed, 0:02:38 to go
+games 255,000/260,000  54.7 moves/game  rate 0.0235  63.2 games/s  0:03:57 elapsed, 0:01:19 to go
+curve: after 260,000 games, +0.470 points/game [+0.337, +0.603] against PubEval, win rate 67.0% (400 games)
+games 260,000/260,000  55.8 moves/game  rate 0.0220  62.7 games/s  0:05:24 elapsed, 0:00:00 to go
+done: 260,000 games in the run; this call played 20,000 in 0:05:24, 0:00:05 of it evaluating: 62.7 games/s training, 55.2 moves/game, 0 given up
+2026-12-27T20:13:36Z segment to 280000 games, load: load averages: 3.63 3.49 3.68
+resuming run 'raw-160' from 260,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 265,000/280,000  55.1 moves/game  rate 0.0205  62.3 games/s  0:01:20 elapsed, 0:04:00 to go
+games 270,000/280,000  54.6 moves/game  rate 0.0190  62.7 games/s  0:02:39 elapsed, 0:02:39 to go
+games 275,000/280,000  55.6 moves/game  rate 0.0175  62.4 games/s  0:04:00 elapsed, 0:01:20 to go
+curve: after 280,000 games, +0.330 points/game [+0.200, +0.460] against PubEval, win rate 59.2% (400 games)
+games 280,000/280,000  55.1 moves/game  rate 0.0160  62.3 games/s  0:05:26 elapsed, 0:00:00 to go
+done: 280,000 games in the run; this call played 20,000 in 0:05:26, 0:00:05 of it evaluating: 62.3 games/s training, 55.1 moves/game, 0 given up
+2026-12-27T20:19:02Z segment to 300000 games, load: load averages: 3.68 3.74 3.74
+resuming run 'raw-160' from 280,000 games
+seed 1, 160 hidden units, lambda 0.7, rate 0.1 to 0.01 over 300,000 games, rounds of 1
+games 285,000/300,000  55.5 moves/game  rate 0.0145  61.8 games/s  0:01:20 elapsed, 0:04:02 to go
+games 290,000/300,000  55.5 moves/game  rate 0.0130  61.6 games/s  0:02:42 elapsed, 0:02:42 to go
+games 295,000/300,000  54.8 moves/game  rate 0.0115  61.8 games/s  0:04:02 elapsed, 0:01:20 to go
+curve: after 300,000 games, +0.395 points/game [+0.266, +0.524] against PubEval, win rate 63.7% (400 games)
+games 300,000/300,000  55.1 moves/game  rate 0.0100  61.8 games/s  0:05:28 elapsed, 0:00:00 to go
+done: 300,000 games in the run; this call played 20,000 in 0:05:28, 0:00:05 of it evaluating: 61.8 games/s training, 55.2 moves/game, 0 given up
+2026-12-27T20:24:32Z gate against the champion
+2026-12-27T20:26:37Z gate against PubEval
+2026-12-27T20:28:44Z raw-160 done

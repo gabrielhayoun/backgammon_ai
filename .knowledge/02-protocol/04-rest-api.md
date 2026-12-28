@@ -110,23 +110,23 @@ Outside bots do not use the cookie: they present a Bearer token that the operato
 {
   "bots": [
     { "id": "bot-random", "display_name": "Random", "summary": "Plays a random legal play. Never doubles, always takes.", "rung": 1, "available": true,
-      "rating": { "fibs_rating": 559.14, "matches_played": 500, "matches_won": 0,
+      "rating": { "fibs_rating": 255.64, "matches_played": 1280, "matches_won": 0,
                   "vs_pubeval": { "games": 1000, "points_per_game": -2.503, "low": -2.547, "high": -2.459 } } },
     { "id": "bot-td-1ply", "display_name": "TD 1-ply", "summary": "The same network, looking one roll ahead.", "rung": 6, "available": true,
-      "rating": { "fibs_rating": 2067.81, "matches_played": 500, "matches_won": 412,
+      "rating": { "fibs_rating": 1868.03, "matches_played": 1280, "matches_won": 898,
                   "vs_pubeval": { "games": 1000, "points_per_game": 0.512, "low": 0.431, "high": 0.593 } } },
     { "id": "bot-td-2ply", "display_name": "TD 2-ply", "summary": "The same network, looking two rolls ahead; it may take a few seconds a move.", "rung": 7, "available": true, "rating": null,
       "difficulties": [], "default_difficulty": null, "commentary": "analysis" },
     { "id": "bot-claude-opus-5-5", "display_name": "Claude Opus 5.5", "summary": "Anthropic's strongest Claude here chooses each play and says why in one line; ...", "rung": 10, "available": true, "rating": null,
       "difficulties": ["easy", "medium", "hard"], "default_difficulty": "medium", "commentary": "comment" }
   ],
-  "ratings_run": { "as_of": "2026-12-25", "match_length": 5, "matches": 1500, "matches_per_pair": 100, "cube": true }
+  "ratings_run": { "as_of": "2026-12-28", "match_length": 5, "matches": 5460, "matches_per_pair": 60, "cube": true }
 }
 ```
 
 (Four of the bots, to show the shapes; every bot has `difficulties`, `default_difficulty` and `commentary`, left out of the first two lines here.)
 
-- **The ladder.** Seven bots, from the weakest: `bot-random`, `bot-heuristic`, `bot-pubeval`, `bot-heuristic-1ply`, `bot-td-0ply`, `bot-td-1ply` and `bot-td-2ply`. The bot ladder page, `.knowledge/03-ai/03-bot-ladder.md`, says how each plays and how they were measured. `rung` is the place in the list, from 1; the order is the one the server gives, and a client keeps it.
+- **The ladder.** Seven bots, from the weakest: `bot-random`, `bot-heuristic`, `bot-pubeval`, `bot-heuristic-1ply`, `bot-td-0ply`, `bot-td-1ply` and `bot-td-2ply`, then four bots of the TD variants (BG-88): `bot-td-expert-80-0ply`, `bot-td-expert-deep-0ply`, `bot-td-expert-80-1ply` and `bot-td-expert-deep-1ply`. The bot ladder page, `.knowledge/03-ai/03-bot-ladder.md`, says how each plays and how they were measured. `rung` is the place in the list, from 1; the order is the one the server gives, and a client keeps it.
 - **Ratings.** `rating` is the bot's entry in the offline ratings report (BG-59): its FIBS rating, the matches it was rated on and won and, in `vs_pubeval`, its points per game against PubEval over duplicate-dice money games with the 95% interval (`null` for PubEval itself, the yardstick). It is `null` when the report has no entry for the bot (the TD 2-ply bot has none yet), and for every bot, with `ratings_run` `null` too, when the report is missing, damaged or of another version, which the server logs and goes on. The ratings are relative, and bots-only: every bot started at 1500 and the ratings say how the bots compare, not how strong any of them is. `ratings_run` says what they rest on, so a page can show it: the date of the last run, the length of the rated matches in points (`match_length`), how many matches the run rated and how many each pair played, and whether they were played with the cube.
 - **The order.** The list is in the ladder's fixed order, the order the bots were measured in; ratings are shown, not sorted by. The report agrees with that order for every bot it rates but two: Heuristic and PubEval are level on the ladder (the interval of Heuristic against PubEval holds zero), and the report's own check finds their order swapping between seeds, so they keep the ladder's order. A bot with no rating keeps its place.
 - **Availability.** `available` is false for a bot that cannot play now: the TD bots when the committed champion cannot be loaded. The list still names it, so a page can show it disabled, and a request for it is refused with 409 `BOT_UNAVAILABLE`.

@@ -19,6 +19,10 @@ The server's seat differs (spec BG-63, Q004): :class:`ChampionPolicy` is only it
 settings, and finds the champion through the process's cache, so a decision pickles a
 few dozen bytes and no worker reads or unpickles the network per decision. A pool
 whose workers start with :func:`warm_champion` load it once each, at their start.
+
+A named model's seat (BG-88) is the same thing for another model: :class:`ModelPolicy`
+is the settings and the model's name, and :func:`warm_models` loads the champion and
+every installed named model.
 """
 
 import functools
@@ -28,6 +32,12 @@ from typing import Final, override
 
 from backgammon_ai.cube import STANDARD_STRATEGY, CubeStrategy
 from backgammon_ai.decisions import DecisionRequest
+from backgammon_ai.model_names import (
+    MODELS_FOLDER,
+    check_model_name,
+    installed_models,
+    model_folder,
+)
 from backgammon_ai.policy import CubeAction, DoubleResponse, Policy
 from backgammon_ai.search.cube_play import CubePlayer
 from backgammon_ai.search.expectiminimax import DEFAULT_TOP_K, check_settings
@@ -41,9 +51,11 @@ from backgammon_engine import PlayId
 __all__ = [
     "DEADLINE_BUDGET",
     "ChampionPolicy",
+    "ModelPolicy",
     "champion_evaluator",
     "td_policy",
     "warm_champion",
+    "warm_models",
 ]
 
 _LOGGER: Final = logging.getLogger(__name__)
@@ -116,7 +128,55 @@ def td_policy(
     )
 
 
-class ChampionPolicy(Policy):
+class _SeatPolicy(Policy):
+    """The settings of a server seat's TD bot, and how it plays them.
+
+    A seat keeps no network: a copy sent to a pool worker is its few settings, and the
+    worker builds the bot once, from the model that :func:`champion_evaluator` loads
+    once per process. A subclass says which bot those settings make.
+
+    :param plies: How many plies to look past each play.
+    :param top_k: How many plays to search at each node searched 1 ply or more.
+    :param budget: The seconds a decision may take, or ``None`` for a fixed depth.
+    :raises ~backgammon_ai.errors.InvalidConfigurationError: If a setting is out of
+        range; the model is not read until a decision needs it.
+    """
+
+    __slots__ = ("budget", "plies", "top_k")
+
+    def __init__(
+        self, plies: int, *, top_k: int = DEFAULT_TOP_K, budget: float | None = None
+    ) -> None:
+        """Check the settings and keep them."""
+        check_settings(plies, top_k)
+        check_depth(plies)
+        if budget is not None:
+            check_budget(budget)
+        self.plies = plies
+        self.top_k = top_k
+        self.budget = budget
+
+    @override
+    def choose_play(self, request: DecisionRequest) -> PlayId:
+        """Return the play the model's search chooses."""
+        return self._bot().choose_play(request)
+
+    @override
+    def cube_action(self, request: DecisionRequest) -> CubeAction:
+        """Double or roll, by the cube strategy over the model's chances."""
+        return self._bot().cube_action(request)
+
+    @override
+    def respond_double(self, request: DecisionRequest) -> DoubleResponse:
+        """Take or drop, by the cube strategy over the model's chances."""
+        return self._bot().respond_double(request)
+
+    def _bot(self) -> SearchPolicy:
+        """Return the search bot of these settings, built once per process."""
+        raise NotImplementedError
+
+
+class ChampionPolicy(_SeatPolicy):
     """The TD bot of a server seat: its settings, and the champion found where it runs.
 
     It plays exactly as ``td_policy(plies, top_k=top_k, budget=budget)`` does, but keeps
@@ -136,35 +196,9 @@ class ChampionPolicy(Policy):
     True
     """
 
-    __slots__ = ("budget", "plies", "top_k")
-
-    def __init__(
-        self, plies: int, *, top_k: int = DEFAULT_TOP_K, budget: float | None = None
-    ) -> None:
-        """Check the settings and keep them."""
-        check_settings(plies, top_k)
-        check_depth(plies)
-        if budget is not None:
-            check_budget(budget)
-        self.plies = plies
-        self.top_k = top_k
-        self.budget = budget
+    __slots__ = ()
 
     @override
-    def choose_play(self, request: DecisionRequest) -> PlayId:
-        """Return the play the champion's search chooses."""
-        return self._bot().choose_play(request)
-
-    @override
-    def cube_action(self, request: DecisionRequest) -> CubeAction:
-        """Double or roll, by the cube strategy over the champion's chances."""
-        return self._bot().cube_action(request)
-
-    @override
-    def respond_double(self, request: DecisionRequest) -> DoubleResponse:
-        """Take or drop, by the cube strategy over the champion's chances."""
-        return self._bot().respond_double(request)
-
     def _bot(self) -> SearchPolicy:
         """Return the search bot of these settings, built once per process."""
         return _seat_bot(self.plies, self.top_k, self.budget)
@@ -174,6 +208,63 @@ class ChampionPolicy(Policy):
 def _seat_bot(plies: int, top_k: int, budget: float | None) -> SearchPolicy:
     """Build the TD bot of these settings on the champion; kept per process."""
     return td_policy(plies, top_k=top_k, budget=budget)
+
+
+class ModelPolicy(_SeatPolicy):
+    """The TD bot of a server seat that plays a named model (BG-88): its settings.
+
+    It plays exactly as ``td_policy(plies, top_k=top_k, budget=budget, folder=...)`` on
+    the model's folder does, and is a seat as :class:`ChampionPolicy` is: a copy sent to
+    a pool worker is the model's name and the settings, and the worker builds the bot
+    once, from the model that :func:`champion_evaluator` loads once per process.
+
+    :param model: The model's name (:mod:`backgammon_ai.model_names`); ``td-raw-80`` is
+        the champion.
+    :param plies: How many plies to look past each play.
+    :param top_k: How many plays to search at each node searched 1 ply or more.
+    :param budget: The seconds a decision may take, or ``None`` for a fixed depth.
+    :param models: The folder of the models; the committed one by default.
+    :raises ~backgammon_ai.errors.InvalidConfigurationError: If the name cannot name a
+        model or a setting is out of range; the model is not read until a decision
+        needs it.
+
+    >>> import pickle
+    >>> seat = ModelPolicy("td-expert-80", 1)
+    >>> len(pickle.dumps(seat)) < 1000
+    True
+    """
+
+    __slots__ = ("model", "models")
+
+    def __init__(
+        self,
+        model: str,
+        plies: int,
+        *,
+        top_k: int = DEFAULT_TOP_K,
+        budget: float | None = None,
+        models: Path = MODELS_FOLDER,
+    ) -> None:
+        """Check the name and the settings and keep them."""
+        check_model_name(model)
+        super().__init__(plies, top_k=top_k, budget=budget)
+        self.model = model
+        self.models = models
+
+    @override
+    def _bot(self) -> SearchPolicy:
+        """Return the search bot of these settings on the model, built once."""
+        return _model_bot(self.model, self.models, self.plies, self.top_k, self.budget)
+
+
+@functools.cache
+def _model_bot(
+    model: str, models: Path, plies: int, top_k: int, budget: float | None
+) -> SearchPolicy:
+    """Build the TD bot of these settings on a named model; kept per process."""
+    return td_policy(
+        plies, top_k=top_k, budget=budget, folder=model_folder(model, models)
+    )
 
 
 def warm_champion() -> None:
@@ -191,3 +282,28 @@ def warm_champion() -> None:
             CHAMPION_FOLDER,
             error,
         )
+
+
+def warm_models(models: Path = MODELS_FOLDER) -> None:
+    """Load the champion and every installed named model in this process (BG-88).
+
+    It is the pool's worker initializer for a server that seats named models
+    (``PolicyPool(initializer=warm_models)``), as :func:`warm_champion` is for the
+    champion alone. It never raises: a model that cannot be loaded is logged, and a
+    decision that needs it fails in the worker, which the agent answers with its
+    fallback.
+
+    :param models: The folder of the models; the committed one by default.
+    """
+    warm_champion()
+    for name in installed_models(models):
+        folder = model_folder(name, models)
+        try:
+            champion_evaluator(folder)
+        except ModelFileError as error:
+            _LOGGER.warning(
+                "a pool worker cannot load the TD model %s in %s: %s",
+                name,
+                folder,
+                error,
+            )

@@ -1,0 +1,119 @@
+Round-robin of random, heuristic, pubeval, heuristic-1ply, td-0ply, td-1ply, td-raw-160-0ply, td-expert-80-0ply, td-expert-160-0ply, td-expert-deep-0ply, td-raw-160-1ply, td-expert-80-1ply, td-expert-160-1ply and td-expert-deep-1ply: 60 matches to 5 points for each of 91 pairs, from seed 4.
+Matches to 5 points with the cube up to 64 and the Crawford rule; in each pair the first-named bot plays White in even matches and Black in odd ones.
+Each pair of matches has the same dice in every game, by the game's number, with the sides swapped.
+Each round plays every pair once, in an order the seed shuffles.
+
+Results by pair, from the first-named bot's side
+Pair                                       Matches won  Win rate  95% interval    Points per match  95% interval      Games
+random v heuristic                             0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000    103
+random v pubeval                               0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000     96
+random v heuristic-1ply                        0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000     85
+random v td-0ply                               0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000     83
+random v td-1ply                               0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000     81
+random v td-raw-160-0ply                       0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000     90
+random v td-expert-80-0ply                     0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000     79
+random v td-expert-160-0ply                    0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000     89
+random v td-expert-deep-0ply                   0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000     82
+random v td-raw-160-1ply                       0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000     80
+random v td-expert-80-1ply                     0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000     74
+random v td-expert-160-1ply                    0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000     82
+random v td-expert-deep-1ply                   0 of 60      0.0%  0.0% to 6.0%              -1.000  -1.000 to -1.000     79
+heuristic v pubeval                           19 of 60     31.7%  21.3% to 44.2%            -0.367  -0.587 to -0.147    393
+heuristic v heuristic-1ply                    20 of 60     33.3%  22.7% to 45.9%            -0.333  -0.588 to -0.079    372
+heuristic v td-0ply                           15 of 60     25.0%  15.8% to 37.2%            -0.500  -0.705 to -0.295    217
+heuristic v td-1ply                           12 of 60     20.0%  11.8% to 31.8%            -0.600  -0.778 to -0.422    211
+heuristic v td-raw-160-0ply                   13 of 60     21.7%  13.1% to 33.6%            -0.567  -0.770 to -0.363    220
+heuristic v td-expert-80-0ply                 16 of 60     26.7%  17.1% to 39.0%            -0.467  -0.692 to -0.242    224
+heuristic v td-expert-160-0ply                 9 of 60     15.0%  8.1% to 26.1%             -0.700  -0.891 to -0.509    227
+heuristic v td-expert-deep-0ply               12 of 60     20.0%  11.8% to 31.8%            -0.600  -0.778 to -0.422    234
+heuristic v td-raw-160-1ply                   13 of 60     21.7%  13.1% to 33.6%            -0.567  -0.770 to -0.363    209
+heuristic v td-expert-80-1ply                  6 of 60     10.0%  4.7% to 20.1%             -0.800  -0.946 to -0.654    217
+heuristic v td-expert-160-1ply                 5 of 60      8.3%  3.6% to 18.1%             -0.833  -0.969 to -0.698    208
+heuristic v td-expert-deep-1ply               13 of 60     21.7%  13.1% to 33.6%            -0.567  -0.770 to -0.363    212
+pubeval v heuristic-1ply                      24 of 60     40.0%  28.6% to 52.6%            -0.200  -0.418 to +0.018    409
+pubeval v td-0ply                              9 of 60     15.0%  8.1% to 26.1%             -0.700  -0.867 to -0.533    185
+pubeval v td-1ply                             11 of 60     18.3%  10.6% to 29.9%            -0.633  -0.853 to -0.413    198
+pubeval v td-raw-160-0ply                     15 of 60     25.0%  15.8% to 37.2%            -0.500  -0.682 to -0.318    208
+pubeval v td-expert-80-0ply                    6 of 60     10.0%  4.7% to 20.1%             -0.800  -0.946 to -0.654    203
+pubeval v td-expert-160-0ply                   8 of 60     13.3%  6.9% to 24.2%             -0.733  -0.942 to -0.525    205
+pubeval v td-expert-deep-0ply                  6 of 60     10.0%  4.7% to 20.1%             -0.800  -0.946 to -0.654    221
+pubeval v td-raw-160-1ply                     11 of 60     18.3%  10.6% to 29.9%            -0.633  -0.832 to -0.434    199
+pubeval v td-expert-80-1ply                    6 of 60     10.0%  4.7% to 20.1%             -0.800  -0.973 to -0.627    187
+pubeval v td-expert-160-1ply                   8 of 60     13.3%  6.9% to 24.2%             -0.733  -0.894 to -0.572    201
+pubeval v td-expert-deep-1ply                  7 of 60     11.7%  5.8% to 22.2%             -0.767  -0.947 to -0.586    215
+heuristic-1ply v td-0ply                      18 of 60     30.0%  19.9% to 42.5%            -0.400  -0.641 to -0.159    227
+heuristic-1ply v td-1ply                      11 of 60     18.3%  10.6% to 29.9%            -0.633  -0.809 to -0.458    207
+heuristic-1ply v td-raw-160-0ply              22 of 60     36.7%  25.6% to 49.3%            -0.267  -0.531 to -0.002    221
+heuristic-1ply v td-expert-80-0ply             8 of 60     13.3%  6.9% to 24.2%             -0.733  -0.920 to -0.547    213
+heuristic-1ply v td-expert-160-0ply           21 of 60     35.0%  24.2% to 47.6%            -0.300  -0.584 to -0.016    238
+heuristic-1ply v td-expert-deep-0ply          14 of 60     23.3%  14.4% to 35.4%            -0.533  -0.758 to -0.308    207
+heuristic-1ply v td-raw-160-1ply              12 of 60     20.0%  11.8% to 31.8%            -0.600  -0.778 to -0.422    203
+heuristic-1ply v td-expert-80-1ply            12 of 60     20.0%  11.8% to 31.8%            -0.600  -0.822 to -0.378    223
+heuristic-1ply v td-expert-160-1ply           13 of 60     21.7%  13.1% to 33.6%            -0.567  -0.747 to -0.386    216
+heuristic-1ply v td-expert-deep-1ply          12 of 60     20.0%  11.8% to 31.8%            -0.600  -0.778 to -0.422    220
+td-0ply v td-1ply                             24 of 60     40.0%  28.6% to 52.6%            -0.200  -0.418 to +0.018    214
+td-0ply v td-raw-160-0ply                     30 of 60     50.0%  37.7% to 62.3%            +0.000  -0.230 to +0.230    222
+td-0ply v td-expert-80-0ply                   24 of 60     40.0%  28.6% to 52.6%            -0.200  -0.456 to +0.056    192
+td-0ply v td-expert-160-0ply                  32 of 60     53.3%  40.9% to 65.4%            +0.067  -0.214 to +0.348    201
+td-0ply v td-expert-deep-0ply                 23 of 60     38.3%  27.1% to 51.0%            -0.233  -0.494 to +0.027    177
+td-0ply v td-raw-160-1ply                     25 of 60     41.7%  30.1% to 54.3%            -0.167  -0.434 to +0.101    207
+td-0ply v td-expert-80-1ply                   21 of 60     35.0%  24.2% to 47.6%            -0.300  -0.533 to -0.067    194
+td-0ply v td-expert-160-1ply                  21 of 60     35.0%  24.2% to 47.6%            -0.300  -0.533 to -0.067    199
+td-0ply v td-expert-deep-1ply                 30 of 60     50.0%  37.7% to 62.3%            +0.000  -0.230 to +0.230    183
+td-1ply v td-raw-160-0ply                     40 of 60     66.7%  54.1% to 77.3%            +0.333  +0.138 to +0.529    191
+td-1ply v td-expert-80-0ply                   29 of 60     48.3%  36.2% to 60.7%            -0.033  -0.290 to +0.224    205
+td-1ply v td-expert-160-0ply                  31 of 60     51.7%  39.3% to 63.8%            +0.033  -0.187 to +0.253    207
+td-1ply v td-expert-deep-0ply                 27 of 60     45.0%  33.1% to 57.5%            -0.100  -0.355 to +0.155    212
+td-1ply v td-raw-160-1ply                     26 of 60     43.3%  31.6% to 55.9%            -0.133  -0.338 to +0.071    215
+td-1ply v td-expert-80-1ply                   32 of 60     53.3%  40.9% to 65.4%            +0.067  -0.142 to +0.275    205
+td-1ply v td-expert-160-1ply                  27 of 60     45.0%  33.1% to 57.5%            -0.100  -0.355 to +0.155    203
+td-1ply v td-expert-deep-1ply                 32 of 60     53.3%  40.9% to 65.4%            +0.067  -0.198 to +0.331    187
+td-raw-160-0ply v td-expert-80-0ply           24 of 60     40.0%  28.6% to 52.6%            -0.200  -0.488 to +0.088    190
+td-raw-160-0ply v td-expert-160-0ply          28 of 60     46.7%  34.6% to 59.1%            -0.067  -0.314 to +0.181    189
+td-raw-160-0ply v td-expert-deep-0ply         18 of 60     30.0%  19.9% to 42.5%            -0.400  -0.602 to -0.198    193
+td-raw-160-0ply v td-raw-160-1ply             25 of 60     41.7%  30.1% to 54.3%            -0.167  -0.434 to +0.101    203
+td-raw-160-0ply v td-expert-80-1ply           24 of 60     40.0%  28.6% to 52.6%            -0.200  -0.456 to +0.056    187
+td-raw-160-0ply v td-expert-160-1ply          22 of 60     36.7%  25.6% to 49.3%            -0.267  -0.514 to -0.019    199
+td-raw-160-0ply v td-expert-deep-1ply         24 of 60     40.0%  28.6% to 52.6%            -0.200  -0.438 to +0.038    189
+td-expert-80-0ply v td-expert-160-0ply        30 of 60     50.0%  37.7% to 62.3%            +0.000  -0.249 to +0.249    203
+td-expert-80-0ply v td-expert-deep-0ply       28 of 60     46.7%  34.6% to 59.1%            -0.067  -0.314 to +0.181    203
+td-expert-80-0ply v td-raw-160-1ply           26 of 60     43.3%  31.6% to 55.9%            -0.133  -0.377 to +0.111    198
+td-expert-80-0ply v td-expert-80-1ply         23 of 60     38.3%  27.1% to 51.0%            -0.233  -0.476 to +0.010    218
+td-expert-80-0ply v td-expert-160-1ply        30 of 60     50.0%  37.7% to 62.3%            +0.000  -0.210 to +0.210    203
+td-expert-80-0ply v td-expert-deep-1ply       22 of 60     36.7%  25.6% to 49.3%            -0.267  -0.496 to -0.038    210
+td-expert-160-0ply v td-expert-deep-0ply      33 of 60     55.0%  42.5% to 66.9%            +0.100  -0.137 to +0.337    201
+td-expert-160-0ply v td-raw-160-1ply          25 of 60     41.7%  30.1% to 54.3%            -0.167  -0.398 to +0.065    198
+td-expert-160-0ply v td-expert-80-1ply        32 of 60     53.3%  40.9% to 65.4%            +0.067  -0.162 to +0.296    193
+td-expert-160-0ply v td-expert-160-1ply       25 of 60     41.7%  30.1% to 54.3%            -0.167  -0.398 to +0.065    205
+td-expert-160-0ply v td-expert-deep-1ply      29 of 60     48.3%  36.2% to 60.7%            -0.033  -0.273 to +0.206    202
+td-expert-deep-0ply v td-raw-160-1ply         31 of 60     51.7%  39.3% to 63.8%            +0.033  -0.187 to +0.253    188
+td-expert-deep-0ply v td-expert-80-1ply       33 of 60     55.0%  42.5% to 66.9%            +0.100  -0.155 to +0.355    187
+td-expert-deep-0ply v td-expert-160-1ply      33 of 60     55.0%  42.5% to 66.9%            +0.100  -0.117 to +0.317    205
+td-expert-deep-0ply v td-expert-deep-1ply     25 of 60     41.7%  30.1% to 54.3%            -0.167  -0.417 to +0.083    205
+td-raw-160-1ply v td-expert-80-1ply           26 of 60     43.3%  31.6% to 55.9%            -0.133  -0.377 to +0.111    193
+td-raw-160-1ply v td-expert-160-1ply          30 of 60     50.0%  37.7% to 62.3%            +0.000  -0.230 to +0.230    194
+td-raw-160-1ply v td-expert-deep-1ply         32 of 60     53.3%  40.9% to 65.4%            +0.067  -0.162 to +0.296    203
+td-expert-80-1ply v td-expert-160-1ply        35 of 60     58.3%  45.7% to 69.9%            +0.167  -0.065 to +0.398    217
+td-expert-80-1ply v td-expert-deep-1ply       33 of 60     55.0%  42.5% to 66.9%            +0.100  -0.172 to +0.372    220
+td-expert-160-1ply v td-expert-deep-1ply      29 of 60     48.3%  36.2% to 60.7%            -0.033  -0.273 to +0.206    219
+
+Ranking by share of matches won, all pairs pooled
+ #  Bot                  Matches won  Win rate  95% interval    Points per match  95% interval
+ 1  td-expert-80-1ply     513 of 780     65.8%  62.4% to 69.0%            +0.315  +0.246 to +0.385
+ 2  td-expert-deep-0ply   501 of 780     64.2%  60.8% to 67.5%            +0.285  +0.216 to +0.353
+ 3  td-expert-160-1ply    500 of 780     64.1%  60.7% to 67.4%            +0.282  +0.214 to +0.350
+ 4  td-raw-160-1ply       494 of 780     63.3%  59.9% to 66.6%            +0.267  +0.199 to +0.334
+ 5  td-expert-deep-1ply   492 of 780     63.1%  59.6% to 66.4%            +0.262  +0.192 to +0.331
+ 6  td-1ply               486 of 780     62.3%  58.9% to 65.6%            +0.246  +0.178 to +0.314
+ 7  td-expert-80-0ply     472 of 780     60.5%  57.0% to 63.9%            +0.210  +0.137 to +0.283
+ 8  td-expert-160-0ply    465 of 780     59.6%  56.1% to 63.0%            +0.192  +0.120 to +0.265
+ 9  td-0ply               428 of 780     54.9%  51.4% to 58.3%            +0.097  +0.023 to +0.171
+10  td-raw-160-0ply       405 of 780     51.9%  48.4% to 55.4%            +0.038  -0.036 to +0.112
+11  heuristic-1ply        279 of 780     35.8%  32.5% to 39.2%            -0.285  -0.360 to -0.209
+12  heuristic             213 of 780     27.3%  24.3% to 30.5%            -0.454  -0.522 to -0.386
+13  pubeval               212 of 780     27.2%  24.2% to 30.4%            -0.456  -0.528 to -0.385
+14  random                  0 of 780      0.0%  0.0% to 0.5%              -1.000  -1.000 to -1.000
+
+Win-rate intervals: Wilson score over the matches. Points per match: +1 for a match won, -1 for one lost; its intervals are the normal approximation over the matches, or over the pairs of matches with duplicate dice.
+A ranking row pools a bot's matches against every opponent. Bots whose intervals overlap are not separated by this run.
+5,460 matches (17,682 games) in 2519.7 s with 2 workers: 2.2 matches per second.
