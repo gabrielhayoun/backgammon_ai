@@ -30,6 +30,7 @@
     "playwright.config.ts",
     "playwright.stack.config.ts",
     "playwright.lighthouse.config.ts",
-    "playwright.readme.config.ts"
+    "playwright.readme.config.ts",
+    "playwright.clip.config.ts"
   ]
 }

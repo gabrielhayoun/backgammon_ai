@@ -65,6 +65,7 @@ Run them from `frontend/`, after `npm ci`.
 | `npm run lighthouse`    | Lighthouse on the main pages of `dist/` (see [Quality budgets](#quality-budgets))                        |
 | `npm run e2e:prod`      | Stack specs against `dist/`, served by the app, with no Docker (see [Quality budgets](#quality-budgets)) |
 | `npm run readme-assets` | The README's animated demo and strip of themes (see [README assets](#readme-assets))                     |
+| `npm run clip`          | A shareable clip of a recorded game (see [Shareable clips](#shareable-clips))                            |
 
 ## Layering
 
@@ -660,6 +661,42 @@ The ticket asked for a recording by Playwright, an encoder in a container and th
 the Linux image of the visual baselines. This machine has no Docker and no encoder, so the
 animation is made of screenshots and the strip's fonts and anti-aliasing are those of the machine
 that ran it (the BG-79 spec, Q002 and Q005). Playwright's own WebM of the demo is not kept.
+
+## Shareable clips
+
+`make clip` turns a game of an arena record, or a stretch of one, into a short vertical video for the
+owner to post (BG-89): 1080 × 1920, 60 seconds at most, a title card, the real board playing each
+move with the dice, the model's comment as a caption, and an end card with the result. It is
+native, with no Docker, no key and no model, never part of `make check`, `make e2e` or a workflow,
+and it uploads nothing. The page `.knowledge/03-ai/21-shareable-clips.md` has the format, the five
+candidate stretches of the tournament's games and how to convert to MP4.
+
+```bash
+make clip RECORD=.knowledge/03-ai/extras/llm-tournament-2026-12/records/h2-haiku-opus/claude-haiku-5-5-vs-claude-opus-5-5-001.jsonl.gz \
+  GAME=2 MOVES=39-48 VIEWER=black HOOK="Opus hits two checkers at once." NAME=double-hit
+make clip ID=double-hit   # a candidate of .knowledge/03-ai/extras/shareable-clips/clips.json
+make clips                # all of them, about a minute each
+make clip-smoke           # 270 pixels wide, no video, about 20 seconds: the whole pipeline
+uv run python backend/ai/scripts/clip_data.py RECORD --list   # the games of a record (--game N: its steps)
+```
+
+What happens, in order (`scripts/clip.ts`, arguments in `scripts/clip-args.ts`):
+
+1. `backend/ai/scripts/clip_data.py` replays the record with the engine and writes
+   `frontend/clips/<name>/clip.json`: the position after each checker move, the dice, the notation,
+   the comment and how long each stays on the screen. Nothing works out a position twice (ADR-003).
+2. The Vite dev server starts on port 3189 (`CLIP_DEV_PORT`), and `e2e/clip/boards.spec.ts` draws
+   each frame on `dev/clip.html` (`src/dev/clip/`: the app's real `Board` in the Midnight theme, with
+   the two points of the latest move outlined) and screenshots it at the clip's width.
+3. `backend/ai/scripts/compose_clip.py` (Pillow) lays out each picture and writes the animated WebP,
+   the cover (`poster.png`) and the pictures.
+4. `e2e/clip/video.spec.ts` films the pictures with Playwright's own video recorder, in real time,
+   to `<name>.webm` (VP9, 720 × 1280). `ARGS="--no-webm"` skips it.
+
+Chromium only, headless, which Playwright mutes, with the app's sound off (`soundOff`, BG-85).
+The outputs are in `frontend/clips/<name>/` (git-ignored: a clip is a few megabytes and the
+pre-commit hook refuses files over 500 KB). MP4 needs ffmpeg, a global install that is the owner's
+decision: the page above gives the one command.
 
 ## Game rules live on the server
 

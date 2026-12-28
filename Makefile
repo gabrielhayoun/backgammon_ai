@@ -76,7 +76,7 @@ E2E_STACK_SUITE = result=0; \
 	e2e-image-tag e2e-docker e2e-docker-run e2e-update e2e-update-run e2e-stack \
 	e2e-stack-build e2e-stack-run lint lint-backend lint-frontend format typecheck \
 	typecheck-backend typecheck-frontend size-frontend lighthouse e2e-prod e2e-native \
-	readme-assets check bench bench-search bench-server bench-server-check docs docs-serve \
+	readme-assets clip clips clip-smoke check bench bench-search bench-server bench-server-check docs docs-serve \
 	validate-context format-context clean
 
 help: ## List the available targets
@@ -263,6 +263,32 @@ e2e-native: ## Run the stack suite here with no Docker, in Chromium (the one mut
 readme-assets: ## Make the README's animated demo and strip of the themes with Playwright and Pillow, about a minute (never part of check or e2e)
 	$(NPM) run build
 	$(NPM) run readme-assets -- $(ARGS)
+
+# Shareable clips of the recorded games (BG-89), made by the product itself: Python reads an
+# arena record with the engine (backend/ai/scripts/clip_data.py), a Playwright spec draws each
+# position on the app's real board in muted headless Chromium (frontend/e2e/clip/), Pillow lays
+# out the 1080 x 1920 pictures with the models' comments as captions
+# (backend/ai/scripts/compose_clip.py), and Playwright's own recorder films them to a WebM.
+# Native, no Docker, no encoder, no LLM call, and nothing is uploaded. The files, in
+# frontend/clips/<name>/ (git-ignored), are an animated WebP and a WebM; MP4 needs ffmpeg
+# (the owner's install): see frontend/README.md. MOVES is a range of steps (the report's), as
+# in MOVES=39-47; `uv run python backend/ai/scripts/clip_data.py RECORD --list` lists a
+# record's games, and with --game N its steps. ID makes the candidates of
+# .knowledge/03-ai/extras/shareable-clips/clips.json (IDS="a b" for several), make clips all.
+# ARGS passes options: --width 540, --no-webm, --out.
+CLIP_ARGS = $(if $(ID),--id "$(ID)") $(if $(RECORD),--record "$(RECORD)" --game "$(GAME)") \
+	$(if $(MOVES),--steps "$(MOVES)") $(if $(NAME),--name "$(NAME)") $(if $(HOOK),--hook "$(HOOK)") \
+	$(if $(VIEWER),--viewer "$(VIEWER)") $(if $(WIDTH),--width "$(WIDTH)") $(ARGS)
+
+clip: ## Make a shareable clip of a recorded game: make clip RECORD=records/x.jsonl.gz GAME=2 [MOVES=39-47] [NAME= HOOK= VIEWER=], or ID=double-hit; about a minute (never part of check or e2e)
+	$(NPM) run clip -- $(CLIP_ARGS)
+
+clips: ## Make every candidate clip of the manifest (about a minute each; ARGS="--no-webm" skips the video)
+	$(NPM) run clip -- --all $(ARGS)
+
+clip-smoke: ## A short, low-resolution clip of a committed record, to see the whole pipeline work (about 20 seconds, no video)
+	$(NPM) run clip -- --record .knowledge/03-ai/extras/llm-tournament-2026-12/records/s0-calibration/claude-opus-5-5-vs-random-001.jsonl.gz \
+		--game 0 --steps 18-23 --name smoke --width 270 --no-webm
 
 bench: ## Time the move generators on a fixed, seeded workload (never part of check)
 	uv run python backend/engine/benchmarks/movegen_benchmark.py
