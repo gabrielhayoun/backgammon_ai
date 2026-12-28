@@ -45,13 +45,15 @@ BG-81, `.knowledge/artifacts/tickets/BG-81/acceptance-report.md`). Nothing is de
 - **The AI arena.** Any two bots, Claude against the TD network included, play a live match
   that anyone can watch (and cannot affect) and replay, with a bot leaderboard (ADR-017). An
   arena command line plays and rates bots, records LLM games and runs the strategy-notes
-  experiment.
+  experiment, with the project's own notes or with a corpus made on this machine from the
+  owner's own books (`make book-corpus`; the books and their text are never committed).
 - **Outside AIs.** A Bot API with operator-issued, hashed and revocable tokens; a Python bot
   SDK; an MCP server so that an LLM client such as Claude Code can play; and the operator's
   command line (`backgammon-bots`, `backgammon-guests`, `backgammon-db`).
 - **Reports.** A recorded tournament of 472 games between Claude models, PubEval and the TD
-  network (the network beats every Claude model); the TD variants' results; shareable
-  vertical clips of recorded games.
+  network (the network beats every Claude model); what strategy notes and a real book do
+  for the Claude models (a little for the notes, nothing shown for the book); the TD
+  variants' results; shareable vertical clips of recorded games.
 - **Operations.** Structured JSON logs with request, match and command correlation, and
   Prometheus-format metrics with an optional Grafana dashboard and alert rules (ADR-018); a
   server benchmark with recorded performance targets; Lighthouse, size and accessibility
