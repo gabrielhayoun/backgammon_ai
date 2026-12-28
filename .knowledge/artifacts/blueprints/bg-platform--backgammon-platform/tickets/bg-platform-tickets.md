@@ -75,7 +75,7 @@ has a command line and no page; clocks and an admin console are not built.
 - EPIC-03-ACCOUNTS-PERSISTENCE: M3 Persistence and AI Connections (18 tickets, 4 of them
   dropped, so 14 live; Effort: High)
 - EPIC-04-TD-GAMMON-MCP: M4 TD-Gammon and the MCP Server (12 tickets, Effort: High)
-- EPIC-05-AI-IN-PRODUCT: M5 AI in the Product (14 tickets, Effort: Medium)
+- EPIC-05-AI-IN-PRODUCT: M5 AI in the Product (15 tickets, Effort: Medium)
 - EPIC-06-SHIP: M6 Ship (11 tickets, Effort: Medium)
 
 **Ticket Index:**
