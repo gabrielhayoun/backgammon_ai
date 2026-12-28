@@ -37,8 +37,9 @@ import {
   cleanEnvironment,
   type Environment,
   freePort,
-  playwrightArguments,
+  playwrightRuns,
   Services,
+  specFlags,
   stackSettings,
 } from "./native-stack.ts";
 
@@ -75,6 +76,24 @@ function scratchCommand(
     stdio: ["ignore", "pipe", "inherit"],
   });
   return { status: done.status ?? 1, stdout: done.stdout };
+}
+
+/** Runs Playwright with the arguments, and resolves with its exit status. */
+function runPlaywright(args: readonly string[], env: Environment): Promise<number> {
+  const playwright = spawn("npx", [...args], {
+    cwd: FRONTEND,
+    env: { ...env },
+    stdio: "inherit",
+  });
+  return new Promise<number>((done) => {
+    playwright.once("error", (error) => {
+      console.error(`e2e-native: Playwright could not start: ${error.message}`);
+      done(1);
+    });
+    playwright.once("exit", (code) => {
+      done(code ?? 1);
+    });
+  });
 }
 
 async function main(): Promise<number> {
@@ -199,24 +218,19 @@ async function main(): Promise<number> {
       );
     }
 
-    const playwright = spawn(
-      "npx",
-      playwrightArguments(projects, process.argv.slice(2)),
-      {
-        cwd: FRONTEND,
-        env: { ...settings.playwright },
-        stdio: "inherit",
-      },
-    );
-    return await new Promise<number>((done) => {
-      playwright.once("error", (error) => {
-        console.error(`e2e-native: Playwright could not start: ${error.message}`);
-        done(1);
+    let status = 0;
+    for (const args of playwrightRuns(
+      projects,
+      BROWSER_PROFILES.map(({ name }) => name),
+      process.argv.slice(2),
+    )) {
+      const code = await runPlaywright(args, {
+        ...settings.playwright,
+        ...specFlags(process.env),
       });
-      playwright.once("exit", (code) => {
-        done(code ?? 1);
-      });
-    });
+      status = status === 0 ? code : status;
+    }
+    return status;
   } finally {
     await cleanUp();
   }

@@ -19,8 +19,12 @@ import {
 // picker of the play page, and the arena's, which ends on the watch page, where a
 // guest who only watches still reaches every control (UAT-11).
 
-/** More than the catalogue lists: the most arrow presses that cross its radio group. */
-const MOST_BOTS = 12;
+/**
+ * More than the catalogue lists: the most arrow presses that cross its radio group. The
+ * catalogue grew past the first 12 with the TD variants (BG-88) and the Claude and ChatGPT
+ * models, which BG-81's acceptance run found: the keys stop as soon as the bot is checked.
+ */
+const MOST_BOTS = 40;
 
 interface ListedBot {
   readonly id: string;

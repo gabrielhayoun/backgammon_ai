@@ -161,9 +161,10 @@ Each choice has an architecture decision record. The ADRs are in `.knowledge/art
 | TD training in numpy | [ADR-013](.knowledge/artifacts/architecture/ADR-013-numpy-td-training.md) |
 | The Claude opponent and its cost controls | [ADR-014](.knowledge/artifacts/architecture/ADR-014-claude-opponent-and-cost-controls.md) |
 | A Sphinx site over the knowledge base, published only when it costs nothing | [ADR-015](.knowledge/artifacts/architecture/ADR-015-docs-stack.md) |
-| Deployment: the platform stays local, and no public host is used | [ADR-016](.knowledge/artifacts/architecture/ADR-016-deployment.md) |
+| Deployment: the platform stays local, and no public host is used (accepted 2026-12-28) | [ADR-016](.knowledge/artifacts/architecture/ADR-016-deployment.md) |
 | The live arena and watch-only connections | [ADR-017](.knowledge/artifacts/architecture/ADR-017-live-arena-and-watch-only-connections.md) |
 | Structured logs, then metrics, nothing hosted | [ADR-018](.knowledge/artifacts/architecture/ADR-018-observability.md) |
+| TD model variants: encodings, architectures and how they are compared | [ADR-019](.knowledge/artifacts/architecture/ADR-019-td-model-variants.md) |
 
 The frontend is React 19, TypeScript in strict mode, Vite and Tailwind CSS 4, with Zod 4 at the network edge; the backend is FastAPI over Pydantic v2; the AIs use numpy and the Anthropic SDK; the browser suites use Playwright with axe.
 

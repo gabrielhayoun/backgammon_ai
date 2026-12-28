@@ -4,10 +4,12 @@ author: Hayoun-Gabriel
 id: bg-platform
 related_prd: .knowledge/artifacts/requirements/backgammon-platform-prd.md
 related_hld: none (this blueprint is the HLD)
-status: approved
+status: delivered
 ---
 
 # Backgammon Platform - Technical Blueprint
+
+**Final status (2026-12-28): delivered.** Milestones M0 to M6 are complete, and the final acceptance (BG-81, `.knowledge/artifacts/tickets/BG-81/acceptance-report.md`) records the evidence for every scenario of the PRD. The platform runs locally and is not deployed: ADR-016 is accepted as the local-only decision. Three items wait for the owner: Claude Code's run over MCP (UAT-22, pending IT and Security approval), the first live ChatGPT game (no credit on the OpenAI account) and a live Claude game in the browser (UAT-25, covered by recorded evidence). Each risk below ends with its outcome.
 
 Approved by Hayoun-Gabriel on 2026-12-23, together with the build plan it is derived from.
 The options and rationale below come from that plan and from the ADRs in
@@ -1291,6 +1293,8 @@ Component 4; arena and leaderboard services.
 - the docs site is live on GitHub Pages, and the README carries its demo video;
 - a demo URL is live, or ADR-016 records the local-only decision.
 
+**Outcome (2026-12-28):** Lighthouse and the size budget are in place (BG-77); logs and metrics, the dashboard and the alert rules load (BG-73, BG-74); the docs site is built locally and not published, the owner's decision being recorded in ADR-015, and the README carries its animated demo (BG-78, BG-79); ADR-016 records the local-only decision (accepted 2026-12-28), so no demo URL exists; the final acceptance is BG-81.
+
 ## Risks and Mitigations
 
 ### Risk 1: Move-Generation Edge Cases
@@ -1301,6 +1305,7 @@ Component 4; arena and leaderboard services.
 generator and the oracle, about 60 golden positions, and an optional cross-check against GNU
 Backgammon.
 **Owner**: Hayoun-Gabriel
+**Outcome (2026-12-28)**: No edge case has surfaced since M1. The reference oracle, the differential property tests, the stateful match tests and about 60 golden positions hold, the engine has 100% branch coverage, and the properties ran at the nightly profile of 100,000 examples in the final acceptance (see its report). The optional GNU Backgammon cross-check was not run.
 
 ### Risk 2: Pure-Python Speed for Search and Training
 
@@ -1309,6 +1314,7 @@ Backgammon.
 **Mitigation Strategy**: Benchmarks from M1, run nightly. If needed, a Rust/PyO3 generator
 sits behind the same interface and is checked against the oracle.
 **Owner**: Hayoun-Gabriel
+**Outcome (2026-12-28)**: It did not bite. The fast generator is 12 times the reference (about 30,000 positions a second, BG-9's baseline held), the TD network's search batches positions (a 1-ply decision takes about 10 ms, a 2-ply one with a top-4 filter about 450 ms), and a 300,000-game training run takes 1.5 to 3 hours. No Rust generator was needed.
 
 ### Risk 3: TD Training Does Not Converge
 
@@ -1318,6 +1324,7 @@ sits behind the same interface and is checked against the oracle.
 training targets; plot a learning curve against PubEval. The n-ply heuristic bot ships either
 way.
 **Owner**: Hayoun-Gabriel
+**Outcome (2026-12-28)**: The network converged. The champion beats PubEval by +0.387 points a game (95% interval +0.361 to +0.412, 10,000 duplicate-dice games), reproduced exactly in the final acceptance, and four more variants beat it by +0.39 to +0.46 (BG-87, BG-88).
 
 ### Risk 4: Real-Time Race Conditions
 
@@ -1326,6 +1333,7 @@ way.
 **Mitigation Strategy**: The single-writer actor; the `seq`, `cmd_id` and `turn_id` guards;
 stateful tests that inject disconnects; reconnect and duplicate-command e2e tests.
 **Owner**: Hayoun-Gabriel
+**Outcome (2026-12-28)**: No race corrupted a match. The single-writer actor, the `seq`, `cmd_id` and `turn_id` guards and the stateful tests held; the reconnect, duplicate-command and restart checks pass, a server restart in the middle of a decision gives the same dice and legal plays, and the final acceptance found no re-roll.
 
 ### Risk 5: LLM Cost, Abuse and Latency
 
@@ -1335,6 +1343,7 @@ stateful tests that inject disconnects; reconnect and duplicate-command e2e test
 fallback chain. Since 2026-12-24 there is no per-user quota, as there are no accounts: one
 visitor can spend a day's budget, which stays bounded.
 **Owner**: Hayoun-Gabriel
+**Outcome (2026-12-28)**: Bounded as designed. The daily budget, the kill switch and the shared money cap hid Claude and ChatGPT when asked and recorded every call; the whole LLM tournament cost 84.56 US dollars, inside the owner's limit, and no automated test makes a paid call. One visitor could still spend a day's budget, which stays bounded.
 
 ### Risk 6: Scope for a Solo Build
 
@@ -1343,6 +1352,7 @@ visitor can spend a day's budget, which stays bounded.
 **Mitigation Strategy**: Each milestone ships on its own; M2 is already a playable game; the
 AI lanes can pause without blocking the platform.
 **Owner**: Hayoun-Gabriel
+**Outcome (2026-12-28)**: Delivered: every milestone shipped on its own, after the scope change of 2026-12-24 removed online play and accounts; the work after M6 (Docker-free development, the TD variants, ChatGPT, strategy notes, clips) was added without delaying the close.
 
 ### Risk 7: Contract Drift Between Server and Clients
 
@@ -1351,6 +1361,7 @@ AI lanes can pause without blocking the platform.
 **Mitigation Strategy**: Generated client code, a drift check in CI, golden fixtures shared by
 pytest and Vitest, `protocol_version` bumps for breaking changes.
 **Owner**: Hayoun-Gabriel
+**Outcome (2026-12-28)**: No drift reached a release: `make check-types` is part of `make check` and was clean on a fresh clone, and the golden fixtures are read by pytest and Vitest.
 
 ### Risk 8: Security of Guest Sessions, Sockets and Tokens
 
@@ -1361,6 +1372,7 @@ the sockets and on unsafe cookie requests; rate-limited guest creation; hashed b
 issued by the operator; role checks in use cases; secret detection in pre-commit;
 Dependabot (ADR-010). There are no accounts or passwords to take over.
 **Owner**: Hayoun-Gabriel
+**Outcome (2026-12-28)**: Nothing exploited. The final audit found no vulnerable npm package, one Python finding without a fix (Pillow 13.0.0, a development-only dependency) and no secret in the history. The server sets no security headers, which a public deployment would need and a local one does not; the review is on the deployment page.
 
 ### Risk 9: No Fully Free Host, or Hosts That Sleep
 
@@ -1369,6 +1381,7 @@ Dependabot (ADR-010). There are no accounts or passwords to take over.
 **Mitigation Strategy**: Lazy session rebuild and a startup sweeper; if nothing is free, stay
 local and record it in ADR-016, with the README demo video standing in for a live link.
 **Owner**: Hayoun-Gabriel
+**Outcome (2026-12-28)**: Resolved by the local-only fallback. The check of 2026-12-26 found one fully free pair (Railway Free with Neon Free); the owner declined the accounts and any public exposure, and ADR-016 records the local-only decision, with the README's demo standing in for a live link.
 
 ### Risk 10: Flaky Browser Tests
 
@@ -1377,8 +1390,11 @@ local and record it in ADR-016, with the README demo video standing in for a liv
 **Mitigation Strategy**: Visual baselines generated in the CI Linux image; seeded dice and
 reduced motion in end-to-end runs; Playwright traces kept on failure.
 **Owner**: Hayoun-Gabriel
+**Outcome (2026-12-28)**: Contained. In the final acceptance the first run of the stack suite in Chromium had one failure, a real spec bug (a bound on the bot list's length, outgrown by the catalogue), not flakiness; after its fix the suite passed, and so did a whole 5-point match. The other defect found was in the native runner, not the browsers. Under a loaded machine an earlier ticket lost five tests to Playwright's set-up timeouts, which a rerun cleared. Visual baselines come from the Linux image; WebKit and Firefox were not re-run in the final acceptance (they play sounds aloud, and Firefox does not start on the owner's macOS).
 
 ## Open Questions
+
+Every question below was settled by 2026-12-28, in the ticket named or in the PRD's table (6.3), which carries what was left to a "Later" list.
 
 - **Cube behaviour of Heuristic and PubEval before the TD-based `CubeStrategy` (M2 to M4).**
   Proposal: a simple, documented rule per policy; settle it in the BG-32 spec.
@@ -1458,10 +1474,12 @@ reduced motion in end-to-end runs; Playwright traces kept on failure.
   - `ADR-008-theme-system.md`
   - `ADR-010-guest-only-identity.md` (it takes the number reserved for "auth and sessions")
   - `ADR-012-policy-agent-split-and-process-pool.md`
-  - Planned: ADR-009 persistence and contract tests (M3); ADR-011 FIBS rating for bots (M4);
-    ADR-013 numpy TD training (M4); ADR-014 Claude opponent and cost controls (M2, with
-    global cost guards); ADR-015 docs stack (M6); ADR-016 deployment (M6); ADR-017 live
-    arena and watch-only connections (M5, BG-67); ADR-018 observability (M6, BG-73).
+  - Written and accepted after the approval: ADR-009 persistence and contract tests (M3);
+    ADR-011 FIBS rating for bots (M4); ADR-013 numpy TD training (M4); ADR-014 Claude
+    opponent and cost controls (M2, with global cost guards); ADR-015 docs stack (M6);
+    ADR-016 deployment (M6; accepted 2026-12-28 as the local-only decision); ADR-017 live
+    arena and watch-only connections (M5, BG-67); ADR-018 observability (M6, BG-73);
+    ADR-019 TD model variants (BG-87).
 - **Architecture overview**: `.knowledge/artifacts/architecture/architecture.md`
 - **Tickets**: `.knowledge/artifacts/blueprints/bg-platform--backgammon-platform/tickets/bg-platform-tickets.md`
 - **Coding standards**: `.claude/context/coding-standards.md`

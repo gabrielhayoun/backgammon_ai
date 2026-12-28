@@ -233,10 +233,10 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 │   ├── rules/            # Path-scoped rules (backend, frontend, contracts, docs)
 │   ├── skills/           # Workflow skills (/prd, /blueprint, /spec, /plan, /implement, /adr…)
 │   └── tools/context/    # Context validation and catalog generators
-├── .github/              # CI workflows, Dependabot, PR and issue templates
+├── .github/              # CI workflows (switched off since 2026-12-25: `make check` is the gate), Dependabot, PR and issue templates
 ├── .knowledge/           # Knowledge base: chapters, PRD, blueprint, ADRs, ticket specs/plans
 ├── backend/              # Python packages (uv workspace members)
-│   ├── ai/               # backgammon_ai: Policy and Agent contracts, bots, process-pool agents (M2), the TD network and its committed champion in models/champion/ (M4)
+│   ├── ai/               # backgammon_ai: Policy and Agent contracts, bots, process-pool agents (M2), the TD network, the LLM players and the arena; models/ holds the committed champion (champion/, M4), the promoted variants (td-raw-160/, td-expert-80/, td-expert-160/, td-expert-deep/, BG-87, BG-88) and the bots' ratings report (ratings.json); benchmarks/ (search, TD models' speed) and scripts/ (the clips' data and layout, BG-89)
 │   ├── engine/           # backgammon_engine: pure rules (M1)
 │   ├── protocol/         # backgammon_protocol: the wire contract (Pydantic models, mappers)
 │   ├── server/           # backgammon_server: use cases, ports, in-memory adapters, main.py (M2); its performance benchmark in benchmarks/ (BG-75)
@@ -245,13 +245,15 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 ├── docs/                 # Sphinx site (conf.py mirrors .knowledge pages at build time)
 ├── documents/            # The owner's own books as PDFs, and what is derived from them (git-ignored, never committed: copyrighted; BG-90)
 ├── observability/        # The optional Compose profile's files: Prometheus's configuration and alert rules, Grafana's provisioning and its one dashboard (BG-74)
-├── frontend/             # React + TypeScript app (Vite)
+├── frontend/             # React + TypeScript app (Vite): src/ (the layers and the dev-only pages, the clips' board among them), e2e/ (the playground suite, stack/ real games, readme/ and clip/ for the README's images and the shareable clips), scripts/ (the native stack suite, Lighthouse, the size budget, clips)
 ├── sdk/                  # Client SDKs: outside AIs reach the server only over the network
 │   ├── mcp/              # backgammon_mcp: the MCP server over stdio, whose tools start, find and play a match through the Bot API; the backgammon-mcp command (BG-61, BG-62)
 │   └── python/           # backgammon_bot: BotClient, the Bot protocol, BotRunner and an example bot (BG-51)
 ├── .dockerignore         # What the image's build context leaves out (an allowlist)
 ├── AGENTS.md             # This file
+├── CHANGELOG.md          # The releases' entries (the first, 0.1.0, is drafted for the owner to tag: BG-81)
 ├── CLAUDE.md             # Imports AGENTS.md for Claude Code
+├── CONTRIBUTING.md, SECURITY.md, README.md, LICENSE   # The project's front matter
 ├── Dockerfile            # Multi-stage image: the SPA, the server's dependency closure, a non-root runtime
 ├── Makefile              # Single entry point for every task
 ├── compose.yaml          # The local stack: PostgreSQL, the migration job and the app (BG-29)
@@ -260,8 +262,10 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 └── pyproject.toml        # uv workspace root + shared ruff/mypy/pytest/import-linter config
 ```
 
-Planned additions:
-- the Claude Code acceptance run of the MCP server (UAT-22): the owner's step, pending IT and Security approval; the runbook is `.knowledge/03-ai/13-mcp-server.md`.
+Nothing is planned in the tree. What remains is the owner's (the acceptance report, `.knowledge/artifacts/tickets/BG-81/acceptance-report.md`, lists it):
+- the Claude Code acceptance run of the MCP server (UAT-22): pending IT and Security approval; the runbook is `.knowledge/03-ai/13-mcp-server.md`;
+- the first live ChatGPT game (BG-84), once the OpenAI account has credit, and a live Claude game in the browser (UAT-25);
+- a screen-reader pass (VoiceOver) over the game room, and tagging release 0.1.0 (`CHANGELOG.md`).
 
 ---
 
@@ -378,6 +382,6 @@ uv run backgammon-bots snippets                 # copy-ready snippets for the SD
 
 ---
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-28
 **Maintained by:** Solo
-**Project status:** Active development (milestone M0: foundations)
+**Project status:** Delivered: milestones M0 to M6 are done and the final acceptance (BG-81, 2026-12-28) is recorded, with three owner-dependent items (UAT-22, the first live ChatGPT game, the tag). The platform runs locally, natively, and is not deployed (ADR-016, accepted as the local-only decision)

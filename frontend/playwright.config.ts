@@ -26,9 +26,10 @@ const EVERY_FIXTURE_SPECS = /-fixtures\.spec\.ts$/;
  * they have a config of their own (`playwright.stack.config.ts`) and no place here, where
  * no server runs, only the dev server's playground. The seeding of `make lighthouse`
  * (`e2e/lighthouse/`, BG-77) needs a server as well, and has its own config, and so do the
- * README's assets (`e2e/readme/`, BG-79).
+ * README's assets (`e2e/readme/`, BG-79) and the shareable clips (`e2e/clip/`, BG-89, which
+ * need the folder that `make clip` names: BG-81 found them failing here).
  */
-const STACK_SPECS = /[\\/](stack|lighthouse|readme)[\\/]/;
+const STACK_SPECS = /[\\/](stack|lighthouse|readme|clip)[\\/]/;
 
 function profile({ name, use }: (typeof BROWSER_PROFILES)[number]) {
   return name === FIXTURE_CASES_PROJECT

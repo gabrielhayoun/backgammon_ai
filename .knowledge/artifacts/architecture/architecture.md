@@ -432,7 +432,7 @@ flowchart LR
 
 ### Hosting
 
-The platform is deployed only on a host that is fully free, and every candidate was checked again on 2026-12-26 against a written list ([ADR-016](ADR-016-deployment.md)): Hugging Face Spaces needs a paid plan for a Docker app, Render's free web service has a tenth of a core and its free database is deleted after 44 days, and Koyeb, Fly.io, Google Cloud Run, Oracle, Northflank and AWS ask for a card or give a credit that ends. One pair passes every line on the providers' pages: Railway Free for the app with Neon Free for the database. ADR-016 is Proposed: nothing is deployed, the platform stays local (`make docker-up`) and a demo video in the README stands in for a live link until the owner approves the two accounts. The documentation site is built with `make docs` and read locally with `make docs-serve`; it is not published, and [ADR-015](ADR-015-docs-stack.md) says why and how to publish it later.
+The platform is not deployed: it runs on the owner's machine, and ADR-016 records that as the decision (accepted 2026-12-28). The plan allowed a public deployment only on a host that is fully free, so every candidate was checked on 2026-12-26 against a written list ([ADR-016](ADR-016-deployment.md)): Hugging Face Spaces needs a paid plan for a Docker app, Render's free web service has a tenth of a core and its free database is deleted after 44 days, and Koyeb, Fly.io, Google Cloud Run, Oracle, Northflank and AWS ask for a card or give a credit that ends. One pair passed every line on the providers' pages, Railway Free for the app with Neon Free for the database, and the owner declined to create the two accounts, to give a third party the private source and to expose the app, so no host is used, no deployment configuration is in the repository, and a demo video in the README stands in for a live link. The documentation site is built with `make docs` and read locally with `make docs-serve`; it is not published either, since GitHub Pages from a private repository needs a paid plan and the owner kept the repository private, and [ADR-015](ADR-015-docs-stack.md) says why and how to publish it later.
 
 ### Documentation (BG-78, ADR-015)
 
@@ -480,10 +480,7 @@ The site is Sphinx with MyST Markdown, sphinx-autoapi, Furo and Mermaid, built w
 - [ADR-013: numpy TD training](ADR-013-numpy-td-training.md)
 - [ADR-014: Claude opponent and cost controls](ADR-014-claude-opponent-and-cost-controls.md)
 - [ADR-015: The documentation stack: Sphinx over the knowledge base, published only when it costs nothing](ADR-015-docs-stack.md)
+- [ADR-016: Deployment: the platform stays local, and the free-host check on record](ADR-016-deployment.md) (accepted 2026-12-28 as the local-only decision)
 - [ADR-017: The live arena and watch-only connections](ADR-017-live-arena-and-watch-only-connections.md)
 - [ADR-018: Observability: structured logs, then metrics, nothing hosted](ADR-018-observability.md)
 - [ADR-019: TD model variants: encodings, architectures, naming, and how variants are compared](ADR-019-td-model-variants.md)
-
-### Proposed
-
-- [ADR-016: Deployment: stay local until the owner approves one free host, Railway Free with Neon Free](ADR-016-deployment.md)
