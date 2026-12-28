@@ -14,3 +14,5 @@ lighthouse-reports
 
 # The README's screenshots (BG-79): written by `make readme-assets`, git-ignored.
 readme-assets
+# The clips of the recorded games (BG-89): written by `make clip`, git-ignored.
+clips

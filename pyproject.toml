@@ -94,11 +94,11 @@ plugins = ["pydantic.mypy"]
 # The SDK's tests import its example bot, and the MCP server's end-to-end tests the SDK's
 # real-server helper; its acceptance tests import the server's PostgreSQL helper (BG-62).
 # The server's tests import the landing page's recording script (BG-76) and the server
-# benchmark's modules (BG-75).
+# benchmark's modules (BG-75); the AI's tests import the clip scripts (BG-89).
 mypy_path = [
     "backend/engine/tests", "backend/ai/tests", "backend/server/tests",
     "backend/server/scripts", "backend/server/benchmarks", "sdk/python/examples",
-    "sdk/python/tests",
+    "sdk/python/tests", "backend/ai/scripts",
 ]
 
 [tool.pydantic-mypy]
@@ -126,6 +126,7 @@ pythonpath = [
     "backend/engine/tests", "backend/ai/tests", "backend/protocol/tests",
     "backend/server/tests", "backend/server/scripts", "backend/server/benchmarks",
     "backend/training/tests", "sdk/python/tests", "sdk/python/examples", "sdk/mcp/tests",
+    "backend/ai/scripts",
 ]
 xfail_strict = true
 filterwarnings = ["error"]

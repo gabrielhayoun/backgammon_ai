@@ -20,6 +20,8 @@ export default defineConfig(
     "lighthouse-reports",
     // The README's screenshots (BG-79).
     "readme-assets",
+    // The shareable clips (BG-89).
+    "clips",
   ]),
 
   js.configs.recommended,

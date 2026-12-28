@@ -59,3 +59,6 @@ Models that differ from the champion in one stated way (BG-87, ADR-019): the `ex
 
 ## 20-td-variants-results.md - TD Variants Results
 The campaign BG-88 ran on the variants: four networks trained for 300,000 games each with the champion's recipe, their learning curves against PubEval, 10,000-game gates against PubEval and the champion and head to head, which change helped (the hand-crafted inputs, by about +0.11 points a game; width and a second layer did not), decision time at 0 and 1 ply, a round-robin and FIBS ratings, the variants added to the server's catalogue, the caveats and the commands to reproduce it.
+
+## 21-shareable-clips.md - Shareable Clips
+Short vertical videos of the most striking recorded games, with the models' comments as captions, for the owner to post (BG-89): the format (1080 by 1920, 60 seconds at most, a title card, the board playing each move, the caption, an end card), the files and where they go, `make clip` and how it works (the engine reads the record, the app's real board in muted Chromium, Pillow, Playwright's recorder), converting WebM to MP4 once ffmpeg is installed, the five candidate stretches with the reason for each and the command that makes it, and what the tool does not do.

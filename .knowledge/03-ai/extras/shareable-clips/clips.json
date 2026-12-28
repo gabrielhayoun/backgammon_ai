@@ -1,0 +1,49 @@
+{
+  "clips": [
+    {
+      "id": "double-hit",
+      "record": ".knowledge/03-ai/extras/llm-tournament-2026-12/records/h2-haiku-opus/claude-haiku-5-5-vs-claude-opus-5-5-001.jsonl.gz",
+      "game": 2,
+      "steps": "39-48",
+      "viewer": "black",
+      "hook": "Opus hits two checkers at once. The judge calls it a blunder.",
+      "why": "The tournament report's blunder: with 6-1 Opus plays 8/2* 5/4*, 1,207 millipoints worse than the best play, and says 'Double hit!'. Haiku enters both checkers with hits, and Opus then dances."
+    },
+    {
+      "id": "good-play",
+      "record": ".knowledge/03-ai/extras/llm-tournament-2026-12/records/s0-calibration/claude-opus-5-5-vs-random-001.jsonl.gz",
+      "game": 0,
+      "steps": "19-24",
+      "viewer": "white",
+      "hook": "Opus finds the best play, and says why.",
+      "why": "The report's good play: 20/18* 6/5 against Random is the judge's best play, and the comment names both things the play does. Two more hits follow."
+    },
+    {
+      "id": "closeout",
+      "record": ".knowledge/03-ai/extras/llm-tournament-2026-12/records/b6-opus-td1/claude-opus-5-5-vs-td-1ply-001.jsonl.gz",
+      "game": 15,
+      "steps": "231-241",
+      "viewer": "black",
+      "hook": "Far behind, Opus hits back and shuts the door on TD-Gammon.",
+      "why": "A comeback and the funniest comment: after being as much as 186 pips behind, Opus closes its board on two TD-Gammon checkers, shouts 'Boxcars!' and wishes TD-Gammon 'good luck getting in'. TD-Gammon dances three times."
+    },
+    {
+      "id": "td-backgammon",
+      "record": ".knowledge/03-ai/extras/llm-tournament-2026-12/records/b6-opus-td1/claude-opus-5-5-vs-td-1ply-001.jsonl.gz",
+      "game": 10,
+      "steps": "80-91",
+      "viewer": "white",
+      "hook": "TD-Gammon wins a backgammon. Opus congratulates it.",
+      "why": "A TD-Gammon win over Opus, and the worst kind: three points. Opus hopes for 'a last-chance shot', then writes 'Well played, you've got this one wrapped up' as the last checkers come off."
+    },
+    {
+      "id": "late-shot",
+      "record": ".knowledge/03-ai/extras/llm-tournament-2026-12/records/f1-fable-td1/claude-fable-5-2-vs-td-1ply-001.jsonl.gz",
+      "game": 2,
+      "steps": "135-143",
+      "viewer": "white",
+      "hook": "Fable waits eleven turns for a late shot. Then it comes.",
+      "why": "A dramatic swing: Fable holds two anchors for eleven turns, waiting for a shot, then hits the last straggler and starts building a prime. It wins the game."
+    }
+  ]
+}
