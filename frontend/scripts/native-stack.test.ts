@@ -10,7 +10,9 @@ import {
   cleanEnvironment,
   freePort,
   playwrightArguments,
+  playwrightRuns,
   Services,
+  specFlags,
   stackSettings,
 } from "./native-stack";
 
@@ -204,6 +206,68 @@ describe("playwrightArguments", () => {
     expect(args.filter((argument) => argument.startsWith("--project"))).toEqual([
       "--project=webkit",
     ]);
+  });
+});
+
+describe("specFlags", () => {
+  it("lets the flag of the whole-match spec through, and no other setting", () => {
+    expect(
+      specFlags({
+        E2E_FULL_MATCH: "1",
+        E2E_DATABASE_URL: "postgresql://x",
+        BG_ANTHROPIC_API_KEY: "k",
+      }),
+    ).toEqual({ E2E_FULL_MATCH: "1" });
+  });
+
+  it("is empty when the flag is unset or empty", () => {
+    expect(specFlags({})).toEqual({});
+    expect(specFlags({ E2E_FULL_MATCH: "" })).toEqual({});
+  });
+});
+
+describe("playwrightRuns", () => {
+  const optionsOf = (args: readonly string[]): string[] =>
+    args.filter((argument) => argument.startsWith("--"));
+
+  it("is one invocation when the run has no operator's project", () => {
+    const runs = playwrightRuns(["chromium"], PROFILES, []);
+
+    expect(runs).toHaveLength(1);
+    expect(optionsOf(runs[0] ?? [])).toContain("--project=chromium");
+  });
+
+  it("runs the operator's project alone and after the browsers, so that its dependencies stay off", () => {
+    const runs = playwrightRuns(["chromium", "operator"], PROFILES, []);
+
+    expect(runs).toHaveLength(2);
+    expect(optionsOf(runs[0] ?? [])).toEqual(["--config", "--project=chromium"]);
+    expect(optionsOf(runs[1] ?? [])).toEqual([
+      "--config",
+      "--project=operator",
+      "--no-deps",
+      "--pass-with-no-tests",
+    ]);
+  });
+
+  it("runs the operator's project alone when no browser is chosen with it", () => {
+    const runs = playwrightRuns(["operator"], PROFILES, ["--workers=1"]);
+
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toContain("--no-deps");
+    expect(runs[0]).toContain("--workers=1");
+  });
+
+  it("is one invocation when every browser the operator depends on is chosen", () => {
+    expect(playwrightRuns([...PROFILES, "operator"], PROFILES, [])).toHaveLength(1);
+  });
+
+  it("is one invocation when the caller names a project", () => {
+    const runs = playwrightRuns(["chromium", "operator"], PROFILES, [
+      "--project=operator",
+    ]);
+
+    expect(runs).toHaveLength(1);
   });
 });
 

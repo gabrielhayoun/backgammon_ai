@@ -1,6 +1,6 @@
 # Deployment
 
-What the platform ships as, what a production run needs, and where the project stands on hosting. The image and the stack are built and run locally. Putting the platform on a public host exposes the app and needs accounts, so it is the owner's decision; ADR-016 records the check of the free hosts, and this page holds the security review and the runbook for the day the owner approves one.
+What the platform ships as, what a production run needs, and where the project stands on hosting. The image and the stack are built and run locally. The owner decided on 2026-12-28 that the platform stays local: ADR-016 (accepted) records that decision and the check of the free hosts behind it, and this page keeps the security review and a runbook for the day it is reversed.
 
 ## What ships
 
@@ -28,7 +28,7 @@ Size the host from the [performance page](07-performance.md): the server is one 
 
 ## The hosting decision
 
-The project is solo and free, so it deploys only to a host that costs nothing and needs no card. ADR-016 in the Architecture chapter (`.knowledge/artifacts/architecture/ADR-016-deployment.md`, ticket BG-80) wrote a checklist of "fully free" first and applied it on 2026-12-26 to each candidate, from the providers' own public pages.
+The project is solo and free, so it would deploy only to a host that costs nothing and needs no card. ADR-016 in the Architecture chapter (`.knowledge/artifacts/architecture/ADR-016-deployment.md`, ticket BG-80) wrote a checklist of "fully free" first and applied it on 2026-12-26 to each candidate, from the providers' own public pages.
 
 | Candidate | Result |
 |---|---|
@@ -38,16 +38,16 @@ The project is solo and free, so it deploys only to a host that costs nothing an
 | AWS Free Plan | Fails: $100 to $200 of credit and the account closes after six months |
 | **Railway Free (app) with Neon Free (database)** | **No line fails** on the pages as read: no card, up to 1 vCPU and 0.5 GB, WebSockets, a database that is never deleted |
 
-**Where the project stands.** ADR-016 is **Proposed**. Nothing is deployed and no deployment configuration is in the repository; the platform runs locally, and the demo video and the documentation stand in for a live link. To run what a host would run:
+**Where the project stands.** ADR-016 is **Accepted as the local-only decision** (2026-12-28). The owner declined to create the Neon and Railway accounts, to give a third party the private source and to expose the app, and kept the repository private. Nothing is deployed and no deployment configuration is in the repository; the platform runs on the owner's machine, and the demo video and the documentation stand in for a live link. To run what a host would run:
 
-- `make docker-up` builds and starts the Compose stack (the production image, PostgreSQL and the migration job; Vite on port 3000 with the development override), and `make docker-down` stops it. The Running it page lists the other ways: two terminals (`make api` and `make dev`), or the production image alone;
-- play on <http://localhost:8000> (the published port, which also serves the built app) or <http://localhost:3000> (development).
+- natively, which needs no Docker: `make db-local-up`, `make db-migrate` (with `BG_DATABASE_URL` from `make -s db-local-url`), then `make api` and `make dev`, or the production build that the app serves itself (`BG_STATIC_DIR=frontend/dist`, after `npm --prefix frontend run build`), on <http://localhost:8000>; the Running it page lists each way;
+- in containers, for whoever has Docker: `make docker-up` builds and starts the Compose stack (the production image, PostgreSQL and the migration job; Vite on port 3000 with the development override), and `make docker-down` stops it.
 
-**What would change.** The owner approves, in the ticket, a Neon account and a Railway account (neither needs a card; Railway wants a GitHub account for its verification) and how the private source reaches Railway (its GitHub app, or an upload from the owner's machine: both give a third party the code). The sign-up then confirms four things, and any failure ends the proposal and makes the decision local-only: no card is asked anywhere, the Trial switches to the Free plan, Railway reaches Neon, and Railway's full terms allow the use. A follow-up ticket adds the host's configuration, the migration run, the smoke test below and the live link. The Anthropic and OpenAI keys stay unset.
+**If the decision is ever reversed.** A new ADR would supersede ADR-016, after the owner approves a Neon account and a Railway account (neither needs a card; Railway wants a GitHub account for its verification) and how the private source reaches Railway (its GitHub app, or an upload from the owner's machine: both give a third party the code). The sign-up would then have to confirm four things, and any failure would end the plan: no card is asked anywhere, the Trial switches to the Free plan, Railway reaches Neon, and Railway's full terms allow the use. A ticket would add the host's configuration, the migration run, the smoke test below and the live link. The Anthropic and OpenAI keys stay unset in any public deployment.
 
 ## Before any public exposure
 
-The security review, done on paper on 2026-12-26 against the code and `SECURITY.md`. The settings are the production defaults, which the image already has; what a host adds is in the third column.
+Nothing is exposed today, so this is a review for the day it would be. It was done on paper on 2026-12-26 against the code and `SECURITY.md`. The settings are the production defaults, which the image already has; what a host adds is in the third column.
 
 | Area | Production default | What a public host needs | Finding |
 |---|---|---|---|
@@ -65,9 +65,9 @@ The security review, done on paper on 2026-12-26 against the code and `SECURITY.
 
 `SECURITY.md` was brought up to date with this review: the secrets, the metrics endpoint, the paid models and the reporting channel.
 
-## Runbook, for a deployment the owner approves
+## Runbook, if a deployment were ever approved
 
-Not run: no account exists. It assumes ADR-016's pair, with every command run on the owner's machine against Neon's direct (not pooled) URL as `BG_DATABASE_URL`.
+Not run: no account exists and none will be created under the current decision. It assumes ADR-016's pair, with every command run on the owner's machine against Neon's direct (not pooled) URL as `BG_DATABASE_URL`.
 
 | Task | How |
 |---|---|

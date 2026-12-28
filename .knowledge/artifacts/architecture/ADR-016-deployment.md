@@ -1,14 +1,14 @@
-# ADR-016: Deployment: stay local until the owner approves one free host, Railway Free with Neon Free
+# ADR-016: Deployment: the platform stays local, and the free-host check on record
 
-**Status**: Proposed
+**Status**: Accepted (2026-12-28): local-only. It was Proposed on 2026-12-26, with Railway Free and Neon Free as the one pair that passed the check; the owner declined the accounts and the public exposure on 2026-12-28, and this ADR now records that decision. The check below stays as the evidence, and as what to re-read if the owner ever reverses it.
 
-**Date**: 2026-12-26
+**Date**: 2026-12-26 (accepted 2026-12-28)
 
 **Deciders**: Hayoun-Gabriel
 
 **Related ADRs**: [ADR-005](ADR-005-real-time-protocol.md) (a sleeping host: lazy session rebuild and the startup sweeper), [ADR-009](ADR-009-persistence-and-contract-tests.md) (PostgreSQL), [ADR-010](ADR-010-guest-only-identity.md) (guest sessions, the Origin allowlist), [ADR-012](ADR-012-policy-agent-split-and-process-pool.md) (the process pool), [ADR-014](ADR-014-claude-opponent-and-cost-controls.md) (no paid model without a key and a budget), [ADR-015](ADR-015-docs-stack.md) (the same stance for the documentation site), [ADR-017](ADR-017-live-arena-and-watch-only-connections.md) (the arena), [ADR-018](ADR-018-observability.md) (logs and metrics)
 
-**Related Specs/Plans**: `.knowledge/artifacts/tickets/BG-80/spec.md`, `.knowledge/artifacts/tickets/BG-80/plan.md`
+**Related Specs/Plans**: `.knowledge/artifacts/tickets/BG-80/spec.md`, `.knowledge/artifacts/tickets/BG-80/plan.md`, and `.knowledge/artifacts/tickets/BG-81/spec.md` (the acceptance, Q005)
 
 ## Context
 
@@ -17,6 +17,8 @@ The platform runs as one image (a uvicorn worker that serves the API, the match 
 The plan named Hugging Face Spaces and Render, each with Neon's PostgreSQL. Free tiers change, so this ADR re-checks them on the day, against a list written first, and adds the other hosts that the search found. Nothing was signed up for, logged into or deployed: every line below comes from a provider's public page, read on **2026-12-26**.
 
 ## Decision
+
+**The decision (accepted 2026-12-28): the platform stays local.** The owner declined to create the Railway and Neon accounts, to give a third party the private source, and to expose the app on a public address; they also declined to make the repository public (which GitHub Pages for the documentation would need, ADR-015). So nothing is deployed, there is no demo URL, no hosting configuration in the repository, and the README's animated demo stands in for a live link (PRD FR-510, risk RISK-08, milestone M6's "or an ADR records the local-only decision"). The platform runs on the owner's machine, natively (`make setup`, `make api`, `make dev`, with `make db-local-up` for PostgreSQL) or in Compose for whoever has Docker. Points 1 to 5 below are the research that led here, as written on 2026-12-26; the pair they name, the four confirmations and the settings list are what a reversal would start from, not a plan in progress.
 
 1. **The checklist of "fully free".** A host passes only if every line holds. A line that the public pages do not settle is marked *Hold*: it passes on what the pages say and is confirmed at sign-up, before anything is deployed.
 
@@ -61,9 +63,9 @@ The plan named Hugging Face Spaces and Render, each with Neon's PostgreSQL. Free
 
    Neon alone is the database that passes: the Free plan is $0, "permanent (not a trial)", needs no card, gives 1 GB a project and 100 compute-hours a month (a 0.25 CU compute for 400 hours), and its limits suspend compute or block writes and "None of these limits delete your data". Supabase's free database was not assessed: Neon passes, and the page read did not give its pausing rule.
 
-3. **The decision: Proposed.** One pair passes every line on the pages as read: **Railway Free for the app and Neon Free for the database**. The platform **stays local** (`make docker-up`) until the owner approves creating the two accounts, and this ADR becomes Accepted, or is superseded by a local-only decision, at that point. No deployment configuration is added now (Z113): no host file, no workflow, no change to the Dockerfile or Compose. The way to run it stays what the Deployment page and the README say.
+3. **The finding: one pair passed.** One pair passes every line on the pages as read: **Railway Free for the app and Neon Free for the database**. This ADR was Proposed while the platform stayed local until the owner approved creating the two accounts; on 2026-12-28 the owner did not, and the ADR is accepted as the local-only decision above. No deployment configuration is added (Z113): no host file, no workflow, no change to the Dockerfile or Compose. The way to run it stays what the Deployment page and the README say.
 
-4. **What the owner would approve**, in this order:
+4. **What the owner would approve, if the decision is ever reversed**, in this order:
    1. **Two accounts, no card:** a Neon account, and a Railway account verified through a GitHub account (without it Railway gives a "Limited Trial" with "restricted outbound network access and only a limited set of ports", which may block Neon).
    2. **How the source reaches Railway.** The repository is private. Railway builds the Dockerfile from it, so either Railway's GitHub app is given the repository or the files are uploaded from the owner's machine. Both give a third party the source (the concern ADR-015 had for the documentation), so this is a separate approval. The `.dockerignore` allowlist limits what an upload carries.
    3. **The four confirmations that only sign-up can give**, which stop the plan if any fails: no card is requested anywhere; the Trial can be switched to the Free plan, and services deploy on it; Railway's outbound traffic reaches Neon; the full Railway terms have no clause against the use. Then a recorded sleep and wake run on the live host.
@@ -82,11 +84,11 @@ The plan named Hugging Face Spaces and Render, each with Neon's PostgreSQL. Free
 - **Render's free web service is a tenth of the core the numbers need,** and its free database is deleted after 44 days. Neon fixes the database, and not the CPU. A 0.1 CPU host would run the app, and a hundred matches at the pace of people would saturate it (BG-75: 10% to 22% of a full core), but the bots' ladder would not run as designed.
 - **Railway Free fits BG-75's numbers.** The Free plan offers up to 1 vCPU and 0.5 GB for a service, which is the measured one core and about twice the 233 MiB. Its rates are $0.00000386 a GB-second of memory (about $10 a GB a month) and $0.00000772 a vCPU-second (about $20 a month). An idle server of 105 MiB costs about $1 a month, with both pool workers started about $2, and a busy core about $0.03 an hour, so $5 covers the idle server and roughly a hundred core-hours of load. These are estimates from the published rates and BG-75's memory, not a run on the host; the app holds a database connection, which Railway counts as activity, so it will rarely sleep.
 - **Neon's compute allowance sets a rule for the app.** 100 compute-hours is 400 hours at the smallest size, about 17 days of a month. The database must therefore sleep when nobody plays: nothing in the server polls it (the kill switch is read only before a paid call, and no paid key is set), and the pool pings a connection before it uses it (BG-36), so a database that slept is reached again.
-- **Stopping at "Proposed" is the owner's line.** The pair passes on paper, but an account, a GitHub grant to a private repository and a public URL are approvals this ticket does not have. If any confirmation fails, the decision becomes local-only, and the ADR that supersedes this one records the failing line.
+- **Stopping at "Proposed" was the owner's line, and the owner kept it.** The pair passes on paper, but an account, a GitHub grant to a private repository and a public URL are approvals that the owner did not give (2026-12-28), so the proposal became the local-only decision. A reversal would be a new ADR that supersedes this one, after the four confirmations of point 4 are made.
 
 Alternatives considered:
 
-- **Local-only now, with no proposal:** the safe default, and what the project does until approval. Rejected as the recommendation because one pair passes, and a live demo is worth the owner's decision.
+- **Local-only, with no proposal:** the safe default. It was not the recommendation on 2026-12-26 because one pair passes and a live demo is worth the owner's decision; it is the decision of 2026-12-28.
 - **Railway's own PostgreSQL instead of Neon:** one account fewer, but its memory and volume spend the same $5, and a volume made during the Trial is deleted 30 days after the credit ends. Neon's database costs nothing against it.
 - **Render Free with Neon:** passes everything except the CPU. Kept as the fallback if Railway's confirmations fail, with the bots limited to the cheap rungs (`bot-td-2ply` would always fall back), which would change the product.
 - **A paid host:** out of scope (PRD section 6.2).
@@ -96,8 +98,8 @@ Alternatives considered:
 
 ### Positive
 
-- The decision, its evidence and the date are on record, and the next owner decision is concrete: two accounts, one grant, four confirmations.
-- No cost and no exposure appear before the owner chooses; nothing in the repository changes to prepare for a host that may not be used.
+- The decision, its evidence and the date are on record, and a reversal is concrete: two accounts, one grant, four confirmations.
+- No cost and no exposure: nothing in the repository changes to prepare for a host that is not used, and no third party holds the source.
 - The security review is done on paper before any public exposure, with the settings and the gaps written down.
 
 ### Negative
@@ -107,7 +109,7 @@ Alternatives considered:
 - **A host health check on `GET /api/v1/health` would burn Neon's allowance.** That route asks the database (BG-36), so a monitor that polls it keeps the compute awake, and 400 hours is about 17 days. The deployment uses no such monitor.
 - **No scheduler.** The free plans have no cron, so `backgammon-guests clean-up` and `backgammon-bots llm clean-up` are run by hand from the owner's machine, and finished arena exhibitions are kept for ever (ADR-017 left pruning for later). At 1 GB the database blocks writes; the size per match is not measured, so a deployment that is meant to live long needs the pruning first.
 - **The server sets no security headers** (HSTS, a content security policy, `X-Content-Type-Options`, `frame-ancestors`, a referrer policy). The host's edge may add some; that is unverified, so a follow-up adds them before a public address is announced.
-- The sleep and wake run, the host's CPU and memory, and the live smoke test remain unmeasured until the owner approves.
+- The sleep and wake run, the host's CPU and memory, and the live smoke test stay unmeasured, since nothing is deployed.
 
 ### Neutral
 

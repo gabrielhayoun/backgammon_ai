@@ -950,6 +950,14 @@ tag.
 - Do not tag, publish or push a release: that is the owner's decision.
 - Reuse earlier evidence where it still holds (BG-30, BG-46, BG-62, BG-72) and re-run what
   has changed since.
+- **Update of 2026-12-28 (owner's decisions, recorded in the spec).** No Docker: wherever a
+  criterion names `make docker-up`, `make e2e-docker` or `make e2e-stack`, the run is the
+  native equivalent (`make db-local-up`, `make db-migrate` and the app serving the production
+  build; `make e2e-native`; `BG_TEST_DATABASE_URL`), and the substitution is in the report.
+  Browsers: Chromium only, since WebKit and Firefox play the game's sounds aloud. ADR-016 is
+  accepted as the local-only decision. UAT-22 is the owner's step (IT and Security approval),
+  and UAT-25 rests on recorded live runs. Spec, plan, report and release notes:
+  `.knowledge/artifacts/tickets/BG-81/`.
 - Standards: Y406, Y416, Z301, Z309.
 
 **Definition of Done:**

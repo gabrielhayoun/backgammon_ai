@@ -22,6 +22,28 @@ export type Environment = Readonly<Record<string, string>>;
 const PINNED_PREFIXES = ["BG_", "ANTHROPIC_", "OPENAI_", "E2E_"];
 
 /**
+ * The `E2E_` flags that choose what a spec does, not how the platform is set: they go on to
+ * Playwright, though the cleaned environment drops every `E2E_` name. `E2E_FULL_MATCH=1`
+ * turns on the spec that plays a whole 5-point match (BG-81).
+ */
+const SPEC_FLAGS = ["E2E_FULL_MATCH"];
+
+/**
+ * The spec flags that this machine's environment sets.
+ *
+ * @param env - Usually `process.env`.
+ * @returns Each of {@link SPEC_FLAGS} that has a value, and nothing else.
+ */
+export function specFlags(env: NodeJS.ProcessEnv): Environment {
+  return Object.fromEntries(
+    SPEC_FLAGS.flatMap((name): [string, string][] => {
+      const value = env[name];
+      return value === undefined || value === "" ? [] : [[name, value]];
+    }),
+  );
+}
+
+/**
  * The environment without this machine's settings of the platform: nothing from the
  * shell or a `.env` (a real key, a database) can reach the stack, as in `compose.e2e.yaml`.
  *
@@ -181,10 +203,12 @@ export function chooseProjects(options: {
  * @param projects - What {@link chooseProjects} chose.
  * @param passthrough - What the caller added (`ARGS`): specs, `--workers=2`. A
  *   `--project` of its own replaces the chosen ones.
+ * @param extra - Options of this invocation, put before the caller's.
  */
 export function playwrightArguments(
   projects: readonly string[],
   passthrough: readonly string[],
+  extra: readonly string[] = [],
 ): string[] {
   const named = passthrough.some((argument) => argument.startsWith("--project"));
   return [
@@ -193,8 +217,45 @@ export function playwrightArguments(
     "--config",
     "playwright.stack.config.ts",
     ...(named ? [] : projects.map((project) => `--project=${project}`)),
+    ...extra,
     ...passthrough,
   ];
+}
+
+/**
+ * The invocations of Playwright that a run makes, in order.
+ *
+ * The operator's project depends on every browser profile (no spec may play Claude while
+ * it changes what every guest sees), and Playwright runs a project's dependencies with
+ * it: `--project=chromium --project=operator` would also run WebKit and Firefox, the two
+ * browsers that play the game's sounds aloud, which a default run keeps off (BG-81 found
+ * it). When some profile is not chosen, the operator's project therefore runs alone and
+ * after the browsers, with `--no-deps`. A project the caller names in `passthrough` is
+ * the caller's choice, and the run is one invocation.
+ *
+ * @param projects - What {@link chooseProjects} chose.
+ * @param profiles - The names of the browser profiles.
+ * @param passthrough - What the caller added (`ARGS`).
+ */
+export function playwrightRuns(
+  projects: readonly string[],
+  profiles: readonly string[],
+  passthrough: readonly string[],
+): string[][] {
+  const browsers = projects.filter((name) => name !== "operator");
+  const named = passthrough.some((argument) => argument.startsWith("--project"));
+  const dependenciesChosen = profiles.every((name) => browsers.includes(name));
+  if (!projects.includes("operator") || named || dependenciesChosen) {
+    return [playwrightArguments(projects, passthrough)];
+  }
+  // A spec filter may match nothing among the operator's specs, which is no failure.
+  const operator = playwrightArguments(["operator"], passthrough, [
+    "--no-deps",
+    "--pass-with-no-tests",
+  ]);
+  return browsers.length === 0
+    ? [operator]
+    : [playwrightArguments(browsers, passthrough), operator];
 }
 
 /**

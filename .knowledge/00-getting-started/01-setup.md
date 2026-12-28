@@ -68,7 +68,7 @@ make check                                                        # the PostgreS
 make db-local-down                                                # stop it; its data stays
 ```
 
-The first `make docs` also installs the documentation tools (the `docs` dependency group). `make dev` only starts the frontend for now; the backend server arrives in M2. Before the first `make e2e`, install the browsers it drives with `npx --prefix frontend playwright install chromium firefox webkit`; they go to your user cache, not to the repository. The [daily workflow](03-daily-workflow.md) explains the browser suite and its visual baselines.
+The first `make docs` also installs the documentation tools (the `docs` dependency group). `make dev` starts the frontend; run `make api` in a second terminal to play (the daily workflow explains it). Before the first `make e2e`, install the browsers it drives with `npx --prefix frontend playwright install chromium firefox webkit`; they go to your user cache, not to the repository. The [daily workflow](03-daily-workflow.md) explains the browser suite and its visual baselines.
 
 ## Troubleshooting
 

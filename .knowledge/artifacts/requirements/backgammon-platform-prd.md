@@ -37,13 +37,13 @@ requirement, flow and scenario that the change touches is marked **Removed** or
 
 | Field | Value |
 |---|---|
-| Status | Approved (2026-12-23, together with the build plan); scope change approved by the owner on 2026-12-24 |
+| Status | **Delivered (2026-12-28).** Approved 2026-12-23, together with the build plan; scope change approved by the owner on 2026-12-24; milestones M0 to M6 are complete and the final acceptance (BG-81) is recorded in `.knowledge/artifacts/tickets/BG-81/acceptance-report.md`. Three items wait for the owner: UAT-22 (Claude Code over MCP, pending IT and Security approval), the first live ChatGPT game (no credit on the OpenAI account) and a live Claude game in the browser (UAT-25, covered by recorded evidence) |
 | Owner | Hayoun-Gabriel |
 | Designers | Hayoun-Gabriel (solo project) |
 | Developers | Hayoun-Gabriel, working with AI coding agents |
 | Stakeholders | Hayoun-Gabriel (owner and operator); portfolio reviewers (hiring managers, engineers); guest players; bot developers; LLM-tool users |
-| Version | V2 - Scope change: no online play between people, no accounts (2026-12-24); V1 - Initial Draft (2026-12-23) |
-| Last Updated | 2026-12-24 |
+| Version | V3 - Final acceptance: the checklist ticked from the report, the open questions closed (2026-12-28); V2 - Scope change: no online play between people, no accounts (2026-12-24); V1 - Initial Draft (2026-12-23) |
+| Last Updated | 2026-12-28 |
 | Timeline | No fixed launch date. Delivered in shippable milestones M0 to M6; each milestone is tested and documented on its own |
 | Related Documents | Blueprint `.knowledge/artifacts/blueprints/bg-platform--backgammon-platform/blueprint.md`; tickets `.knowledge/artifacts/blueprints/bg-platform--backgammon-platform/tickets/bg-platform-tickets.md`; architecture overview and ADRs in `.knowledge/artifacts/architecture/`; build plan approved by the owner on 2026-12-23 (kept outside the repository; its decisions are recorded here, in the blueprint and in the ADRs) |
 
@@ -189,17 +189,17 @@ Status legend: ✅ Complete · 🟡 In Progress · ⬜ To Be Built · Removed (s
 |---|---|---|---|
 | PRE-01 | Build plan approved by the owner | ✅ Complete | Approved on 2026-12-23; it also approves the CI and workflow changes it lists |
 | PRE-02 | Repository with the agent tooling (`.claude/`, `.knowledge/`) and branch `conf/BG-1-foundations` | ✅ Complete | Branch created from `main` |
-| PRE-03 | ML template removed; clean monorepo baseline; agent configuration reset | 🟡 In Progress | BG-1 (M0) |
-| PRE-04 | Python 3.13 uv workspace, frontend skeleton, Makefile, CI, docs skeleton | 🟡 In Progress | BG-1 (M0) |
-| PRE-05 | ADR-001 to ADR-006 | 🟡 In Progress | BG-1 (M0) |
-| PRE-06 | GitHub Issues as the tracker, `PROJECT_KEY: BG` | ⬜ To Be Built | Needs the owner's OK to create issues |
-| PRE-07 | GitHub Pages and Dependabot enabled in the repository settings | ⬜ To Be Built | Needs the owner's OK |
-| PRE-08 | Docker Compose stack | ⬜ To Be Built | M2 |
-| PRE-09 | PostgreSQL 17+ with Alembic migrations | ⬜ To Be Built | M3 |
+| PRE-03 | ML template removed; clean monorepo baseline; agent configuration reset | ✅ Complete | BG-1 (M0) |
+| PRE-04 | Python 3.13 uv workspace, frontend skeleton, Makefile, CI, docs skeleton | ✅ Complete | BG-1 (M0). The CI workflows were switched off on 2026-12-25, when the private repository's Actions minutes ran out; `make check` is the gate |
+| PRE-05 | ADR-001 to ADR-006 | ✅ Complete | BG-1 (M0); the architecture folder now holds ADR-001 to ADR-019, all accepted |
+| PRE-06 | GitHub Issues as the tracker, `PROJECT_KEY: BG` | ⬜ To Be Built | Not built: the tickets live in the blueprint's ticket files and `.knowledge/artifacts/tickets/`; creating issues needs the owner's OK |
+| PRE-07 | GitHub Pages and Dependabot enabled in the repository settings | ⬜ To Be Built | Pages: declined (ADR-015: a private repository needs a paid plan, and the owner kept it private). Dependabot's configuration is in the repository; enabling it is the owner's |
+| PRE-08 | Docker Compose stack | ✅ Complete | M2 (BG-29, BG-30). Optional since 2026-12-26 (BG-85): nothing needs Docker, and the final acceptance ran without it |
+| PRE-09 | PostgreSQL 17+ with Alembic migrations | ✅ Complete | M3. A native server (`make db-local-up`) or the Compose database |
 | PRE-10 | GitHub and Google OAuth apps registered | Removed | No accounts, so no OAuth sign-in (scope change of 2026-12-24) |
-| PRE-11 | Anthropic API key and approved spend | ⬜ To Be Built | Needed to play Claude live (M5); the M2 agent is tested with a fake client |
-| PRE-12 | License confirmed | ⬜ To Be Built | MIT is suggested (OQ-02) |
-| PRE-13 | A fully free host confirmed | ⬜ To Be Built | Checked 2026-12-26 (OQ-01, ADR-016): Railway Free with Neon Free passes on paper; confirmed only at sign-up, with the owner's approval |
+| PRE-11 | Anthropic API key and approved spend | 🟡 In Progress | The owner's key lives in a git-ignored `.env` and was used for BG-65's smoke test and the recorded games of BG-83 and BG-86 (about 85 US dollars for the tournament); every automated test uses a fake client. An OpenAI key is set too, with no credit yet (429 `credit_balance_exhausted`, 2026-12-28) |
+| PRE-12 | License confirmed | ✅ Complete | MIT (`LICENSE`; OQ-02) |
+| PRE-13 | A fully free host confirmed | ✅ Complete | Resolved as the local-only decision (OQ-01, ADR-016 accepted 2026-12-28): the check of 2026-12-26 found one pair that passes (Railway Free with Neon Free), and the owner declined the accounts and any public exposure |
 
 ### 5.2 Assumptions
 
@@ -269,21 +269,30 @@ Status legend: ✅ Complete · 🟡 In Progress · ⬜ To Be Built · Removed (s
 
 | ID | Question | Owner | Needed By |
 |---|---|---|---|
-| OQ-01 | **Closed (2026-12-26, BG-80):** checked against a written list of "fully free" (ADR-016). Hugging Face Spaces needs a paid plan to create a Docker Space, and Render Free has 0.1 CPU and a database that is deleted after 44 days, so neither passes; Koyeb, Fly.io, Google Cloud Run, Oracle, Northflank and AWS ask for a card or give a credit that ends. One pair passes every line on the providers' pages: Railway Free for the app with Neon Free for the database. ADR-016 is Proposed, and nothing is deployed until the owner approves the two accounts (no card) and how the private source reaches Railway; the platform stays local (`make docker-up`) and the README's demo video stands in for a live link. Was: will a fully free host exist (Hugging Face Spaces or Render, with Neon Postgres)? If not, the local-only decision goes into ADR-016 | Hayoun-Gabriel | None |
-| OQ-02 | Confirm the license; MIT is suggested | Hayoun-Gabriel | M0 (BG-3) |
-| OQ-03 | Budget for the Claude opponent: the operator's daily budget and the overall spend cap (re-scoped 2026-12-24: no per-user quota without accounts) | Hayoun-Gabriel | M5 |
+| OQ-01 | **Closed (2026-12-26, BG-80):** checked against a written list of "fully free" (ADR-016). Hugging Face Spaces needs a paid plan to create a Docker Space, and Render Free has 0.1 CPU and a database that is deleted after 44 days, so neither passes; Koyeb, Fly.io, Google Cloud Run, Oracle, Northflank and AWS ask for a card or give a credit that ends. One pair passes every line on the providers' pages: Railway Free for the app with Neon Free for the database. ADR-016 was Proposed; on 2026-12-28 the owner declined the two accounts and any public exposure, and ADR-016 is accepted as the local-only decision: nothing is deployed, the platform runs locally (natively, or with `make docker-up`) and the README's demo video stands in for a live link. Was: will a fully free host exist (Hugging Face Spaces or Render, with Neon Postgres)? If not, the local-only decision goes into ADR-016 | Hayoun-Gabriel | None |
+| OQ-02 | **Closed (2026-12-28):** MIT, as `LICENSE` says. Was: confirm the license; MIT is suggested | Hayoun-Gabriel | M0 (BG-3) |
+| OQ-03 | **Closed (2026-12-28):** the operator's daily budget is 100 US dollars (the owner's 100 euros a day), `BG_LLM_DAILY_BUDGET_USD`, shared by every paid model, and every run of the arena shares it through its spend ledger (ADR-014, BG-65, BG-82). Was: budget for the Claude opponent: the operator's daily budget and the overall spend cap (re-scoped 2026-12-24: no per-user quota without accounts) | Hayoun-Gabriel | M5 |
 | OQ-04 | **Closed (2026-12-26, BG-75):** the server's targets come from `make bench-server`, on an Apple M4 Max with two pool workers, one uvicorn worker and PostgreSQL 16 on the host: the command round trip's p95 at 25 matches that never pause at most 60 ms in memory and 120 ms on PostgreSQL (measured 21 and 78 ms; 9 and 15 ms at the pace of people), throughput at least 500 and 120 commands a second (measured 967 and 228, the server's one core full), a 200-event catch-up's p95 at most 70 and 400 ms with 25 such matches in play (23 and 160 ms; 19 and 21 ms idle), at least 99% of the bots' decisions made without the fallback and the slowest within 40% of the 5 s deadline (100% and 18% measured), a match at most 0.75 MiB of the server process (0.32 and 0.36; 0.15 once open) and the whole server, with two pool workers, at most 330 MiB (218 and 219). The move-generation throughput is BG-9's baseline (31,045 positions a second). Margins, the machine and its load, the profile and the follow-ups are on `.knowledge/05-operations/07-performance.md`; `backend/server/benchmarks/targets.json` records the limits and `make bench-server-check` holds a run to them. Was: numeric performance targets (command round trip, move-generation throughput) beyond the Lighthouse budget | Hayoun-Gabriel | None |
 | OQ-05 | **Closed (2026-12-24):** clocks were removed with online play between people (FR-213). Was: clock format for timed matches (delay, reserve, per-move limit) | Hayoun-Gabriel | None |
-| OQ-06 | Data retention: guest clean-up (re-scoped 2026-12-24: there are no accounts to delete or export); settled in BG-52 | Hayoun-Gabriel | M3 |
+| OQ-06 | **Closed (2026-12-28, BG-52):** `backgammon-guests clean-up` removes a guest that never started a match 30 days after its last session expired (`BG_GUEST_RETENTION_DAYS`), and a guest with a match is never removed; the paid-call records are kept 90 days (`BG_LLM_USAGE_RETENTION_DAYS`). Was: data retention: guest clean-up (re-scoped 2026-12-24: there are no accounts to delete or export) | Hayoun-Gabriel | M3 |
 | OQ-07 | **Closed (2026-12-24):** without accounts no email is sent. Was: which account emails exist (verification, password reset) and which provider sends them in production | Hayoun-Gabriel | None |
-| OQ-08 | The replay win-probability chart needs an evaluator, but the TD network arrives in M4: ship the chart in M3 with an interim evaluator, or move it to M4? | Hayoun-Gabriel | M3 |
-| OQ-09 | What the commentary panel shows for bots other than Claude | Hayoun-Gabriel | M5 |
-| OQ-10 | Is localisation needed? English-only is assumed | Hayoun-Gabriel | M6 |
-| OQ-11 | Rate limits and quotas for Bot API and MCP clients (re-scoped 2026-12-24: bots have no owners, and the operator decides which bots exist) | Hayoun-Gabriel | M3 |
+| OQ-08 | **Closed (2026-12-25, EPIC-05):** the chart waited for the TD network and shipped in M5 (BG-64, BG-70). Was: the replay win-probability chart needs an evaluator, but the TD network arrives in M4: ship the chart in M3 with an interim evaluator, or move it to M4? | Hayoun-Gabriel | M3 |
+| OQ-09 | **Closed (2026-12-26, BG-66, BG-69):** the Commentary tab shows Claude's and ChatGPT's one-line comments and the TD bots' own win and gammon chances after each play; Random, Heuristic, PubEval and Heuristic 1-ply say nothing, and the tab says so. Was: what the commentary panel shows for bots other than Claude | Hayoun-Gabriel | M5 |
+| OQ-10 | **Carried to Later (2026-12-28):** English only, as assumed (AS-04); no localisation layer was built, since the project is a solo portfolio piece. Was: is localisation needed? English-only is assumed | Hayoun-Gabriel | M6 |
+| OQ-11 | **Closed (2026-12-28):** a Bot API token may make 1,200 calls a minute, a guest 600 cookie calls a minute and 60 match starts an hour, and a client address 120 new guests an hour; the operator decides which bots exist (BG-50, BG-52, `.knowledge/05-operations/06-deployment.md`). Was: rate limits and quotas for Bot API and MCP clients (re-scoped 2026-12-24: bots have no owners, and the operator decides which bots exist) | Hayoun-Gabriel | M3 |
 | OQ-12 | **Closed (2026-12-24):** there is no chat. Was: chat moderation, and whether spectators can chat | Hayoun-Gabriel | None |
-| OQ-13 | Default maximum cube value | Hayoun-Gabriel | M1 (BG-12) |
-| OQ-14 | Hot-seat orientation: does the board turn to the side on roll, or stay fixed? | Hayoun-Gabriel | M2 (BG-27) |
-| OQ-15 | Milestone for the landing page hero, which replays an AI game (proposed M5 or M6) | Hayoun-Gabriel | M5 |
+| OQ-13 | **Closed (2026-12-24, BG-12):** 64 (`DEFAULT_MAX_CUBE`), a setting of the match. Was: default maximum cube value | Hayoun-Gabriel | M1 (BG-12) |
+| OQ-14 | **Closed (2026-12-24, BG-27):** the board turns to the side that acts, each player seeing their home at the bottom. Was: hot-seat orientation: does the board turn to the side on roll, or stay fixed? | Hayoun-Gabriel | M2 (BG-27) |
+| OQ-15 | **Closed (2026-12-26, BG-76):** M6; the hero replays a recorded bot match. Was: milestone for the landing page hero, which replays an AI game (proposed M5 or M6) | Hayoun-Gabriel | M5 |
+
+**Later.** What the project does not do, and why (none of it blocks a delivered project):
+
+- **Localisation** (OQ-10): English only; a text-extraction and translation layer is a project of its own.
+- **A public deployment and a demo URL** (OQ-01): the owner declined the accounts and any public exposure (ADR-016). A reversal starts from the pair that the check found.
+- **Published documentation** (ADR-015): GitHub Pages from a private repository needs a paid plan; the site is built and read locally.
+- **Security headers and a scheduler** for the guest clean-up and the pruning of finished arena matches: both belong to a public deployment (the deployment page's review).
+- **Online play between people, accounts, player ratings** (the scope change of 2026-12-24).
+- **Claude Code's run over MCP** (UAT-22, the owner's, after the IT and Security approval) and the first live ChatGPT game (credit on the OpenAI account): the owner's steps, in the acceptance report.
 
 ## 7. User Stories
 
@@ -1007,22 +1016,18 @@ the shipped bot only gets stronger.
 
 ### 10.2 Acceptance Criteria Checklist
 
-- [ ] **M0:** on a fresh clone, `make setup check docs validate-context` passes; CI is green.
-- [ ] **M1:** engine at 100% branch coverage; properties run (2,000 examples in CI, 100,000
-  nightly); goldens and benchmark in place; every fixture renders in all 6 presets; axe is
-  clean.
-- [ ] **M2:** a 5-point match against Random in the browser; reconnect and duplicate-command
-  e2e tests pass; Heuristic wins at least 90% against Random.
-- [ ] **M3:** a restart mid-match resumes; a replay matches the snapshot; 1-ply beats 0-ply;
-  an SDK bot finishes a match with an operator-issued token.
-- [ ] **M4** (re-planned 2026-12-24): TD beats PubEval with 95% confidence; Claude Code
-  finishes a match over MCP; a round-robin between bots updates their FIBS ratings.
-- [ ] **M5:** e2e test against the heuristic bot; with an API key, Claude plays and comments,
-  and the kill-switch or a spent budget hides it; arena games can be watched read-only; the
-  bot leaderboard shows ratings and points per game against PubEval; the operator issues and
-  revokes tokens from the bot-management page or the command line.
-- [ ] **M6:** Lighthouse at least 90 (accessibility at least 95); a demo URL is live, or an
-  ADR records the local-only decision.
+Ticked from the acceptance report (`.knowledge/artifacts/tickets/BG-81/acceptance-report.md`, 2026-12-28), which gives each item's evidence. An item that waits for the owner stays unticked and says so.
+
+- [x] **M0:** on a fresh clone, `make setup check docs validate-context` passes (UAT-01, 2026-12-28); CI was green until the workflows were switched off on 2026-12-25, when the Actions minutes ran out, so `make check` is the gate.
+- [x] **M1:** engine at 100% branch coverage; properties run (2,000 examples in CI, 100,000 nightly); goldens and benchmark in place; every fixture renders in all 6 presets; axe is clean (UAT-02, UAT-03; the screenshot comparison was last made in the Linux image, 2026-12-24).
+- [x] **M2:** a 5-point match against Random in the browser; reconnect and duplicate-command e2e tests pass; Heuristic wins at least 90% against Random (UAT-04, UAT-08, UAT-09, UAT-13).
+- [x] **M3:** a restart mid-match resumes; a replay matches the snapshot; 1-ply beats 0-ply; an SDK bot finishes a match with an operator-issued token (UAT-15, UAT-18, UAT-19).
+- [x] **M4** (re-planned 2026-12-24), except the last item:
+  - [x] TD beats PubEval with 95% confidence (UAT-23);
+  - [x] a round-robin between bots updates their FIBS ratings (BG-59, BG-63, BG-88);
+  - [ ] Claude Code finishes a match over MCP (UAT-22): the owner's step, pending IT and Security approval. The server's own acceptance test plays whole matches through `backgammon-mcp` over stdio (BG-62), and the runbook is `.knowledge/03-ai/13-mcp-server.md`.
+- [x] **M5:** e2e test against the heuristic bot; with an API key, Claude plays and comments, and the kill-switch or a spent budget hides it; arena games can be watched read-only; the bot leaderboard shows ratings and points per game against PubEval; the operator issues and revokes tokens from the command line (UAT-21, UAT-24, UAT-25). Claude's live play is covered by recorded evidence (BG-65's smoke test, the tournament of BG-83, BG-86's runs) and, in the browser, by the specs that run against a fake Anthropic API (BG-72); a live game in the browser is the owner's to repeat.
+- [x] **M6:** Lighthouse at least 90 (accessibility at least 95) (UAT-26); ADR-016 records the local-only decision, so no demo URL is live.
 
 ## 11. Dependencies & Risks
 
@@ -1032,15 +1037,15 @@ the shipped bot only gets stronger.
 |---|---|---|---|---|---|
 | DEP-01 | Python 3.13 and uv | External tool | Hayoun-Gabriel | In progress (M0) | uv workspace for every Python package |
 | DEP-02 | Node.js 24 LTS and npm | External tool | Hayoun-Gabriel | In progress (M0) | Frontend toolchain |
-| DEP-03 | Docker and Docker Compose | External tool | Hayoun-Gabriel | Planned (M2) | Local stack and e2e runs |
-| DEP-04 | PostgreSQL 17+ | External service | Hayoun-Gabriel | Planned (M3) | Runs in Docker locally |
+| DEP-03 | Docker and Docker Compose | External tool | Hayoun-Gabriel | Optional since 2026-12-26 (BG-85) | The Compose stack and the Linux image for the visual baselines; nothing needs it, and the final acceptance ran without it |
+| DEP-04 | PostgreSQL 17+ | External service | Hayoun-Gabriel | In use (M3) | A native server (`make db-local-up`, or `BG_TEST_DATABASE_URL` for the tests) or the Compose database |
 | DEP-05 | GitHub Actions, Pages, Issues and Dependabot | External platform | Hayoun-Gabriel | Pages, Issues and Dependabot need the owner's OK | CI, docs hosting, tracker, updates |
 | DEP-06 | Anthropic API key and approved spend | External service | Hayoun-Gabriel | Needs the owner's OK | Claude opponent (live play in M5) |
 | DEP-07 | GitHub and Google OAuth apps | External service | Hayoun-Gabriel | Removed (2026-12-24) | No accounts, so no social sign-in |
 | DEP-08 | MCP Python SDK (FastMCP) | External library | Hayoun-Gabriel | Planned (M4) | MCP server |
 | DEP-09 | `@hey-api/openapi-ts`, pinned | External library | Hayoun-Gabriel | Planned (M2) | Contract code generation |
 | DEP-10 | GNU Backgammon (optional) | External tool | Hayoun-Gabriel | Optional; needs the owner's OK to install | Cross-check of golden positions |
-| DEP-11 | Free hosting (Hugging Face Spaces, Neon, Render) | External service | Hayoun-Gabriel | Checked at M6 | Only if fully free |
+| DEP-11 | Free hosting (Hugging Face Spaces, Neon, Render) | External service | Hayoun-Gabriel | Checked 2026-12-26, not used | The local-only decision (ADR-016, accepted 2026-12-28) |
 | DEP-12 | Published references: PubEval weights, the TD-Gammon recipe, GNUBG ID formats, the FIBS formula | Knowledge | Hayoun-Gabriel | Available | Credited in the README |
 
 ### 11.2 Risks
@@ -1065,3 +1070,4 @@ the shipped bot only gets stronger.
 |---|---|---|---|
 | 2026-12-23 | Initial Draft; approved the same day together with the build plan | Hayoun-Gabriel | Initial PRD creation from the approved build plan |
 | 2026-12-24 | V2, scope change: online play between people and user accounts removed; everyone is a guest; the operator issues bot tokens; the Claude cost guards become global; only bots are rated; M3 to M6 re-planned. Every affected id is kept and marked Removed or Re-scoped | Hayoun-Gabriel | The owner's decision of 2026-12-24 (see "Scope Change" at the top and ADR-010) |
+| 2026-12-28 | V3, final acceptance: status Delivered; prerequisites and dependencies brought up to date; the open questions closed or carried to a Later list; the checklist of 10.2 ticked from the acceptance report, with UAT-22 left to the owner | Hayoun-Gabriel | BG-81 |
