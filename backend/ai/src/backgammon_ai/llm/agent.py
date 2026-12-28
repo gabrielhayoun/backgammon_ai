@@ -28,12 +28,13 @@ of every fallback, never the prompt, the answer or the key.
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 from typing import ClassVar, Final, override
 
+from backgammon_ai.advice import Advisor, ExampleSource, RankedPlay
 from backgammon_ai.agent import Agent
 from backgammon_ai.decisions import (
     Action,
@@ -57,7 +58,13 @@ from backgammon_ai.llm.errors import (
     LlmTimeoutError,
 )
 from backgammon_ai.llm.pricing import UnknownPriceError, call_cost
-from backgammon_ai.llm.prompt import decision_message, reply_schema, system_prompt
+from backgammon_ai.llm.prompt import (
+    advice_text,
+    decision_message,
+    examples_text,
+    reply_schema,
+    system_prompt,
+)
 from backgammon_ai.llm.reply import read_choice
 from backgammon_ai.llm.settings import Effort, LlmSettings
 from backgammon_ai.llm.strategy import Strategy
@@ -83,6 +90,9 @@ _LOGGER: Final = logging.getLogger(__name__)
 _COMPLETE: Final = "end_turn"
 _REFUSAL: Final = "refusal"
 _MAX_TOKENS: Final = "max_tokens"
+
+_ADVISED: Final = frozenset({"advice", "explain"})
+"""The strategies that rank each decision's plays with the advisor (BG-91)."""
 """The stop reasons the agent tells apart: a complete answer, a refusal, the cap."""
 
 
@@ -188,17 +198,27 @@ class LlmAgent(Agent):
     :param strategy_corpus: A folder of ``NN-topic.md`` sections that ``rag`` looks in
         instead of the packaged notes (BG-90), such as a book the owner keeps on their
         own machine; the prompt's wording is the same. Only ``rag`` takes one.
+    :param advisor: Ranks each decision's plays by an engine's equity, for the
+        ``advice`` and ``explain`` strategies (BG-91): ``advice`` shows the model the
+        engine's top plays and lets it choose; ``explain`` plays the engine's first
+        play, whatever the model answers or if it does not, and keeps the model's
+        comment, which explains the play.
+    :param examples: Finds solved positions like each decision's, for the
+        ``examples`` strategy (BG-91).
     :raises InvalidConfigurationError: If ``strategy_corpus`` is given with another
-        strategy, or is not a corpus folder.
+        strategy, or is not a corpus folder; or if ``advice`` or ``explain`` has no
+        advisor, or ``examples`` no source of examples.
     """
 
     provider: ClassVar[str] = "LLM"
     """What the logs call the provider: ``Claude`` or ``ChatGPT``."""
 
     __slots__ = (
+        "advisor",
         "before_call",
         "client",
         "clock",
+        "examples",
         "fallback",
         "on_call",
         "retriever",
@@ -218,8 +238,18 @@ class LlmAgent(Agent):
         clock: Callable[[], float] = time.perf_counter,
         strategy: Strategy = "none",
         strategy_corpus: Path | None = None,
+        advisor: Advisor | None = None,
+        examples: ExampleSource | None = None,
     ) -> None:
         """Keep the client, the settings, the fallback, the callbacks, the strategy."""
+        if strategy in _ADVISED and advisor is None:
+            msg = f"the {strategy} strategy needs an advisor"
+            raise InvalidConfigurationError(msg)
+        if strategy == "examples" and examples is None:
+            msg = "the examples strategy needs a source of examples"
+            raise InvalidConfigurationError(msg)
+        self.advisor = advisor
+        self.examples = examples
         self.client = client
         self.settings = settings
         self.fallback = fallback
@@ -278,17 +308,17 @@ class LlmAgent(Agent):
             report_fallback(availability.value)
             return policy_decision(self.fallback, request)
         settings = self.settings
+        ranking = (
+            None
+            if self.advisor is None or self.strategy not in _ADVISED
+            else self.advisor.rank(request)
+        )
         call = LlmRequest(
             model=settings.model,
             effort=settings.effort,
             max_tokens=settings.max_tokens,
             instructions=system_prompt(self.strategy),
-            message=decision_message(
-                request,
-                notes_for(request, retriever=self.retriever)
-                if self.strategy == "rag"
-                else "",
-            ),
+            message=decision_message(request, self._aid(request, ranking)),
             schema=reply_schema(),
         )
         if self.before_call is not None:
@@ -301,10 +331,32 @@ class LlmAgent(Agent):
         except LlmCallError as error:
             reason, detail = FallbackReason.API_ERROR, str(error)
         else:
-            return self._answered(request, call, answer, self.clock() - started)
-        return self._fall_back(
+            decision = self._answered(request, call, answer, self.clock() - started)
+            return self._engine_play(decision, ranking)
+        decision = self._fall_back(
             request, call, reason, detail, latency=self.clock() - started
         )
+        return self._engine_play(decision, ranking)
+
+    def _aid(
+        self, request: DecisionRequest, ranking: Sequence[RankedPlay] | None
+    ) -> str:
+        """Return what the strategy adds to the decision's message, if anything."""
+        if self.strategy == "rag":
+            return notes_for(request, retriever=self.retriever)
+        if ranking is not None and self.advisor is not None:
+            return advice_text(request, ranking, self.advisor.label)
+        if self.strategy == "examples" and self.examples is not None:
+            return examples_text(self.examples.similar(request))
+        return ""
+
+    def _engine_play(
+        self, decision: Decision, ranking: Sequence[RankedPlay] | None
+    ) -> Decision:
+        """Play the engine's first play under ``explain``, keeping any comment."""
+        if self.strategy != "explain" or not ranking:
+            return decision
+        return replace(decision, play_id=PlayId(ranking[0].play_id))
 
     def _answered(
         self,

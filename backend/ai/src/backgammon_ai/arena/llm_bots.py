@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Final, Literal
 
 from backgammon_ai.agent import Agent
 from backgammon_ai.arena.instruments import Instruments
+from backgammon_ai.arena.llm_aids import ADVISOR_DEFAULT, advisor_named, bank_at
 from backgammon_ai.arena.recording import CallRecord, CorpusRef
 from backgammon_ai.errors import InvalidConfigurationError
 
@@ -162,10 +163,15 @@ def build_agent(
     strategy = llm.parse_strategy(
         "none" if instruments is None else instruments.strategy
     )
-    corpus = (
-        None
-        if instruments is None or instruments.strategy_corpus is None
-        else Path(instruments.strategy_corpus.path)
+    source = None if instruments is None else instruments.strategy_corpus
+    corpus = None if source is None or strategy != "rag" else Path(source.path)
+    advisor = (
+        advisor_named(ADVISOR_DEFAULT if source is None else source.path)
+        if strategy in {"advice", "explain"}
+        else None
+    )
+    examples = (
+        bank_at(source.path) if source is not None and strategy == "examples" else None
     )
     on_call = None if instruments is None else _recorder(instruments)
     before_call = (
@@ -181,6 +187,8 @@ def build_agent(
             model=spec.model,
             strategy=strategy,
             strategy_corpus=corpus,
+            advisor=advisor,
+            examples=examples,
         )
         if claude
         else llm.openai_agent_from_environ(
@@ -190,6 +198,8 @@ def build_agent(
             model=spec.model,
             strategy=strategy,
             strategy_corpus=corpus,
+            advisor=advisor,
+            examples=examples,
         )
     )
     key, switch = (
@@ -209,23 +219,52 @@ def build_agent(
             return agent
 
 
-def strategy_corpus_ref(path: str | None, strategy: str) -> CorpusRef | None:
-    """Check a run's ``--strategy-corpus`` and name it for the records (BG-90).
+def strategy_corpus_ref(
+    path: str | None,
+    strategy: str,
+    *,
+    advisor: str | None = None,
+    bank: str | None = None,
+) -> CorpusRef | None:
+    """Check what a run's strategy reads, and name it for the records (BG-90, BG-91).
 
-    The corpus is read once here, so that a wrong folder stops the run before any
-    call, and its label and digest are what a record's header will say.
+    The source is loaded once here, so that a wrong one stops the run before any
+    call, and its label and digest are what a record's header will say: a corpus
+    (``--strategy-corpus``, for ``rag``), an advisor (``--advisor``, for ``advice``
+    and ``explain``; :data:`~backgammon_ai.arena.llm_aids.ADVISOR_DEFAULT` unless
+    told), or a bank of solved positions (``--examples-bank``, which ``examples``
+    needs). A record names an advisor by its bot's name and a hash of its model's
+    manifest, and a bank by its file's name and a hash of it.
 
     :param path: The folder named by ``--strategy-corpus``, if any.
     :param strategy: The run's ``--strategy``.
-    :return: The corpus; ``None`` when none is given.
-    :raises InvalidConfigurationError: If the strategy is not ``rag``, the folder is
-        not a corpus, or the ``llm`` extra is not installed.
+    :param advisor: The bot named by ``--advisor``, if any.
+    :param bank: The file named by ``--examples-bank``, if any.
+    :return: The source; ``None`` for a strategy that reads none.
+    :raises InvalidConfigurationError: If a source is given to a strategy that does
+        not read it, ``examples`` has no bank, the source cannot be loaded, or the
+        ``llm`` extra is not installed.
     """
-    if path is None:
-        return None
-    if strategy != "rag":
+    if path is not None and strategy != "rag":
         msg = "--strategy-corpus goes with --strategy rag"
         raise InvalidConfigurationError(msg)
+    if advisor is not None and strategy not in {"advice", "explain"}:
+        msg = "--advisor goes with --strategy advice or explain"
+        raise InvalidConfigurationError(msg)
+    if bank is not None and strategy != "examples":
+        msg = "--examples-bank goes with --strategy examples"
+        raise InvalidConfigurationError(msg)
+    if strategy in {"advice", "explain"}:
+        engine = advisor_named(advisor or ADVISOR_DEFAULT)
+        return CorpusRef(path=engine.name, label=engine.name, digest=engine.digest)
+    if strategy == "examples":
+        if bank is None:
+            msg = "--strategy examples needs --examples-bank"
+            raise InvalidConfigurationError(msg)
+        solved = bank_at(bank)
+        return CorpusRef(path=bank, label=solved.label, digest=solved.digest)
+    if path is None:
+        return None
     from backgammon_ai import llm  # noqa: PLC0415 - the optional llm extra
 
     try:

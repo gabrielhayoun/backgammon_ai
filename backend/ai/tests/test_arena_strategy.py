@@ -115,7 +115,8 @@ def headers(tmp_path: Path) -> dict[str, dict[str, object]]:
 
 
 def test_the_arena_and_the_llm_package_agree_on_the_strategy_words() -> None:
-    assert ARENA_STRATEGIES == STRATEGIES == ("none", "rag", "primer")
+    assert ARENA_STRATEGIES == STRATEGIES
+    assert STRATEGIES == ("none", "rag", "primer", "advice", "examples", "explain")
 
 
 def test_a_strategy_header_is_empty_for_none_so_old_records_stay_the_same() -> None:
@@ -317,7 +318,10 @@ def test_the_arena_refuses_a_strategy_the_llm_package_does_not_know(
 ) -> None:
     monkeypatch.setenv("BG_ANTHROPIC_API_KEY", PLACEHOLDER_KEY)
 
-    with pytest.raises(InvalidConfigurationError, match="none, rag or primer"):
+    with pytest.raises(
+        InvalidConfigurationError,
+        match="none, rag, primer, advice, examples or explain",
+    ):
         build_agent(
             HAIKU,
             random.Random(1),  # noqa: S311 - a bot ignores it

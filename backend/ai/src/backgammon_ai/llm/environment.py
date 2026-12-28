@@ -23,6 +23,7 @@ an error message and never kept in a setting.
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from backgammon_ai.advice import Advisor, ExampleSource
 from backgammon_ai.llm.agent import ClaudeAgent, LlmCall, OpenAIAgent
 from backgammon_ai.llm.anthropic_client import AnthropicClaudeClient, anthropic_client
 from backgammon_ai.llm.anthropic_client import HttpClient as AnthropicHttpClient
@@ -92,6 +93,8 @@ def claude_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-o
     model: str | None = None,
     strategy: Strategy = "none",
     strategy_corpus: Path | None = None,
+    advisor: Advisor | None = None,
+    examples: ExampleSource | None = None,
 ) -> ClaudeAgent:
     """Build the Claude agent from environment variables, with the heuristic fallback.
 
@@ -107,6 +110,9 @@ def claude_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-o
         default.
     :param strategy_corpus: The folder of sections ``rag`` looks in instead of the
         packaged notes (BG-90); see :class:`~backgammon_ai.llm.agent.LlmAgent`.
+    :param advisor: The engine that ranks the plays for ``advice`` and ``explain``
+        (BG-91).
+    :param examples: The source of solved positions for ``examples`` (BG-91).
     :return: The agent; unavailable without a key or with the kill switch on.
     :raises InvalidConfigurationError: If a setting's variable holds an invalid
         value; the message names it.
@@ -127,6 +133,8 @@ def claude_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-o
         before_call=before_call,
         strategy=strategy,
         strategy_corpus=strategy_corpus,
+        advisor=advisor,
+        examples=examples,
     )
 
 
@@ -139,6 +147,8 @@ def openai_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-o
     model: str | None = None,
     strategy: Strategy = "none",
     strategy_corpus: Path | None = None,
+    advisor: Advisor | None = None,
+    examples: ExampleSource | None = None,
 ) -> OpenAIAgent:
     """Build the ChatGPT agent from environment variables, with the heuristic fallback.
 
@@ -153,6 +163,9 @@ def openai_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-o
         default.
     :param strategy_corpus: The folder of sections ``rag`` looks in instead of the
         packaged notes (BG-90); see :class:`~backgammon_ai.llm.agent.LlmAgent`.
+    :param advisor: The engine that ranks the plays for ``advice`` and ``explain``
+        (BG-91).
+    :param examples: The source of solved positions for ``examples`` (BG-91).
     :return: The agent; unavailable without a key or with the kill switch on.
     :raises InvalidConfigurationError: If a setting's variable holds an invalid
         value; the message names it.
@@ -173,4 +186,6 @@ def openai_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-o
         before_call=before_call,
         strategy=strategy,
         strategy_corpus=strategy_corpus,
+        advisor=advisor,
+        examples=examples,
     )
