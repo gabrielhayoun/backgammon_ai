@@ -87,6 +87,7 @@ class Arguments(argparse.Namespace):
     max_spend_usd: float
     spend_ledger: str | None
     strategy: str
+    strategy_corpus: str | None
 
 
 def positive(text: str) -> int:
@@ -215,6 +216,14 @@ def add_llm_options(parser: argparse.ArgumentParser) -> None:
         help="the strategy notes the LLM bots read (BG-86): none (the default), rag "
         "(the notes that fit each position, in the decision) or primer (the whole "
         "corpus, in the cached system prompt); the records note it",
+    )
+    parser.add_argument(
+        "--strategy-corpus",
+        dest="strategy_corpus",
+        metavar="PATH",
+        help="with --strategy rag, a folder of NN-topic.md sections to look in instead "
+        "of the packaged notes (BG-90), such as a book kept on this machine; the "
+        "records name its folder and a hash, never its text",
     )
     parser.add_argument(
         "--spend-ledger",

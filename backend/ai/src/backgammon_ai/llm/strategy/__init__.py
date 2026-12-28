@@ -17,8 +17,15 @@ agent's ``strategy`` chooses what its prompt holds:
 from typing import Final, Literal
 
 from backgammon_ai.errors import InvalidConfigurationError
+from backgammon_ai.llm.strategy.corpus import ExternalCorpus, load_external_corpus
 
-__all__ = ["STRATEGIES", "Strategy", "parse_strategy"]
+__all__ = [
+    "STRATEGIES",
+    "ExternalCorpus",
+    "Strategy",
+    "load_external_corpus",
+    "parse_strategy",
+]
 
 type Strategy = Literal["none", "rag", "primer"]
 """What strategy knowledge an agent's prompt holds."""

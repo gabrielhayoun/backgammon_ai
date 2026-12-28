@@ -25,17 +25,18 @@ import os
 import random
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Final, Literal
 
 from backgammon_ai.agent import Agent
 from backgammon_ai.arena.instruments import Instruments
-from backgammon_ai.arena.recording import CallRecord
+from backgammon_ai.arena.recording import CallRecord, CorpusRef
 from backgammon_ai.errors import InvalidConfigurationError
 
 if TYPE_CHECKING:
     from backgammon_ai.llm import LlmCall
 
-__all__ = ["SPECS", "LlmBotSpec", "build_agent", "installed"]
+__all__ = ["SPECS", "LlmBotSpec", "build_agent", "installed", "strategy_corpus_ref"]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -161,6 +162,11 @@ def build_agent(
     strategy = llm.parse_strategy(
         "none" if instruments is None else instruments.strategy
     )
+    corpus = (
+        None
+        if instruments is None or instruments.strategy_corpus is None
+        else Path(instruments.strategy_corpus.path)
+    )
     on_call = None if instruments is None else _recorder(instruments)
     before_call = (
         None
@@ -174,6 +180,7 @@ def build_agent(
             before_call=before_call,
             model=spec.model,
             strategy=strategy,
+            strategy_corpus=corpus,
         )
         if claude
         else llm.openai_agent_from_environ(
@@ -182,6 +189,7 @@ def build_agent(
             before_call=before_call,
             model=spec.model,
             strategy=strategy,
+            strategy_corpus=corpus,
         )
     )
     key, switch = (
@@ -199,6 +207,32 @@ def build_agent(
             raise InvalidConfigurationError(msg)
         case _:
             return agent
+
+
+def strategy_corpus_ref(path: str | None, strategy: str) -> CorpusRef | None:
+    """Check a run's ``--strategy-corpus`` and name it for the records (BG-90).
+
+    The corpus is read once here, so that a wrong folder stops the run before any
+    call, and its label and digest are what a record's header will say.
+
+    :param path: The folder named by ``--strategy-corpus``, if any.
+    :param strategy: The run's ``--strategy``.
+    :return: The corpus; ``None`` when none is given.
+    :raises InvalidConfigurationError: If the strategy is not ``rag``, the folder is
+        not a corpus, or the ``llm`` extra is not installed.
+    """
+    if path is None:
+        return None
+    if strategy != "rag":
+        msg = "--strategy-corpus goes with --strategy rag"
+        raise InvalidConfigurationError(msg)
+    from backgammon_ai import llm  # noqa: PLC0415 - the optional llm extra
+
+    try:
+        corpus = llm.load_external_corpus(Path(path))
+    except llm.LlmError as error:
+        raise InvalidConfigurationError(str(error)) from error
+    return CorpusRef(path=path, label=corpus.label, digest=corpus.digest)
 
 
 def _recorder(instruments: Instruments) -> Callable[["LlmCall"], None]:

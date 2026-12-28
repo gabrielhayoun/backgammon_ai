@@ -5,7 +5,7 @@
     backgammon-arena FIRST SECOND [--games N] [--seed S] [--duplicate]
         [--length L] [--cube] [--max-cube M] [--jacoby] [--json PATH]
         [--env-file PATH] [--record DIR] [--max-spend-usd N] [--spend-ledger PATH]
-        [--strategy none|rag|primer]
+        [--strategy none|rag|primer] [--strategy-corpus PATH]
     backgammon-arena roundrobin BOT BOT... (see roundrobin_cli)
     backgammon-arena ratings LOG (see ratings_cli)
     backgammon-arena llm-report PATH... (see llm_report_cli)
@@ -38,7 +38,10 @@ UTC day, no game starts once the largest so far would pass it, and a game in pro
 stops before the call that would. The spend is written to standard error.
 ``--strategy rag`` or ``primer`` gives the LLM bots strategy notes to read (BG-86,
 :mod:`backgammon_ai.llm.strategy`); ``none``, the default, is the prompt as it was, and
-the records name the strategy.
+the records name the strategy. ``--strategy-corpus PATH`` (BG-90) makes ``rag`` look in
+a folder of ``NN-topic.md`` sections outside the package, such as a book the owner keeps
+in the git-ignored ``documents/`` folder; a record names it by its folder's name and a
+hash, never by its text.
 """
 
 import argparse
@@ -56,6 +59,7 @@ from backgammon_ai.arena.errors import PlayerQuitError, SpendLimitReachedError
 from backgammon_ai.arena.games import GameRecord, Series, bot_source, play_series
 from backgammon_ai.arena.instruments import Instruments
 from backgammon_ai.arena.kit import SeriesKit, make_ledger, spend_line, uses_llm
+from backgammon_ai.arena.llm_bots import strategy_corpus_ref
 from backgammon_ai.arena.match_report import (
     MatchLog,
     Pairing,
@@ -246,6 +250,11 @@ def _kit(
         ledger=make_ledger(arguments) if billed else None,
         record=None if arguments.record is None else Path(arguments.record),
         strategy=arguments.strategy if billed else "none",
+        strategy_corpus=(
+            strategy_corpus_ref(arguments.strategy_corpus, arguments.strategy)
+            if billed
+            else None
+        ),
     )
 
 

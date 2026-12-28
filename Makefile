@@ -290,6 +290,15 @@ clip-smoke: ## A short, low-resolution clip of a committed record, to see the wh
 	$(NPM) run clip -- --record .knowledge/03-ai/extras/llm-tournament-2026-12/records/s0-calibration/claude-opus-5-5-vs-random-001.jsonl.gz \
 		--game 0 --steps 18-23 --name smoke --width 270 --no-webm
 
+# Local corpora for the LLM players' retrieval (BG-90): every PDF in documents/ (the owner's
+# copyrighted books; git-ignored, never committed) is read by a pinned one-off OCR tool that
+# uv installs in its own environment (macOS only, no global install), then cut into sections in
+# documents/derived/<book>/, which the arena reads with --strategy rag --strategy-corpus. It
+# prints numbers only. ARGS passes options, as in: make book-corpus ARGS="--chunk-only".
+.PHONY: book-corpus
+book-corpus: ## OCR and cut every PDF in documents/ into a local strategy corpus (a few minutes; documents/ is never committed)
+	nice -n 19 uv run python backend/ai/scripts/book_corpus.py build $(ARGS)
+
 bench: ## Time the move generators on a fixed, seeded workload (never part of check)
 	uv run python backend/engine/benchmarks/movegen_benchmark.py
 

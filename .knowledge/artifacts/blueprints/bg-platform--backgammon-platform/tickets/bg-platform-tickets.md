@@ -2,7 +2,7 @@
 generated: 2026-12-23
 source_blueprint: .knowledge/artifacts/blueprints/bg-platform--backgammon-platform/blueprint.md
 blueprint_id: bg-platform
-total_tickets: 83
+total_tickets: 84
 dropped_tickets: 4
 epics_count: 7
 ---
@@ -60,8 +60,8 @@ has a command line and no page; clocks and an admin console are not built.
   beyond the approved plan and starting nightly runs.
 
 **Quick Stats:**
-- Total Tickets: 83 (plus 7 epic tickets), of which 4 were dropped on 2026-12-24 (BG-38 to
-  BG-41), leaving 79 live tickets
+- Total Tickets: 84 (plus 7 epic tickets), of which 4 were dropped on 2026-12-24 (BG-38 to
+  BG-41), leaving 80 live tickets
 - Total Epics: 7
 - Epic Effort Breakdown: 4 High, 3 Medium, 0 Low
 - Ticket Types (live): 74 Tasks, 5 Subtasks
@@ -75,7 +75,7 @@ has a command line and no page; clocks and an admin console are not built.
 - EPIC-03-ACCOUNTS-PERSISTENCE: M3 Persistence and AI Connections (18 tickets, 4 of them
   dropped, so 14 live; Effort: High)
 - EPIC-04-TD-GAMMON-MCP: M4 TD-Gammon and the MCP Server (12 tickets, Effort: High)
-- EPIC-05-AI-IN-PRODUCT: M5 AI in the Product (14 tickets, Effort: Medium)
+- EPIC-05-AI-IN-PRODUCT: M5 AI in the Product (15 tickets, Effort: Medium)
 - EPIC-06-SHIP: M6 Ship (11 tickets, Effort: Medium)
 
 **Ticket Index:**
@@ -171,6 +171,7 @@ has a command line and no page; clocks and an admin console are not built.
 | BG-87 | TD model variants: expert inputs, larger and deeper networks, named models | Task | M4 / Built-in AI | High | `ft/BG-87-td-variants` |
 | BG-88 | Train, compare and promote the TD variants | Task | M4 / Built-in AI | High | `test/BG-88-td-variants-campaign` |
 | BG-89 | Shareable clips of the recorded games | Task | M6 / Platform | Medium | `ft/BG-89-shareable-clips` |
+| BG-90 | Retrieval from the owner's own books, kept local, and a recorded re-run of BG-86 | Task | M5 / Built-in AI | Medium | `test/BG-90-book-rag` |
 
 **Recommended Implementation Order:**
 1. EPIC-00-FOUNDATIONS - everything else builds on the workspace, the tooling and CI; BG-1 is
@@ -298,6 +299,7 @@ EPIC-05 (M5)
   Built-in AI:  BG-34, BG-57, BG-59 -> BG-82
                 BG-55, BG-56, BG-58, BG-59, BG-82 -> BG-83
                 BG-82, BG-83 -> BG-86
+                BG-83, BG-86 -> BG-90
   External AI:  BG-65, BG-82 -> BG-84 (and credit on the OpenAI account)
 
 EPIC-06 (M6)

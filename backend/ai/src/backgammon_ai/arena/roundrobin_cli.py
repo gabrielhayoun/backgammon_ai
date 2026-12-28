@@ -28,7 +28,9 @@ command rates the log of such a run only with ``--pubeval-games 0``: it would ot
 play the LLM bots against PubEval, which it refuses. ``--strategy rag`` or ``primer``
 gives the LLM bots strategy notes to read (BG-86); it changes neither the dice nor the
 schedule, so the games pair with those of the same seed played with ``none``, and the
-records name the strategy.
+records name the strategy. ``--strategy-corpus PATH`` (BG-90) makes ``rag`` look in a
+folder of ``NN-topic.md`` sections outside the package, such as a book kept in the
+git-ignored ``documents/`` folder; the records name it by its folder's name and a hash.
 
 Ctrl-C stops the run and reports the matches finished, a prefix of the schedule,
 with status 130, and the spend cap stops it the same way with status 3. The exit
@@ -43,6 +45,7 @@ from pathlib import Path
 from typing import Final, TextIO
 
 from backgammon_ai.arena.kit import make_ledger, spend_line, uses_llm
+from backgammon_ai.arena.llm_bots import strategy_corpus_ref
 from backgammon_ai.arena.match_report import matches_json
 from backgammon_ai.arena.options import (
     MATCHES,
@@ -122,7 +125,9 @@ def main(
     started = time.perf_counter()
     ledger = None
     try:
+        corpus = None
         if uses_llm(registry, plan.names):
+            corpus = strategy_corpus_ref(arguments.strategy_corpus, arguments.strategy)
             ledger = make_ledger(arguments)
         result = play_round_robin(
             plan,
@@ -131,6 +136,7 @@ def main(
             record=None if arguments.record is None else Path(arguments.record),
             ledger=ledger,
             strategy=arguments.strategy,
+            strategy_corpus=corpus,
         )
     except InvalidConfigurationError as error:
         stderr.write(f"{_PROGRAM}: error: {error}\n")

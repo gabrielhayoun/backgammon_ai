@@ -74,6 +74,7 @@ __all__ = [
     "MAX_FILE_BYTES",
     "CallCollector",
     "CallRecord",
+    "CorpusRef",
     "GameTape",
     "InvalidRecordError",
     "RecordWriter",
@@ -265,15 +266,42 @@ class CallCollector:
 _STEP_KINDS: Final = "opening"
 
 
-def strategy_header(strategy: str) -> Line:
-    """Return what a record's header adds for a strategy (BG-86).
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CorpusRef:
+    """The corpus a run's ``rag`` looks in, when it is not the packaged notes (BG-90).
+
+    A record names such a corpus by its label and its digest and never by its text:
+    the corpus may be a copyrighted book that stays on the owner's machine.
+
+    :param path: The corpus's folder, for the bots; no record holds it.
+    :param label: The short name a header and the report use.
+    :param digest: A short hash of every section, so that two runs name the same
+        corpus only if they read the same text.
+    """
+
+    path: str
+    label: str
+    digest: str
+
+
+def strategy_header(strategy: str, corpus: CorpusRef | None = None) -> Line:
+    """Return what a record's header adds for a strategy (BG-86, BG-90).
 
     :param strategy: ``none``, ``rag`` or ``primer``: the strategy notes the LLM bots
         of the run read.
+    :param corpus: The corpus ``rag`` looks in instead of the packaged notes, if any.
     :return: Nothing for ``none``, so a record made without a strategy is the bytes it
-        was before the option existed; else ``{"strategy": ...}``.
+        was before the option existed; else ``{"strategy": ...}``, with the corpus's
+        label and digest under ``strategy_corpus`` when there is one.
     """
-    return {} if strategy == "none" else {"strategy": strategy}
+    if strategy == "none":
+        return {}
+    if corpus is None:
+        return {"strategy": strategy}
+    return {
+        "strategy": strategy,
+        "strategy_corpus": {"label": corpus.label, "digest": corpus.digest},
+    }
 
 
 def settings_to_json(settings: MatchSettings) -> Line:

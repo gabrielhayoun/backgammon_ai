@@ -1,0 +1,10 @@
+s1 smoke start cap=1.00 2026-12-28T11:45:34Z
+s1 smoke end status=0 2026-12-28T11:45:59Z
+s1 smoke retry (the first try could not reach the API: TLS) start cap=1.00 2026-12-28T11:47:37Z
+s1 smoke end status=0 2026-12-28T11:57:31Z
+m1-haiku-book start cap=3.08 allowance=3 games=100 model=claude-haiku-5-5 2026-12-28T12:00:31Z
+m1-haiku-book end status=0 2026-12-28T12:27:54Z
+m2-sonnet-book start cap=12.53 allowance=11 games=48 model=claude-sonnet-5-5 2026-12-28T12:29:19Z
+m2-sonnet-book end status=0 2026-12-28T12:44:55Z
+m3-opus-book start cap=28.98 allowance=19 games=28 model=claude-opus-5-5 2026-12-28T12:45:45Z
+m3-opus-book end status=0 2026-12-28T13:07:03Z

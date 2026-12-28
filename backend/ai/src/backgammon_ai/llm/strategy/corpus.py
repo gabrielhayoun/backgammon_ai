@@ -17,20 +17,26 @@ whole corpus as one text, the primer of the ``primer`` strategy.
 ('Openings', 'Opening aims')
 """
 
+import hashlib
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 from importlib.resources.abc import Traversable
+from pathlib import Path
 from typing import Final
 
 from backgammon_ai.llm.errors import LlmError
 
 __all__ = [
     "CorpusError",
+    "ExternalCorpus",
     "Section",
+    "corpus_digest",
     "corpus_text",
     "load_corpus",
+    "load_external_corpus",
     "parse_sections",
     "read_corpus",
 ]
@@ -86,6 +92,69 @@ def read_corpus(folder: Traversable) -> tuple[Section, ...]:
         msg = "the strategy corpus holds no section"
         raise CorpusError(msg)
     return tuple(sections)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ExternalCorpus:
+    """A corpus read from a folder outside the package (BG-90).
+
+    :param label: A short name for it: its folder's name. A record's header names the
+        corpus by this and the digest, never by its text.
+    :param digest: The first 16 hex digits of a SHA-256 over every section, so that
+        two runs name the same corpus only if they read the same sections.
+    :param sections: Its sections, in file order and then in section order.
+    """
+
+    label: str
+    digest: str
+    sections: tuple[Section, ...]
+
+
+def corpus_digest(sections: Sequence[Section]) -> str:
+    """Return a short SHA-256 of the sections, their topics, titles and texts.
+
+    >>> corpus_digest([Section(topic="T", title="A", text="x")])
+    '44f073bff3789193'
+    """
+    digest = hashlib.sha256()
+    for section in sections:
+        for part in (section.topic, section.title, section.text):
+            digest.update(part.encode("utf-8"))
+            digest.update(b"\x1f")
+        digest.update(b"\x1e")
+    return digest.hexdigest()[:16]
+
+
+def load_external_corpus(folder: Path) -> ExternalCorpus:
+    """Read a corpus from a folder of ``NN-topic.md`` files, such as a book's.
+
+    The folder is read as :func:`read_corpus` reads one. A folder that holds no such
+    file but whose sub-folders do (one folder for each book) is read as all of them,
+    in the order of their names.
+
+    :param folder: The folder, which a user names; it stays outside the package and
+        outside the repository's tracked files.
+    :raises CorpusError: If it is not a folder, or holds no section.
+    """
+    if not folder.is_dir():
+        msg = f"the strategy corpus {str(folder)!r} is not a folder"
+        raise CorpusError(msg)
+    if any(_FILE.fullmatch(item.name) for item in folder.iterdir()):
+        sections = read_corpus(folder)
+    else:
+        books = sorted(
+            item
+            for item in folder.iterdir()
+            if item.is_dir()
+            and any(_FILE.fullmatch(part.name) for part in item.iterdir())
+        )
+        if not books:
+            msg = f"the strategy corpus {str(folder)!r} holds no section files"
+            raise CorpusError(msg)
+        sections = tuple(section for book in books for section in read_corpus(book))
+    return ExternalCorpus(
+        label=folder.name, digest=corpus_digest(sections), sections=sections
+    )
 
 
 def parse_sections(name: str, text: str) -> list[Section]:

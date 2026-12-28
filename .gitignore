@@ -24,6 +24,10 @@ node_modules/
 # Training runs (BG-54): checkpoints and curves written by backgammon-train, never committed
 /runs/
 
+# The owner's own copies of backgammon books and what is derived from them (BG-90): their
+# scans, their OCR text, the chunks and the indexes. Copyrighted, so never committed.
+/documents/
+
 # Docs: build output, and pages generated from .claude/context and .knowledge
 docs/_build/
 docs/knowledge/
