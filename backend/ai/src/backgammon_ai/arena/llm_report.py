@@ -263,12 +263,23 @@ def _games(
 
 
 def _strategy(path: Path, header: Mapping[str, object]) -> str:
-    """Return the strategy a record's header names; ``none`` when it names none."""
+    """Return the strategy a record's header names; ``none`` when it names none.
+
+    A run whose ``rag`` read another corpus than the packaged notes (BG-90) is
+    ``rag:LABEL``, so that it stays apart from a run that read the notes.
+    """
     strategy = header.get("strategy", _NO_STRATEGY)
     if not isinstance(strategy, str):
         msg = f"the record {path} names a strategy that is not a text"
         raise InvalidRecordError(msg)
-    return strategy
+    corpus = header.get("strategy_corpus")
+    if corpus is None:
+        return strategy
+    label = corpus.get("label") if isinstance(corpus, Mapping) else None
+    if not isinstance(label, str):
+        msg = f"the record {path} names a strategy corpus without a label"
+        raise InvalidRecordError(msg)
+    return f"{strategy}:{label}"
 
 
 def _callers(
@@ -922,12 +933,12 @@ def compare_strategies(
     """
     played = _played(games)
     judged = {item.bot: item for item in quality}
+    names = bot_names(played)
     comparisons: list[StrategyComparison] = []
-    for label in bot_names(played):
+    for label in names:
         variant = _VARIANT.fullmatch(label)
         if variant is None:
             continue
-        baseline = variant["bot"]
         opponents = dict.fromkeys(
             other
             for game in played
@@ -935,34 +946,57 @@ def compare_strategies(
             for other in game.pair
             if other != label
         )
-        for opponent in opponents:
-            mine = _slots(played, label, opponent)
-            theirs = _slots(played, baseline, opponent)
-            shared = sorted(mine.keys() & theirs.keys())
-            if not shared:
-                continue
-            differences = [mine[slot] - theirs[slot] for slot in shared]
-            comparisons.append(
-                StrategyComparison(
-                    bot=label,
-                    baseline=baseline,
-                    strategy=variant["strategy"],
-                    opponent=opponent,
-                    units=len(shared),
-                    points=statistics.fmean(mine[slot] for slot in shared),
-                    baseline_points=statistics.fmean(theirs[slot] for slot in shared),
-                    difference=statistics.fmean(differences),
-                    interval=(
-                        mean_interval(differences)
-                        if len(differences) >= _FEWEST_UNITS
-                        else None
-                    ),
-                    quality=_quality_difference(
-                        judged.get(label), judged.get(baseline)
-                    ),
-                )
-            )
+        for baseline in _baselines(variant["bot"], variant["strategy"], names):
+            for opponent in opponents:
+                comparison = _compare(played, label, baseline, opponent, judged)
+                if comparison is not None:
+                    comparisons.append(comparison)
     return tuple(comparisons)
+
+
+def _baselines(bot: str, strategy: str, names: Iterable[str]) -> list[str]:
+    """Return what a strategy bot is compared with.
+
+    The model without notes and, for ``rag`` over another corpus (BG-90), the same model
+    with the packaged notes, when its run is among the games.
+    """
+    baselines = [bot]
+    word, _, corpus = strategy.partition(":")
+    notes = f"{bot} [{word}]"
+    if corpus and notes in names:
+        baselines.append(notes)
+    return baselines
+
+
+def _compare(
+    played: Sequence[Game],
+    label: str,
+    baseline: str,
+    opponent: str,
+    judged: Mapping[str, QualityResult],
+) -> StrategyComparison | None:
+    """Compare one strategy bot with one baseline over the dice both completed."""
+    mine = _slots(played, label, opponent)
+    theirs = _slots(played, baseline, opponent)
+    shared = sorted(mine.keys() & theirs.keys())
+    variant = _VARIANT.fullmatch(label)
+    if not shared or variant is None:
+        return None
+    differences = [mine[slot] - theirs[slot] for slot in shared]
+    return StrategyComparison(
+        bot=label,
+        baseline=baseline,
+        strategy=variant["strategy"],
+        opponent=opponent,
+        units=len(shared),
+        points=statistics.fmean(mine[slot] for slot in shared),
+        baseline_points=statistics.fmean(theirs[slot] for slot in shared),
+        difference=statistics.fmean(differences),
+        interval=(
+            mean_interval(differences) if len(differences) >= _FEWEST_UNITS else None
+        ),
+        quality=_quality_difference(judged.get(label), judged.get(baseline)),
+    )
 
 
 def _slots(games: Sequence[Game], bot: str, opponent: str) -> dict[int, float]:
@@ -1294,7 +1328,9 @@ def _comparisons_table(report: TournamentReport) -> list[str]:
     """Write each strategy bot beside its baseline, over the same dice."""
     rows = [
         (
-            f"`{item.bot}`",
+            f"`{item.bot}`"
+            if "[" not in item.baseline
+            else f"`{item.bot}` against `{item.baseline}`",
             f"`{item.opponent}`",
             str(item.units),
             f"{_signed(item.baseline_points)} to {_signed(item.points)}",

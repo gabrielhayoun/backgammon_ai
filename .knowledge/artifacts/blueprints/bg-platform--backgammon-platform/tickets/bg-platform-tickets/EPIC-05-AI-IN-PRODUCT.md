@@ -88,6 +88,7 @@ the live arena), then the screens that use them, then the end-to-end proof.
 | BG-83 | Recorded tournament of the LLM models and the TD network, and the comparison report | Built-in AI | Medium | `test/BG-83-llm-tournament` |
 | BG-84 | ChatGPT bots in the server's catalogue, beside Claude | External AI | Medium | `ft/BG-84-chatgpt-seats` |
 | BG-86 | Strategy knowledge for the LLM players through retrieval, and a recorded experiment against TD-Gammon | Built-in AI | Medium | `test/BG-86-llm-strategy-rag` |
+| BG-90 | Retrieval from the owner's own books, kept local, and a recorded re-run of BG-86 | Built-in AI | Medium | `test/BG-90-book-rag` |
 
 - [ ] **BG-63: Built-in bot catalogue: the ladder as server seats, with ratings**
 
@@ -1408,6 +1409,69 @@ Write an original corpus of strategy notes (no book's text is copied), a pure-Py
 **Definition of Done:**
 - [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-86/`
 - [ ] The report and its records reviewed in a pull request from `test/BG-86-llm-strategy-rag`
+- [ ] `make check` passes
+- [ ] Meets acceptance criteria
+
+---
+
+- [ ] **BG-90: Retrieval from the owner's own books, kept local, and a recorded re-run of BG-86**
+
+**Issue Type:** Task
+
+**Summary:** Retrieval from the owner's own books, kept local, and a recorded re-run of BG-86
+
+**Effort Estimate:** Medium (for reference only)
+
+**Labels:** m5, built-in-ai, llm, rag, ocr, arena, report, copyright
+
+**Parent Epic:** EPIC-05-AI-IN-PRODUCT (M5 AI in the Product)
+
+**Milestone / Lane:** M5 AI in the product / Built-in AI lane
+
+**Branch:** `test/BG-90-book-rag`
+
+**Description:**
+BG-86 tested retrieval over notes written for this project. The owner has put a scanned copy of
+Paul Magriel's *Backgammon* (1976) in the git-ignored `documents/` folder and will add more
+books. Read a scanned book into text on the owner's machine with a pinned one-off OCR tool, cut
+it into titled sections of the size of BG-86's notes, let `rag` look in such a folder
+(`strategy_corpus=PATH`, `--strategy-corpus PATH`), give the owner `make book-corpus`, and
+re-run BG-86's experiment against `td-1ply` on BG-83's dice with the book as the corpus. The
+book's text, its OCR, its sections and any index never leave the machine: the records and the
+report hold numbers and the models' own comments only.
+
+**Acceptance Criteria:**
+- [ ] `/documents/` is in the repository's `.gitignore`; nothing under `documents/` is staged or
+  tracked, and no committed file, test or record holds a run of six words of the book
+- [ ] A pinned one-off OCR tool (no global install, no project dependency) reads the PDF, with
+  its quality measured on pages read by hand
+- [ ] The text is cut by chapter and heading into sections of BG-86's size, one PDF at a time,
+  for every PDF in `documents/` (`make book-corpus`)
+- [ ] `--strategy-corpus` / `strategy_corpus=` on the arena and the agent; the packaged notes stay
+  the default; a record's header names the corpus by a label and a hash
+- [ ] The experiment is recorded, judged as BG-83's was, reported beside BG-83's baseline and
+  BG-86's notes, under 35 dollars
+
+**Technical Details:**
+
+**Dependencies:**
+- Blocks: none
+- Is Blocked By: BG-83, BG-86
+- Related To: BG-82
+
+**Testing Requirements:**
+- Unit Tests: the chunker on invented pages, the external corpus, the agent and the arena over a
+  synthetic corpus, the report's labels, the script; no test reads a book
+- Manual Testing: the OCR of the real book and the experiment, with the owner's keys under the
+  daily cap
+
+**Implementation Notes:**
+- Spec and plan: `.knowledge/artifacts/tickets/BG-90/`; the report: `.knowledge/03-ai/22-book-rag.md`; the records and figures: `.knowledge/03-ai/extras/book-rag-2026-12/`; the code: `backend/ai/scripts/book_ocr.py`, `backend/ai/scripts/book_corpus.py`, `backend/ai/src/backgammon_ai/llm/strategy/books.py`.
+- The corpus never reaches the repository: the arena writes its raw records to `documents/derived/runs/`, and the committed copies have the models' comments that repeat six words of the book replaced by a marker.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-90/`
+- [ ] The report and its records reviewed in a pull request from `test/BG-90-book-rag`
 - [ ] `make check` passes
 - [ ] Meets acceptance criteria
 

@@ -243,6 +243,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 │   └── training/         # backgammon_training: offline TD(λ) self-play, the gate and the promotion of a champion: the backgammon-train, backgammon-gate and backgammon-promote commands (M4; never in the server image)
 ├── contracts/            # Golden fixtures (fixtures/) and the generated wire contract (openapi.json)
 ├── docs/                 # Sphinx site (conf.py mirrors .knowledge pages at build time)
+├── documents/            # The owner's own books as PDFs, and what is derived from them (git-ignored, never committed: copyrighted; BG-90)
 ├── observability/        # The optional Compose profile's files: Prometheus's configuration and alert rules, Grafana's provisioning and its one dashboard (BG-74)
 ├── frontend/             # React + TypeScript app (Vite)
 ├── sdk/                  # Client SDKs: outside AIs reach the server only over the network
@@ -361,6 +362,9 @@ uv run backgammon-arena random random --seed 1  # two bots, 100 games; human pla
 uv run backgammon-arena claude-haiku-5-5 random --games 1 --env-file .env --record runs/ --max-spend-usd 2  # an LLM bot (claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5, claude-fable-5-2, chatgpt, gpt-6-3-astra, gpt-6-luna): every game recorded as gzipped JSON Lines, and a spend cap in US dollars (100 by default, for 100 euros a day) that counts the day's other runs; exit status 3 when it stops a run (BG-82)
 uv run backgammon-arena roundrobin claude-haiku-5-5 td-1ply --money --duplicate --games 20 --workers 8 --env-file .env --record runs/ --max-spend-usd 5  # single money games for each pair, an LLM field on threads (BG-83)
 uv run backgammon-arena roundrobin claude-haiku-5-5 td-1ply --money --duplicate --games 20 --env-file .env --record runs/ --max-spend-usd 5 --strategy rag  # the same, with the LLM bot reading strategy notes: `rag` (the notes that fit each position), `primer` (the whole corpus) or `none`, the default (BG-86)
+make book-corpus                                # OCR and cut every PDF in documents/ (the owner's own books, git-ignored, never committed) into a local corpus in documents/derived/<book>/ (macOS; a pinned one-off OCR tool; BG-90)
+uv run backgammon-arena roundrobin claude-haiku-5-5 td-1ply --money --duplicate --games 20 --env-file .env --record runs/ --max-spend-usd 5 --strategy rag --strategy-corpus documents/derived/magriel-backgammon-1976  # `rag` over a local corpus instead of the packaged notes; the records name it by a label and a hash, never its text (BG-90)
+uv run python backend/ai/scripts/book_corpus.py audit documents/derived/<book> runs/  # count the models' comments that share six words in a row with a book (it never prints them); `redact CORPUS RAW COMMITTED` writes the records that may be committed, those comments replaced by a marker (BG-90)
 uv run backgammon-arena llm-report runs/ --judgments judgements.jsonl.gz --results results.json --ratings-log log.json  # report recorded LLM games from their records alone: points per game, cost, latency, and the equity each play gave away against the TD champion (BG-83)
 uv run backgammon-arena ratings LOG.json --out ratings.json  # FIBS ratings of a round-robin's --json log, with each bot's points per game against PubEval (BG-59); add `--pubeval-games 0` for a log with LLM bots
 uv run backgammon-train runs/first --games 10000 --seed 1  # train the TD network (resumes if the folder holds a run); a variant: --encoding expert-v1 --hidden-layers 128,64 (BG-87, ADR-019)

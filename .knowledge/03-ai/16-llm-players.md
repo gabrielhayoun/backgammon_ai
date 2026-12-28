@@ -89,7 +89,7 @@ A run can therefore pass its cap by the calls in flight, at most a few cents on 
 
 ## Strategy notes (BG-86)
 
-An LLM agent takes a `strategy`: `none` (the default everywhere, and what the server's Claude seats use), `rag` or `primer`. With `rag` a retriever describes the position on roll and puts the three best-matching notes of a small corpus between the dice and the legal plays; with `primer` the whole corpus is appended to the cached system prompt. `none` sends the request exactly as before. The corpus, the retriever, the experiment that tests whether the notes help and its result are in [LLM Strategy](18-llm-strategy.md); the arena option is `--strategy` (see [Arena](04-arena.md)).
+An LLM agent takes a `strategy`: `none` (the default everywhere, and what the server's Claude seats use), `rag` or `primer`. With `rag` a retriever describes the position on roll and puts the three best-matching notes of a small corpus between the dice and the legal plays; with `primer` the whole corpus is appended to the cached system prompt. `none` sends the request exactly as before. The corpus, the retriever, the experiment that tests whether the notes help and its result are in [LLM Strategy](18-llm-strategy.md); the arena option is `--strategy` (see [Arena](04-arena.md)). With `rag` an agent can look in a folder of sections of your own instead (`strategy_corpus=PATH`, `--strategy-corpus PATH`), such as a book the owner keeps on their machine: see [Book RAG](22-book-rag.md).
 
 ## Running it
 

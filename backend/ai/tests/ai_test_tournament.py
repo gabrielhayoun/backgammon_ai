@@ -23,6 +23,7 @@ from backgammon_ai.arena.llm_report import Game
 from backgammon_ai.arena.recording import (
     CallCollector,
     CallRecord,
+    CorpusRef,
     GameTape,
     RecordWriter,
     settings_to_json,
@@ -151,10 +152,12 @@ def write_record(  # noqa: PLR0913 (a record's parts)
     seed: int = 7,
     max_bytes: int = 400_000,
     strategy: str = "none",
+    corpus: CorpusRef | None = None,
 ) -> list[Path]:
     """Write sessions to record files, as the arena's writer does, and return them.
 
     :param strategy: The strategy the header names, unless it is ``none``.
+    :param corpus: The corpus the header names beside it, if any (BG-90).
     """
     writer = RecordWriter(
         directory,
@@ -165,7 +168,7 @@ def write_record(  # noqa: PLR0913 (a record's parts)
             "seed": seed,
             "duplicate": duplicate,
             "settings": settings_to_json(ARENA_SETTINGS),
-            **strategy_header(strategy),
+            **strategy_header(strategy, corpus),
         },
         max_bytes=max_bytes,
     )

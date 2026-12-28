@@ -115,7 +115,13 @@ if TYPE_CHECKING:
         LlmSettings,
         OpenAISettings,
     )
-    from backgammon_ai.llm.strategy import STRATEGIES, Strategy, parse_strategy
+    from backgammon_ai.llm.strategy import (
+        STRATEGIES,
+        ExternalCorpus,
+        Strategy,
+        load_external_corpus,
+        parse_strategy,
+    )
 
 _HOME: Final = {
     "API_KEY_VARIABLE": "settings",
@@ -123,6 +129,7 @@ _HOME: Final = {
     "Availability": "agent",
     "Choice": "reply",
     "ClaudeAgent": "agent",
+    "ExternalCorpus": "strategy",
     "ClaudeSettings": "settings",
     "DEFAULT_MODEL": "settings",
     "DIFFICULTY_VARIABLE": "settings",
@@ -170,6 +177,7 @@ _HOME: Final = {
     "client_from_environ": "environment",
     "cost_usd": "pricing",
     "decision_message": "prompt",
+    "load_external_corpus": "strategy",
     "openai_agent_from_environ": "environment",
     "openai_client": "openai_client",
     "openai_client_from_environ": "environment",
@@ -227,6 +235,7 @@ __all__ = [
     "ClaudeSettings",
     "Difficulty",
     "Effort",
+    "ExternalCorpus",
     "FallbackReason",
     "HttpClient",
     "InvalidReplyError",
@@ -252,6 +261,7 @@ __all__ = [
     "client_from_environ",
     "cost_usd",
     "decision_message",
+    "load_external_corpus",
     "openai_agent_from_environ",
     "openai_client",
     "openai_client_from_environ",

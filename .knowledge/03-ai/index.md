@@ -62,3 +62,6 @@ The campaign BG-88 ran on the variants: four networks trained for 300,000 games 
 
 ## 21-shareable-clips.md - Shareable Clips
 Short vertical videos of the most striking recorded games, with the models' comments as captions, for the owner to post (BG-89): the format (1080 by 1920, 60 seconds at most, a title card, the board playing each move, the caption, an end card), the files and where they go, `make clip` and how it works (the engine reads the record, the app's real board in muted Chromium, Pillow, Playwright's recorder), converting WebM to MP4 once ffmpeg is installed, the five candidate stretches with the reason for each and the command that makes it, and what the tool does not do.
+
+## 22-book-rag.md - Book RAG
+Retrieval from the owner's own backgammon book, kept on the owner's machine, and a recorded re-run of BG-86's experiment (BG-90): the source (Paul Magriel's *Backgammon*, 1976, named and never quoted), how a scanned PDF becomes a corpus (a pinned one-off OCR tool, its quality measured, the sections), the `--strategy-corpus` option and what a record may and may not hold, the results beside BG-83's baseline and BG-86's notes (no gain from the book, and none over the notes), what the numbers say, the caveats and the commands.

@@ -67,6 +67,7 @@ from backgammon_ai.arena.matches import (
 )
 from backgammon_ai.arena.recording import (
     CallCollector,
+    CorpusRef,
     GameTape,
     Line,
     RecordWriter,
@@ -270,13 +271,14 @@ class FixtureStoppedError(SpendLimitReachedError):
         self.calls = calls
 
 
-def run_fixture(
+def run_fixture(  # noqa: PLR0913 (a unit's parts, all keyword-only)
     fixture: Fixture,
     registry: Registry,
     *,
     record: bool = False,
     ledger: SpendLedger | None = None,
     strategy: str = "none",
+    strategy_corpus: CorpusRef | None = None,
 ) -> FixtureResult:
     """Play one fixture: its bots are built from the unit's sources, and nothing else.
 
@@ -286,6 +288,8 @@ def run_fixture(
     :param ledger: The run's ledger, which the LLM bots are charged to and stopped by;
         ``None`` when the run guards no spend.
     :param strategy: The strategy notes the LLM bots read (BG-86).
+    :param strategy_corpus: The corpus ``rag`` looks in instead of the packaged notes
+        (BG-90).
     :return: The records of its matches, their recordings if asked, and their cost.
     :raises UnknownBotError: If a name is not registered.
     :raises FixtureStoppedError: If the ledger stopped a match.
@@ -294,7 +298,12 @@ def run_fixture(
     bots = (registry.get(fixture.first), registry.get(fixture.second))
     seed = fixture.series.seed
     collector = CallCollector()
-    instruments = Instruments(collector=collector, ledger=ledger, strategy=strategy)
+    instruments = Instruments(
+        collector=collector,
+        ledger=ledger,
+        strategy=strategy,
+        strategy_corpus=strategy_corpus,
+    )
     sessions: list[list[Line]] = []
 
     def tape(index: int) -> GameTape:
@@ -432,6 +441,7 @@ def play_round_robin(  # noqa: PLR0913 (a run's parts, all keyword-only)
     record: Path | None = None,
     ledger: SpendLedger | None = None,
     strategy: str = "none",
+    strategy_corpus: CorpusRef | None = None,
 ) -> RoundRobinResult:
     """Play a round-robin, and return its matches in schedule order.
 
@@ -450,6 +460,8 @@ def play_round_robin(  # noqa: PLR0913 (a run's parts, all keyword-only)
     :param strategy: The strategy notes the LLM bots read (BG-86): ``none``, ``rag`` or
         ``primer``. It changes neither the dice nor the schedule, and the records
         note it unless it is ``none``; a run without an LLM bot ignores it.
+    :param strategy_corpus: The corpus ``rag`` looks in instead of the packaged notes
+        (BG-90); the records name it by its label and digest.
     :return: The plan, the log, whether the run was interrupted and why the cap
         stopped it, if it did.
     :raises UnknownBotError: If a name is not registered.
@@ -472,6 +484,7 @@ def play_round_robin(  # noqa: PLR0913 (a run's parts, all keyword-only)
                 strategy
                 if any(isinstance(registry.get(name), AgentBot) for name in pair)
                 else "none",
+                strategy_corpus,
             )
             for pair in plan.pairs
         }
@@ -484,6 +497,7 @@ def play_round_robin(  # noqa: PLR0913 (a run's parts, all keyword-only)
         record=record is not None,
         ledger=ledger,
         strategy=strategy,
+        strategy_corpus=strategy_corpus,
     )
     units: list[tuple[MatchRecord, ...]] = []
     calls = 0
@@ -576,7 +590,11 @@ def _log(
 
 
 def _pair_writer(
-    plan: RoundRobin, pair: tuple[str, str], folder: Path, strategy: str
+    plan: RoundRobin,
+    pair: tuple[str, str],
+    folder: Path,
+    strategy: str,
+    strategy_corpus: CorpusRef | None,
 ) -> RecordWriter:
     """Return the writer of a pair's recording: one file series of its own."""
     first, second = pair
@@ -590,7 +608,7 @@ def _pair_writer(
             "run_seed": plan.seed,
             "duplicate": plan.duplicate,
             "settings": settings_to_json(plan.settings),
-            **strategy_header(strategy),
+            **strategy_header(strategy, strategy_corpus),
         },
     )
 
@@ -604,6 +622,7 @@ def _play_all(  # noqa: PLR0913 (a run's parts, all keyword-only)
     record: bool,
     ledger: SpendLedger | None,
     strategy: str,
+    strategy_corpus: CorpusRef | None,
 ) -> Generator[FixtureResult]:
     """Yield each fixture's result in schedule order: threads for LLM bots, else not."""
     if llm:
@@ -613,6 +632,7 @@ def _play_all(  # noqa: PLR0913 (a run's parts, all keyword-only)
             record=record,
             ledger=ledger,
             strategy=strategy,
+            strategy_corpus=strategy_corpus,
         )
         return ordered_thread_results(
             work,

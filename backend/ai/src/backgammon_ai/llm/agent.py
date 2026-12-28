@@ -31,6 +31,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import Enum
+from pathlib import Path
 from typing import ClassVar, Final, override
 
 from backgammon_ai.agent import Agent
@@ -42,6 +43,7 @@ from backgammon_ai.decisions import (
     DecisionRequest,
     forced_decision,
 )
+from backgammon_ai.errors import InvalidConfigurationError
 from backgammon_ai.fallbacks import report_fallback
 from backgammon_ai.llm.client import (
     LlmClient,
@@ -59,7 +61,11 @@ from backgammon_ai.llm.prompt import decision_message, reply_schema, system_prom
 from backgammon_ai.llm.reply import read_choice
 from backgammon_ai.llm.settings import Effort, LlmSettings
 from backgammon_ai.llm.strategy import Strategy
-from backgammon_ai.llm.strategy.retriever import notes_for
+from backgammon_ai.llm.strategy.corpus import (
+    CorpusError,
+    load_external_corpus,
+)
+from backgammon_ai.llm.strategy.retriever import Retriever, notes_for
 from backgammon_ai.policy import Policy, policy_decision
 from backgammon_engine import PlayId
 
@@ -179,6 +185,11 @@ class LlmAgent(Agent):
     :param strategy: What strategy knowledge the prompt holds (BG-86): ``none`` (the
         default) nothing, ``rag`` the notes that fit each position, in the decision's
         message, ``primer`` the whole corpus, in the system prompt.
+    :param strategy_corpus: A folder of ``NN-topic.md`` sections that ``rag`` looks in
+        instead of the packaged notes (BG-90), such as a book the owner keeps on their
+        own machine; the prompt's wording is the same. Only ``rag`` takes one.
+    :raises InvalidConfigurationError: If ``strategy_corpus`` is given with another
+        strategy, or is not a corpus folder.
     """
 
     provider: ClassVar[str] = "LLM"
@@ -190,8 +201,10 @@ class LlmAgent(Agent):
         "clock",
         "fallback",
         "on_call",
+        "retriever",
         "settings",
         "strategy",
+        "strategy_corpus",
     )
 
     def __init__(  # noqa: PLR0913 (an agent's parts, all keyword-only)
@@ -204,6 +217,7 @@ class LlmAgent(Agent):
         before_call: Callable[[], None] | None = None,
         clock: Callable[[], float] = time.perf_counter,
         strategy: Strategy = "none",
+        strategy_corpus: Path | None = None,
     ) -> None:
         """Keep the client, the settings, the fallback, the callbacks, the strategy."""
         self.client = client
@@ -213,6 +227,18 @@ class LlmAgent(Agent):
         self.before_call = before_call
         self.clock = clock
         self.strategy = strategy
+        self.strategy_corpus = strategy_corpus
+        self.retriever: Retriever | None = None
+        if strategy_corpus is not None:
+            if strategy != "rag":
+                msg = "a strategy corpus goes with the rag strategy, not " + strategy
+                raise InvalidConfigurationError(msg)
+            try:
+                self.retriever = Retriever(
+                    load_external_corpus(strategy_corpus).sections
+                )
+            except CorpusError as error:
+                raise InvalidConfigurationError(str(error)) from error
 
     @property
     def availability(self) -> Availability:
@@ -258,7 +284,10 @@ class LlmAgent(Agent):
             max_tokens=settings.max_tokens,
             instructions=system_prompt(self.strategy),
             message=decision_message(
-                request, notes_for(request) if self.strategy == "rag" else ""
+                request,
+                notes_for(request, retriever=self.retriever)
+                if self.strategy == "rag"
+                else "",
             ),
             schema=reply_schema(),
         )

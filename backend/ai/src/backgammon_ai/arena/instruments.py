@@ -11,7 +11,7 @@ without instruments plays unmeasured.
 
 from dataclasses import dataclass
 
-from backgammon_ai.arena.recording import CallCollector
+from backgammon_ai.arena.recording import CallCollector, CorpusRef
 from backgammon_ai.arena.spend import SpendLedger
 
 __all__ = ["Instruments"]
@@ -26,8 +26,11 @@ class Instruments:
         not guard its spend.
     :param strategy: The strategy notes the LLM bots read (BG-86): ``none``, ``rag``
         or ``primer``.
+    :param strategy_corpus: The folder ``rag`` looks in instead of the packaged notes
+        (BG-90); ``None`` for the packaged notes.
     """
 
     collector: CallCollector
     ledger: SpendLedger | None = None
     strategy: str = "none"
+    strategy_corpus: CorpusRef | None = None

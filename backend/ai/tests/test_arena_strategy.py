@@ -24,7 +24,7 @@ from backgammon_ai.agent import Agent
 from backgammon_ai.arena.cli import main
 from backgammon_ai.arena.games import ARENA_SETTINGS
 from backgammon_ai.arena.instruments import Instruments
-from backgammon_ai.arena.llm_bots import SPECS, build_agent
+from backgammon_ai.arena.llm_bots import SPECS, build_agent, strategy_corpus_ref
 from backgammon_ai.arena.llm_judge import Judge
 from backgammon_ai.arena.llm_report import (
     build_report,
@@ -38,6 +38,7 @@ from backgammon_ai.arena.llm_report import (
 from backgammon_ai.arena.options import STRATEGIES as ARENA_STRATEGIES
 from backgammon_ai.arena.recording import (
     CallCollector,
+    CorpusRef,
     InvalidRecordError,
     RecordWriter,
     read_record,
@@ -580,3 +581,294 @@ def test_the_two_runs_are_two_bots_in_the_tables(both: tuple[Path, Path]) -> Non
         BENCHMARK,
     }
     assert {cost.bot for cost in report.costs} == {MODEL, f"{MODEL} [rag]"}
+
+
+# ------------------------------------------------------------------- a corpus (BG-90)
+
+BOOK_SECTION = (
+    "# Dice Notes (A. Writer, 1999), Chapter 1. Rules\n\n"
+    "## The zebra opening\n\n"
+    "Play the opening 6-1 with the zebra plan, which is invented for this test.\n"
+)
+
+
+@pytest.fixture
+def book(tmp_path: Path) -> Path:
+    """Return a folder holding an invented one-section corpus, labelled ``book``."""
+    folder = tmp_path / "book"
+    folder.mkdir()
+    (folder / "01-rules.md").write_text(BOOK_SECTION, encoding="utf-8")
+    return folder
+
+
+def corpus_ref(folder: Path) -> CorpusRef:
+    """Return what the arena makes of ``--strategy-corpus FOLDER``."""
+    ref = strategy_corpus_ref(str(folder), "rag")
+    assert ref is not None
+    return ref
+
+
+def test_a_header_names_a_corpus_by_its_label_and_digest_never_by_its_text(
+    book: Path,
+) -> None:
+    ref = corpus_ref(book)
+
+    header = strategy_header("rag", ref)
+
+    assert header == {
+        "strategy": "rag",
+        "strategy_corpus": {"label": "book", "digest": ref.digest},
+    }
+    assert str(book) not in str(header)
+    assert "zebra" not in str(header)
+    assert strategy_header("none", ref) == {}
+    assert strategy_header("rag") == {"strategy": "rag"}
+
+
+def test_the_corpus_of_a_run_is_checked_before_any_call(
+    book: Path, tmp_path: Path
+) -> None:
+    assert strategy_corpus_ref(None, "rag") is None
+    assert strategy_corpus_ref(None, "none") is None
+    ref = corpus_ref(book)
+    assert (ref.path, ref.label, len(ref.digest)) == (str(book), "book", 16)
+    with pytest.raises(InvalidConfigurationError, match="goes with --strategy rag"):
+        strategy_corpus_ref(str(book), "none")
+    with pytest.raises(InvalidConfigurationError, match="goes with --strategy rag"):
+        strategy_corpus_ref(str(book), "primer")
+    with pytest.raises(InvalidConfigurationError, match="is not a folder"):
+        strategy_corpus_ref(str(tmp_path / "missing"), "rag")
+
+
+def test_the_arena_builds_its_bot_over_the_instruments_corpus(
+    book: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BG_ANTHROPIC_API_KEY", PLACEHOLDER_KEY)
+    instruments = Instruments(
+        collector=CallCollector(), strategy="rag", strategy_corpus=corpus_ref(book)
+    )
+
+    agent = build_agent(HAIKU, random.Random(1), instruments)  # noqa: S311
+
+    assert isinstance(agent, LlmAgent)
+    assert agent.strategy_corpus == book
+    assert agent.retriever is not None
+    plain = build_agent(HAIKU, random.Random(1), None)  # noqa: S311
+    assert isinstance(plain, LlmAgent)
+    assert plain.retriever is None
+
+
+def test_a_series_over_a_corpus_reads_it_and_the_record_names_it(
+    book: Path, tmp_path: Path, dotenv: Path
+) -> None:
+    sent: list[LlmRequest] = []
+
+    status, _, _ = run(
+        REGISTRY.with_bot(fake_llm(sent)),
+        "fake",
+        "heuristic",
+        "--games",
+        "1",
+        "--seed",
+        "1",
+        "--strategy",
+        "rag",
+        "--strategy-corpus",
+        str(book),
+        tmp_path=tmp_path,
+        dotenv=dotenv,
+    )
+
+    assert status == 0
+    ((_, header),) = headers(tmp_path).items()
+    ref = corpus_ref(book)
+    assert header["strategy"] == "rag"
+    assert header["strategy_corpus"] == {"label": "book", "digest": ref.digest}
+    assert sent
+    assert all(RAG_TITLE in request.message for request in sent)
+    assert any("zebra" in request.message for request in sent)
+    assert not any("Opening aims" in request.message for request in sent)
+
+
+def test_a_round_robin_over_a_corpus_names_it_in_the_pairs_that_hold_an_llm_bot(
+    book: Path, tmp_path: Path, dotenv: Path
+) -> None:
+    sent: list[LlmRequest] = []
+
+    status, _, _ = run(
+        REGISTRY.with_bot(fake_llm(sent)),
+        "roundrobin",
+        "fake",
+        "heuristic",
+        "random",
+        "--money",
+        "--duplicate",
+        "--games",
+        "2",
+        "--seed",
+        "1",
+        "--workers",
+        "2",
+        "--strategy",
+        "rag",
+        "--strategy-corpus",
+        str(book),
+        tmp_path=tmp_path,
+        dotenv=dotenv,
+    )
+
+    assert status == 0
+    found = {
+        name: header.get("strategy_corpus")
+        for name, header in headers(tmp_path).items()
+    }
+    expected = {"label": "book", "digest": corpus_ref(book).digest}
+    assert found == {
+        "fake-vs-heuristic-001.jsonl.gz": expected,
+        "fake-vs-random-001.jsonl.gz": expected,
+        "heuristic-vs-random-001.jsonl.gz": None,
+    }
+    assert any("zebra" in request.message for request in sent)
+
+
+@pytest.mark.parametrize("command", [(), ("roundrobin",)])
+def test_a_corpus_without_rag_or_not_a_folder_is_a_usage_error_before_any_play(
+    command: tuple[str, ...], book: Path, tmp_path: Path, dotenv: Path
+) -> None:
+    bots = ("fake", "heuristic")
+    for extra, message in (
+        (("--strategy-corpus", str(book)), "goes with --strategy rag"),
+        (
+            ("--strategy", "rag", "--strategy-corpus", str(tmp_path / "x")),
+            "not a folder",
+        ),
+    ):
+        sent: list[LlmRequest] = []
+        status, _, errors = run(
+            REGISTRY.with_bot(fake_llm(sent)),
+            *command,
+            *bots,
+            "--games",
+            "1",
+            *extra,
+            tmp_path=tmp_path,
+            dotenv=dotenv,
+        )
+
+        assert status == 2
+        assert message in errors
+        assert sent == []
+
+
+def test_a_corpus_is_ignored_by_a_run_of_two_policies(
+    book: Path, tmp_path: Path, dotenv: Path
+) -> None:
+    status, _, _ = run(
+        REGISTRY,
+        "random",
+        "heuristic",
+        "--games",
+        "1",
+        "--seed",
+        "1",
+        "--strategy-corpus",
+        str(book),
+        tmp_path=tmp_path,
+        dotenv=dotenv,
+    )
+
+    assert status == 0
+    ((_, header),) = headers(tmp_path).items()
+    assert "strategy_corpus" not in header
+
+
+def record_with_corpus(directory: Path, ref: CorpusRef, *, seed: int) -> list[Path]:
+    """Record the games of a ``rag`` run over a corpus, as ``record`` does for notes."""
+    sessions = [
+        play_lines(
+            *(
+                (heuristic_policy(), random_policy(seed))
+                if index % 2 == 0
+                else (random_policy(seed), heuristic_policy())
+            ),
+            seed=seed,
+            index=index,
+            names=(MODEL, BENCHMARK) if index % 2 == 0 else (BENCHMARK, MODEL),
+            calls_for={MODEL: call(cost=0.02)},
+        )
+        for index in range(6)
+    ]
+    return write_record(
+        directory,
+        f"{MODEL}-vs-{BENCHMARK}",
+        sessions,
+        bots=(MODEL, BENCHMARK),
+        strategy="rag",
+        corpus=ref,
+    )
+
+
+def test_a_run_over_a_corpus_is_its_own_bot_beside_the_notes_and_the_baseline(
+    book: Path, tmp_path: Path
+) -> None:
+    ref = corpus_ref(book)
+    record(tmp_path / "b1", strategy="none", seed=1)
+    record(tmp_path / "r1", strategy="rag", seed=2)
+    record_with_corpus(tmp_path / "m1", ref, seed=3)
+    games = load_games([tmp_path])
+
+    labels = {game.strategy for game in games}
+    comparisons = compare_strategies(games)
+
+    assert labels == {"none", "rag", "rag:book"}
+    assert {name for game in games for name in game.pair} == {
+        MODEL,
+        BENCHMARK,
+        f"{MODEL} [rag]",
+        f"{MODEL} [rag:book]",
+    }
+    assert sorted((item.bot, item.baseline, item.strategy) for item in comparisons) == [
+        (f"{MODEL} [rag:book]", MODEL, "rag:book"),
+        (f"{MODEL} [rag:book]", f"{MODEL} [rag]", "rag:book"),
+        (f"{MODEL} [rag]", MODEL, "rag"),
+    ]
+    assert all(item.units == 3 for item in comparisons)
+    text = format_markdown(build_report(games))
+    assert f"`{MODEL} [rag:book]` against `{MODEL} [rag]`" in text
+    assert f"| `{MODEL} [rag:book]` | `{BENCHMARK}` |" in text
+
+
+def test_a_corpus_run_with_no_notes_run_is_compared_with_the_baseline_only(
+    book: Path, tmp_path: Path
+) -> None:
+    record(tmp_path / "b1", strategy="none", seed=1)
+    record_with_corpus(tmp_path / "m1", corpus_ref(book), seed=3)
+
+    comparisons = compare_strategies(load_games([tmp_path]))
+
+    assert [(item.bot, item.baseline) for item in comparisons] == [
+        (f"{MODEL} [rag:book]", MODEL)
+    ]
+
+
+def test_a_corpus_header_without_a_label_is_refused(tmp_path: Path) -> None:
+    writer = RecordWriter(
+        tmp_path,
+        "bad",
+        {
+            "kind": "roundrobin",
+            "bots": [MODEL, BENCHMARK],
+            "seed": 1,
+            "duplicate": True,
+            "settings": settings_to_json(ARENA_SETTINGS),
+            "strategy": "rag",
+            "strategy_corpus": "book",
+        },
+    )
+    writer.write(
+        play_lines(heuristic_policy(), random_policy(1), names=(MODEL, BENCHMARK))
+    )
+    writer.close()
+
+    with pytest.raises(InvalidRecordError, match="strategy corpus without a label"):
+        load_games([tmp_path])

@@ -25,6 +25,7 @@ from backgammon_ai.arena.instruments import Instruments
 from backgammon_ai.arena.options import Arguments
 from backgammon_ai.arena.recording import (
     CallCollector,
+    CorpusRef,
     GameTape,
     RecordWriter,
     settings_to_json,
@@ -85,6 +86,8 @@ class SeriesKit:
     :param record: The folder to record to, if any.
     :param strategy: The strategy notes the LLM bots read (BG-86); a header names it
         unless it is ``none``.
+    :param strategy_corpus: The corpus ``rag`` looks in instead of the packaged notes
+        (BG-90); a header names it by label and digest.
     """
 
     __slots__ = (
@@ -92,6 +95,7 @@ class SeriesKit:
         "_names",
         "_seed",
         "_strategy",
+        "_strategy_corpus",
         "collector",
         "ledger",
         "stop_reason",
@@ -108,11 +112,13 @@ class SeriesKit:
         ledger: SpendLedger | None,
         record: Path | None,
         strategy: str = "none",
+        strategy_corpus: CorpusRef | None = None,
     ) -> None:
         """Open nothing yet: the record's file opens with its first game."""
         self._names = names
         self._seed = seed
         self._strategy = strategy
+        self._strategy_corpus = strategy_corpus
         self.ledger = ledger
         self.collector = CallCollector()
         self.stop_reason: str | None = None
@@ -129,7 +135,7 @@ class SeriesKit:
                     "seed": seed,
                     "duplicate": duplicate,
                     "settings": settings_to_json(settings),
-                    **strategy_header(strategy),
+                    **strategy_header(strategy, strategy_corpus),
                 },
             )
         )
@@ -137,7 +143,10 @@ class SeriesKit:
     def instruments(self) -> Instruments:
         """Return what the LLM bots are built with."""
         return Instruments(
-            collector=self.collector, ledger=self.ledger, strategy=self._strategy
+            collector=self.collector,
+            ledger=self.ledger,
+            strategy=self._strategy,
+            strategy_corpus=self._strategy_corpus,
         )
 
     def tapes(self) -> Tapes | None:

@@ -108,24 +108,32 @@ def _default() -> Retriever:
     return Retriever(load_corpus())
 
 
-def retrieve(request: DecisionRequest, *, k: int = DEFAULT_K) -> tuple[Section, ...]:
+def retrieve(
+    request: DecisionRequest, *, k: int = DEFAULT_K, retriever: Retriever | None = None
+) -> tuple[Section, ...]:
     """Return the ``k`` sections that fit the position of a play request best.
 
     :param request: A request to play.
     :param k: How many sections; the corpus's whole size at most.
+    :param retriever: The retriever of another corpus (BG-90); the packaged notes'
+        by default.
     """
-    ranked = _default().rank(describe(request).keywords())
+    ranked = (retriever or _default()).rank(describe(request).keywords())
     return tuple(section for section, _ in ranked[: max(k, 0)])
 
 
-def notes_for(request: DecisionRequest, *, k: int = DEFAULT_K) -> str:
+def notes_for(
+    request: DecisionRequest, *, k: int = DEFAULT_K, retriever: Retriever | None = None
+) -> str:
     """Write the notes block of a decision message: a heading and one line a section.
 
     :param request: A request to play.
     :param k: How many sections.
+    :param retriever: The retriever of another corpus (BG-90); the packaged notes'
+        by default.
     :return: The block; empty when ``k`` is 0.
     """
-    sections = retrieve(request, k=k)
+    sections = retrieve(request, k=k, retriever=retriever)
     if not sections:
         return ""
     return "\n".join(

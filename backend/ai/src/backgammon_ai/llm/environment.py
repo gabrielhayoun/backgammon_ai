@@ -21,6 +21,7 @@ an error message and never kept in a setting.
 """
 
 from collections.abc import Callable, Mapping
+from pathlib import Path
 
 from backgammon_ai.llm.agent import ClaudeAgent, LlmCall, OpenAIAgent
 from backgammon_ai.llm.anthropic_client import AnthropicClaudeClient, anthropic_client
@@ -90,6 +91,7 @@ def claude_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-o
     http_client: AnthropicHttpClient | None = None,
     model: str | None = None,
     strategy: Strategy = "none",
+    strategy_corpus: Path | None = None,
 ) -> ClaudeAgent:
     """Build the Claude agent from environment variables, with the heuristic fallback.
 
@@ -103,6 +105,8 @@ def claude_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-o
         bot for one model fixes it.
     :param strategy: The strategy knowledge the prompt holds (BG-86); ``none`` by
         default.
+    :param strategy_corpus: The folder of sections ``rag`` looks in instead of the
+        packaged notes (BG-90); see :class:`~backgammon_ai.llm.agent.LlmAgent`.
     :return: The agent; unavailable without a key or with the kill switch on.
     :raises InvalidConfigurationError: If a setting's variable holds an invalid
         value; the message names it.
@@ -122,6 +126,7 @@ def claude_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-o
         on_call=on_call,
         before_call=before_call,
         strategy=strategy,
+        strategy_corpus=strategy_corpus,
     )
 
 
@@ -133,6 +138,7 @@ def openai_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-o
     http_client: OpenAIHttpClient | None = None,
     model: str | None = None,
     strategy: Strategy = "none",
+    strategy_corpus: Path | None = None,
 ) -> OpenAIAgent:
     """Build the ChatGPT agent from environment variables, with the heuristic fallback.
 
@@ -145,6 +151,8 @@ def openai_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-o
     :param model: The model to ask, instead of ``BG_OPENAI_MODEL``'s.
     :param strategy: The strategy knowledge the prompt holds (BG-86); ``none`` by
         default.
+    :param strategy_corpus: The folder of sections ``rag`` looks in instead of the
+        packaged notes (BG-90); see :class:`~backgammon_ai.llm.agent.LlmAgent`.
     :return: The agent; unavailable without a key or with the kill switch on.
     :raises InvalidConfigurationError: If a setting's variable holds an invalid
         value; the message names it.
@@ -164,4 +172,5 @@ def openai_agent_from_environ(  # noqa: PLR0913 (an agent's parts, all keyword-o
         on_call=on_call,
         before_call=before_call,
         strategy=strategy,
+        strategy_corpus=strategy_corpus,
     )
