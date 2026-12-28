@@ -89,6 +89,7 @@ the live arena), then the screens that use them, then the end-to-end proof.
 | BG-84 | ChatGPT bots in the server's catalogue, beside Claude | External AI | Medium | `ft/BG-84-chatgpt-seats` |
 | BG-86 | Strategy knowledge for the LLM players through retrieval, and a recorded experiment against TD-Gammon | Built-in AI | Medium | `test/BG-86-llm-strategy-rag` |
 | BG-90 | Retrieval from the owner's own books, kept local, and a recorded re-run of BG-86 | Built-in AI | Medium | `test/BG-90-book-rag` |
+| BG-91 | The LLM players with the engine: its advice, solved examples, or its play to explain, and a full tournament of the trained networks | Built-in AI | Medium | `ft/BG-91-llm-engine-aids` |
 
 - [ ] **BG-63: Built-in bot catalogue: the ladder as server seats, with ratings**
 
@@ -1472,6 +1473,71 @@ report hold numbers and the models' own comments only.
 **Definition of Done:**
 - [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-90/`
 - [ ] The report and its records reviewed in a pull request from `test/BG-90-book-rag`
+- [ ] `make check` passes
+- [ ] Meets acceptance criteria
+
+---
+
+- [ ] **BG-91: The LLM players with the engine: its advice, solved examples, or its play to explain, and a full tournament of the trained networks**
+
+**Issue Type:** Task
+
+**Summary:** The LLM players with the engine: its advice, solved examples, or its play to explain, and a full tournament of the trained networks
+
+**Effort Estimate:** Medium (for reference only)
+
+**Labels:** m5, built-in-ai, llm, td, arena, report
+
+**Parent Epic:** EPIC-05-AI-IN-PRODUCT (M5 AI in the Product)
+
+**Milestone / Lane:** M5 AI in the product / Built-in AI lane
+
+**Branch:** `ft/BG-91-llm-engine-aids`
+
+**Description:**
+BG-86 and BG-90 gave the LLM players knowledge (notes, a book, and the owner's further test of
+notes written from free expert articles), and none of it closed the gap to TD-Gammon. The
+owner asked the next question: what does a model do best, given the right tool? Give the LLM
+players an engine's work instead of knowledge, in three new strategies of the arena and the
+agent: `advice` (the engine's top three plays with their equities and chances, the model
+chooses), `examples` (solved positions like the decision's, with the same roll, from a bank an
+engine ranked), and `explain` (the engine's first play is played and the model explains it to a
+person learning the game). Record each against `td-expert-deep-1ply`, judge them as BG-83's
+games were, give the cost of each role, and play every trained network against every other in
+cubeless money games at 0 and 1 ply to settle which one is best.
+
+**Acceptance Criteria:**
+- [ ] `--strategy advice|examples|explain`, `--advisor BOT` (a TD bot at 0 or 1 ply,
+  `td-expert-deep-1ply` by default) and `--examples-bank PATH` on the arena; `advisor=` and
+  `examples=` on the agent; a record's header names the advisor or the bank by a label and a hash
+- [ ] Under `explain` the engine's first play is always played, whatever the model answers and
+  when the call fails; under `advice` the model's play stands
+- [ ] A script writes the bank from recorded games of other bots, on other dice
+- [ ] The experiment is recorded, judged, and reported beside the earlier conditions, with the
+  cost of each role, under the daily cap
+- [ ] A round-robin of the ten bots of the five networks (0 and 1 ply), cubeless money games in
+  duplicate pairs, with intervals
+
+**Technical Details:**
+
+**Dependencies:**
+- Blocks: none
+- Is Blocked By: BG-83, BG-86, BG-88
+- Related To: BG-89, BG-90
+
+**Testing Requirements:**
+- Unit Tests: the three prompts, the agent's three modes on in-memory clients (the explain mode's
+  play on an answer and on a failure), the advisor on the committed networks, the bank's
+  likeness, its reading and its writing from recorded games, the arena's options and its bots
+- Manual Testing: the experiment and the tournament, with the owner's keys under the daily cap
+
+**Implementation Notes:**
+- Spec and plan: `.knowledge/artifacts/tickets/BG-91/`; the report: `.knowledge/03-ai/23-llm-with-the-engine.md`; the records and figures: `.knowledge/03-ai/extras/llm-engine-2026-12/`; the code: `backend/ai/src/backgammon_ai/advice.py`, `backend/ai/src/backgammon_ai/arena/llm_aids.py`, `backend/ai/scripts/example_bank.py`.
+- The agent's package still imports no network: the arena builds the advisor and the bank, and hands them to the agent through `backgammon_ai.advice`'s two protocols.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-91/`
+- [ ] The report and its records reviewed in a pull request from `ft/BG-91-llm-engine-aids`
 - [ ] `make check` passes
 - [ ] Meets acceptance criteria
 

@@ -1,0 +1,70 @@
+warning: The `native-tls` setting is deprecated and will be removed in a future release. Use `system-certs` instead.
+Round-robin of td-0ply, td-1ply, td-raw-160-0ply, td-raw-160-1ply, td-expert-80-0ply, td-expert-80-1ply, td-expert-160-0ply, td-expert-160-1ply, td-expert-deep-0ply and td-expert-deep-1ply: 2,000 games for each of 45 pairs, from seed 20261228.
+Single money games without the cube; in each pair the first-named bot plays White in even games and Black in odd ones.
+Each pair of games has the same dice, with the sides swapped.
+Each round plays every pair once, in an order the seed shuffles.
+
+Results by pair, from the first-named bot's side
+Pair                                            Games won  Win rate  95% interval    Points per game  95% interval      Games
+td-0ply v td-1ply                            918 of 2,000     45.9%  43.7% to 48.1%           -0.101  -0.155 to -0.046  2,000
+td-0ply v td-raw-160-0ply                  1,013 of 2,000     50.6%  48.5% to 52.8%           +0.004  -0.052 to +0.061  2,000
+td-0ply v td-raw-160-1ply                    882 of 2,000     44.1%  41.9% to 46.3%           -0.178  -0.233 to -0.124  2,000
+td-0ply v td-expert-80-0ply                  937 of 2,000     46.9%  44.7% to 49.0%           -0.089  -0.144 to -0.035  2,000
+td-0ply v td-expert-80-1ply                  836 of 2,000     41.8%  39.7% to 44.0%           -0.196  -0.250 to -0.142  2,000
+td-0ply v td-expert-160-0ply                 955 of 2,000     47.8%  45.6% to 49.9%           -0.065  -0.120 to -0.009  2,000
+td-0ply v td-expert-160-1ply                 881 of 2,000     44.0%  41.9% to 46.2%           -0.160  -0.214 to -0.106  2,000
+td-0ply v td-expert-deep-0ply                956 of 2,000     47.8%  45.6% to 50.0%           -0.055  -0.111 to +0.001  2,000
+td-0ply v td-expert-deep-1ply                858 of 2,000     42.9%  40.7% to 45.1%           -0.198  -0.254 to -0.141  2,000
+td-1ply v td-raw-160-0ply                  1,100 of 2,000     55.0%  52.8% to 57.2%           +0.111  +0.055 to +0.167  2,000
+td-1ply v td-raw-160-1ply                    984 of 2,000     49.2%  47.0% to 51.4%           -0.037  -0.092 to +0.018  2,000
+td-1ply v td-expert-80-0ply                1,077 of 2,000     53.8%  51.7% to 56.0%           +0.111  +0.055 to +0.167  2,000
+td-1ply v td-expert-80-1ply                  990 of 2,000     49.5%  47.3% to 51.7%           -0.010  -0.065 to +0.045  2,000
+td-1ply v td-expert-160-0ply               1,072 of 2,000     53.6%  51.4% to 55.8%           +0.123  +0.067 to +0.179  2,000
+td-1ply v td-expert-160-1ply                 963 of 2,000     48.1%  46.0% to 50.3%           -0.043  -0.094 to +0.008  2,000
+td-1ply v td-expert-deep-0ply              1,023 of 2,000     51.1%  49.0% to 53.3%           +0.029  -0.024 to +0.083  2,000
+td-1ply v td-expert-deep-1ply                994 of 2,000     49.7%  47.5% to 51.9%           -0.009  -0.062 to +0.045  2,000
+td-raw-160-0ply v td-raw-160-1ply            900 of 2,000     45.0%  42.8% to 47.2%           -0.149  -0.206 to -0.092  2,000
+td-raw-160-0ply v td-expert-80-0ply          945 of 2,000     47.2%  45.1% to 49.4%           -0.054  -0.109 to +0.001  2,000
+td-raw-160-0ply v td-expert-80-1ply          886 of 2,000     44.3%  42.1% to 46.5%           -0.125  -0.181 to -0.069  2,000
+td-raw-160-0ply v td-expert-160-0ply         964 of 2,000     48.2%  46.0% to 50.4%           -0.025  -0.079 to +0.028  2,000
+td-raw-160-0ply v td-expert-160-1ply         909 of 2,000     45.5%  43.3% to 47.6%           -0.130  -0.185 to -0.074  2,000
+td-raw-160-0ply v td-expert-deep-0ply        925 of 2,000     46.2%  44.1% to 48.4%           -0.099  -0.153 to -0.044  2,000
+td-raw-160-0ply v td-expert-deep-1ply        847 of 2,000     42.4%  40.2% to 44.5%           -0.207  -0.262 to -0.152  2,000
+td-raw-160-1ply v td-expert-80-0ply        1,017 of 2,000     50.8%  48.7% to 53.0%           +0.041  -0.015 to +0.096  2,000
+td-raw-160-1ply v td-expert-80-1ply          930 of 2,000     46.5%  44.3% to 48.7%           -0.079  -0.135 to -0.023  2,000
+td-raw-160-1ply v td-expert-160-0ply       1,024 of 2,000     51.2%  49.0% to 53.4%           +0.048  -0.007 to +0.102  2,000
+td-raw-160-1ply v td-expert-160-1ply         956 of 2,000     47.8%  45.6% to 50.0%           -0.050  -0.105 to +0.006  2,000
+td-raw-160-1ply v td-expert-deep-0ply      1,017 of 2,000     50.8%  48.7% to 53.0%           +0.051  -0.004 to +0.107  2,000
+td-raw-160-1ply v td-expert-deep-1ply        928 of 2,000     46.4%  44.2% to 48.6%           -0.083  -0.138 to -0.028  2,000
+td-expert-80-0ply v td-expert-80-1ply        942 of 2,000     47.1%  44.9% to 49.3%           -0.091  -0.142 to -0.040  2,000
+td-expert-80-0ply v td-expert-160-0ply     1,024 of 2,000     51.2%  49.0% to 53.4%           +0.009  -0.043 to +0.061  2,000
+td-expert-80-0ply v td-expert-160-1ply       920 of 2,000     46.0%  43.8% to 48.2%           -0.123  -0.175 to -0.072  2,000
+td-expert-80-0ply v td-expert-deep-0ply    1,022 of 2,000     51.1%  48.9% to 53.3%           +0.024  -0.029 to +0.076  2,000
+td-expert-80-0ply v td-expert-deep-1ply      938 of 2,000     46.9%  44.7% to 49.1%           -0.113  -0.166 to -0.060  2,000
+td-expert-80-1ply v td-expert-160-0ply     1,070 of 2,000     53.5%  51.3% to 55.7%           +0.103  +0.052 to +0.154  2,000
+td-expert-80-1ply v td-expert-160-1ply     1,029 of 2,000     51.4%  49.3% to 53.6%           +0.040  -0.012 to +0.091  2,000
+td-expert-80-1ply v td-expert-deep-0ply    1,029 of 2,000     51.4%  49.3% to 53.6%           +0.053  -0.000 to +0.106  2,000
+td-expert-80-1ply v td-expert-deep-1ply      989 of 2,000     49.5%  47.3% to 51.6%           -0.022  -0.074 to +0.030  2,000
+td-expert-160-0ply v td-expert-160-1ply      948 of 2,000     47.4%  45.2% to 49.6%           -0.073  -0.127 to -0.019  2,000
+td-expert-160-0ply v td-expert-deep-0ply     992 of 2,000     49.6%  47.4% to 51.8%           -0.001  -0.052 to +0.051  2,000
+td-expert-160-0ply v td-expert-deep-1ply     934 of 2,000     46.7%  44.5% to 48.9%           -0.103  -0.158 to -0.049  2,000
+td-expert-160-1ply v td-expert-deep-0ply   1,067 of 2,000     53.3%  51.2% to 55.5%           +0.090  +0.036 to +0.144  2,000
+td-expert-160-1ply v td-expert-deep-1ply     969 of 2,000     48.4%  46.3% to 50.6%           -0.038  -0.091 to +0.014  2,000
+td-expert-deep-0ply v td-expert-deep-1ply    921 of 2,000     46.1%  43.9% to 48.2%           -0.126  -0.177 to -0.074  2,000
+
+Ranking by share of games won, all pairs pooled
+ #  Bot                        Games won  Win rate  95% interval    Points per game  95% interval
+ 1  td-expert-deep-1ply  9,622 of 18,000     53.5%  52.7% to 54.2%           +0.100  +0.082 to +0.118
+ 2  td-expert-80-1ply    9,533 of 18,000     53.0%  52.2% to 53.7%           +0.075  +0.057 to +0.093
+ 3  td-expert-160-1ply   9,430 of 18,000     52.4%  51.7% to 53.1%           +0.066  +0.048 to +0.083
+ 4  td-1ply              9,285 of 18,000     51.6%  50.9% to 52.3%           +0.042  +0.024 to +0.060
+ 5  td-raw-160-1ply      9,106 of 18,000     50.6%  49.9% to 51.3%           +0.033  +0.014 to +0.051
+ 6  td-expert-deep-0ply  8,890 of 18,000     49.4%  48.7% to 50.1%           -0.024  -0.042 to -0.006
+ 7  td-expert-80-0ply    8,870 of 18,000     49.3%  48.5% to 50.0%           -0.034  -0.052 to -0.016
+ 8  td-expert-160-0ply   8,765 of 18,000     48.7%  48.0% to 49.4%           -0.041  -0.059 to -0.023
+ 9  td-raw-160-0ply      8,263 of 18,000     45.9%  45.2% to 46.6%           -0.100  -0.119 to -0.082
+10  td-0ply              8,236 of 18,000     45.8%  45.0% to 46.5%           -0.115  -0.134 to -0.097
+
+Win-rate intervals: Wilson score over the games. Points per game: the points each bot won less the points it lost, a gammon counting 2 and a backgammon 3; its intervals are the normal approximation over the games, or over the pairs of games with duplicate dice.
+A ranking row pools a bot's games against every opponent. Bots whose intervals overlap are not separated by this run.
+90,000 games in 3110.1 s with 10 workers: 28.9 games per second.

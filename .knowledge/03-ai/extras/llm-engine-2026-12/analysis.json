@@ -1,0 +1,2647 @@
+{
+ "note": "Each model decision replayed and ranked again by the stage's advisor (or td-expert-deep-1ply for stages without one); BG-91.",
+ "stages": [
+  {
+   "stage": "e1-haiku-advice-deep",
+   "strategy": "advice",
+   "source": "td-expert-deep-1ply",
+   "judged_by": "td-expert-deep-1ply",
+   "games": 60,
+   "decisions": 1270,
+   "follow_rate": 0.9906,
+   "mean_rank_of_choice": 1.059,
+   "overrides": 12,
+   "override_cost_per_decision_mp": 0.04,
+   "override_cost_per_override_mp": 4.5,
+   "fallbacks": 0,
+   "exact_bank_matches": null,
+   "calls": 1270,
+   "cost_usd": 0.1474,
+   "cost_per_game_usd": 0.0025,
+   "cost_per_decision_usd": 0.00012
+  },
+  {
+   "stage": "e2-haiku-advice-champion",
+   "strategy": "advice",
+   "source": "td-1ply",
+   "judged_by": "td-1ply",
+   "games": 60,
+   "decisions": 1296,
+   "follow_rate": 0.9915,
+   "mean_rank_of_choice": 1.048,
+   "overrides": 11,
+   "override_cost_per_decision_mp": 0.1,
+   "override_cost_per_override_mp": 12.1,
+   "fallbacks": 0,
+   "exact_bank_matches": null,
+   "calls": 1296,
+   "cost_usd": 0.154,
+   "cost_per_game_usd": 0.0026,
+   "cost_per_decision_usd": 0.00012
+  },
+  {
+   "stage": "e3-haiku-advice-80-0ply",
+   "strategy": "advice",
+   "source": "td-expert-80-0ply",
+   "judged_by": "td-expert-80-0ply",
+   "games": 60,
+   "decisions": 1186,
+   "follow_rate": 0.9966,
+   "mean_rank_of_choice": 1.011,
+   "overrides": 4,
+   "override_cost_per_decision_mp": 0.04,
+   "override_cost_per_override_mp": 12.6,
+   "fallbacks": 0,
+   "exact_bank_matches": null,
+   "calls": 1186,
+   "cost_usd": 0.1341,
+   "cost_per_game_usd": 0.0022,
+   "cost_per_decision_usd": 0.00011
+  },
+  {
+   "stage": "e4-haiku-alone",
+   "strategy": "none",
+   "source": null,
+   "judged_by": "td-expert-deep-1ply",
+   "games": 60,
+   "decisions": 1345,
+   "follow_rate": 0.3933,
+   "mean_rank_of_choice": 4.691,
+   "overrides": 816,
+   "override_cost_per_decision_mp": 66.78,
+   "override_cost_per_override_mp": 110.1,
+   "fallbacks": 0,
+   "exact_bank_matches": null,
+   "calls": 1345,
+   "cost_usd": 0.7302,
+   "cost_per_game_usd": 0.0122,
+   "cost_per_decision_usd": 0.00054
+  },
+  {
+   "stage": "e5-sonnet-advice-deep",
+   "strategy": "advice",
+   "source": "td-expert-deep-1ply",
+   "judged_by": "td-expert-deep-1ply",
+   "games": 32,
+   "decisions": 659,
+   "follow_rate": 0.9954,
+   "mean_rank_of_choice": 1.008,
+   "overrides": 3,
+   "override_cost_per_decision_mp": 0.0,
+   "override_cost_per_override_mp": 0.4,
+   "fallbacks": 0,
+   "exact_bank_matches": null,
+   "calls": 659,
+   "cost_usd": 1.276,
+   "cost_per_game_usd": 0.0399,
+   "cost_per_decision_usd": 0.00194
+  },
+  {
+   "stage": "e6-opus-advice-deep",
+   "strategy": "advice",
+   "source": "td-expert-deep-1ply",
+   "judged_by": "td-expert-deep-1ply",
+   "games": 20,
+   "decisions": 395,
+   "follow_rate": 0.9797,
+   "mean_rank_of_choice": 1.046,
+   "overrides": 8,
+   "override_cost_per_decision_mp": 0.07,
+   "override_cost_per_override_mp": 3.4,
+   "fallbacks": 0,
+   "exact_bank_matches": null,
+   "calls": 395,
+   "cost_usd": 1.7028,
+   "cost_per_game_usd": 0.0851,
+   "cost_per_decision_usd": 0.00431
+  },
+  {
+   "stage": "x1-haiku-examples",
+   "strategy": "examples",
+   "source": "td-expert-deep-bank",
+   "judged_by": "td-expert-deep-1ply",
+   "games": 60,
+   "decisions": 1355,
+   "follow_rate": 0.4376,
+   "mean_rank_of_choice": 4.142,
+   "overrides": 762,
+   "override_cost_per_decision_mp": 66.54,
+   "override_cost_per_override_mp": 118.3,
+   "fallbacks": 0,
+   "exact_bank_matches": 43,
+   "calls": 1355,
+   "cost_usd": 0.7524,
+   "cost_per_game_usd": 0.0125,
+   "cost_per_decision_usd": 0.00056
+  },
+  {
+   "stage": "x2-sonnet-examples",
+   "strategy": "examples",
+   "source": "td-expert-deep-bank",
+   "judged_by": "td-expert-deep-1ply",
+   "games": 24,
+   "decisions": 550,
+   "follow_rate": 0.3655,
+   "mean_rank_of_choice": 6.378,
+   "overrides": 349,
+   "override_cost_per_decision_mp": 83.41,
+   "override_cost_per_override_mp": 131.5,
+   "fallbacks": 0,
+   "exact_bank_matches": 15,
+   "calls": 550,
+   "cost_usd": 2.3883,
+   "cost_per_game_usd": 0.0995,
+   "cost_per_decision_usd": 0.00434
+  },
+  {
+   "stage": "x3-opus-examples",
+   "strategy": "examples",
+   "source": "td-expert-deep-bank",
+   "judged_by": "td-expert-deep-1ply",
+   "games": 16,
+   "decisions": 316,
+   "follow_rate": 0.538,
+   "mean_rank_of_choice": 2.902,
+   "overrides": 146,
+   "override_cost_per_decision_mp": 37.96,
+   "override_cost_per_override_mp": 82.2,
+   "fallbacks": 0,
+   "exact_bank_matches": 11,
+   "calls": 316,
+   "cost_usd": 5.4256,
+   "cost_per_game_usd": 0.3391,
+   "cost_per_decision_usd": 0.01717
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "strategy": "explain",
+   "source": "td-expert-deep-1ply",
+   "judged_by": "td-expert-deep-1ply",
+   "games": 4,
+   "decisions": 107,
+   "follow_rate": 1.0,
+   "mean_rank_of_choice": 1.0,
+   "overrides": 0,
+   "override_cost_per_decision_mp": 0.0,
+   "override_cost_per_override_mp": null,
+   "fallbacks": 0,
+   "exact_bank_matches": null,
+   "calls": 107,
+   "cost_usd": 0.012,
+   "cost_per_game_usd": 0.003,
+   "cost_per_decision_usd": 0.00011
+  },
+  {
+   "stage": "t2-opus-explain",
+   "strategy": "explain",
+   "source": "td-expert-deep-1ply",
+   "judged_by": "td-expert-deep-1ply",
+   "games": 4,
+   "decisions": 80,
+   "follow_rate": 1.0,
+   "mean_rank_of_choice": 1.0,
+   "overrides": 0,
+   "override_cost_per_decision_mp": 0.0,
+   "override_cost_per_override_mp": null,
+   "fallbacks": 0,
+   "exact_bank_matches": null,
+   "calls": 80,
+   "cost_usd": 0.3717,
+   "cost_per_game_usd": 0.0929,
+   "cost_per_decision_usd": 0.00465
+  }
+ ],
+ "explanations": [
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    3
+   ],
+   "play": "24/20 8/5*",
+   "second": "8/5* 5/1*",
+   "gap": 0.0145,
+   "comment": "Splitting to the 20-point while hitting on the 5-point puts pressure on the opponent and gains tempo; the engine rates this slightly ahead of the double hit, which leaves more risk.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 3
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    2
+   ],
+   "play": "bar/23 6/4 6/4 5/3*",
+   "second": "bar/23 24/22 5/3* 3/1*",
+   "gap": 0.1016,
+   "comment": "Entering on 23, then making the 4-point and hitting on the 3-point with the second and third 2s, builds a strong home board while attacking the loose checker; the engine prefers it to the alternative\u2026",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 7
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    6
+   ],
+   "play": "13/7 7/3",
+   "second": "23/17* 17/13",
+   "gap": 0.056,
+   "comment": "Engine's top choice: 13/7 and 7/3 brings a builder down to slot the 3-point, racing well while keeping pressure on the opponent's blot-free home side.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 10
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    5
+   ],
+   "play": "bar/22 22/17*",
+   "second": "bar/22 13/8",
+   "gap": 0.3543,
+   "comment": "Entering from the bar and hitting on 17 gains tempo and sends a blot back, while the engine judges it clearly stronger than quieter alternatives.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 14
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    6,
+    4
+   ],
+   "play": "17/11 11/7*",
+   "second": "13/7* 7/3",
+   "gap": 0.0481,
+   "comment": "Playing 17/11 11/7 hits the lone checker on their 7-point, gaining a tempo and racing ahead while keeping pressure on their back checkers.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 18
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    2
+   ],
+   "play": "bar/23 13/9",
+   "second": "bar/21 7/5",
+   "gap": 0.0168,
+   "comment": "Entering on 23 and bringing a builder down to 9 keeps the blot safer while starting to build my board; it edges out the alternatives by a small margin.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 22
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    4
+   ],
+   "play": "bar/21 9/7*",
+   "second": "bar/21 23/21",
+   "gap": 0.1277,
+   "comment": "Entering from the bar and hitting on my 7-point gains a lot of tempo and pips while your checker sits on the bar.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 26
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    3
+   ],
+   "play": "13/10 10/7 8/5 8/5",
+   "second": "13/10 13/10 13/10 10/7",
+   "gap": 0.2756,
+   "comment": "Engine prefers 13/10 10/7 8/5 8/5: it makes the 5-point with a strong builder structure and brings the back checker forward, beating the 33 and 21/18 plays on winning chances and gammons.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 30
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    4
+   ],
+   "play": "21/17 17/13 13/9 13/9",
+   "second": "21/17 17/13 13/9 9/5",
+   "gap": 0.0171,
+   "comment": "Running the back checkers from 21 and 17 to build toward your midpoint while bringing two checkers down from 13 to 9, a solid move that keeps your position flexible and strong.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 34
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    3
+   ],
+   "play": "23/18 13/10",
+   "second": "13/8 8/5",
+   "gap": 0.0237,
+   "comment": "Engine prefers 23/18 13/10: it brings a straggler forward and builds toward your outfield while keeping the race and shots balanced, edging out 13/8 8/5 slightly.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 38
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    3
+   ],
+   "play": "18/15 10/7 9/6 7/4",
+   "second": "18/15 15/12 10/7 7/4",
+   "gap": 0.0031,
+   "comment": "Engine prefers this play: it builds toward the 4-point and 7-point with strong blocking, keeping more wins than the next best, and it is the top choice for a learner.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 42
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    2
+   ],
+   "play": "15/10 9/7",
+   "second": "15/13 9/4",
+   "gap": 0.0048,
+   "comment": "Running 15/10 and bringing 9/7 builds flexibility while keeping my blots safe; the engine slightly prefers this to splitting the back checkers.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 46
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    3
+   ],
+   "play": "10/5 7/4",
+   "second": "10/5 6/3",
+   "gap": 0.0152,
+   "comment": "Bringing the back checker down to my 5-point and slotting the 4-point, a solid play that keeps builders and makes progress in the race.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 50
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    5
+   ],
+   "play": "6/1 4/1",
+   "second": "6/1 6/3",
+   "gap": 0.0392,
+   "comment": "Making the 1-point with 6/1 and 4/1 builds a home board point and keeps my structure strong, a bit better than the 6/3 alternative.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 54
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    3
+   ],
+   "play": "7/3 7/4",
+   "second": "6/3 5/1",
+   "gap": 0.1233,
+   "comment": "Playing 7/3 7/4 clears my back point and builds my board, keeping the best winning chances; it beats 6/3 5/1 by making a stronger structure.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 58
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    2
+   ],
+   "play": "3/1 1/off",
+   "second": "4/3 3/1",
+   "gap": 0.026,
+   "comment": "Bearing off a checker from the 1-point and clearing the 3-point keeps the position flexible and best, with the race well ahead and few risks.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 62
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    6,
+    4
+   ],
+   "play": "6/off 4/off",
+   "second": "6/off 5/1",
+   "gap": 0.0686,
+   "comment": "Bearing off two checkers from the 6-point and 4-point is the engine's choice; it keeps the position flexible and leads the bearoff race, slightly better than 5/1 which leaves a checker on the ace poi\u2026",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 66
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    1
+   ],
+   "play": "4/off 1/off",
+   "second": "5/1 1/off",
+   "gap": 0.0083,
+   "comment": "Bearing off two checkers now keeps the race lead and avoids leaving any shots, so my position stays safe and efficient.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 70
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    3
+   ],
+   "play": "5/2* 2/1",
+   "second": "6/3 6/5",
+   "gap": 0.0815,
+   "comment": "Hitting on the 2-point with 5/2* and cover to 1 puts a second checker in your home board, gaining tempo while keeping the attack and the lead strong.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 74
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    1
+   ],
+   "play": "6/3 6/5",
+   "second": "4/1 4/3",
+   "gap": 0.0674,
+   "comment": "Playing 6/3 6/5 builds my board and brings builders down, keeping my position flexible while the engine sees it as the strongest move here.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 77
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    6
+   ],
+   "play": "5/off(6) 3/1",
+   "second": "5/off(6) 5/3",
+   "gap": 0.4171,
+   "comment": "Bearing off from the 5-point with the 6 and playing 3/1 with the 2 keeps the position safe, avoiding a risky hit while racing home; it is clearly strongest here.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 81
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    2
+   ],
+   "play": "4/2* 4/2 2/off 2/off",
+   "second": "5/3 5/3 4/2* 4/2",
+   "gap": 0.0776,
+   "comment": "Playing 4/2* 4/2 making the 2-point with a hit, then bearing off two checkers from the 2-point, gaining pips while keeping a strong board against the lone back checker.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 85
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    3
+   ],
+   "play": "2/off(3) 1/off",
+   "second": "2/off(3) 2/1",
+   "gap": 0.2982,
+   "comment": "Bearing off two checkers now maximizes gammon chances by racing home fast while your opponent is still far back; it is the engine's top choice over stacking on the 1-point.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 93
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    4
+   ],
+   "play": "24/20 13/10",
+   "second": "24/21 13/9",
+   "gap": 0.0022,
+   "comment": "Splitting to 20 and bringing a builder down to 10 gives flexibility for future points while keeping the position balanced; it is the engine's slightly preferred play over splitting to 21 and the 13/9\u2026",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 1
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    3
+   ],
+   "play": "bar/22 13/10 8/5* 8/5",
+   "second": "bar/22 8/5* 8/5 8/5",
+   "gap": 0.0561,
+   "comment": "Enter from the bar, then hit on my 5-point and make it with the second 8-to-5 move, taking a strong blocking point while the opponent's checker is sent back.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 5
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    2
+   ],
+   "play": "bar/23 6/2*",
+   "second": "bar/23 24/20",
+   "gap": 0.0777,
+   "comment": "Bar/23 then 6/2 hits the lone checker on their 1-point area, gaining tempo and a race swing while the back checker escapes.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 12
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    6,
+    2
+   ],
+   "play": "bar/23 24/18",
+   "second": "bar/23 13/7",
+   "gap": 0.081,
+   "comment": "Entering on 23 and running 24 to 18 escapes a back checker and reduces your exposure, the engine's favourite since it keeps the most winning chances.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 16
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    2
+   ],
+   "play": "bar/23 2/1*",
+   "second": "bar/23 6/5",
+   "gap": 0.0002,
+   "comment": "Entering on 23 and hitting the lone checker on my 1-point gains tempo and sends their back man back to the bar, though it leaves a blot.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 20
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    5
+   ],
+   "play": "23/18* 6/5",
+   "second": "23/18* 10/9",
+   "gap": 0.1898,
+   "comment": "Hitting on 18 with 23/18* and tidying with 6/5 gains tempo and builds my board while the engine rates it best.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 24
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    1
+   ],
+   "play": "bar/24 5/1",
+   "second": "bar/24 24/20",
+   "gap": 0.0906,
+   "comment": "Entering from the bar and playing 5/1 brings a builder down to cover the ace point, improving my home board while keeping the entered checker safe enough, with better winning chances than the alterna\u2026",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 28
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    3
+   ],
+   "play": "10/7 7/5",
+   "second": "6/4* 4/1",
+   "gap": 0.0091,
+   "comment": "Playing 10/7 7/5 brings a builder down to the 5-point, keeping my blots safe and building toward a strong home board without taking risks.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 32
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    1
+   ],
+   "play": "24/23 10/5",
+   "second": "13/12* 10/5",
+   "gap": 0.0623,
+   "comment": "Slotting my back checker to 23 and bringing 10 to 5 keeps my position flexible while the engine sees this as the strongest play here.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 36
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    5
+   ],
+   "play": "13/8 13/8 13/8 8/3",
+   "second": "13/8 13/8 13/8 6/1",
+   "gap": 0.0495,
+   "comment": "Engine prefers 13/8 three times and 8/3 to build the 3-point, bringing builders into your outfield while keeping a solid structure; it is the best balance against the next option.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 40
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    3
+   ],
+   "play": "8/7 5/2",
+   "second": "6/3 5/4",
+   "gap": 0.0109,
+   "comment": "Playing 8/7 and 5/2 slots the 2-point and brings a builder down, keeping good flexibility while my back checkers stay safe enough to wait.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 44
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    4
+   ],
+   "play": "8/4 6/4",
+   "second": "8/4 5/3",
+   "gap": 0.0094,
+   "comment": "Making the 4-point with 8/4 6/4 builds a strong home board anchor and blocks the opponent's advance, the engine's clear top choice over the alternatives.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 48
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    1
+   ],
+   "play": "7/6 6/5 5/4 4/3",
+   "second": "7/6 5/4 4/3 3/2",
+   "gap": 0.0127,
+   "comment": "Engine prefers 7/6 6/5 5/4 4/3: it steps up the front checkers and keeps builders, rather than stacking the 2-point, and it is the strongest of the 1-1 options shown.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 52
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    6
+   ],
+   "play": "23/17 17/13",
+   "second": "23/17 5/1",
+   "gap": 0.0492,
+   "comment": "Running one back checker to 13 with both dice, escaping toward safety and keeping pressure off my other points, while the engine rates it best here by a small margin over playing 5/1.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 56
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    5
+   ],
+   "play": "13/8 5/2",
+   "second": "13/8 8/5",
+   "gap": 0.0135,
+   "comment": "Engine's top choice: 13/8 brings a builder down and 5/2 slots the 2-point, keeping flexibility while racing is behind; the next best, 13/8 8/5, is only slightly worse.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 60
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    2
+   ],
+   "play": "8/3 3/1",
+   "second": "23/18 8/6",
+   "gap": 0.0232,
+   "comment": "Engine prefers 8/3 3/1, running the back-most spare to the 1-point and keeping the home board intact while the race stays mostly even.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 64
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    6
+   ],
+   "play": "23/17 17/15",
+   "second": "23/17 3/1",
+   "gap": 0.0684,
+   "comment": "Running one back checker to 15 with both dice, heading toward safety and building the race while keeping flexibility for later.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 68
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    1
+   ],
+   "play": "15/11 11/10",
+   "second": "15/11 2/1",
+   "gap": 0.0376,
+   "comment": "Running a back checker from 15 to 10 area is the engine's choice, escaping while keeping the race and contact manageable against your remaining checkers.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 72
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    6
+   ],
+   "play": "bar/23 10/4",
+   "second": "bar/19 19/17",
+   "gap": 0.0534,
+   "comment": "Entering on 23 and running 10/4 starts escaping while leaving the blot on 4 less exposed to direct hits than the alternatives, keeping the race and timing sensible.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 79
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    2
+   ],
+   "play": "6/4 6/4 4/2 4/2",
+   "second": "6/4 6/4 4/2 3/1",
+   "gap": 0.0138,
+   "comment": "Making the 2-point with two checkers from the 4-point, a solid home board point while the opponent's checkers are still far back in their home.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 83
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    3
+   ],
+   "play": "bar/23 4/1",
+   "second": "bar/23 5/2",
+   "gap": 0.0092,
+   "comment": "Entering from the bar and playing 4/1 keeps the points tidy and slightly improves the engine's position over 5/2, which is nearly as good.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 87
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    2
+   ],
+   "play": "bar/20 20/18",
+   "second": "bar/20 4/2",
+   "gap": 0.1095,
+   "comment": "Entering from the bar to 20 and running it to 18 moves my back checker out of the opponent's home area and starts the race to safety, the best of these options by a small margin over the alternatives.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 91
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    5
+   ],
+   "play": "18/13 13/10",
+   "second": "18/13 5/2",
+   "gap": 0.3025,
+   "comment": "Running 18 to 10 brings my last back checker home safely toward the race, the best way to avoid being hit while you're bearing off.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 95
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    5
+   ],
+   "play": "10/5 1/off",
+   "second": "10/5 5/4",
+   "gap": 1.0,
+   "comment": "Bearing off a checker from the 1-point while bringing 10 to 5 keeps the race moving and avoids wasting pips, since the opponent has one checker left and is far ahead.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 99
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    4
+   ],
+   "play": "24/20 13/8",
+   "second": "13/8 13/9",
+   "gap": 0.0295,
+   "comment": "Splitting to 20 while bringing a builder down to 8 gives flexibility to make points and keeps my back checkers active, the engine's favourite by a small margin over 13/8 13/9.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 1
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    6,
+    4
+   ],
+   "play": "bar/21 8/2*",
+   "second": "bar/21 13/7",
+   "gap": 0.0799,
+   "comment": "Entering from the bar and hitting on the 2-point sends your blot back, gaining tempo and a race edge while keeping your back checker in play.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 12
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    4
+   ],
+   "play": "bar/21 bar/21 6/2* 6/2",
+   "second": "bar/21 bar/21 21/17* 21/17",
+   "gap": 0.013,
+   "comment": "Engine prefers making the 2-point with a double hit, putting two blots-to-be-covered home and pressuring their back checkers, just edging out the 17/13 hit line for a slightly better game.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 40
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    1
+   ],
+   "play": "23/21 8/7*",
+   "second": "13/11 8/7*",
+   "gap": 0.0202,
+   "comment": "Making the 21 point and hitting on the 7 point gains tempo and builds my board while the engine rates it best overall, about 45% to win.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 44
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    2
+   ],
+   "play": "8/6 8/7",
+   "second": "7/6 6/4",
+   "gap": 0.1529,
+   "comment": "Play 8/6 8/7 makes the 6-point and 7-point, building a strong prime in front of the opponent's back checkers and keeping my blockade intact.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 48
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    6
+   ],
+   "play": "21/15 15/11*",
+   "second": "13/7 6/2",
+   "gap": 0.1357,
+   "comment": "Running 21 to 15 and hitting on 11 gains tempo and a race edge while sending their blot back to the bar, the engine's clear favorite over quieter moves.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 52
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    2
+   ],
+   "play": "13/9 11/9",
+   "second": "13/11 6/2",
+   "gap": 0.0938,
+   "comment": "Making the 9-point with 13/9 11/9 builds a strong blocking point and keeps my checkers safe, a little better than the alternatives.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 56
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    6,
+    1
+   ],
+   "play": "13/7 7/6",
+   "second": "13/7 2/1",
+   "gap": 0.1086,
+   "comment": "Playing 13/7 and 7/6 brings a builder down to make my six-point stronger and keeps my position solid without leaving loose blots.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 60
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    1
+   ],
+   "play": "6/3 3/2",
+   "second": "7/4 7/6",
+   "gap": 0.011,
+   "comment": "Slotting the 3-point with 6/3 3/2 builds toward a home board point and keeps the back checkers flexible; the engine rates it best, just ahead of 7/4 7/6.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 64
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    2
+   ],
+   "play": "21/16 16/14*",
+   "second": "9/4 9/7",
+   "gap": 0.0392,
+   "comment": "Hitting the lone blot on my 14-point with 21/16 16/14 gains tempo and pips, and the engine rates it best, so this is my choice.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 68
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    3
+   ],
+   "play": "21/18 18/14",
+   "second": "14/10 10/7",
+   "gap": 0.4362,
+   "comment": "Running the back checker from 21 to 14 escapes the blot and keeps the position safe, the engine's favourite since it leaves fewer shots than the alternatives.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 72
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    6
+   ],
+   "play": "9/3 9/7",
+   "second": "14/8 8/6",
+   "gap": 0.0011,
+   "comment": "Playing 9/3 and 9/7 builds my structure and clears the midpoint evenly, keeping the blot-free position and a solid race edge.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 76
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    2
+   ],
+   "play": "6/4* 4/3",
+   "second": "3/1 2/1",
+   "gap": 0.1417,
+   "comment": "Hitting loose on your 4-point with 6/4* and covering with 4/3 gains tempo and leaves your opponent's checker on the bar, a strong attacking play.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 80
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    5
+   ],
+   "play": "6/1 2/1",
+   "second": "14/9 14/13",
+   "gap": 0.043,
+   "comment": "Making the 1-point with 6/1 and 2/1 builds a home board point, strong against the opponent's bar checker, and the engine rates it clearly best.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 83
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    6
+   ],
+   "play": "14/8 8/6",
+   "second": "14/12 13/7",
+   "gap": 0.0601,
+   "comment": "Running one back checker to my 8-point and bringing the other to 6, making a strong blocking point while keeping the race fair.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 86
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    4
+   ],
+   "play": "13/12 7/3",
+   "second": "14/13 7/3",
+   "gap": 0.0051,
+   "comment": "Slotting the 3-point with 7/3 while 13/12 brings a builder down; this builds my board and keeps the attack flexible, the engine's clear favourite.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 89
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    2
+   ],
+   "play": "13/11 12/11",
+   "second": "14/12 13/12",
+   "gap": 0.0187,
+   "comment": "Making the 11-point with 13/11 and 12/11 builds a strong blocking point against the opponent's back checkers on my side of the board.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 93
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    6
+   ],
+   "play": "bar/19 11/9",
+   "second": "bar/19 7/5",
+   "gap": 0.0156,
+   "comment": "Entering on 19 and moving 11/9 brings a builder down to aim at your home board while keeping the back checker flexible; it edges out 7/5 and running with 19/17.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 127
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    5
+   ],
+   "play": "19/14 14/10",
+   "second": "19/15 11/6",
+   "gap": 0.0161,
+   "comment": "Running the back checker from 19 to 10 is the engine's top choice, escaping the lone straggler while keeping the race and builders in good shape, slightly ahead of the alternatives.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 131
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    4
+   ],
+   "play": "10/6 7/5",
+   "second": "9/5 7/5",
+   "gap": 0.0009,
+   "comment": "Engine prefers 10/6 7/5: it builds points 6 and 5 for a stronger home board while keeping the race moving, edging out 9/5 7/5.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 135
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    5
+   ],
+   "play": "11/6 9/4 7/2 5/off",
+   "second": "11/6 9/4 7/2 6/1",
+   "gap": 0.0055,
+   "comment": "Engine prefers bearing off a checker from the 5-point: it takes a checker home and keeps the race lead, while the next best play leaves a checker stuck on the 1-point for no gain.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 139
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    2
+   ],
+   "play": "6/4 6/5",
+   "second": "6/4 4/3",
+   "gap": 0.0,
+   "comment": "Both plays are equal to the engine, so this one brings checkers down from the 6-point to the 4 and 5 points, keeping the race and position flexible.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 143
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    3
+   ],
+   "play": "8/5* 6/5",
+   "second": "24/21 6/5*",
+   "gap": 0.3,
+   "comment": "Making my five-point with a hit on their blot: I take the key point and send their checker back, gaining a clear edge in this position.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 3
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    5
+   ],
+   "play": "8/3 8/3 6/1* 6/1",
+   "second": "13/8 13/8 6/1* 6/1",
+   "gap": 0.106,
+   "comment": "Making my 3-point and 1-point together with a hit, building a strong home board while sending their checker back; the engine rates this best by a clear margin over the 13/8 pair.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 6
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    1
+   ],
+   "play": "24/23 13/11",
+   "second": "13/11 11/10",
+   "gap": 0.0534,
+   "comment": "Splitting with 24/23 and bringing 13/11 builds flexibility for future points while keeping my back checkers safe, a slightly better choice than the 13/11 11/10 alternative.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 10
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    6
+   ],
+   "play": "bar/23* 13/7",
+   "second": "bar/23* 11/5",
+   "gap": 0.001,
+   "comment": "Entering with a hit on 23 and bringing 13/7 builds toward my outfield and keeps a builder aimed at making points, nearly tied with 11/5 but slightly better.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 14
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    3
+   ],
+   "play": "7/4* 4/2*",
+   "second": "11/9 7/4*",
+   "gap": 0.2429,
+   "comment": "Double hit with 7/4* 4/2* puts two opponent checkers on the bar, gaining huge tempo and leaving my blot less exposed to return shots than the alternatives.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 17
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    3
+   ],
+   "play": "13/10 11/9",
+   "second": "13/10 10/8",
+   "gap": 0.011,
+   "comment": "Playing 13/10 and 11/9 builds my blocking points and keeps the position flexible while I race ahead, with strong winning chances.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 21
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    3
+   ],
+   "play": "bar/22 9/4*",
+   "second": "bar/20 9/6",
+   "gap": 0.1498,
+   "comment": "Entering on the 22-point and hitting on the 4-point gains tempo and sends a checker back, while building pressure in my home board.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 25
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    2
+   ],
+   "play": "10/9 4/2*",
+   "second": "22/21 4/2*",
+   "gap": 0.0019,
+   "comment": "Engine's top play: 10/9 builds the blocking structure while 4/2* hits the blot on the 2-point, putting a second checker on the bar and gaining tempo.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 28
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    6
+   ],
+   "play": "bar/24 24/18",
+   "second": "bar/24 22/16",
+   "gap": 0.0507,
+   "comment": "Entering from the bar and running 24/18 brings a back checker out of the deep corner, giving more flexibility and keeping the best winning chances while the opponent has two on the bar.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 32
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    1
+   ],
+   "play": "13/10 9/8",
+   "second": "22/21 13/10",
+   "gap": 0.0097,
+   "comment": "Playing 13/10 and 9/8 builds my forward structure and keeps builders aimed at the points I need, while staying safe from your checkers.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 35
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    4
+   ],
+   "play": "22/21 13/9",
+   "second": "13/9 8/7",
+   "gap": 0.0056,
+   "comment": "Engine prefers 22/21 13/9: it brings a builder down toward the home board and tidies up the back checkers, keeping good timing and a flexible structure over the other plays.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 38
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    2
+   ],
+   "play": "bar/21 10/8",
+   "second": "bar/21 8/6",
+   "gap": 0.105,
+   "comment": "Entering on 21 and bringing the 10 checker to 8 builds your board and keeps your blot count manageable while you fight back from the bar.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 42
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    1
+   ],
+   "play": "bar/24 21/20 21/20 9/8",
+   "second": "bar/24 9/8 8/7 7/6",
+   "gap": 0.0644,
+   "comment": "Entering from the bar and making the 20 point with 21/20 twice, while bringing the 9 checker to safety on 8, is the engine's favourite; it builds a block and keeps the position flexible.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 46
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    6,
+    4
+   ],
+   "play": "24/20 20/14",
+   "second": "24/20 8/2",
+   "gap": 0.0729,
+   "comment": "Running one back checker from 24 while advancing another to 14 gives good escape chances and keeps the race healthy, with a strong lead in the race and fewer blots exposed.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 50
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    1
+   ],
+   "play": "bar/22 22/21",
+   "second": "bar/22 8/7",
+   "gap": 0.0364,
+   "comment": "Entering to 22 and moving on to 21 keeps the back checkers flexible and avoids a loose blot in my outer board, a slightly better result than the alternatives.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 54
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    6,
+    2
+   ],
+   "play": "24/22 21/15",
+   "second": "21/15 8/6",
+   "gap": 0.0129,
+   "comment": "Running 24 to 22 and splitting 21 to 15 brings a back checker forward while keeping options open, a flexible play the engine rates slightly ahead of the alternatives.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 58
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    2
+   ],
+   "play": "22/17 17/15",
+   "second": "22/20 15/10",
+   "gap": 0.1006,
+   "comment": "Engine prefers running the back checker 22 to 15 with 22/17 17/15, escaping the blot toward safety while keeping my structure; it edges out 22/20 15/10 and 15/10 8/6 slightly.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 62
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    5
+   ],
+   "play": "15/10 15/11",
+   "second": "15/10 10/6",
+   "gap": 0.0025,
+   "comment": "Splitting the two back checkers from 15 to 10 and 11 builds flexible points and keeps the position balanced, the engine's favourite here over running to 6 point.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 66
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    3
+   ],
+   "play": "bar/22 22/21",
+   "second": "bar/22 10/9",
+   "gap": 0.0171,
+   "comment": "Entering on the 22-point and moving on to 21 keeps the checker moving forward while staying out of direct trouble, the engine's top choice, narrowly ahead of bar/22 10/9.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 70
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    2
+   ],
+   "play": "8/6 8/7",
+   "second": "10/9 8/6",
+   "gap": 0.0038,
+   "comment": "Making a 8/6 8/7 move builds my blocking points and keeps structure flexible; the engine rates it slightly ahead of 10/9 8/6 and 8/6 6/5, so it's the best of these.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 74
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    5
+   ],
+   "play": "21/16 16/14",
+   "second": "10/5 6/4",
+   "gap": 0.013,
+   "comment": "Running from the back with 21 to 16 then 16 to 14 gives your back checkers more freedom while keeping the position flexible; it is the engine's top choice, narrowly ahead of 10/5 6/4.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 78
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    2
+   ],
+   "play": "7/4 6/4",
+   "second": "10/7 6/4",
+   "gap": 0.1042,
+   "comment": "Making the 4-point with 7/4 and 6/4 builds a strong home board point, the engine's top choice over slotting or running a checker.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 82
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    1
+   ],
+   "play": "14/13 8/6",
+   "second": "14/13 10/8",
+   "gap": 0.008,
+   "comment": "Playing 14/13 and 8/6 brings a builder down and slots the 6-point, keeping my structure flexible while the race is roughly even and the position stays balanced.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 86
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    3
+   ],
+   "play": "bar/22 10/8",
+   "second": "bar/22 6/4",
+   "gap": 0.0177,
+   "comment": "Entering on 22 and moving 10 to 8 builds toward my home board while keeping my back checkers flexible; it edges out 6/4 slightly.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 90
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    5
+   ],
+   "play": "20/15 8/5",
+   "second": "22/17 8/5",
+   "gap": 0.0122,
+   "comment": "Engine plays 20/15 and 8/5: it builds toward the 5-point and brings a back checker into play, keeping good structure and shot chances; it edges out the 22/17 and 8/5 alternative slightly.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 94
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    6
+   ],
+   "play": "bar/22 15/9",
+   "second": "bar/22 22/16",
+   "gap": 0.1863,
+   "comment": "Entering from the bar and running 15/9 brings a second back checker into play and leaves fewer blots, so it wins a bit more often than running the 22 checker to 16.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 98
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    5,
+    2
+   ],
+   "play": "9/4 4/2",
+   "second": "22/17 9/7",
+   "gap": 0.03,
+   "comment": "Running 9/4 and 4/2 builds toward a stronger home board while keeping my checkers safe; the engine rates this slightly better than the other options.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 102
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    6,
+    4
+   ],
+   "play": "22/16 6/2",
+   "second": "22/16 5/1",
+   "gap": 0.1976,
+   "comment": "Running one back checker to 16 while slotting the 2-point, which the engine prefers to burying a checker on the 1-point, keeping better board and race chances.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 106
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    5
+   ],
+   "play": "16/11 11/8",
+   "second": "22/19 16/11",
+   "gap": 0.0895,
+   "comment": "Running 16/11 then 11/8 brings a back checker up safely toward home, starting my escape while keeping the position flexible and the race in hand.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 110
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    6,
+    4
+   ],
+   "play": "8/2 5/1",
+   "second": "22/16 8/4",
+   "gap": 0.0111,
+   "comment": "Engine prefers 8/2 5/1: it stacks the deep points for a flexible home board and keeps the back checker safe, gaining most equity over the alternatives.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 114
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    3,
+    4
+   ],
+   "play": "6/2 6/3",
+   "second": "5/1 5/2",
+   "gap": 0.0329,
+   "comment": "Engine's top choice: 6/2 6/3 keeps the outfield checker back and builds the home board, with the best equity of the options.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 118
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    1
+   ],
+   "play": "bar/21 2/1",
+   "second": "bar/21 3/2",
+   "gap": 0.0072,
+   "comment": "Entering on 21 and playing 2/1 tidies the back checkers and keeps the 5 and 4 points intact, the engine's favorite, narrowly ahead of 3/2 for a little more flexibility.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 122
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    5
+   ],
+   "play": "21/16 16/14",
+   "second": "21/16 3/1",
+   "gap": 0.0325,
+   "comment": "Running the back checker to 14 keeps it moving out of danger while the opponent's checkers sit deep, so the race and safety both improve.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 126
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    3
+   ],
+   "play": "14/11 11/10",
+   "second": "14/11 3/2",
+   "gap": 0.0138,
+   "comment": "Running my lead back checker to 10 brings it closer to safety and keeps my structure flexible for the race ahead.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 130
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    4,
+    3
+   ],
+   "play": "10/6 3/off",
+   "second": "10/6 6/3",
+   "gap": 0.0248,
+   "comment": "Bearing off a checker from the 3-point while bringing the back checker from 10 to 6 keeps my position flexible and races efficiently, the engine's favourite here.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 134
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    5
+   ],
+   "play": "5/off 1/off",
+   "second": "6/1 1/off",
+   "gap": 0.028,
+   "comment": "Bearing off two checkers at once is the engine's choice: it removes the most pips while keeping the position flexible, a bit better than moving 6/1 first.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 138
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    2,
+    5
+   ],
+   "play": "5/off 2/off",
+   "second": "6/1 2/off",
+   "gap": 0.0155,
+   "comment": "Bearing off two checkers from the 5 and 2 points is the engine's top choice, removing checkers fastest while keeping the race well ahead of your opponent.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 142
+  },
+  {
+   "stage": "t1-haiku-explain",
+   "dice": [
+    1,
+    6
+   ],
+   "play": "6/off 1/off",
+   "second": "6/off 3/2",
+   "gap": 0.0143,
+   "comment": "Bearing off from both the 6-point and the 1-point takes two checkers off and gives the most efficient race, since the opponent is far ahead anyway.",
+   "game": "claude-haiku-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 146
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    6
+   ],
+   "play": "8/2 6/2",
+   "second": "24/18 18/14",
+   "gap": 0.0452,
+   "comment": "Making the 2-point builds a third home point and keeps both back checkers together; running one out instead leaves it exposed for fewer gammon chances.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 4
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    6,
+    3
+   ],
+   "play": "13/7 7/4*",
+   "second": "24/18 18/15",
+   "gap": 0.048,
+   "comment": "Hitting on the 4-point puts a checker on the bar and gains tempo, with more gammon chances than running a back checker to the 15-point.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 8
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    2,
+    6
+   ],
+   "play": "bar/23 24/18",
+   "second": "bar/23 13/7",
+   "gap": 0.0796,
+   "comment": "Enter with the 2, then run a back checker to 18 to start escaping before the opponent's blockade at 17 and 19 grows. 13/7 is weaker.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 12
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    1
+   ],
+   "play": "24/23 13/8",
+   "second": "24/23 20/15",
+   "gap": 0.0406,
+   "comment": "Moving 24/23 makes an anchor on the 23-point, and 13/8 is a safe builder. Hitting on the 1-point would leave a blot in your home board.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 20
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    2,
+    2
+   ],
+   "play": "bar/23 23/21 23/21 23/21",
+   "second": "bar/23 23/21 23/21 8/6",
+   "gap": 0.1242,
+   "comment": "Entering and moving all three back checkers to the 21-point builds a safe anchor, leaving no stragglers behind. About 44% to win, better than splitting.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 24
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    6,
+    1
+   ],
+   "play": "13/7 8/7",
+   "second": "21/15 15/14",
+   "gap": 0.0785,
+   "comment": "Making the 7-point with 13/7 8/7 builds a strong block against the checker on our 1-point; it beats running a back checker, keeping about 50% wins.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 28
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    2
+   ],
+   "play": "21/16 16/14",
+   "second": "13/8 13/11",
+   "gap": 0.0349,
+   "comment": "Running one back checker from the 21-point toward safety starts its escape before it gets trapped; stacking the midpoint instead leaves three back checkers stuck.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 32
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    4
+   ],
+   "play": "bar/21 13/9 13/9 6/2",
+   "second": "bar/21 7/3 7/3 6/2",
+   "gap": 0.1224,
+   "comment": "Entering on the 21 anchor and bringing both midpoint checkers to make the 9-point builds a strong block; about 45% to win, better than breaking the 7.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 36
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    6
+   ],
+   "play": "21/15 15/10",
+   "second": "8/2 8/3",
+   "gap": 0.1202,
+   "comment": "Running one back checker to safety on the 10 keeps the home board intact; breaking points to stack inside drops winning chances to 37%.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 40
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    6,
+    4
+   ],
+   "play": "10/6 9/3",
+   "second": "10/6 8/2",
+   "gap": 0.0165,
+   "comment": "Brings the 10 to the 6 and 9 to the 3, building the home board while keeping the anchor. Slightly better than stacking the 2-point; about 37% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 44
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    4
+   ],
+   "play": "9/5 7/3 7/3 5/1",
+   "second": "9/5 6/2 6/2 5/1",
+   "gap": 0.0833,
+   "comment": "With the back checkers blocked, this keeps the 8 and 6 points blocking their anchor and builds the 3-point. Breaking the 6-point instead weakens that block. About 40% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 48
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    1,
+    1
+   ],
+   "play": "8/7 6/5 6/5 2/1",
+   "second": "8/7 7/6 6/5 6/5",
+   "gap": 0.0183,
+   "comment": "Makes the 5-point and covers the 1-point, leaving singles only on 8 and 7, ready to hit a checker escaping from 9. About 29% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 52
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    1,
+    2
+   ],
+   "play": "7/5 5/4",
+   "second": "8/6 6/5",
+   "gap": 0.0103,
+   "comment": "Moving 7 to 4 tidies the home board while the 8-point checker stays to aim at the loose blot on our 10. Wins about 26%.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 56
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    1
+   ],
+   "play": "8/5 5/4",
+   "second": "8/5 3/2",
+   "gap": 0.014,
+   "comment": "Brings the last outfield checker home and covers the 4-point, keeping the anchor on 21 waiting for a shot. About 18% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 60
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    6
+   ],
+   "play": "21/15 21/16",
+   "second": "21/15 15/10",
+   "gap": 0.0171,
+   "comment": "Both back checkers run toward home, keeping them together. Running just one would leave a checker stranded behind. Winning chances are about 18%.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 64
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    3
+   ],
+   "play": "16/13 15/12 13/10 12/9",
+   "second": "16/13 15/12 12/9 9/6",
+   "gap": 0.0014,
+   "comment": "A pure race now, and we trail by twenty. Moving both back checkers to 10 and 9 sets up efficient bear-offs; about 20% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 68
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    3
+   ],
+   "play": "10/5 9/6",
+   "second": "10/7 9/4",
+   "gap": 0.0553,
+   "comment": "Both outfield checkers come home, so every checker can bear off from next turn. Leaving one on the 7 would cost a roll. About 25% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 72
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    2
+   ],
+   "play": "3/off 2/off",
+   "second": "6/4 3/off",
+   "gap": 0.0217,
+   "comment": "Bearing off two checkers, from the 3 and 2 points, gains the most in this race. Trailing, we need every checker off; about 24% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 76
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    2
+   ],
+   "play": "4/off 2/off",
+   "second": "6/2 2/off",
+   "gap": 0.0134,
+   "comment": "Bearing off two checkers is the race priority. Behind in the race with about 19% to win, every checker off counts; moving inside wastes tempo.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 80
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    3
+   ],
+   "play": "5/off 3/off",
+   "second": "5/off 5/2",
+   "gap": 0.096,
+   "comment": "Bearing off two checkers is the priority in this race. Smoothing the board saves one checker per roll at best, and here it falls short.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 84
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    6,
+    2
+   ],
+   "play": "6/off 6/4",
+   "second": "6/off 5/3",
+   "gap": 0.0314,
+   "comment": "Bear off from the 6 and move another 6 down to the 4, smoothing the board so fewer rolls waste pips. About 22% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 88
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    2,
+    2
+   ],
+   "play": "4/2 4/2 2/off 2/off",
+   "second": "6/4 4/2 4/2 2/off",
+   "gap": 0.0726,
+   "comment": "Bearing two checkers off now leaves six to go. Saving checkers beats smoothing the board in this tight race, about 27% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 92
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    4
+   ],
+   "play": "6/2 3/off",
+   "second": "6/2 5/2",
+   "gap": 0.015,
+   "comment": "Bearing a checker off and bringing the 6 down leaves five; we need doubles and an opponent miss, about 5% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 96
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    2,
+    4
+   ],
+   "play": "5/1 2/off",
+   "second": "5/1 5/3",
+   "gap": 0.0021,
+   "comment": "Bearing a checker off leaves four. Your opponent bears off both checkers next turn with any roll, so the choice hardly matters here.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#0",
+   "step": 100
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    5
+   ],
+   "play": "8/3 6/3",
+   "second": "24/21 13/8",
+   "gap": 0.0133,
+   "comment": "Making the 3-point adds a second home board point, safely, with no shots. That beats splitting the back checkers, which wins about as often but gammons less.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 2
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    2,
+    1
+   ],
+   "play": "24/22 22/21",
+   "second": "13/11 11/10",
+   "gap": 0.0015,
+   "comment": "Running a back checker to the 21-point gets it moving and away from the 23-point. Nearly ties bringing a builder to the 10-point, about 51% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 6
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    1
+   ],
+   "play": "bar/22 22/21*",
+   "second": "bar/24 13/10",
+   "gap": 0.2971,
+   "comment": "Entering and hitting the blot on our 21-point puts a second opponent checker on the bar, lifting winning chances to about 59%.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 10
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    6
+   ],
+   "play": "13/7* 7/2*",
+   "second": "13/7* 6/1*",
+   "gap": 0.0127,
+   "comment": "Double hit: two opponent checkers go to the bar, gaining tempo. It edges out hitting on the 1-point, keeping that checker deeper in play. About 60% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 14
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    1,
+    3
+   ],
+   "play": "bar/22 22/21",
+   "second": "bar/22 6/5*",
+   "gap": 0.0634,
+   "comment": "Entering and making the 21-point anchor gives a safe base deep in their board; hitting on the 5-point instead leaves loose checkers exposed to return shots.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 18
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    4
+   ],
+   "play": "13/9 13/9 9/5* 9/5",
+   "second": "13/9 9/5* 8/4 8/4",
+   "gap": 0.2253,
+   "comment": "Two checkers come down from the midpoint to hit and make the 5-point, a strong home point. Making the 4-point instead wins about 60%; this wins 67%.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 22
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    1
+   ],
+   "play": "6/1 6/5",
+   "second": "13/8 6/5",
+   "gap": 0.0074,
+   "comment": "Safe and quiet: 6/1 6/5 leaves no shots and keeps the midpoint and back anchor. 13/8 also wins 54% but is slightly worse overall.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 26
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    5
+   ],
+   "play": "24/20 20/15",
+   "second": "21/16 5/1",
+   "gap": 0.1117,
+   "comment": "Running the last back checker to the 15-point frees it from behind the opponent's blockade, beating 21/16 5/1, which leaves it stuck. About 52% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 30
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    1,
+    3
+   ],
+   "play": "15/14 14/11*",
+   "second": "5/2 2/1",
+   "gap": 0.2283,
+   "comment": "Hitting on the 11 sends a checker back and brings my straggler toward home. Win chances rise to about 58%, far above quiet home-board moves.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 34
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    6,
+    4
+   ],
+   "play": "11/5 5/1",
+   "second": "13/7 11/7",
+   "gap": 0.0138,
+   "comment": "11/5 5/1 covers the blot on the 1-point, leaving no blots in the home board. Slightly better than making the 7-point, which keeps fewer builders.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 38
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    2
+   ],
+   "play": "13/8 8/6",
+   "second": "13/8 13/11",
+   "gap": 0.0074,
+   "comment": "Brings a builder down safely to 8 and stacks the 6, leaving no blots; 13/11 is close but leaves a blot on 13.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 42
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    2,
+    4
+   ],
+   "play": "13/9 9/7",
+   "second": "13/11 6/2",
+   "gap": 0.0109,
+   "comment": "Brings the last midpoint checker safely to 7, away from shots. It edges out 13/11 6/2, which leaves the checker on 11 more exposed. About 52% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 46
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    5
+   ],
+   "play": "21/16 21/16 16/11 7/2",
+   "second": "21/16 21/16 16/11 16/11",
+   "gap": 0.0174,
+   "comment": "Both back checkers run past the opponent's blockers to safety, and 7/2 adds a home checker instead of stacking 11 for about a 67% win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 50
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    1,
+    3
+   ],
+   "play": "16/15 11/8",
+   "second": "11/8 3/2",
+   "gap": 0.0061,
+   "comment": "Safing the 11 checker on the 8-point leaves only the 15 checker exposed, 11 pips from their anchor and a hard shot. About 67% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 54
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    5
+   ],
+   "play": "15/10 10/6",
+   "second": "8/3 6/2",
+   "gap": 0.1525,
+   "comment": "Brings the last straggler from 15 safely to the 6-point, past the opponent's anchor and with no blots. That leaves about 81% to win, well ahead of 8/3 6/2.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 58
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    3
+   ],
+   "play": "8/3 5/2",
+   "second": "8/5 6/1",
+   "gap": 0.0279,
+   "comment": "Bringing a checker home from the 8-point and moving 5/2 spreads checkers smoothly across the board, keeping future rolls flexible. About 83% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 62
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    6
+   ],
+   "play": "8/2 8/5",
+   "second": "8/2 6/3",
+   "gap": 0.0614,
+   "comment": "Clearing the 8-point brings both outfield checkers home safely, beyond the opponent's two stragglers. The other plays leave a straggler exposed. About 85% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 66
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    1
+   ],
+   "play": "5/off 1/off",
+   "second": "5/off 5/4",
+   "gap": 0.0138,
+   "comment": "Bearing off two checkers is best in a pure race. Moving 5/4 instead fills a gap but saves a checker less. About 76% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 70
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    1
+   ],
+   "play": "5/4 3/off",
+   "second": "3/off 1/off",
+   "gap": 0.0109,
+   "comment": "Bears one checker off and moves 5 to 4, filling the gap on the 4-point so later rolls bear off more smoothly, with fewer wasted pips.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 74
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    2,
+    5
+   ],
+   "play": "5/off 2/off",
+   "second": "6/1 2/off",
+   "gap": 0.0419,
+   "comment": "Bearing off two checkers is best in this race. Moving 6/1 instead takes off only one, and the extra checker off matters more. About 72% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 78
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    3
+   ],
+   "play": "6/1 3/off",
+   "second": "6/1 6/3",
+   "gap": 0.1134,
+   "comment": "Bearing a checker off with the 3 beats moving it down: fewer checkers left means fewer rolls needed. About 78% to win this race.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 82
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    1
+   ],
+   "play": "4/off 1/off",
+   "second": "6/5 4/off",
+   "gap": 0.0528,
+   "comment": "Bearing off two checkers is the priority in a close race. Taking 4 and 1 off leaves 7 checkers and about 73% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 86
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    3
+   ],
+   "play": "6/2 3/off",
+   "second": "6/2 6/3",
+   "gap": 0.0755,
+   "comment": "Bearing a checker off now keeps the count moving: 6 left instead of 7, winning about 69% versus 63% for filling gaps without bearing off.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 90
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    1
+   ],
+   "play": "2/off(4) 1/off",
+   "second": "2/off(4) 2/1",
+   "gap": 0.1065,
+   "comment": "Bearing off two checkers leaves two on the 2-point, finishing next roll. Moving 2/1 bears off only one, leaving three. About 96% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#1",
+   "step": 98
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    2,
+    1
+   ],
+   "play": "24/22 22/21",
+   "second": "24/23 13/11",
+   "gap": 0.0103,
+   "comment": "Running one back checker to the 21-point starts its escape and eyes the loose checker on 14, safer than splitting both or leaving builders exposed.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 3
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    2
+   ],
+   "play": "24/21 13/11",
+   "second": "24/21 8/6",
+   "gap": 0.0431,
+   "comment": "Making the 21-point anchor gives the back checkers a safe home, and 13/11 adds a builder; better than stacking 8/6. About 48% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 7
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    1,
+    5
+   ],
+   "play": "13/8 11/10",
+   "second": "13/8 6/5",
+   "gap": 0.0309,
+   "comment": "Brings a builder down to the 8 and slots the 10 for a future point; safer and more flexible than 13/8 6/5. About 48% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 11
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    4
+   ],
+   "play": "13/10 6/2",
+   "second": "10/6 6/3",
+   "gap": 0.0398,
+   "comment": "Making the 10-point builds a strong block against the opponent's back checkers, and the 2-point slot is fairly safe. About 49% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 15
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    6
+   ],
+   "play": "8/2 6/2",
+   "second": "13/7 6/2",
+   "gap": 0.0223,
+   "comment": "Making the 2-point covers the lone blot there and builds a fourth home point, safer than breaking the midpoint. About 44% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 19
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    2
+   ],
+   "play": "13/10 13/11",
+   "second": "8/5 5/3",
+   "gap": 0.0119,
+   "comment": "Clearing the midpoint brings both checkers home safely, with builders on 11 and 10 to make points. That is slightly better than making the 3-point now. About 43% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 23
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    1,
+    4
+   ],
+   "play": "bar/24 8/4*",
+   "second": "bar/21 2/1",
+   "gap": 0.0303,
+   "comment": "Entering on the 24 and hitting on the 4 sends a second opposing checker back, gaining race and gammon chances, worth more than safely entering on the anchor.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 27
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    5
+   ],
+   "play": "bar/20 8/5*",
+   "second": "bar/20 10/7",
+   "gap": 0.0832,
+   "comment": "Enter with the 5, then hit on the 5-point with the 3. Sending a checker back gains tempo in a race we trail, raising wins to about 33%.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 31
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    6,
+    5
+   ],
+   "play": "bar/20 8/2",
+   "second": "bar/20 10/4",
+   "gap": 0.0077,
+   "comment": "Entering on the 20 makes a strong anchor; 8/2 stacks safely, keeping the 10-point builders, nearly equal to 10/4 at about 29% wins.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 35
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    1,
+    4
+   ],
+   "play": "10/6 6/5",
+   "second": "10/6 2/1",
+   "gap": 0.0161,
+   "comment": "Brings a checker home and slots the 5-point, building a fuller board for any late shot while keeping the anchors; about 18% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 39
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    2
+   ],
+   "play": "10/5 6/4",
+   "second": "10/5 10/8",
+   "gap": 0.0457,
+   "comment": "Making the 5 and 4 points builds a strong home board, keeping the 20-21 anchors to wait for a late shot. About 21% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 43
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    6
+   ],
+   "play": "20/14 10/5",
+   "second": "20/14 14/9",
+   "gap": 0.008,
+   "comment": "Run one back checker to the 14 and tuck the 10 safely onto the 5. Keeping 21 and 20 anchored waits for a late shot, about 7% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 47
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    3
+   ],
+   "play": "20/17 17/14 14/11 11/8",
+   "second": "21/18 18/15 15/12 14/11",
+   "gap": 0.0038,
+   "comment": "Runs the lone 20-point checker to the 8-point and keeps the 21-point anchor for a late shot. Breaking the anchor wins slightly more but risks more gammons.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 51
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    1,
+    4
+   ],
+   "play": "21/20 14/10",
+   "second": "21/17 8/7",
+   "gap": 0.0178,
+   "comment": "Winning is gone, so this is about saving the gammon: 21/20 14/10 moves the back and outfield checkers closer to home, edging out 21/17 8/7.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 55
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    5
+   ],
+   "play": "21/16 10/6",
+   "second": "20/15 10/6",
+   "gap": 0.0113,
+   "comment": "The game is lost, so this races to save the gammon: one back checker runs and the 10 comes home. It edges out moving the other back checker.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 59
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    6
+   ],
+   "play": "20/14 16/12",
+   "second": "16/10 10/6",
+   "gap": 0.0302,
+   "comment": "The game is lost, so the goal is saving the gammon. Moving both stragglers toward home gives the best chance to bear one checker off in time.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 63
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    6,
+    3
+   ],
+   "play": "12/6 8/5",
+   "second": "14/11 12/6",
+   "gap": 0.0123,
+   "comment": "Winning is gone, so this is about saving the gammon. Bringing two checkers home leaves only one outside, so the next roll can bring it in.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 67
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    2,
+    2
+   ],
+   "play": "14/12 12/10 10/8 8/6",
+   "second": "14/12 12/10 10/8 5/3",
+   "gap": 0.1382,
+   "comment": "Winning is gone, so the aim is saving the gammon. Bringing the last checker home lets any roll bear one off next turn.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#2",
+   "step": 71
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    1,
+    2
+   ],
+   "play": "24/23 13/11",
+   "second": "24/22 22/21",
+   "gap": 0.0092,
+   "comment": "Opening 2-1 split: 24/23 eases the back checkers, 13/11 brings a builder down. Slightly better than running one back checker to 21.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 1
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    1,
+    2
+   ],
+   "play": "23/22 13/11",
+   "second": "24/23 13/11",
+   "gap": 0.0195,
+   "comment": "Making the 11-point builds a strong outfield block, and 23/22 splits the back checkers for flexibility. Better than 24/23, which leaves them less coordinated. About 50% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 5
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    1
+   ],
+   "play": "22/21 13/8",
+   "second": "13/8 6/5",
+   "gap": 0.0169,
+   "comment": "Brings a builder safely from the midpoint to the 8-point and moves 22 to 21, splitting the back checkers differently. Keeps everything safe, roughly 48% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 9
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    3
+   ],
+   "play": "24/21 8/3",
+   "second": "24/21 11/6",
+   "gap": 0.036,
+   "comment": "Moving 24/21 makes an anchor on the 21-point for safety; 8/3 slots a key home point, keeping builders flexible better than 11/6.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 13
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    4,
+    4
+   ],
+   "play": "13/9 13/9 11/7 11/7",
+   "second": "13/9 13/9 9/5 9/5",
+   "gap": 0.0099,
+   "comment": "Makes the 9 and 7 points, building a strong block of points 9-6 against the opponent's checker. It edges out making the 5 point instead.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 17
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    4
+   ],
+   "play": "8/3 6/2",
+   "second": "6/1 6/2",
+   "gap": 0.052,
+   "comment": "8/3 covers the blot to make the 3-point and drops a builder on the 2. It keeps the 7 and 8 intact, unlike breaking them. About 54% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 21
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    2,
+    5
+   ],
+   "play": "21/16 16/14*",
+   "second": "6/1 3/1",
+   "gap": 0.263,
+   "comment": "Running a back checker out to hit on 14 sends a checker back and gains the race; about 62% to win versus 51% for quietly making the 1-point.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 25
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    1
+   ],
+   "play": "bar/20 2/1*",
+   "second": "bar/24 14/9",
+   "gap": 0.021,
+   "comment": "Enter on the 20 and hit on the 1-point, sending a checker back. That beats safely tucking the 14 home. About 63% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 29
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    5,
+    5
+   ],
+   "play": "bar/20* 7/2 7/2 6/1",
+   "second": "bar/20* 14/9 6/1 6/1",
+   "gap": 0.2121,
+   "comment": "Entering with a hit, then making the 2-point and covering the 1-point builds a strong board, blocking escape; about 74% wins, many gammons.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 33
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    6,
+    6
+   ],
+   "play": "20/14 14/8 14/8 8/2",
+   "second": "20/14 14/8 9/3 9/3",
+   "gap": 0.0781,
+   "comment": "Both stragglers escape to the 8-point, leaving no blots anywhere. The next best play leaves a checker exposed on the 14. About 86% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 37
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    1,
+    4
+   ],
+   "play": "8/7 7/3",
+   "second": "6/2 2/1",
+   "gap": 0.0566,
+   "comment": "Moving one checker 8 to 3 keeps the 6 and 8 points intact for later rolls; the engine gives 84% wins, better than stripping the 6.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 41
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    2,
+    5
+   ],
+   "play": "6/1 2/off",
+   "second": "6/1 3/1",
+   "gap": 0.0948,
+   "comment": "Bearing a checker off now starts the gammon race. Opponent checkers sit on my 4 and 5, so 6/1 stays clear of them. About 94% to win.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 49
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    5
+   ],
+   "play": "6/1 6/3",
+   "second": "6/1 3/off",
+   "gap": 0.6653,
+   "comment": "Clearing the 6-point puts every checker behind the opponent's two back checkers, so nothing can be hit: a sure win. Bearing one off leaves a blot.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 53
+  },
+  {
+   "stage": "t2-opus-explain",
+   "dice": [
+    3,
+    1
+   ],
+   "play": "2/off(3) 1/off",
+   "second": "2/off(3) 2/1",
+   "gap": 0.1113,
+   "comment": "Two checkers off beats one. With the win certain, all that matters is speed, and this raises gammon chances to about 33 percent.",
+   "game": "claude-opus-5-5-vs-td-expert-deep-1ply-001.jsonl.gz#3",
+   "step": 65
+  }
+ ]
+}

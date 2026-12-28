@@ -91,8 +91,11 @@ if TYPE_CHECKING:
         price_of,
     )
     from backgammon_ai.llm.prompt import (
+        ADVICE_PLAYS,
         SYSTEM_PROMPT,
+        advice_text,
         decision_message,
+        examples_text,
         reply_schema,
         system_prompt,
     )
@@ -124,6 +127,7 @@ if TYPE_CHECKING:
     )
 
 _HOME: Final = {
+    "ADVICE_PLAYS": "prompt",
     "API_KEY_VARIABLE": "settings",
     "AnthropicClaudeClient": "anthropic_client",
     "Availability": "agent",
@@ -176,7 +180,9 @@ _HOME: Final = {
     "claude_agent_from_environ": "environment",
     "client_from_environ": "environment",
     "cost_usd": "pricing",
+    "advice_text": "prompt",
     "decision_message": "prompt",
+    "examples_text": "prompt",
     "load_external_corpus": "strategy",
     "openai_agent_from_environ": "environment",
     "openai_client": "openai_client",
@@ -208,6 +214,7 @@ def __dir__() -> list[str]:
 
 
 __all__ = [
+    "ADVICE_PLAYS",
     "API_KEY_VARIABLE",
     "DEFAULT_MODEL",
     "DIFFICULTY_VARIABLE",
@@ -255,12 +262,14 @@ __all__ = [
     "Strategy",
     "TokenUsage",
     "UnknownPriceError",
+    "advice_text",
     "anthropic_client",
     "call_cost",
     "claude_agent_from_environ",
     "client_from_environ",
     "cost_usd",
     "decision_message",
+    "examples_text",
     "load_external_corpus",
     "openai_agent_from_environ",
     "openai_client",

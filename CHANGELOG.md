@@ -46,14 +46,19 @@ BG-81, `.knowledge/artifacts/tickets/BG-81/acceptance-report.md`). Nothing is de
   that anyone can watch (and cannot affect) and replay, with a bot leaderboard (ADR-017). An
   arena command line plays and rates bots, records LLM games and runs the strategy-notes
   experiment, with the project's own notes or with a corpus made on this machine from the
-  owner's own books (`make book-corpus`; the books and their text are never committed).
+  owner's own books (`make book-corpus`; the books and their text are never committed), or
+  with an engine's work instead: its advice, solved examples, or its play to explain
+  (`--strategy advice|examples|explain`).
 - **Outside AIs.** A Bot API with operator-issued, hashed and revocable tokens; a Python bot
   SDK; an MCP server so that an LLM client such as Claude Code can play; and the operator's
   command line (`backgammon-bots`, `backgammon-guests`, `backgammon-db`).
 - **Reports.** A recorded tournament of 472 games between Claude models, PubEval and the TD
   network (the network beats every Claude model); what strategy notes and a real book do
   for the Claude models (a little for the notes, nothing shown for the book); the TD
-  variants' results; shareable vertical clips of recorded games.
+  variants' results; shareable vertical clips of recorded games; and the models with the
+  engine (BG-91): handed TD-Gammon's analysis, every Claude model plays at its level for a
+  quarter to a fifth of its cost alone, solved examples do not help, and a model can explain
+  the engine's plays, after a 90,000-game tournament of the trained networks.
 - **Operations.** Structured JSON logs with request, match and command correlation, and
   Prometheus-format metrics with an optional Grafana dashboard and alert rules (ADR-018); a
   server benchmark with recorded performance targets; Lighthouse, size and accessibility

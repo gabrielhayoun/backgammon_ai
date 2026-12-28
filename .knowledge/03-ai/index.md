@@ -65,3 +65,6 @@ Short vertical videos of the most striking recorded games, with the models' comm
 
 ## 22-book-rag.md - Book RAG
 Retrieval from the owner's own backgammon book, kept on the owner's machine, and a recorded re-run of BG-86's experiment (BG-90): the source (Paul Magriel's *Backgammon*, 1976, named and never quoted), how a scanned PDF becomes a corpus (a pinned one-off OCR tool, its quality measured, the sections), the `--strategy-corpus` option and what a record may and may not hold, the results beside BG-83's baseline and BG-86's notes (no gain from the book, and none over the notes), what the numbers say, the caveats and the commands.
+
+## 23-llm-with-the-engine.md - LLM with the Engine
+What a language model does best beside an engine that plays far better (BG-91): a tournament of the ten network bots in 90,000 money games (TD Expert Deep at 1 ply is best against the field, level with the champion head to head), the three roles handed to Claude (`advice`: the engine's top plays; `examples`: solved positions with the same roll; `explain`: the engine plays and the model says why), the results (with the advice every model plays at the engine's level for a quarter to a fifth of its cost alone; examples do not help), the explanations, the caveats and the commands.
