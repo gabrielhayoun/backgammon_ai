@@ -41,7 +41,12 @@ from backgammon_ai.arena import REGISTRY, PolicyBot, main
 from backgammon_ai.cube import STANDARD_STRATEGY, Chances
 from backgammon_ai.decisions import Action, Decision, DecisionRequest, pending_decision
 from backgammon_ai.errors import InvalidConfigurationError
-from backgammon_ai.model_names import PLIES, bot_name, installed_models
+from backgammon_ai.model_names import (
+    CHAMPION_NAME,
+    PLIES,
+    bot_name,
+    installed_models,
+)
 from backgammon_ai.notation import play_notation
 from backgammon_ai.policies import RandomPolicy
 from backgammon_ai.policies.cube_baseline import (
@@ -64,11 +69,13 @@ from backgammon_ai.search import (
 from backgammon_ai.td import (
     DEADLINE_BUDGET,
     ChampionPolicy,
+    ModelPolicy,
     TDEvaluator,
     champion_evaluator,
     load_champion,
     td_policy,
     warm_champion,
+    warm_models,
 )
 from backgammon_engine import (
     STANDARD,
@@ -507,6 +514,139 @@ def test_champion_seats_decide_in_a_pool_whose_workers_warm_the_champion() -> No
     ]
 
 
+# ------------------------------------------------------ a named model's seat (BG-88)
+
+
+@pytest.fixture
+def models(tmp_path: Path) -> Path:
+    """Return a folder of models that holds one gated model, ``td-mine``."""
+    write_seeded_model(tmp_path / "td-mine", gating=SEEDED_GATING)
+    return tmp_path
+
+
+@pytest.mark.parametrize("plies", [0, 1])
+def test_a_model_seat_decides_as_the_td_bot_on_that_models_folder(
+    models: Path, plies: int
+) -> None:
+    seat = ModelPolicy("td-mine", plies, models=models)
+    bot = td_policy(plies, folder=models / "td-mine")
+
+    for request in POSITIONS:
+        assert policy_decision(seat, request) == policy_decision(bot, request)
+
+
+def test_a_model_seat_answers_the_cube_as_the_td_bot_of_its_model(
+    models: Path,
+) -> None:
+    seat = ModelPolicy("td-mine", 1, models=models)
+    bot = td_policy(1, folder=models / "td-mine")
+
+    for state in (turn_start(), cube_offered()):
+        request = request_for(state)
+        assert policy_decision(seat, request) == policy_decision(bot, request)
+
+
+def test_the_champions_name_is_a_model_seat_that_plays_as_the_champion() -> None:
+    seat = ModelPolicy("td-raw-80", 1)
+
+    for request in POSITIONS:
+        assert policy_decision(seat, request) == policy_decision(
+            ChampionPolicy(1), request
+        )
+
+
+def test_a_model_seat_pickles_as_its_name_and_settings_without_the_network(
+    models: Path,
+) -> None:
+    seat = ModelPolicy("td-mine", 2, top_k=4, budget=DEADLINE_BUDGET, models=models)
+
+    copy = pickle.loads(pickle.dumps(seat))  # noqa: S301 - our own bytes
+
+    assert len(pickle.dumps(seat)) < 1000 < len(pickle.dumps(td_policy(2, top_k=4)))
+    assert (copy.model, copy.plies, copy.top_k, copy.budget, copy.models) == (
+        "td-mine",
+        2,
+        4,
+        DEADLINE_BUDGET,
+        models,
+    )
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"model": "champion", "plies": 1},
+        {"model": "td-mine-1ply", "plies": 1},
+        {"model": "td-mine", "plies": -1},
+        {"model": "td-mine", "plies": 1, "top_k": 0},
+        {"model": "td-mine", "plies": 1, "budget": 0.0},
+    ],
+)
+def test_a_model_seat_checks_its_name_and_settings_before_it_reads_the_model(
+    settings: dict[str, object],
+) -> None:
+    with pytest.raises(InvalidConfigurationError):
+        ModelPolicy(**settings)  # type: ignore[arg-type]
+
+
+def test_a_model_seat_builds_its_bot_once_per_model_and_process(models: Path) -> None:
+    seat = ModelPolicy("td-mine", 0, models=models)
+    backgammon_ai.td.bots._model_bot.cache_clear()
+
+    for _ in range(3):
+        policy_decision(seat, POSITIONS[0])
+
+    info = backgammon_ai.td.bots._model_bot.cache_info()
+    assert (info.misses, info.hits) == (1, 2)
+
+
+def test_a_model_seat_whose_model_is_missing_fails_at_its_first_decision(
+    tmp_path: Path,
+) -> None:
+    seat = ModelPolicy("td-mine", 0, models=tmp_path)
+
+    with pytest.raises(backgammon_ai.td.ModelFileError):
+        seat.choose_play(POSITIONS[0])
+
+
+def test_warming_the_models_loads_the_champion_and_each_installed_model(
+    models: Path,
+) -> None:
+    backgammon_ai.td.bots._evaluator.cache_clear()
+
+    warm_models(models)
+    warm_models(models)
+
+    info = backgammon_ai.td.bots._evaluator.cache_info()
+    assert (info.misses, info.hits, info.currsize) == (2, 2, 2)
+
+
+def test_warming_a_model_that_cannot_be_loaded_logs_and_does_not_raise(
+    models: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    tamper(models / "td-mine", weights=b"not an archive", rehash=False)
+
+    with caplog.at_level(logging.WARNING, logger="backgammon_ai.td.bots"):
+        warm_models(models)
+
+    assert "cannot load the TD model td-mine" in caplog.text
+
+
+def test_model_seats_decide_in_a_pool_whose_workers_warm_the_models() -> None:
+    seat = ModelPolicy("td-raw-80", 1)
+    with PolicyPool(workers=1, initializer=warm_models) as one:
+        agent = agent_for(seat, one)
+
+        async def decide_all() -> list[Decision]:
+            return [await agent.decide(request) for request in POSITIONS]
+
+        decisions = asyncio.run(decide_all())
+
+    assert decisions == [
+        policy_decision(td_policy(1), request) for request in POSITIONS
+    ]
+
+
 # ------------------------------------------------------------------- the arena
 
 
@@ -592,6 +732,27 @@ def test_each_td_bot_wins_nearly_every_short_duplicate_game_against_random(
     argv = f"{name} random --games {games} --seed 56 --duplicate"
 
     status, report, _ = run_arena(*argv.split())
+
+    won = re.search(rf"^{name} +(\d+) ", report, re.M)
+    assert status == 0
+    assert won is not None
+    assert int(won.group(1)) >= games - 1
+
+
+@pytest.mark.parametrize("plies", [0, 1])
+@pytest.mark.parametrize(
+    "model", [name for name in installed_models() if name != CHAMPION_NAME]
+)
+def test_each_promoted_models_bots_win_nearly_every_short_series_against_random(
+    model: str, plies: int
+) -> None:
+    """The arena's bot of each committed variant plays, and plays well (BG-88)."""
+    name = bot_name(model, plies)
+    games = 10
+
+    status, report, _ = run_arena(
+        name, "random", "--games", str(games), "--seed", "88", "--duplicate"
+    )
 
     won = re.search(rf"^{name} +(\d+) ", report, re.M)
     assert status == 0

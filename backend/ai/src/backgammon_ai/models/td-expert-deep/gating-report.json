@@ -1,0 +1,36 @@
+{
+  "format": "backgammon-gating-report",
+  "format_version": 1,
+  "number": 2,
+  "opponent_kind": "pubeval",
+  "plies": 0,
+  "games": 10000,
+  "units": 5000,
+  "seed": 0,
+  "points_per_game": 0.4598,
+  "points_low": 0.4352301318238782,
+  "points_high": 0.48436986817612177,
+  "win_rate": 0.6589,
+  "win_low": 0.6495487910417049,
+  "win_high": 0.6681291742760941,
+  "passed": true,
+  "candidate": {
+    "name": "expert-deep",
+    "weights_sha256": "9b8d0d0e15fc5acb5b07cd8dc0012645c181dc368f4051a092be2c44e795a1a1",
+    "wins": 6589,
+    "gammons": 1856,
+    "backgammons": 188,
+    "points": 8821
+  },
+  "opponent": {
+    "name": "pubeval",
+    "weights_sha256": null,
+    "wins": 3411,
+    "gammons": 736,
+    "backgammons": 38,
+    "points": 4223
+  },
+  "commit": "64c409b4d122eccaab04acfd6df7e98640126dae-dirty",
+  "seconds": 214.01027983397944,
+  "finished": "2026-12-27T23:51:44+00:00"
+}

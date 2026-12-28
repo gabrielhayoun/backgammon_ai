@@ -94,11 +94,11 @@ def test_a_restarted_app_knows_its_guest_and_its_bot_starts_their_match(
         logged.count("the server keeps its data in PostgreSQL (BG_DATABASE_URL)") == 2
     )
     assert (
-        "the server is ready: 10 built-in bots added, 7 of 7 available, "
+        "the server is ready: 14 built-in bots added, 11 of 11 available, "
         "0 matches resumed"
     ) in logged
     assert (
-        "the server is ready: 0 built-in bots added, 7 of 7 available, "
+        "the server is ready: 0 built-in bots added, 11 of 11 available, "
         "1 matches resumed"
     ) in logged
     assert not [message for message in logged if ":backgammon@" in message]

@@ -29,6 +29,17 @@ The server seats every rung (BG-63): each is a user of kind `bot` with a fixed i
 | `bot-td-1ply` | TD 1-ply | the champion at 1 ply, top 8 (59 ms at most in the benchmark) | `td-1ply` |
 | `bot-td-2ply` | TD 2-ply | the champion at 2 plies, top 4, within a 4 s budget (`BG_BOT_BUDGET`), under the deadline | `td-2ply` |
 
+**Beside the ladder (BG-88).** Four more bots, after the seven, play the two best TD variants of the [variants report](20-td-variants-results.md): the same `Policy` seat, in the same pool, with the same deadline, fallback and cube strategy, on a model of its own. They come after the ladder, by depth (0 ply, then 1 ply) and the cheaper network first, which the ratings do not reorder, as they do not reorder the ladder; the ladder's ids and order are as they were, the catalogue's rung numbers go on from 8, and Claude's bots follow them.
+
+| Id | Name | The seat plays | Rating key |
+|---|---|---|---|
+| `bot-td-expert-80-0ply` | TD Expert 80, 0-ply | `td-expert-80` (229 inputs, 80 hidden units) greedy, with the cube strategy (0.25 ms a decision) | `td-expert-80-0ply` |
+| `bot-td-expert-deep-0ply` | TD Expert Deep, 0-ply | `td-expert-deep` (229 inputs, 128 and 64 hidden units) greedy (0.26 ms) | `td-expert-deep-0ply` |
+| `bot-td-expert-80-1ply` | TD Expert 80, 1-ply | `td-expert-80` at 1 ply, top 8 (14.5 ms) | `td-expert-80-1ply` |
+| `bot-td-expert-deep-1ply` | TD Expert Deep, 1-ply | `td-expert-deep` at 1 ply, top 8 (15.6 ms) | `td-expert-deep-1ply` |
+
+They are `ModelPolicy` values, as the ladder's TD seats are `ChampionPolicy` values: a name and the settings, with the model found in the worker's cache; the pool's workers load the champion and every installed variant as they start (`warm_models`). A model that cannot be loaded makes its bots unavailable, as the champion's do. They say no numbers of their own after a play, since the commentary line is computed by the champion's network (BG-64, BG-66).
+
 `heuristic-0ply` (level with PubEval) and `heuristic-2ply` (about 35 s a game against PubEval) are arena bots only. The server's seats search a budget, not a fixed depth, so a seed no longer gives the same games there: the arena keeps the fixed depths.
 
 - **The order.** The list is in the order above, the fixed order of the measured ladder. The ratings of the offline report (BG-59, see the [ratings](15-ratings.md) page) are shown next to it, not sorted by: the committed report agrees with the fixed order for every bot it rates but Heuristic and PubEval, which the ladder calls level (the interval of Heuristic against PubEval holds zero) and whose order swaps between seeds in the report's own check, so they keep the ladder's order; a test fails the build if a new report disagrees with the order anywhere else, so that someone decides which is right. A bot the report does not know, today TD 2-ply, keeps its place and has no rating.
@@ -108,6 +119,8 @@ BG-59 rates the ladder with the FIBS formula, from a seeded round-robin of 100 m
 | 4 | `heuristic` | 1459.3 | +0.013 (−0.070 to +0.096) |
 | 5 | `pubeval` | 1381.9 | 0, by definition |
 | 6 | `random` | 559.1 | −2.503 (−2.547 to −2.459) |
+
+The table is the first run. BG-88 continued the report with a second run of 14 bots, the six and the TD variants' (60 matches a pair, seed 4, dated 2026-12-28), after which the committed ratings of the six are `td-1ply` 1868.0, `td-0ply` 1684.2, `heuristic-1ply` 1370.4, `pubeval` 1186.0, `heuristic` 1182.6 and `random` 255.6: the same order and the same points per game against PubEval, on a scale that eight new bots have shifted down by about 200 to 300 points ([the ratings](15-ratings.md) page says why; only differences mean something).
 
 The ratings order the groups of the ladder as the points against PubEval do: Random, then the heuristic and PubEval, which are level (a second seed puts PubEval above the heuristic: they are not separated), then `heuristic-1ply`, `td-0ply` and `td-1ply`. `td-2ply`, `heuristic-0ply` and `heuristic-2ply` are not rated yet: a match of `td-2ply` takes minutes, and they join by a later run, which continues from the report.
 

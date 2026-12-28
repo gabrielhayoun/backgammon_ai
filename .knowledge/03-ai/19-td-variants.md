@@ -1,6 +1,6 @@
 # TD Variants
 
-The champion beside models that differ from it in one stated way. BG-87 added what a stronger TD-Gammon has and the champion lacks: hand-crafted inputs, wider networks and a second hidden layer, each as a model of its own, with a name that says how it differs. The champion, its files and its bots are untouched. This page is the reference for the inputs, the architectures, the speed, and how to train, gate and promote a variant; BG-88 runs the full campaign and writes the verdict. The decision is ADR-019 (`.knowledge/artifacts/architecture/ADR-019-td-model-variants.md`).
+The champion beside models that differ from it in one stated way. BG-87 added what a stronger TD-Gammon has and the champion lacks: hand-crafted inputs, wider networks and a second hidden layer, each as a model of its own, with a name that says how it differs. The champion, its files and its bots are untouched. This page is the reference for the inputs, the architectures, the speed, and how to train, gate and promote a variant; BG-88 ran the full campaign, and its verdict is in [TD Variants Results](20-td-variants-results.md). The decision is ADR-019 (`.knowledge/artifacts/architecture/ADR-019-td-model-variants.md`).
 
 ## The models
 
@@ -12,7 +12,7 @@ The champion beside models that differ from it in one stated way. BG-87 added wh
 | `td-expert-160` | `expert-v1` | 160 | the inputs and the width |
 | `td-expert-deep` | `expert-v1` | 128, then 64 | the inputs and a second hidden layer |
 
-A named model lives in `backend/ai/src/backgammon_ai/models/<name>/`, beside `champion/`. A name is `td-` and lower-case words and digits joined by hyphens, and never ends like a bot (`-0ply`, `-1ply`, `-2ply`, `-baseline`). No variant is trained or committed yet: their folders appear when BG-88 promotes them. Each has three arena bots, `td-expert-80-0ply`, `td-expert-80-1ply` and `td-expert-80-2ply`, shown as "TD Expert 80, 1-ply", registered whenever the folder holds a manifest; `td-raw-80-0ply` and its siblings exist today and play as `td-0ply`, `td-1ply` and `td-2ply`.
+A named model lives in `backend/ai/src/backgammon_ai/models/<name>/`, beside `champion/`. A name is `td-` and lower-case words and digits joined by hyphens, and never ends like a bot (`-0ply`, `-1ply`, `-2ply`, `-baseline`). The four variants are trained and committed (BG-88, [TD Variants Results](20-td-variants-results.md)); a variant's folder holds the weights in float32, its manifest and the report of the gate it passed. Each has three arena bots, `td-expert-80-0ply`, `td-expert-80-1ply` and `td-expert-80-2ply`, shown as "TD Expert 80, 1-ply", registered whenever the folder holds a manifest; `td-raw-80-0ply` and its siblings exist today and play as `td-0ply`, `td-1ply` and `td-2ply`.
 
 ## The expert inputs
 
@@ -141,15 +141,15 @@ uv run backgammon-promote runs/expert-80 --name td-expert-80
 
 A run's shape (encoding and layers) is fixed, like its seed; a run folder resumes with `--hidden-units` as before. `backgammon-gate` plays the candidate as it will ship, in float32, each network on its own encoding. `backgammon-promote --name` demands what promotion to the champion does (a passing report of 10,000 games or more, for these weights, the newest), but accepts a report against PubEval whether or not a champion reigns, and a report against a champion only if it is the one that reigns; the name must be a model's name, not the champion's alias `td-raw-80`, and a planned name must have its planned shape. Without `--name`, promotion to the champion is exactly as before. Neither command can change `champion/` for a named model.
 
-## The plan for BG-88
+## What BG-88 did
 
-BG-88 runs the campaign BG-87 prepared, so that only the variable under test changes:
+BG-88 ran the campaign this page prepared, so that only the variable under test changed ([TD Variants Results](20-td-variants-results.md) has the data and the verdict):
 
-1. Train `td-raw-160`, `td-expert-80`, `td-expert-160` and `td-expert-deep` for 300,000 games each, from seed 1, with the champion's schedule (λ 0.7, the rate falling from 0.1 to 0.01 over the 300,000 games, initial weights in ±0.1), one or two at a time under `nice`.
-2. Keep each learning curve against PubEval on the same dice.
-3. Gate each at 10,000 duplicate-dice games against PubEval and against the champion.
-4. Measure the speed of each at 0 and 1 ply.
-5. Play a round-robin with the variants in the field and compute FIBS ratings.
-6. Promote each to its named folder.
-7. Add the best ones to the server's catalogue as new bots beside the current ones.
-8. Write the report page with the verdict: which change helped, by how much, and what it costs in speed.
+1. Trained `td-raw-160`, `td-expert-80`, `td-expert-160` and `td-expert-deep` for 300,000 games each, from seed 1, with the champion's schedule (λ 0.7, the rate falling from 0.1 to 0.01 over the 300,000 games, initial weights in ±0.1), two at a time under `nice`, with each learning curve against PubEval on the same dice.
+2. Gated each at 10,000 duplicate-dice games against PubEval and against the champion, and the variants against each other.
+3. Measured the speed of each at 0 and 1 ply.
+4. Played a round-robin with the variants in the field and computed FIBS ratings.
+5. Promoted each to its named folder (all four passed against PubEval).
+6. Added the best ones to the server's catalogue as new bots beside the ladder.
+
+The short answer: the hand-crafted inputs helped (+0.11 points a game over the raw inputs at equal or larger size); a wider network and a second hidden layer did not, at this training length.

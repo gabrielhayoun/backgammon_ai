@@ -1,0 +1,22 @@
+Ratings of random, heuristic, pubeval, heuristic-1ply, td-0ply, td-1ply, td-raw-160-0ply, td-expert-80-0ply, td-expert-160-0ply, td-expert-deep-0ply, td-raw-160-1ply, td-expert-80-1ply, td-expert-160-1ply and td-expert-deep-1ply from 5,460 matches (17,682 games) to 5 points, with the cube up to 64, with the Crawford rule and duplicate dice, from seed 4, rated in the order they were played.
+FIBS formula; bots start at 1500; run 2 of the report, dated 2026-12-28.
+
+ #  Bot                   Rating   Change   Matches won  Win rate  Points per game against PubEval      95% interval
+ 1  td-expert-deep-0ply  1870.63  +370.63    501 of 780     64.2%                           +0.504  +0.423 to +0.585
+ 2  td-1ply              1868.03  -199.78  898 of 1,280     70.2%                           +0.512  +0.431 to +0.593
+ 3  td-expert-160-1ply   1863.12  +363.12    500 of 780     64.1%                           +0.525  +0.448 to +0.602
+ 4  td-expert-80-1ply    1860.63  +360.63    513 of 780     65.8%                           +0.563  +0.484 to +0.642
+ 5  td-raw-160-1ply      1842.76  +342.76    494 of 780     63.3%                           +0.590  +0.508 to +0.672
+ 6  td-expert-deep-1ply  1817.13  +317.13    492 of 780     63.1%                           +0.553  +0.472 to +0.634
+ 7  td-expert-160-0ply   1797.24  +297.24    465 of 780     59.6%                           +0.431  +0.353 to +0.509
+ 8  td-expert-80-0ply    1763.69  +263.69    472 of 780     60.5%                           +0.493  +0.415 to +0.571
+ 9  td-0ply              1684.23  -233.06  804 of 1,280     62.8%                           +0.410  +0.329 to +0.491
+10  td-raw-160-0ply      1644.93  +144.93    405 of 780     51.9%                           +0.450  +0.372 to +0.528
+11  heuristic-1ply       1370.42  -241.72  551 of 1,280     43.0%                           +0.144  +0.066 to +0.222
+12  pubeval              1185.95  -195.95  427 of 1,280     33.4%                 0, by definition
+13  heuristic            1182.55  -276.70  438 of 1,280     34.2%                           +0.013  -0.070 to +0.096
+14  random                255.64  -303.50    0 of 1,280      0.0%                           -2.503  -2.547 to -2.459
+
+A match to N points stakes 4 * sqrt(N) points. The winner gains the stake times the chance it had of losing, 1 / (1 + 10 ** (D * sqrt(N) / 2000)) for a rating lead of D, and the loser loses as much, each scaled by its factor: 5 when a bot has no experience, falling in a straight line to 1 at 400 match points.
+Ratings are relative: only the differences mean something, and the order of the matches is part of the result.
+Points per game against pubeval: single money games without the cube, 1,000 games with duplicate dice, the interval the normal approximation over the pairs of games.
