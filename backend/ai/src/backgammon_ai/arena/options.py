@@ -55,9 +55,10 @@ DEFAULT_MAX_SPEND_USD: Final = 100.0
 """The most the LLM bots may spend in a day unless told: the owner's cap of 100 euros
 a day, read as 100 dollars, since prices are in dollars and that stays within it."""
 
-STRATEGIES: Final = ("none", "rag", "primer")
-"""The strategies an LLM bot may be run with (BG-86): the words of ``--strategy``, which
-:func:`backgammon_ai.llm.parse_strategy` reads; the default, ``none``, is first."""
+STRATEGIES: Final = ("none", "rag", "primer", "advice", "examples", "explain")
+"""The strategies an LLM bot may be run with (BG-86, BG-91): the words of
+``--strategy``, which :func:`backgammon_ai.llm.parse_strategy` reads; the default,
+``none``, is first."""
 
 MATCHES: Final = 20
 """How many matches a series, or each pair of a round-robin, plays unless told."""
@@ -88,6 +89,8 @@ class Arguments(argparse.Namespace):
     spend_ledger: str | None
     strategy: str
     strategy_corpus: str | None
+    advisor: str | None
+    examples_bank: str | None
 
 
 def positive(text: str) -> int:
@@ -213,9 +216,11 @@ def add_llm_options(parser: argparse.ArgumentParser) -> None:
         "--strategy",
         choices=STRATEGIES,
         default=STRATEGIES[0],
-        help="the strategy notes the LLM bots read (BG-86): none (the default), rag "
-        "(the notes that fit each position, in the decision) or primer (the whole "
-        "corpus, in the cached system prompt); the records note it",
+        help="what the LLM bots read besides the position (BG-86, BG-91): none (the "
+        "default), rag (the notes that fit each position, in the decision), primer "
+        "(the whole corpus, in the cached system prompt), advice (an engine's top "
+        "plays), examples (solved positions with the same roll) or explain (the "
+        "engine plays and the model explains); the records note it",
     )
     parser.add_argument(
         "--strategy-corpus",
@@ -224,6 +229,20 @@ def add_llm_options(parser: argparse.ArgumentParser) -> None:
         help="with --strategy rag, a folder of NN-topic.md sections to look in instead "
         "of the packaged notes (BG-90), such as a book kept on this machine; the "
         "records name its folder and a hash, never its text",
+    )
+    parser.add_argument(
+        "--advisor",
+        metavar="BOT",
+        help="with --strategy advice or explain, the TD bot at 0 or 1 ply that ranks "
+        "the plays (BG-91): td-0ply, td-1ply or <model>-0ply and <model>-1ply "
+        "(default: td-expert-deep-1ply)",
+    )
+    parser.add_argument(
+        "--examples-bank",
+        dest="examples_bank",
+        metavar="PATH",
+        help="with --strategy examples, the bank of solved positions to show (BG-91), "
+        "a .jsonl.gz file that backend/ai/scripts/example_bank.py writes",
     )
     parser.add_argument(
         "--spend-ledger",

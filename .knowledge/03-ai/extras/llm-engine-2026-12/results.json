@@ -1,0 +1,2662 @@
+{
+ "games": 1104,
+ "complete": 1104,
+ "total_cost_usd": 104.452083,
+ "judge": "td-champion at 1 ply: every legal play of each decision with a choice is valued as the cubeless equity in points per game, and the play made is charged with the equity it gave away against the best (mp is a thousandth of a point)",
+ "bots": [
+  {
+   "bot": "td-1ply",
+   "games": 704,
+   "wins": 590,
+   "win_interval": [
+    0.809,
+    0.8634
+   ],
+   "points": 879,
+   "points_per_game": 1.2486,
+   "points_interval": [
+    1.1504,
+    1.3468
+   ],
+   "units": 352
+  },
+  {
+   "bot": "td-expert-deep-1ply",
+   "games": 400,
+   "wins": 266,
+   "win_interval": [
+    0.6174,
+    0.7095
+   ],
+   "points": 256,
+   "points_per_game": 0.64,
+   "points_interval": [
+    0.4953,
+    0.7847
+   ],
+   "units": 200
+  },
+  {
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "games": 32,
+   "wins": 17,
+   "win_interval": [
+    0.3645,
+    0.6913
+   ],
+   "points": 2,
+   "points_per_game": 0.0625,
+   "points_interval": [
+    -0.06,
+    0.185
+   ],
+   "units": 16
+  },
+  {
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "games": 20,
+   "wins": 10,
+   "win_interval": [
+    0.2993,
+    0.7007
+   ],
+   "points": 1,
+   "points_per_game": 0.05,
+   "points_interval": [
+    -0.321,
+    0.421
+   ],
+   "units": 10
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "games": 60,
+   "wins": 30,
+   "win_interval": [
+    0.3774,
+    0.6226
+   ],
+   "points": 0,
+   "points_per_game": 0.0,
+   "points_interval": [
+    -0.094,
+    0.094
+   ],
+   "units": 30
+  },
+  {
+   "bot": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "games": 4,
+   "wins": 2,
+   "win_interval": [
+    0.15,
+    0.85
+   ],
+   "points": 0,
+   "points_per_game": 0.0,
+   "points_interval": [
+    0.0,
+    0.0
+   ],
+   "units": 2
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-1ply]",
+   "games": 60,
+   "wins": 27,
+   "win_interval": [
+    0.3309,
+    0.5751
+   ],
+   "points": -11,
+   "points_per_game": -0.1833,
+   "points_interval": [
+    -0.527,
+    0.1603
+   ],
+   "units": 30
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "games": 60,
+   "wins": 27,
+   "win_interval": [
+    0.3309,
+    0.5751
+   ],
+   "points": -13,
+   "points_per_game": -0.2167,
+   "points_interval": [
+    -0.5673,
+    0.134
+   ],
+   "units": 30
+  },
+  {
+   "bot": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "games": 4,
+   "wins": 1,
+   "win_interval": [
+    0.0456,
+    0.6994
+   ],
+   "points": -2,
+   "points_per_game": -0.5,
+   "points_interval": [
+    -1.48,
+    0.48
+   ],
+   "units": 2
+  },
+  {
+   "bot": "claude-opus-5-5 [rag]",
+   "games": 28,
+   "wins": 9,
+   "win_interval": [
+    0.1793,
+    0.5066
+   ],
+   "points": -17,
+   "points_per_game": -0.6071,
+   "points_interval": [
+    -1.1226,
+    -0.0917
+   ],
+   "units": 14
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "games": 28,
+   "wins": 10,
+   "win_interval": [
+    0.2071,
+    0.5417
+   ],
+   "points": -19,
+   "points_per_game": -0.6786,
+   "points_interval": [
+    -1.2916,
+    -0.0656
+   ],
+   "units": 14
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "games": 28,
+   "wins": 6,
+   "win_interval": [
+    0.1021,
+    0.3954
+   ],
+   "points": -22,
+   "points_per_game": -0.7857,
+   "points_interval": [
+    -1.391,
+    -0.1804
+   ],
+   "units": 14
+  },
+  {
+   "bot": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "games": 16,
+   "wins": 4,
+   "win_interval": [
+    0.1018,
+    0.495
+   ],
+   "points": -13,
+   "points_per_game": -0.8125,
+   "points_interval": [
+    -1.3003,
+    -0.3247
+   ],
+   "units": 8
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "games": 28,
+   "wins": 7,
+   "win_interval": [
+    0.1268,
+    0.4336
+   ],
+   "points": -27,
+   "points_per_game": -0.9643,
+   "points_interval": [
+    -1.657,
+    -0.2716
+   ],
+   "units": 14
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag]",
+   "games": 100,
+   "wins": 16,
+   "win_interval": [
+    0.101,
+    0.2442
+   ],
+   "points": -118,
+   "points_per_game": -1.18,
+   "points_interval": [
+    -1.3928,
+    -0.9672
+   ],
+   "units": 50
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "games": 100,
+   "wins": 17,
+   "win_interval": [
+    0.1089,
+    0.2555
+   ],
+   "points": -118,
+   "points_per_game": -1.18,
+   "points_interval": [
+    -1.4221,
+    -0.9379
+   ],
+   "units": 50
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag]",
+   "games": 48,
+   "wins": 8,
+   "win_interval": [
+    0.087,
+    0.2958
+   ],
+   "points": -59,
+   "points_per_game": -1.2292,
+   "points_interval": [
+    -1.5575,
+    -0.9008
+   ],
+   "units": 24
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "games": 160,
+   "wins": 22,
+   "win_interval": [
+    0.0926,
+    0.1994
+   ],
+   "points": -214,
+   "points_per_game": -1.3375,
+   "points_interval": [
+    -1.5346,
+    -1.1404
+   ],
+   "units": 80
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "games": 100,
+   "wins": 11,
+   "win_interval": [
+    0.0625,
+    0.1863
+   ],
+   "points": -137,
+   "points_per_game": -1.37,
+   "points_interval": [
+    -1.6309,
+    -1.1091
+   ],
+   "units": 50
+  },
+  {
+   "bot": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "games": 60,
+   "wins": 8,
+   "win_interval": [
+    0.0691,
+    0.2417
+   ],
+   "points": -88,
+   "points_per_game": -1.4667,
+   "points_interval": [
+    -1.7709,
+    -1.1624
+   ],
+   "units": 30
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "games": 48,
+   "wins": 7,
+   "win_interval": [
+    0.0725,
+    0.2717
+   ],
+   "points": -71,
+   "points_per_game": -1.4792,
+   "points_interval": [
+    -1.8354,
+    -1.1229
+   ],
+   "units": 24
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "games": 48,
+   "wins": 6,
+   "win_interval": [
+    0.0586,
+    0.247
+   ],
+   "points": -82,
+   "points_per_game": -1.7083,
+   "points_interval": [
+    -2.1455,
+    -1.2712
+   ],
+   "units": 24
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "games": 48,
+   "wins": 3,
+   "win_interval": [
+    0.0215,
+    0.1684
+   ],
+   "points": -84,
+   "points_per_game": -1.75,
+   "points_interval": [
+    -2.0203,
+    -1.4797
+   ],
+   "units": 24
+  },
+  {
+   "bot": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "games": 24,
+   "wins": 0,
+   "win_interval": [
+    0.0,
+    0.138
+   ],
+   "points": -43,
+   "points_per_game": -1.7917,
+   "points_interval": [
+    -2.0982,
+    -1.4851
+   ],
+   "units": 12
+  }
+ ],
+ "common_benchmarks": [],
+ "common": [],
+ "pairs": [
+  {
+   "first": "claude-haiku-5-5",
+   "second": "td-1ply",
+   "bot": "claude-haiku-5-5",
+   "games": 100,
+   "wins": 14,
+   "win_interval": [
+    0.0853,
+    0.2214
+   ],
+   "points": -125,
+   "points_per_game": -1.25,
+   "points_interval": [
+    -1.4673,
+    -1.0327
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-sonnet-5-5",
+   "second": "td-1ply",
+   "bot": "claude-sonnet-5-5",
+   "games": 48,
+   "wins": 3,
+   "win_interval": [
+    0.0215,
+    0.1684
+   ],
+   "points": -84,
+   "points_per_game": -1.75,
+   "points_interval": [
+    -2.0203,
+    -1.4797
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-opus-5-5",
+   "second": "td-1ply",
+   "bot": "claude-opus-5-5",
+   "games": 28,
+   "wins": 6,
+   "win_interval": [
+    0.1021,
+    0.3954
+   ],
+   "points": -22,
+   "points_per_game": -0.7857,
+   "points_interval": [
+    -1.391,
+    -0.1804
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-haiku-5-5 [rag]",
+   "second": "td-1ply",
+   "bot": "claude-haiku-5-5 [rag]",
+   "games": 100,
+   "wins": 16,
+   "win_interval": [
+    0.101,
+    0.2442
+   ],
+   "points": -118,
+   "points_per_game": -1.18,
+   "points_interval": [
+    -1.3928,
+    -0.9672
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-sonnet-5-5 [rag]",
+   "second": "td-1ply",
+   "bot": "claude-sonnet-5-5 [rag]",
+   "games": 48,
+   "wins": 8,
+   "win_interval": [
+    0.087,
+    0.2958
+   ],
+   "points": -59,
+   "points_per_game": -1.2292,
+   "points_interval": [
+    -1.5575,
+    -0.9008
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-opus-5-5 [rag]",
+   "second": "td-1ply",
+   "bot": "claude-opus-5-5 [rag]",
+   "games": 28,
+   "wins": 9,
+   "win_interval": [
+    0.1793,
+    0.5066
+   ],
+   "points": -17,
+   "points_per_game": -0.6071,
+   "points_interval": [
+    -1.1226,
+    -0.0917
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "second": "td-1ply",
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "games": 100,
+   "wins": 17,
+   "win_interval": [
+    0.1089,
+    0.2555
+   ],
+   "points": -118,
+   "points_per_game": -1.18,
+   "points_interval": [
+    -1.4221,
+    -0.9379
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "second": "td-1ply",
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "games": 48,
+   "wins": 6,
+   "win_interval": [
+    0.0586,
+    0.247
+   ],
+   "points": -82,
+   "points_per_game": -1.7083,
+   "points_interval": [
+    -2.1455,
+    -1.2712
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "second": "td-1ply",
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "games": 28,
+   "wins": 7,
+   "win_interval": [
+    0.1268,
+    0.4336
+   ],
+   "points": -27,
+   "points_per_game": -0.9643,
+   "points_interval": [
+    -1.657,
+    -0.2716
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "second": "td-1ply",
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "games": 100,
+   "wins": 11,
+   "win_interval": [
+    0.0625,
+    0.1863
+   ],
+   "points": -137,
+   "points_per_game": -1.37,
+   "points_interval": [
+    -1.6309,
+    -1.1091
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "second": "td-1ply",
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "games": 48,
+   "wins": 7,
+   "win_interval": [
+    0.0725,
+    0.2717
+   ],
+   "points": -71,
+   "points_per_game": -1.4792,
+   "points_interval": [
+    -1.8354,
+    -1.1229
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-opus-5-5 [rag:free-articles-notes]",
+   "second": "td-1ply",
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "games": 28,
+   "wins": 10,
+   "win_interval": [
+    0.2071,
+    0.5417
+   ],
+   "points": -19,
+   "points_per_game": -0.6786,
+   "points_interval": [
+    -1.2916,
+    -0.0656
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "games": 60,
+   "wins": 30,
+   "win_interval": [
+    0.3774,
+    0.6226
+   ],
+   "points": 0,
+   "points_per_game": 0.0,
+   "points_interval": [
+    -0.094,
+    0.094
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-haiku-5-5 [advice:td-1ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5 [advice:td-1ply]",
+   "games": 60,
+   "wins": 27,
+   "win_interval": [
+    0.3309,
+    0.5751
+   ],
+   "points": -11,
+   "points_per_game": -0.1833,
+   "points_interval": [
+    -0.527,
+    0.1603
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "games": 60,
+   "wins": 27,
+   "win_interval": [
+    0.3309,
+    0.5751
+   ],
+   "points": -13,
+   "points_per_game": -0.2167,
+   "points_interval": [
+    -0.5673,
+    0.134
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5",
+   "games": 60,
+   "wins": 8,
+   "win_interval": [
+    0.0691,
+    0.2417
+   ],
+   "points": -89,
+   "points_per_game": -1.4833,
+   "points_interval": [
+    -1.8636,
+    -1.1031
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "games": 32,
+   "wins": 17,
+   "win_interval": [
+    0.3645,
+    0.6913
+   ],
+   "points": 2,
+   "points_per_game": 0.0625,
+   "points_interval": [
+    -0.06,
+    0.185
+   ],
+   "units": 16
+  },
+  {
+   "first": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "games": 20,
+   "wins": 10,
+   "win_interval": [
+    0.2993,
+    0.7007
+   ],
+   "points": 1,
+   "points_per_game": 0.05,
+   "points_interval": [
+    -0.321,
+    0.421
+   ],
+   "units": 10
+  },
+  {
+   "first": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "games": 4,
+   "wins": 1,
+   "win_interval": [
+    0.0456,
+    0.6994
+   ],
+   "points": -2,
+   "points_per_game": -0.5,
+   "points_interval": [
+    -1.48,
+    0.48
+   ],
+   "units": 2
+  },
+  {
+   "first": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "games": 4,
+   "wins": 2,
+   "win_interval": [
+    0.15,
+    0.85
+   ],
+   "points": 0,
+   "points_per_game": 0.0,
+   "points_interval": [
+    0.0,
+    0.0
+   ],
+   "units": 2
+  },
+  {
+   "first": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "games": 60,
+   "wins": 8,
+   "win_interval": [
+    0.0691,
+    0.2417
+   ],
+   "points": -88,
+   "points_per_game": -1.4667,
+   "points_interval": [
+    -1.7709,
+    -1.1624
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "games": 24,
+   "wins": 0,
+   "win_interval": [
+    0.0,
+    0.138
+   ],
+   "points": -43,
+   "points_per_game": -1.7917,
+   "points_interval": [
+    -2.0982,
+    -1.4851
+   ],
+   "units": 12
+  },
+  {
+   "first": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "games": 16,
+   "wins": 4,
+   "win_interval": [
+    0.1018,
+    0.495
+   ],
+   "points": -13,
+   "points_per_game": -0.8125,
+   "points_interval": [
+    -1.3003,
+    -0.3247
+   ],
+   "units": 8
+  }
+ ],
+ "costs": [
+  {
+   "bot": "claude-haiku-5-5",
+   "games": 160,
+   "calls": 3570,
+   "fallbacks": 0,
+   "cost_usd": 1.943605,
+   "game_cost_usd": 1.943605,
+   "wins": 22,
+   "input_tokens": 1574544,
+   "output_tokens": 3469460,
+   "cache_tokens": 4773090,
+   "latency_mean": 5.6267708683473385,
+   "latency_median": 5.375,
+   "latency_p90": 8.496
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "games": 48,
+   "calls": 1368,
+   "fallbacks": 1,
+   "cost_usd": 7.450135,
+   "game_cost_usd": 7.450135,
+   "wins": 3,
+   "input_tokens": 756294,
+   "output_tokens": 571614,
+   "cache_tokens": 1829016,
+   "latency_mean": 4.832747807017544,
+   "latency_median": 4.901,
+   "latency_p90": 8.941
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "games": 28,
+   "calls": 731,
+   "fallbacks": 0,
+   "cost_usd": 13.282441,
+   "game_cost_usd": 13.282441,
+   "wins": 6,
+   "input_tokens": 367640,
+   "output_tokens": 576970,
+   "cache_tokens": 977347,
+   "latency_mean": 12.883651162790699,
+   "latency_median": 11.678,
+   "latency_p90": 19.237
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag]",
+   "games": 100,
+   "calls": 2173,
+   "fallbacks": 0,
+   "cost_usd": 1.279698,
+   "game_cost_usd": 1.279698,
+   "wins": 16,
+   "input_tokens": 2028543,
+   "output_tokens": 2086576,
+   "cache_tokens": 3155196,
+   "latency_mean": 5.413692590888173,
+   "latency_median": 5.254,
+   "latency_p90": 8.263
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag]",
+   "games": 48,
+   "calls": 1264,
+   "fallbacks": 2,
+   "cost_usd": 8.19261,
+   "game_cost_usd": 8.19261,
+   "wins": 8,
+   "input_tokens": 1176195,
+   "output_tokens": 561487,
+   "cache_tokens": 1835328,
+   "latency_mean": 4.597193037974684,
+   "latency_median": 4.7555,
+   "latency_p90": 8.229
+  },
+  {
+   "bot": "claude-opus-5-5 [rag]",
+   "games": 28,
+   "calls": 712,
+   "fallbacks": 0,
+   "cost_usd": 13.987052,
+   "game_cost_usd": 13.987052,
+   "wins": 9,
+   "input_tokens": 664138,
+   "output_tokens": 552005,
+   "cache_tokens": 1033824,
+   "latency_mean": 11.877634831460675,
+   "latency_median": 11.721499999999999,
+   "latency_p90": 18.469
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "games": 100,
+   "calls": 2325,
+   "fallbacks": 0,
+   "cost_usd": 1.44723,
+   "game_cost_usd": 1.44723,
+   "wins": 17,
+   "input_tokens": 2232081,
+   "output_tokens": 2380526,
+   "cache_tokens": 3375900,
+   "latency_mean": 5.693151827956989,
+   "latency_median": 5.482,
+   "latency_p90": 8.764
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "games": 48,
+   "calls": 1253,
+   "fallbacks": 2,
+   "cost_usd": 8.452197,
+   "game_cost_usd": 8.452197,
+   "wins": 6,
+   "input_tokens": 1208687,
+   "output_tokens": 581107,
+   "cache_tokens": 1819356,
+   "latency_mean": 4.898260175578612,
+   "latency_median": 5.405,
+   "latency_p90": 8.32
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "games": 28,
+   "calls": 666,
+   "fallbacks": 0,
+   "cost_usd": 12.880802,
+   "game_cost_usd": 12.880802,
+   "wins": 7,
+   "input_tokens": 659890,
+   "output_tokens": 498210,
+   "cache_tokens": 967032,
+   "latency_mean": 8.823903903903904,
+   "latency_median": 8.605,
+   "latency_p90": 13.771
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "games": 100,
+   "calls": 2245,
+   "fallbacks": 0,
+   "cost_usd": 1.381192,
+   "game_cost_usd": 1.381192,
+   "wins": 11,
+   "input_tokens": 2011199,
+   "output_tokens": 2294950,
+   "cache_tokens": 3259740,
+   "latency_mean": 5.856173273942094,
+   "latency_median": 5.616,
+   "latency_p90": 8.75
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "games": 48,
+   "calls": 1338,
+   "fallbacks": 1,
+   "cost_usd": 8.814021,
+   "game_cost_usd": 8.814021,
+   "wins": 7,
+   "input_tokens": 1181903,
+   "output_tokens": 621412,
+   "cache_tokens": 1942776,
+   "latency_mean": 4.943810164424514,
+   "latency_median": 5.272,
+   "latency_p90": 8.65
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "games": 28,
+   "calls": 679,
+   "fallbacks": 0,
+   "cost_usd": 12.976741,
+   "game_cost_usd": 12.976741,
+   "wins": 10,
+   "input_tokens": 650841,
+   "output_tokens": 504628,
+   "cache_tokens": 985908,
+   "latency_mean": 11.300857142857144,
+   "latency_median": 11.128,
+   "latency_p90": 17.299
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "games": 60,
+   "calls": 1270,
+   "fallbacks": 0,
+   "cost_usd": 0.147446,
+   "game_cost_usd": 0.147446,
+   "wins": 30,
+   "input_tokens": 802320,
+   "output_tokens": 96404,
+   "cache_tokens": 1901190,
+   "latency_mean": 1.1350771653543308,
+   "latency_median": 1.0285,
+   "latency_p90": 1.342
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-1ply]",
+   "games": 60,
+   "calls": 1296,
+   "fallbacks": 0,
+   "cost_usd": 0.153965,
+   "game_cost_usd": 0.153965,
+   "wins": 27,
+   "input_tokens": 815770,
+   "output_tokens": 105973,
+   "cache_tokens": 1940112,
+   "latency_mean": 1.1474722222222222,
+   "latency_median": 1.017,
+   "latency_p90": 1.34
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "games": 60,
+   "calls": 1186,
+   "fallbacks": 0,
+   "cost_usd": 0.134143,
+   "game_cost_usd": 0.134143,
+   "wins": 27,
+   "input_tokens": 750643,
+   "output_tokens": 82648,
+   "cache_tokens": 1775442,
+   "latency_mean": 1.0868566610455312,
+   "latency_median": 1.016,
+   "latency_p90": 1.271
+  },
+  {
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "games": 32,
+   "calls": 659,
+   "fallbacks": 0,
+   "cost_usd": 1.275996,
+   "game_cost_usd": 1.275996,
+   "wins": 17,
+   "input_tokens": 398975,
+   "output_tokens": 33628,
+   "cache_tokens": 986523,
+   "latency_mean": 1.2808027314112291,
+   "latency_median": 1.222,
+   "latency_p90": 1.522
+  },
+  {
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "games": 20,
+   "calls": 395,
+   "fallbacks": 0,
+   "cost_usd": 1.702771,
+   "game_cost_usd": 1.702771,
+   "wins": 10,
+   "input_tokens": 226238,
+   "output_tokens": 30385,
+   "cache_tokens": 591315,
+   "latency_mean": 2.313086075949367,
+   "latency_median": 1.889,
+   "latency_p90": 3.933
+  },
+  {
+   "bot": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "games": 4,
+   "calls": 107,
+   "fallbacks": 0,
+   "cost_usd": 0.011987,
+   "game_cost_usd": 0.011987,
+   "wins": 1,
+   "input_tokens": 60451,
+   "output_tokens": 7688,
+   "cache_tokens": 172698,
+   "latency_mean": 0.9905700934579439,
+   "latency_median": 0.973,
+   "latency_p90": 1.104
+  },
+  {
+   "bot": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "games": 4,
+   "calls": 80,
+   "fallbacks": 0,
+   "cost_usd": 0.371742,
+   "game_cost_usd": 0.371742,
+   "wins": 2,
+   "input_tokens": 44306,
+   "output_tokens": 7660,
+   "cache_tokens": 129120,
+   "latency_mean": 2.42945,
+   "latency_median": 2.056,
+   "latency_p90": 4.103
+  },
+  {
+   "bot": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "games": 60,
+   "calls": 1355,
+   "fallbacks": 0,
+   "cost_usd": 0.752435,
+   "game_cost_usd": 0.752435,
+   "wins": 8,
+   "input_tokens": 1136242,
+   "output_tokens": 1233161,
+   "cache_tokens": 2017595,
+   "latency_mean": 5.2709963099631,
+   "latency_median": 5.105,
+   "latency_p90": 8.443
+  },
+  {
+   "bot": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "games": 24,
+   "calls": 550,
+   "fallbacks": 0,
+   "cost_usd": 2.38829,
+   "game_cost_usd": 2.38829,
+   "wins": 0,
+   "input_tokens": 553281,
+   "output_tokens": 115695,
+   "cache_tokens": 818950,
+   "latency_mean": 2.7003672727272727,
+   "latency_median": 1.344,
+   "latency_p90": 7.13
+  },
+  {
+   "bot": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "games": 16,
+   "calls": 316,
+   "fallbacks": 0,
+   "cost_usd": 5.425582,
+   "game_cost_usd": 5.425582,
+   "wins": 4,
+   "input_tokens": 268095,
+   "output_tokens": 210096,
+   "cache_tokens": 470524,
+   "latency_mean": 10.21876582278481,
+   "latency_median": 9.632,
+   "latency_p90": 16.305
+  }
+ ],
+ "quality": [
+  {
+   "bot": "claude-haiku-5-5 [advice:td-1ply]",
+   "decisions": 1296,
+   "fallbacks": 0,
+   "judged": 1296,
+   "mean_loss": 0.000103,
+   "loss_interval": [
+    0.0,
+    0.0003
+   ],
+   "blunders": 1,
+   "best": 1291,
+   "hits": 217,
+   "judge_hits": 217
+  },
+  {
+   "bot": "td-1ply",
+   "decisions": 17382,
+   "fallbacks": 0,
+   "judged": 17382,
+   "mean_loss": 0.000232,
+   "loss_interval": [
+    0.0002,
+    0.0003
+   ],
+   "blunders": 7,
+   "best": 17189,
+   "hits": 4255,
+   "judge_hits": 4274
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "decisions": 1270,
+   "fallbacks": 0,
+   "judged": 1270,
+   "mean_loss": 0.005704,
+   "loss_interval": [
+    0.0043,
+    0.0071
+   ],
+   "blunders": 17,
+   "best": 990,
+   "hits": 209,
+   "judge_hits": 216
+  },
+  {
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "decisions": 395,
+   "fallbacks": 0,
+   "judged": 395,
+   "mean_loss": 0.005831,
+   "loss_interval": [
+    0.0036,
+    0.008
+   ],
+   "blunders": 2,
+   "best": 310,
+   "hits": 54,
+   "judge_hits": 52
+  },
+  {
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "decisions": 659,
+   "fallbacks": 0,
+   "judged": 659,
+   "mean_loss": 0.006089,
+   "loss_interval": [
+    0.0043,
+    0.0078
+   ],
+   "blunders": 7,
+   "best": 504,
+   "hits": 99,
+   "judge_hits": 102
+  },
+  {
+   "bot": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "decisions": 80,
+   "fallbacks": 0,
+   "judged": 80,
+   "mean_loss": 0.006154,
+   "loss_interval": [
+    0.0,
+    0.0134
+   ],
+   "blunders": 0,
+   "best": 63,
+   "hits": 10,
+   "judge_hits": 8
+  },
+  {
+   "bot": "td-expert-deep-1ply",
+   "decisions": 8941,
+   "fallbacks": 0,
+   "judged": 8941,
+   "mean_loss": 0.00622,
+   "loss_interval": [
+    0.0055,
+    0.0069
+   ],
+   "blunders": 112,
+   "best": 6863,
+   "hits": 1705,
+   "judge_hits": 1746
+  },
+  {
+   "bot": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "decisions": 107,
+   "fallbacks": 0,
+   "judged": 107,
+   "mean_loss": 0.009056,
+   "loss_interval": [
+    0.0034,
+    0.0147
+   ],
+   "blunders": 4,
+   "best": 81,
+   "hits": 23,
+   "judge_hits": 24
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "decisions": 1186,
+   "fallbacks": 0,
+   "judged": 1186,
+   "mean_loss": 0.009264,
+   "loss_interval": [
+    0.0078,
+    0.0108
+   ],
+   "blunders": 32,
+   "best": 831,
+   "hits": 162,
+   "judge_hits": 165
+  },
+  {
+   "bot": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "decisions": 316,
+   "fallbacks": 0,
+   "judged": 316,
+   "mean_loss": 0.045252,
+   "loss_interval": [
+    0.0277,
+    0.0628
+   ],
+   "blunders": 58,
+   "best": 168,
+   "hits": 66,
+   "judge_hits": 50
+  },
+  {
+   "bot": "claude-opus-5-5 [rag]",
+   "decisions": 712,
+   "fallbacks": 0,
+   "judged": 712,
+   "mean_loss": 0.053832,
+   "loss_interval": [
+    0.0426,
+    0.065
+   ],
+   "blunders": 154,
+   "best": 351,
+   "hits": 158,
+   "judge_hits": 113
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "decisions": 666,
+   "fallbacks": 0,
+   "judged": 666,
+   "mean_loss": 0.058996,
+   "loss_interval": [
+    0.0413,
+    0.0767
+   ],
+   "blunders": 152,
+   "best": 312,
+   "hits": 150,
+   "judge_hits": 102
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "decisions": 731,
+   "fallbacks": 0,
+   "judged": 731,
+   "mean_loss": 0.065198,
+   "loss_interval": [
+    0.0494,
+    0.081
+   ],
+   "blunders": 194,
+   "best": 339,
+   "hits": 189,
+   "judge_hits": 110
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "decisions": 679,
+   "fallbacks": 0,
+   "judged": 679,
+   "mean_loss": 0.065515,
+   "loss_interval": [
+    0.0475,
+    0.0836
+   ],
+   "blunders": 165,
+   "best": 334,
+   "hits": 158,
+   "judge_hits": 105
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag]",
+   "decisions": 2173,
+   "fallbacks": 0,
+   "judged": 2173,
+   "mean_loss": 0.065659,
+   "loss_interval": [
+    0.0592,
+    0.0721
+   ],
+   "blunders": 548,
+   "best": 952,
+   "hits": 430,
+   "judge_hits": 359
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "decisions": 2245,
+   "fallbacks": 0,
+   "judged": 2245,
+   "mean_loss": 0.069156,
+   "loss_interval": [
+    0.063,
+    0.0753
+   ],
+   "blunders": 629,
+   "best": 936,
+   "hits": 455,
+   "judge_hits": 370
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "decisions": 3570,
+   "fallbacks": 0,
+   "judged": 3570,
+   "mean_loss": 0.070853,
+   "loss_interval": [
+    0.0653,
+    0.0764
+   ],
+   "blunders": 1000,
+   "best": 1436,
+   "hits": 773,
+   "judge_hits": 615
+  },
+  {
+   "bot": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "decisions": 1355,
+   "fallbacks": 0,
+   "judged": 1355,
+   "mean_loss": 0.072557,
+   "loss_interval": [
+    0.0627,
+    0.0824
+   ],
+   "blunders": 377,
+   "best": 586,
+   "hits": 298,
+   "judge_hits": 254
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag]",
+   "decisions": 1264,
+   "fallbacks": 2,
+   "judged": 1262,
+   "mean_loss": 0.07406,
+   "loss_interval": [
+    0.0643,
+    0.0838
+   ],
+   "blunders": 370,
+   "best": 530,
+   "hits": 340,
+   "judge_hits": 242
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "decisions": 2325,
+   "fallbacks": 0,
+   "judged": 2325,
+   "mean_loss": 0.074594,
+   "loss_interval": [
+    0.067,
+    0.0821
+   ],
+   "blunders": 663,
+   "best": 993,
+   "hits": 479,
+   "judge_hits": 375
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "decisions": 1338,
+   "fallbacks": 1,
+   "judged": 1337,
+   "mean_loss": 0.081462,
+   "loss_interval": [
+    0.0698,
+    0.0931
+   ],
+   "blunders": 431,
+   "best": 499,
+   "hits": 385,
+   "judge_hits": 260
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "decisions": 1253,
+   "fallbacks": 2,
+   "judged": 1251,
+   "mean_loss": 0.082125,
+   "loss_interval": [
+    0.0735,
+    0.0907
+   ],
+   "blunders": 396,
+   "best": 484,
+   "hits": 416,
+   "judge_hits": 281
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "decisions": 1368,
+   "fallbacks": 1,
+   "judged": 1367,
+   "mean_loss": 0.083091,
+   "loss_interval": [
+    0.0727,
+    0.0935
+   ],
+   "blunders": 437,
+   "best": 480,
+   "hits": 437,
+   "judge_hits": 282
+  },
+  {
+   "bot": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "decisions": 550,
+   "fallbacks": 0,
+   "judged": 550,
+   "mean_loss": 0.094526,
+   "loss_interval": [
+    0.075,
+    0.1141
+   ],
+   "blunders": 197,
+   "best": 204,
+   "hits": 140,
+   "judge_hits": 100
+  }
+ ],
+ "strategy_comparisons": [
+  {
+   "bot": "claude-haiku-5-5 [rag]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "rag",
+   "opponent": "td-1ply",
+   "units": 50,
+   "points": -1.18,
+   "baseline_points": -1.25,
+   "difference": 0.07,
+   "interval": [
+    -0.2303,
+    0.3703
+   ],
+   "quality": {
+    "loss": 0.065659,
+    "baseline_loss": 0.070853,
+    "difference": -0.005194,
+    "interval": [
+     -0.0138,
+     0.0034
+    ],
+    "blunder_rate": 0.2522,
+    "baseline_blunder_rate": 0.2801,
+    "hit_rate": 0.1979,
+    "baseline_hit_rate": 0.2165,
+    "judge_hit_rate": 0.1652
+   }
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag]",
+   "baseline": "claude-sonnet-5-5",
+   "strategy": "rag",
+   "opponent": "td-1ply",
+   "units": 24,
+   "points": -1.2292,
+   "baseline_points": -1.75,
+   "difference": 0.5208,
+   "interval": [
+    0.1364,
+    0.9053
+   ],
+   "quality": {
+    "loss": 0.07406,
+    "baseline_loss": 0.083091,
+    "difference": -0.00903,
+    "interval": [
+     -0.0233,
+     0.0052
+    ],
+    "blunder_rate": 0.2932,
+    "baseline_blunder_rate": 0.3197,
+    "hit_rate": 0.2694,
+    "baseline_hit_rate": 0.3197,
+    "judge_hit_rate": 0.1918
+   }
+  },
+  {
+   "bot": "claude-opus-5-5 [rag]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "rag",
+   "opponent": "td-1ply",
+   "units": 14,
+   "points": -0.6071,
+   "baseline_points": -0.7857,
+   "difference": 0.1786,
+   "interval": [
+    -0.5302,
+    0.8874
+   ],
+   "quality": {
+    "loss": 0.053832,
+    "baseline_loss": 0.065198,
+    "difference": -0.011366,
+    "interval": [
+     -0.0307,
+     0.008
+    ],
+    "blunder_rate": 0.2163,
+    "baseline_blunder_rate": 0.2654,
+    "hit_rate": 0.2219,
+    "baseline_hit_rate": 0.2585,
+    "judge_hit_rate": 0.1587
+   }
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-1ply",
+   "units": 50,
+   "points": -1.18,
+   "baseline_points": -1.25,
+   "difference": 0.07,
+   "interval": [
+    -0.2418,
+    0.3818
+   ],
+   "quality": {
+    "loss": 0.074594,
+    "baseline_loss": 0.070853,
+    "difference": 0.003741,
+    "interval": [
+     -0.0057,
+     0.0131
+    ],
+    "blunder_rate": 0.2852,
+    "baseline_blunder_rate": 0.2801,
+    "hit_rate": 0.206,
+    "baseline_hit_rate": 0.2165,
+    "judge_hit_rate": 0.1613
+   }
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-haiku-5-5 [rag]",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-1ply",
+   "units": 50,
+   "points": -1.18,
+   "baseline_points": -1.18,
+   "difference": 0.0,
+   "interval": [
+    -0.313,
+    0.313
+   ],
+   "quality": {
+    "loss": 0.074594,
+    "baseline_loss": 0.065659,
+    "difference": 0.008935,
+    "interval": [
+     -0.001,
+     0.0189
+    ],
+    "blunder_rate": 0.2852,
+    "baseline_blunder_rate": 0.2522,
+    "hit_rate": 0.206,
+    "baseline_hit_rate": 0.1979,
+    "judge_hit_rate": 0.1613
+   }
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-sonnet-5-5",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-1ply",
+   "units": 24,
+   "points": -1.7083,
+   "baseline_points": -1.75,
+   "difference": 0.0417,
+   "interval": [
+    -0.479,
+    0.5624
+   ],
+   "quality": {
+    "loss": 0.082125,
+    "baseline_loss": 0.083091,
+    "difference": -0.000966,
+    "interval": [
+     -0.0145,
+     0.0125
+    ],
+    "blunder_rate": 0.3165,
+    "baseline_blunder_rate": 0.3197,
+    "hit_rate": 0.3325,
+    "baseline_hit_rate": 0.3197,
+    "judge_hit_rate": 0.2246
+   }
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-sonnet-5-5 [rag]",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-1ply",
+   "units": 24,
+   "points": -1.7083,
+   "baseline_points": -1.2292,
+   "difference": -0.4792,
+   "interval": [
+    -1.034,
+    0.0757
+   ],
+   "quality": {
+    "loss": 0.082125,
+    "baseline_loss": 0.07406,
+    "difference": 0.008065,
+    "interval": [
+     -0.0049,
+     0.0211
+    ],
+    "blunder_rate": 0.3165,
+    "baseline_blunder_rate": 0.2932,
+    "hit_rate": 0.3325,
+    "baseline_hit_rate": 0.2694,
+    "judge_hit_rate": 0.2246
+   }
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-1ply",
+   "units": 14,
+   "points": -0.9643,
+   "baseline_points": -0.7857,
+   "difference": -0.1786,
+   "interval": [
+    -1.0539,
+    0.6968
+   ],
+   "quality": {
+    "loss": 0.058996,
+    "baseline_loss": 0.065198,
+    "difference": -0.006202,
+    "interval": [
+     -0.0299,
+     0.0175
+    ],
+    "blunder_rate": 0.2282,
+    "baseline_blunder_rate": 0.2654,
+    "hit_rate": 0.2252,
+    "baseline_hit_rate": 0.2585,
+    "judge_hit_rate": 0.1532
+   }
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-opus-5-5 [rag]",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-1ply",
+   "units": 14,
+   "points": -0.9643,
+   "baseline_points": -0.6071,
+   "difference": -0.3571,
+   "interval": [
+    -1.1288,
+    0.4146
+   ],
+   "quality": {
+    "loss": 0.058996,
+    "baseline_loss": 0.053832,
+    "difference": 0.005164,
+    "interval": [
+     -0.0158,
+     0.0261
+    ],
+    "blunder_rate": 0.2282,
+    "baseline_blunder_rate": 0.2163,
+    "hit_rate": 0.2252,
+    "baseline_hit_rate": 0.2219,
+    "judge_hit_rate": 0.1532
+   }
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "rag:free-articles-notes",
+   "opponent": "td-1ply",
+   "units": 50,
+   "points": -1.37,
+   "baseline_points": -1.25,
+   "difference": -0.12,
+   "interval": [
+    -0.4337,
+    0.1937
+   ],
+   "quality": {
+    "loss": 0.069156,
+    "baseline_loss": 0.070853,
+    "difference": -0.001697,
+    "interval": [
+     -0.01,
+     0.0066
+    ],
+    "blunder_rate": 0.2802,
+    "baseline_blunder_rate": 0.2801,
+    "hit_rate": 0.2027,
+    "baseline_hit_rate": 0.2165,
+    "judge_hit_rate": 0.1648
+   }
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "baseline": "claude-haiku-5-5 [rag]",
+   "strategy": "rag:free-articles-notes",
+   "opponent": "td-1ply",
+   "units": 50,
+   "points": -1.37,
+   "baseline_points": -1.18,
+   "difference": -0.19,
+   "interval": [
+    -0.5506,
+    0.1706
+   ],
+   "quality": {
+    "loss": 0.069156,
+    "baseline_loss": 0.065659,
+    "difference": 0.003497,
+    "interval": [
+     -0.0054,
+     0.0124
+    ],
+    "blunder_rate": 0.2802,
+    "baseline_blunder_rate": 0.2522,
+    "hit_rate": 0.2027,
+    "baseline_hit_rate": 0.1979,
+    "judge_hit_rate": 0.1648
+   }
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "baseline": "claude-sonnet-5-5",
+   "strategy": "rag:free-articles-notes",
+   "opponent": "td-1ply",
+   "units": 24,
+   "points": -1.4792,
+   "baseline_points": -1.75,
+   "difference": 0.2708,
+   "interval": [
+    -0.1503,
+    0.692
+   ],
+   "quality": {
+    "loss": 0.081462,
+    "baseline_loss": 0.083091,
+    "difference": -0.001629,
+    "interval": [
+     -0.0172,
+     0.014
+    ],
+    "blunder_rate": 0.3224,
+    "baseline_blunder_rate": 0.3197,
+    "hit_rate": 0.288,
+    "baseline_hit_rate": 0.3197,
+    "judge_hit_rate": 0.1945
+   }
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "baseline": "claude-sonnet-5-5 [rag]",
+   "strategy": "rag:free-articles-notes",
+   "opponent": "td-1ply",
+   "units": 24,
+   "points": -1.4792,
+   "baseline_points": -1.2292,
+   "difference": -0.25,
+   "interval": [
+    -0.6835,
+    0.1835
+   ],
+   "quality": {
+    "loss": 0.081462,
+    "baseline_loss": 0.07406,
+    "difference": 0.007402,
+    "interval": [
+     -0.0078,
+     0.0226
+    ],
+    "blunder_rate": 0.3224,
+    "baseline_blunder_rate": 0.2932,
+    "hit_rate": 0.288,
+    "baseline_hit_rate": 0.2694,
+    "judge_hit_rate": 0.1945
+   }
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "rag:free-articles-notes",
+   "opponent": "td-1ply",
+   "units": 14,
+   "points": -0.6786,
+   "baseline_points": -0.7857,
+   "difference": 0.1071,
+   "interval": [
+    -0.7029,
+    0.9172
+   ],
+   "quality": {
+    "loss": 0.065515,
+    "baseline_loss": 0.065198,
+    "difference": 0.000317,
+    "interval": [
+     -0.0236,
+     0.0243
+    ],
+    "blunder_rate": 0.243,
+    "baseline_blunder_rate": 0.2654,
+    "hit_rate": 0.2327,
+    "baseline_hit_rate": 0.2585,
+    "judge_hit_rate": 0.1546
+   }
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "baseline": "claude-opus-5-5 [rag]",
+   "strategy": "rag:free-articles-notes",
+   "opponent": "td-1ply",
+   "units": 14,
+   "points": -0.6786,
+   "baseline_points": -0.6071,
+   "difference": -0.0714,
+   "interval": [
+    -0.8662,
+    0.7234
+   ],
+   "quality": {
+    "loss": 0.065515,
+    "baseline_loss": 0.053832,
+    "difference": 0.011683,
+    "interval": [
+     -0.0095,
+     0.0329
+    ],
+    "blunder_rate": 0.243,
+    "baseline_blunder_rate": 0.2163,
+    "hit_rate": 0.2327,
+    "baseline_hit_rate": 0.2219,
+    "judge_hit_rate": 0.1546
+   }
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "advice:td-expert-deep-1ply",
+   "opponent": "td-expert-deep-1ply",
+   "units": 30,
+   "points": 0.0,
+   "baseline_points": -1.4833,
+   "difference": 1.4833,
+   "interval": [
+    1.0917,
+    1.875
+   ],
+   "quality": {
+    "loss": 0.005704,
+    "baseline_loss": 0.070853,
+    "difference": -0.06515,
+    "interval": [
+     -0.0709,
+     -0.0594
+    ],
+    "blunder_rate": 0.0134,
+    "baseline_blunder_rate": 0.2801,
+    "hit_rate": 0.1646,
+    "baseline_hit_rate": 0.2165,
+    "judge_hit_rate": 0.1701
+   }
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-1ply]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "advice:td-1ply",
+   "opponent": "td-expert-deep-1ply",
+   "units": 30,
+   "points": -0.1833,
+   "baseline_points": -1.4833,
+   "difference": 1.3,
+   "interval": [
+    0.7734,
+    1.8266
+   ],
+   "quality": {
+    "loss": 0.000103,
+    "baseline_loss": 0.070853,
+    "difference": -0.070751,
+    "interval": [
+     -0.0763,
+     -0.0652
+    ],
+    "blunder_rate": 0.0008,
+    "baseline_blunder_rate": 0.2801,
+    "hit_rate": 0.1674,
+    "baseline_hit_rate": 0.2165,
+    "judge_hit_rate": 0.1674
+   }
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "advice:td-expert-80-0ply",
+   "opponent": "td-expert-deep-1ply",
+   "units": 30,
+   "points": -0.2167,
+   "baseline_points": -1.4833,
+   "difference": 1.2667,
+   "interval": [
+    0.671,
+    1.8624
+   ],
+   "quality": {
+    "loss": 0.009264,
+    "baseline_loss": 0.070853,
+    "difference": -0.061589,
+    "interval": [
+     -0.0674,
+     -0.0558
+    ],
+    "blunder_rate": 0.027,
+    "baseline_blunder_rate": 0.2801,
+    "hit_rate": 0.1366,
+    "baseline_hit_rate": 0.2165,
+    "judge_hit_rate": 0.1391
+   }
+  },
+  {
+   "bot": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "explain:td-expert-deep-1ply",
+   "opponent": "td-expert-deep-1ply",
+   "units": 2,
+   "points": -0.5,
+   "baseline_points": -0.5,
+   "difference": 0.0,
+   "interval": [
+    -0.98,
+    0.98
+   ],
+   "quality": {
+    "loss": 0.009056,
+    "baseline_loss": 0.070853,
+    "difference": -0.061797,
+    "interval": [
+     -0.0698,
+     -0.0538
+    ],
+    "blunder_rate": 0.0374,
+    "baseline_blunder_rate": 0.2801,
+    "hit_rate": 0.215,
+    "baseline_hit_rate": 0.2165,
+    "judge_hit_rate": 0.2243
+   }
+  },
+  {
+   "bot": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "examples:td-expert-deep-bank",
+   "opponent": "td-expert-deep-1ply",
+   "units": 30,
+   "points": -1.4667,
+   "baseline_points": -1.4833,
+   "difference": 0.0167,
+   "interval": [
+    -0.4727,
+    0.5061
+   ],
+   "quality": {
+    "loss": 0.072557,
+    "baseline_loss": 0.070853,
+    "difference": 0.001703,
+    "interval": [
+     -0.0096,
+     0.013
+    ],
+    "blunder_rate": 0.2782,
+    "baseline_blunder_rate": 0.2801,
+    "hit_rate": 0.2199,
+    "baseline_hit_rate": 0.2165,
+    "judge_hit_rate": 0.1875
+   }
+  }
+ ],
+ "mistakes": [
+  {
+   "bot": "claude-haiku-5-5 [rag]",
+   "game": "r1-haiku-rag/claude-haiku-5-5-vs-td-1ply#35",
+   "step": 31,
+   "loss": 1.389112,
+   "chosen": "13/8 8/3 6/1 6/1",
+   "best": "23/18 18/13 13/8 8/3",
+   "comment": "I make my 3-point and build a strong five-point board while you have two checkers on the bar."
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "game": "m1-haiku-book/claude-haiku-5-5-vs-td-1ply#53",
+   "step": 110,
+   "loss": 1.341909,
+   "chosen": "5/1* 4/1",
+   "best": "23/19 20/17",
+   "comment": "I hit your last back checker and make my ace point; the race is yours, so this is my chance to contain it."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag]",
+   "game": "r3-sonnet-rag/claude-sonnet-5-5-vs-td-1ply#20",
+   "step": 21,
+   "loss": 1.326259,
+   "chosen": "6/2* 4/2",
+   "best": "11/7 9/7",
+   "comment": "Pointing on your blot on my 2-point with a hit and a fresh point made."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "game": "x2-sonnet-examples/claude-sonnet-5-5-vs-td-expert-deep-1ply#17",
+   "step": 49,
+   "loss": 1.279184,
+   "chosen": "6/2* 6/3",
+   "best": "7/3 7/4",
+   "comment": "Hitting the loose checker on my 2-point and keeping a solid board around it."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "game": "m2-sonnet-book/claude-sonnet-5-5-vs-td-1ply#24",
+   "step": 33,
+   "loss": 1.243099,
+   "chosen": "6/2* 5/2",
+   "best": "8/4 4/1",
+   "comment": "Pointing on your blot on my 2-point, hitting and making a fourth home point in one move."
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "game": "b1-haiku-td1/claude-haiku-5-5-vs-td-1ply#71",
+   "step": 55,
+   "loss": 1.231567,
+   "chosen": "6/1 4/2*",
+   "best": "5/off 3/1",
+   "comment": "Hitting loose on the 2-point to gain tempo and slow your back checker's escape."
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "game": "b6-opus-td1/claude-opus-5-5-vs-td-1ply#9",
+   "step": 164,
+   "loss": 1.14109,
+   "chosen": "20/14 6/1*",
+   "best": "23/17 23/18",
+   "comment": "Taking the hit on your last checker and bringing a builder home. Let's see if I can trap it!"
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "game": "a3-opus-articles/claude-opus-5-5-vs-td-1ply#25",
+   "step": 131,
+   "loss": 1.131772,
+   "chosen": "13/10 6/2*",
+   "best": "19/15 7/4",
+   "comment": "Hitting your straggler on my 2-point and bringing a builder down to try to trap it."
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "game": "b4-sonnet-td1/claude-sonnet-5-5-vs-td-1ply#45",
+   "step": 29,
+   "loss": 1.102072,
+   "chosen": "8/2* 5/3*",
+   "best": "24/22 22/16",
+   "comment": "Two checkers hit at once, picking up both of your blots and keeping the pressure on."
+  },
+  {
+   "bot": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "game": "x1-haiku-examples/claude-haiku-5-5-vs-td-expert-deep-1ply#22",
+   "step": 33,
+   "loss": 1.096673,
+   "chosen": "8/4* 7/3 7/3 7/3",
+   "best": "20/16 16/12 12/8 6/2",
+   "comment": "I hit your blot on my 4-point and make my 3-point, tempo-gaining while clearing my midpoint."
+  },
+  {
+   "bot": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "game": "x1-haiku-examples/claude-haiku-5-5-vs-td-expert-deep-1ply#27",
+   "step": 38,
+   "loss": 1.072092,
+   "chosen": "bar/24 6/4*",
+   "best": "bar/24 24/22*",
+   "comment": "Hitting your back checker on my 4-point costs you 21 pips and takes away your tempo, though I'm leaving a couple of blots."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "game": "a2-sonnet-articles/claude-sonnet-5-5-vs-td-1ply#14",
+   "step": 50,
+   "loss": 1.060107,
+   "chosen": "4/3 4/3 3/2* 3/2",
+   "best": "8/7 8/7 6/5 6/5",
+   "comment": "Hitting your back checker and making my 2-point; I need the contact, so good luck entering."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "game": "x2-sonnet-examples/claude-sonnet-5-5-vs-td-expert-deep-1ply#16",
+   "step": 147,
+   "loss": 1.038614,
+   "chosen": "23/17 5/1*",
+   "best": "20/14 20/16",
+   "comment": "Hitting your last checker on the ace point and bringing a runner round at the same time. Good luck with the entry!"
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "game": "e4-haiku-alone/claude-haiku-5-5-vs-td-expert-deep-1ply#42",
+   "step": 78,
+   "loss": 1.03506,
+   "chosen": "6/1* 6/5",
+   "best": "12/7 4/3",
+   "comment": "Hitting on the ace point while building my five point, taking away their tempo and gaining the race."
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "game": "a1-haiku-articles/claude-haiku-5-5-vs-td-1ply#12",
+   "step": 55,
+   "loss": 1.034757,
+   "chosen": "8/3* 8/6",
+   "best": "23/18 18/16",
+   "comment": "I hit your back checker on my 3-point and tidy up my 8-point, sending it back a long way."
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag]",
+   "game": "r1-haiku-rag/claude-haiku-5-5-vs-td-1ply#34",
+   "step": 21,
+   "loss": 1.034451,
+   "chosen": "5/1* 4/2*",
+   "best": "14/10 10/8",
+   "comment": "A double hit: two of your checkers go on the bar, and I'm happy to trade blots while my home board is still coming together."
+  },
+  {
+   "bot": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "game": "x1-haiku-examples/claude-haiku-5-5-vs-td-expert-deep-1ply#0",
+   "step": 59,
+   "loss": 1.033135,
+   "chosen": "6/5* 3/1*",
+   "best": "17/15* 6/5*",
+   "comment": "Double hit: I'm sending two of your checkers back to the bar and grabbing tempo in my home board."
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "game": "m1-haiku-book/claude-haiku-5-5-vs-td-1ply#61",
+   "step": 70,
+   "loss": 1.028225,
+   "chosen": "6/3 4/3",
+   "best": "19/16 12/11",
+   "comment": "Making my three point builds a stronger home board against your entering checker, though some blots remain for you to aim at."
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "game": "b1-haiku-td1/claude-haiku-5-5-vs-td-1ply#67",
+   "step": 36,
+   "loss": 1.02216,
+   "chosen": "6/3* 5/4*",
+   "best": "21/18 18/17*",
+   "comment": "Double hit on your 3 and 4 points puts two of your checkers on the bar and gains a lot of tempo."
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag]",
+   "game": "r1-haiku-rag/claude-haiku-5-5-vs-td-1ply#8",
+   "step": 170,
+   "loss": 1.0,
+   "chosen": "19/15 15/11 14/10 10/6",
+   "best": "20/16 19/15 16/12 15/11",
+   "comment": "You have a clear race lead, so I'll just bring my checkers home as efficiently as I can, well played on your side."
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "game": "m1-haiku-book/claude-haiku-5-5-vs-td-1ply#7",
+   "step": 100,
+   "loss": 1.0,
+   "chosen": "18/14 14/11",
+   "best": "23/19 19/16",
+   "comment": "Nicely played on your side, you have the race sewn up; I'll bring my back checkers home as quickly as I can."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "game": "m2-sonnet-book/claude-sonnet-5-5-vs-td-1ply#43",
+   "step": 180,
+   "loss": 1.0,
+   "chosen": "12/10 10/8 8/6 6/4",
+   "best": "19/17 18/16 17/15 16/14",
+   "comment": "Well played on your side, your last checker is off next roll and I can't catch up. Good game!"
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "game": "a1-haiku-articles/claude-haiku-5-5-vs-td-1ply#39",
+   "step": 108,
+   "loss": 1.0,
+   "chosen": "21/15 15/11",
+   "best": "21/15 19/15",
+   "comment": "No contact remains, so this is a pure race; I'm moving my farthest checker home and wish you good luck."
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "game": "a1-haiku-articles/claude-haiku-5-5-vs-td-1ply#50",
+   "step": 146,
+   "loss": 1.0,
+   "chosen": "14/9 9/6",
+   "best": "21/16 16/13",
+   "comment": "Lost cause on my side, but I'll bring this checker home efficiently and congratulations on a comfortable win."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "game": "a2-sonnet-articles/claude-sonnet-5-5-vs-td-1ply#44",
+   "step": 123,
+   "loss": 1.0,
+   "chosen": "18/14 7/6",
+   "best": "20/16 18/17",
+   "comment": "Well played, you're about to bear off your last checker. Good game, and thanks for the match!"
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "game": "a3-opus-articles/claude-opus-5-5-vs-td-1ply#4",
+   "step": 50,
+   "loss": 0.946482,
+   "chosen": "16/10 6/4",
+   "best": "16/14 12/6",
+   "comment": "Bringing the back checker in and slotting my 4-point, aiming to close you out."
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "game": "b4-sonnet-td1/claude-sonnet-5-5-vs-td-1ply#42",
+   "step": 156,
+   "loss": 0.868608,
+   "chosen": "6/5 3/off",
+   "best": "5/2 2/1",
+   "comment": "Bearing off a checker while keeping the board tidy; good luck getting that checker back around."
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "game": "b4-sonnet-td1/claude-sonnet-5-5-vs-td-1ply#7",
+   "step": 161,
+   "loss": 0.847307,
+   "chosen": "4/2* 4/3",
+   "best": "7/5 7/6",
+   "comment": "Hitting your straggler on the 2-point and tidying up; I need every chance I can get in this race."
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "game": "m3-opus-book/claude-opus-5-5-vs-td-1ply#26",
+   "step": 41,
+   "loss": 0.843399,
+   "chosen": "5/2* 3/2",
+   "best": "6/3 3/2*",
+   "comment": "Hitting on the two and making the point behind you. Let's see if you can come in!"
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "game": "a2-sonnet-articles/claude-sonnet-5-5-vs-td-1ply#5",
+   "step": 247,
+   "loss": 0.819366,
+   "chosen": "18/13 6/4*",
+   "best": "21/16 19/17",
+   "comment": "Hitting your second checker and bringing my spare builder down to the midpoint. Let's see if you can enter."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "game": "m2-sonnet-book/claude-sonnet-5-5-vs-td-1ply#8",
+   "step": 109,
+   "loss": 0.809453,
+   "chosen": "8/4* 3/2*",
+   "best": "24/20 18/17",
+   "comment": "Hitting two checkers at once. I'm well behind in the race, so I need to put you on the bar."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "game": "x2-sonnet-examples/claude-sonnet-5-5-vs-td-expert-deep-1ply#14",
+   "step": 27,
+   "loss": 0.779977,
+   "chosen": "13/8 5/1*",
+   "best": "13/8 13/9",
+   "comment": "Hitting loose on the ace point while bringing a builder down; let's see if you can come back in."
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "game": "a3-opus-articles/claude-opus-5-5-vs-td-1ply#25",
+   "step": 198,
+   "loss": 0.779669,
+   "chosen": "24/21 24/21 21/18 21/18",
+   "best": "20/17 20/17 13/10 10/7",
+   "comment": "Bringing my back checkers up together, hoping for a shot as your last two come home."
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "game": "m3-opus-book/claude-opus-5-5-vs-td-1ply#1",
+   "step": 36,
+   "loss": 0.777529,
+   "chosen": "6/1 5/1",
+   "best": "24/20 21/16",
+   "comment": "Making my 1-point, so only the 3-point is left open for your two checkers on the bar."
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "game": "b6-opus-td1/claude-opus-5-5-vs-td-1ply#15",
+   "step": 197,
+   "loss": 0.768341,
+   "chosen": "12/11 5/3",
+   "best": "22/20 6/5",
+   "comment": "Making my 5-point to tighten the board, and bringing a builder down to cover the 6."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag]",
+   "game": "r3-sonnet-rag/claude-sonnet-5-5-vs-td-1ply#40",
+   "step": 120,
+   "loss": 0.755318,
+   "chosen": "13/9 13/9 9/5 9/5",
+   "best": "24/20 20/16 13/9 13/9",
+   "comment": "I'm keeping my back checker home in case you leave a shot, and tidying up by making my 5-point."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag]",
+   "game": "r3-sonnet-rag/claude-sonnet-5-5-vs-td-1ply#37",
+   "step": 35,
+   "loss": 0.74818,
+   "chosen": "8/2* 5/2",
+   "best": "24/21 21/15*",
+   "comment": "Hitting a second checker and making my 2-point to keep you on the bar. Good luck entering!"
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "game": "b6-opus-td1/claude-opus-5-5-vs-td-1ply#5",
+   "step": 17,
+   "loss": 0.745513,
+   "chosen": "4/1* 4/2*",
+   "best": "24/22 8/5",
+   "comment": "Two on the bar! I'm hitting both of your blots and going on the attack."
+  },
+  {
+   "bot": "claude-opus-5-5 [rag]",
+   "game": "r4-opus-rag/claude-opus-5-5-vs-td-1ply#27",
+   "step": 13,
+   "loss": 0.694885,
+   "chosen": "6/3* 6/4*",
+   "best": "6/4* 4/1",
+   "comment": "Two on the bar! Going after both of your blots while your board is still weak."
+  },
+  {
+   "bot": "claude-opus-5-5 [rag]",
+   "game": "r4-opus-rag/claude-opus-5-5-vs-td-1ply#8",
+   "step": 121,
+   "loss": 0.651452,
+   "chosen": "13/10 3/1*",
+   "best": "21/18 20/18",
+   "comment": "Way behind in the race, so I'm hitting your back checker and bringing a builder down."
+  },
+  {
+   "bot": "claude-opus-5-5 [rag]",
+   "game": "r4-opus-rag/claude-opus-5-5-vs-td-1ply#10",
+   "step": 94,
+   "loss": 0.633582,
+   "chosen": "23/22 11/6",
+   "best": "22/17 22/21",
+   "comment": "Slotting my 6-point to try to close you out, and tucking a back checker onto 22."
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "game": "m3-opus-book/claude-opus-5-5-vs-td-1ply#12",
+   "step": 9,
+   "loss": 0.632049,
+   "chosen": "8/2* 5/1*",
+   "best": "8/2* 6/2",
+   "comment": "Two on the bar! Your board is still light, so I'm going on the attack."
+  },
+  {
+   "bot": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "game": "x3-opus-examples/claude-opus-5-5-vs-td-expert-deep-1ply#1",
+   "step": 87,
+   "loss": 0.561034,
+   "chosen": "bar/21 8/5*",
+   "best": "bar/21 24/21",
+   "comment": "Coming in and hitting your checker on my 5-point. Every bit of contact helps me here!"
+  },
+  {
+   "bot": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "game": "x3-opus-examples/claude-opus-5-5-vs-td-expert-deep-1ply#1",
+   "step": 34,
+   "loss": 0.457207,
+   "chosen": "8/5 6/5",
+   "best": "24/21 21/20",
+   "comment": "Making my five-point, building a home board to contain your back checker."
+  },
+  {
+   "bot": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "game": "x3-opus-examples/claude-opus-5-5-vs-td-expert-deep-1ply#13",
+   "step": 80,
+   "loss": 0.435068,
+   "chosen": "24/18 18/13",
+   "best": "22/16 22/17",
+   "comment": "Getting one back checker moving while I keep my anchor waiting for a shot. Good luck bearing off!"
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "game": "e3-haiku-advice-80-0ply/claude-haiku-5-5-vs-td-expert-deep-1ply#40",
+   "step": 52,
+   "loss": 0.215047,
+   "chosen": "13/7 9/6",
+   "best": "22/19 13/7",
+   "comment": "Bringing a builder down to the seven-point while tidying the nine; the race is tight, so I want a strong structure."
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "game": "e3-haiku-advice-80-0ply/claude-haiku-5-5-vs-td-expert-deep-1ply#3",
+   "step": 79,
+   "loss": 0.204753,
+   "chosen": "6/1 4/2",
+   "best": "18/13 6/4",
+   "comment": "Making the 2-point with a tidy shot-free structure; good luck, let's see how the race and the blockade develop."
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "game": "e3-haiku-advice-80-0ply/claude-haiku-5-5-vs-td-expert-deep-1ply#19",
+   "step": 75,
+   "loss": 0.16954,
+   "chosen": "16/10 5/2",
+   "best": "9/3 9/6",
+   "comment": "Running a back checker to safety while covering my 2-point, building home board pressure; a solid race-and-structure move."
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "game": "e1-haiku-advice-deep/claude-haiku-5-5-vs-td-expert-deep-1ply#28",
+   "step": 57,
+   "loss": 0.149455,
+   "chosen": "6/1 5/2",
+   "best": "22/17 17/14",
+   "comment": "Making the 2-point with my back checker still in play; a solid move while I wait for a better roll."
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "game": "e1-haiku-advice-deep/claude-haiku-5-5-vs-td-expert-deep-1ply#6",
+   "step": 105,
+   "loss": 0.135313,
+   "chosen": "19/16 19/16 16/13 13/10",
+   "best": "21/18 19/16 16/13 11/8",
+   "comment": "Bringing my back checkers down together and running one forward; a solid race-minded play, good luck with your roll."
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "game": "e1-haiku-advice-deep/claude-haiku-5-5-vs-td-expert-deep-1ply#3",
+   "step": 114,
+   "loss": 0.131829,
+   "chosen": "8/2 5/1",
+   "best": "22/16 8/4",
+   "comment": "Tidying up the back with 8/2 and 5/1 keeps my structure compact while you still have checkers to clear; a solid, flexible move."
+  },
+  {
+   "bot": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "game": "t1-haiku-explain/claude-haiku-5-5-vs-td-expert-deep-1ply#3",
+   "step": 114,
+   "loss": 0.131829,
+   "chosen": "8/2 5/1",
+   "best": "22/16 8/4",
+   "comment": "Engine prefers 8/2 5/1: it stacks the deep points for a flexible home board and keeps the back checker safe, gaining most equity over the alternatives."
+  },
+  {
+   "bot": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "game": "t1-haiku-explain/claude-haiku-5-5-vs-td-expert-deep-1ply#3",
+   "step": 110,
+   "loss": 0.116892,
+   "chosen": "16/11 11/8",
+   "best": "22/19 16/11",
+   "comment": "Running 16/11 then 11/8 brings a back checker up safely toward home, starting my escape while keeping the position flexible and the race in hand."
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-1ply]",
+   "game": "e2-haiku-advice-champion/claude-haiku-5-5-vs-td-expert-deep-1ply#47",
+   "step": 55,
+   "loss": 0.116383,
+   "chosen": "13/7 9/7",
+   "best": "13/7 7/5",
+   "comment": "Making the 7-point with 13/7 9/7 builds a strong blocking point against your back checkers."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "game": "e5-sonnet-advice-deep/claude-sonnet-5-5-vs-td-expert-deep-1ply#12",
+   "step": 56,
+   "loss": 0.115564,
+   "chosen": "bar/21 bar/21 21/17 10/6",
+   "best": "bar/21 bar/21 21/17 21/17",
+   "comment": "Two checkers enter on the 21-point, one steps up to the 17-point, and the spare tidies into my board."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "game": "e5-sonnet-advice-deep/claude-sonnet-5-5-vs-td-expert-deep-1ply#9",
+   "step": 60,
+   "loss": 0.115482,
+   "chosen": "3/1 2/1",
+   "best": "4/2 4/3",
+   "comment": "Nothing much to do from back here, so I'll tidy up my board and wait for a miracle. Well played so far!"
+  },
+  {
+   "bot": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "game": "t1-haiku-explain/claude-haiku-5-5-vs-td-expert-deep-1ply#3",
+   "step": 94,
+   "loss": 0.114946,
+   "chosen": "20/15 8/5",
+   "best": "22/17 20/17",
+   "comment": "Engine plays 20/15 and 8/5: it builds toward the 5-point and brings a back checker into play, keeping good structure and shot chances; it edges out the 22/17 and 8/5 alternative slightly."
+  },
+  {
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "game": "e5-sonnet-advice-deep/claude-sonnet-5-5-vs-td-expert-deep-1ply#15",
+   "step": 49,
+   "loss": 0.113363,
+   "chosen": "6/3 5/1",
+   "best": "5/2 4/off",
+   "comment": "Smoothing out my board and keeping the race tight. Good luck with your roll!"
+  },
+  {
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "game": "e6-opus-advice-deep/claude-opus-5-5-vs-td-expert-deep-1ply#8",
+   "step": 91,
+   "loss": 0.096369,
+   "chosen": "6/2 6/5",
+   "best": "4/off 4/3",
+   "comment": "Clearing from the back, so your checker can only come in on my empty six-point. No blots for you to aim at."
+  },
+  {
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "game": "e6-opus-advice-deep/claude-opus-5-5-vs-td-expert-deep-1ply#11",
+   "step": 57,
+   "loss": 0.080024,
+   "chosen": "bar/24 14/8",
+   "best": "bar/24 24/18",
+   "comment": "Back in from the bar and bringing my last outfield checker home. Still hoping for a miracle."
+  },
+  {
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "game": "e6-opus-advice-deep/claude-opus-5-5-vs-td-expert-deep-1ply#1",
+   "step": 90,
+   "loss": 0.079961,
+   "chosen": "6/2 3/off",
+   "best": "6/3 5/1",
+   "comment": "One checker off and the rest tucked in neatly. Your move!"
+  },
+  {
+   "bot": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "game": "t2-opus-explain/claude-opus-5-5-vs-td-expert-deep-1ply#1",
+   "step": 74,
+   "loss": 0.05826,
+   "chosen": "5/4 3/off",
+   "best": "3/off 1/off",
+   "comment": "Bears one checker off and moves 5 to 4, filling the gap on the 4-point so later rolls bear off more smoothly, with fewer wasted pips."
+  },
+  {
+   "bot": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "game": "t2-opus-explain/claude-opus-5-5-vs-td-expert-deep-1ply#2",
+   "step": 47,
+   "loss": 0.052006,
+   "chosen": "20/14 10/5",
+   "best": "21/15 20/15",
+   "comment": "Run one back checker to the 14 and tuck the 10 safely onto the 5. Keeping 21 and 20 anchored waits for a late shot, about 7% to win."
+  },
+  {
+   "bot": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "game": "t2-opus-explain/claude-opus-5-5-vs-td-expert-deep-1ply#2",
+   "step": 67,
+   "loss": 0.049797,
+   "chosen": "12/6 8/5",
+   "best": "14/11 12/6",
+   "comment": "Winning is gone, so this is about saving the gammon. Bringing two checkers home leaves only one outside, so the next roll can bring it in."
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-1ply]",
+   "game": "e2-haiku-advice-champion/claude-haiku-5-5-vs-td-expert-deep-1ply#47",
+   "step": 19,
+   "loss": 0.013899,
+   "chosen": "13/7 10/7",
+   "best": "10/4 6/3",
+   "comment": "Making my 7-point with 13/7 10/7 builds a strong blocking point against your advanced checkers; good luck in the race ahead."
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-1ply]",
+   "game": "e2-haiku-advice-champion/claude-haiku-5-5-vs-td-expert-deep-1ply#18",
+   "step": 108,
+   "loss": 0.002197,
+   "chosen": "6/1 1/off",
+   "best": "5/off 1/off",
+   "comment": "I'm bringing a checker home and bearing one off to keep my race lead strong. Good luck, my friend."
+  }
+ ]
+}

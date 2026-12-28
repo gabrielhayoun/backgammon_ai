@@ -148,15 +148,22 @@ def test_a_folder_without_sections_is_refused(tmp_path: Path) -> None:
         read_corpus(tmp_path)
 
 
-def test_the_strategies_are_none_rag_and_primer_with_none_first() -> None:
-    assert STRATEGIES == ("none", "rag", "primer")
-    assert [parse_strategy(word) for word in ("none", " RAG ", "Primer")] == [
+def test_the_strategies_are_the_notes_then_the_engine_aids_with_none_first() -> None:
+    assert STRATEGIES == ("none", "rag", "primer", "advice", "examples", "explain")
+    words = ("none", " RAG ", "Primer", "advice", "EXAMPLES", "Explain")
+    assert [parse_strategy(word) for word in words] == [
         "none",
         "rag",
         "primer",
+        "advice",
+        "examples",
+        "explain",
     ]
 
 
-def test_an_unknown_strategy_is_refused_naming_the_three() -> None:
-    with pytest.raises(InvalidConfigurationError, match="none, rag or primer"):
+def test_an_unknown_strategy_is_refused_naming_the_six() -> None:
+    with pytest.raises(
+        InvalidConfigurationError,
+        match="none, rag, primer, advice, examples or explain",
+    ):
         parse_strategy("embeddings")

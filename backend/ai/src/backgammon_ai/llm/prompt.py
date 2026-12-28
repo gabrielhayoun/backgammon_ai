@@ -15,6 +15,11 @@ them (``rag``) or the whole corpus (``primer``), and :func:`decision_message` ta
 notes picked for the position (``rag``), which sit between the dice and the legal
 plays. ``none``, the default, sends exactly what it always did.
 
+BG-91's modes put an engine's work in the same place (:mod:`backgammon_ai.advice`):
+:func:`advice_text` writes the engine's top plays (``advice``, and ``explain``, in
+which the engine's first play is played and Claude's comment explains it), and
+:func:`examples_text` writes solved positions like the decision's (``examples``).
+
 Claude answers with the JSON object :func:`reply_schema` describes: the number of the
 play it chooses and a one-line comment for its opponent. The comment says what the
 play does; Claude is never asked how it chose.
@@ -38,10 +43,12 @@ Legal plays:
 1: 24/18 8/7
 """
 
+from collections.abc import Sequence
 from functools import cache
 from types import MappingProxyType
 from typing import Final
 
+from backgammon_ai.advice import Example, RankedPlay
 from backgammon_ai.decisions import DecisionKind, DecisionRequest
 from backgammon_ai.errors import InvalidRequestError
 from backgammon_ai.llm.strategy import Strategy
@@ -61,7 +68,15 @@ from backgammon_engine import (
     pip_count,
 )
 
-__all__ = ["SYSTEM_PROMPT", "decision_message", "reply_schema", "system_prompt"]
+__all__ = [
+    "ADVICE_PLAYS",
+    "SYSTEM_PROMPT",
+    "advice_text",
+    "decision_message",
+    "examples_text",
+    "reply_schema",
+    "system_prompt",
+]
 
 SYSTEM_PROMPT: Final = (
     "You are the Claude opponent in a game of backgammon. Each message shows one "
@@ -157,6 +172,57 @@ _PRIMER_INSTRUCTIONS: Final = (
 )
 """What the system prompt adds before the corpus with the ``primer`` strategy."""
 
+_ADVICE_INSTRUCTIONS: Final = (
+    "\n"
+    "Engine analysis\n"
+    "\n"
+    '- Each message carries an "Engine analysis" section between the "Dice" line and '
+    'the "Legal plays" line: the top plays of a backgammon engine, a neural network '
+    "trained by playing itself, best first. For each it gives the equity the engine "
+    "expects after the play, in points per game from -3 to +3 (higher is better for "
+    "you), and its chances that you win the game and that you win a gammon. The "
+    "engine plays at expert level, but it is not perfect. It is a tool to consult: "
+    "the choice is yours.\n"
+)
+"""What the system prompt adds with the ``advice`` strategy (BG-91)."""
+
+_EXAMPLES_INSTRUCTIONS: Final = (
+    "\n"
+    "Solved examples\n"
+    "\n"
+    '- Each message may carry a "Solved examples" section between the "Dice" line and '
+    'the "Legal plays" line: a few positions from other games that resemble this '
+    "one, with the same roll, each with the play a strong backgammon engine found "
+    "best there and how much its next best play gives away. Points are numbered from "
+    "your side, as in the position you are shown. A play that was best there may be "
+    "neither legal nor best here: use the examples to see what matters in positions "
+    "like this one, and weigh them against the position itself.\n"
+)
+"""What the system prompt adds with the ``examples`` strategy (BG-91)."""
+
+_EXPLAIN_INSTRUCTIONS: Final = (
+    "\n"
+    "Explaining the engine's play\n"
+    "\n"
+    "- In this game a backgammon engine, a neural network trained by playing itself, "
+    'chooses the plays, and you are its voice. Each message carries an "Engine '
+    'analysis" section between the "Dice" line and the "Legal plays" line: the '
+    "engine's top plays, best first, with the equity it expects after each, in points "
+    "per game from -3 to +3, and its chances that you win the game and that you win "
+    "a gammon. The engine plays the first.\n"
+    "- Answer with the engine's first play as play_id. Your comment explains that "
+    "play to a person learning the game, who watches: in plain words and at most "
+    "twenty-five words, say what the play does and why the engine prefers it to the "
+    "next best, from the analysis and the position. Do not quote equities; you may "
+    "give a chance of winning. This replaces what is said above about the comment: "
+    "here it explains the play, and it speaks to the person learning, not to an "
+    "opponent.\n"
+)
+"""What the system prompt adds with the ``explain`` strategy (BG-91)."""
+
+ADVICE_PLAYS: Final = 3
+"""How many of the engine's plays the analysis shows, best first."""
+
 _CRAWFORD: Final = MappingProxyType(
     {
         CrawfordStatus.NONE: "",
@@ -173,7 +239,9 @@ def system_prompt(strategy: Strategy = "none") -> str:
 
     :param strategy: ``none``: :data:`SYSTEM_PROMPT` itself; ``rag``: it with a
         paragraph about the notes a message may carry; ``primer``: it with the whole
-        strategy corpus.
+        strategy corpus; ``advice``, ``examples`` and ``explain`` (BG-91): it with a
+        paragraph about the engine's analysis, the solved examples, or the
+        explanation that replaces the comment.
     :return: The system prompt; the same text on every call, so the client caches it.
     """
     match strategy:
@@ -181,6 +249,12 @@ def system_prompt(strategy: Strategy = "none") -> str:
             return SYSTEM_PROMPT + _RAG_INSTRUCTIONS
         case "primer":
             return SYSTEM_PROMPT + _PRIMER_INSTRUCTIONS + corpus_text()
+        case "advice":
+            return SYSTEM_PROMPT + _ADVICE_INSTRUCTIONS
+        case "examples":
+            return SYSTEM_PROMPT + _EXAMPLES_INSTRUCTIONS
+        case "explain":
+            return SYSTEM_PROMPT + _EXPLAIN_INSTRUCTIONS
         case _:
             return SYSTEM_PROMPT
 
@@ -193,7 +267,8 @@ def decision_message(request: DecisionRequest, notes: str = "") -> str:
     notes when it is given some.
 
     :param request: A request to play.
-    :param notes: Strategy notes for the position (``rag``), written as lines; they
+    :param notes: Strategy notes for the position (``rag``), or the engine's work
+        (BG-91: :func:`advice_text`, :func:`examples_text`), written as lines; they
         sit between the dice and the legal plays. Empty by default.
     :return: Six kinds of line, in order: the game, the cube, the side's checkers, the
         opponent's, the dice, the notes if any, then ``Legal plays:`` and one line per
@@ -222,6 +297,74 @@ def decision_message(request: DecisionRequest, notes: str = "") -> str:
         ),
     ]
     return "\n".join(lines)
+
+
+def advice_text(
+    request: DecisionRequest,
+    ranking: Sequence[RankedPlay],
+    label: str,
+) -> str:
+    """Write an engine's analysis of a decision: its top plays, best first (BG-91).
+
+    :param request: The decision, whose plays the ranking numbers.
+    :param ranking: Every legal play, the engine's best first.
+    :param label: The engine's name, such as ``TD Expert Deep, 1-ply``.
+    :return: A heading, then one line for each of the first :data:`ADVICE_PLAYS`
+        plays: its number, its notation, its equity (and how much less than the
+        first's), and the chances of a win and of a gammon; empty for no play.
+    """
+    top = list(ranking[:ADVICE_PLAYS])
+    if not top:
+        return ""
+    best = top[0].equity
+    lines = [f"Engine analysis ({label}), its top plays, best first:"]
+    for number, ranked in enumerate(top):
+        gap = "" if number == 0 else f" ({best - ranked.equity:.3f} less)"
+        lines.append(
+            f"- play {ranked.play_id}: {play_notation(request.plays[ranked.play_id])}. "
+            f"Equity {ranked.equity:+.3f}{gap}; wins {ranked.win:.0%}, "
+            f"gammons {ranked.gammon:.0%}."
+        )
+    return "\n".join(lines)
+
+
+def examples_text(examples: Sequence[Example]) -> str:
+    """Write solved positions like a decision's, each with the engine's best play.
+
+    :param examples: The positions, the closest first.
+    :return: A heading, then one numbered line for each: both sides' checkers in the
+        reader's numbering, the best play and what the next best gives away; empty
+        when there is none.
+    """
+    if not examples:
+        return ""
+    lines = [
+        "Solved examples: positions from other games like this one, with the same "
+        "roll, and the engine's best play in each:"
+    ]
+    lines.extend(
+        f"{number}. Your checkers: {_counts_text(example.on_roll, own=True)}. "
+        f"Your opponent's: {_counts_text(example.opponent, own=False)}. "
+        f"Best play: {example.best}; the next best, {example.second}, gives away "
+        f"{example.margin:.3f}."
+        for number, example in enumerate(examples, start=1)
+    )
+    return "\n".join(lines)
+
+
+def _counts_text(counts: Sequence[int], *, own: bool) -> str:
+    """List a side's checkers from the reader's 24-point down, then bar, off, pips."""
+    numbered = sorted(
+        (
+            (point if own else opposite(point), counts[point])
+            for point in POINTS
+            if counts[point] > 0
+        ),
+        reverse=True,
+    )
+    points = " ".join(f"{point}:{count}" for point, count in numbered) or "none"
+    pips = sum(point * counts[point] for point in POINTS) + 25 * counts[BAR]
+    return f"{points}, bar {counts[BAR]}, off {counts[OFF]}, pip count {pips}"
 
 
 def _game_line(state: MatchState, side: Side) -> str:

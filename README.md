@@ -87,6 +87,8 @@ Points per game of the model (a gammon counts 2), with the games played; a negat
 
 The whole tournament cost 84.56 US dollars. The method, the intervals, the quality of each play and three annotated plays are in the [LLM tournament report](.knowledge/03-ai/17-llm-tournament.md); the network itself, which taught itself for 300,000 games of self-play and beats PubEval by +0.39 points a game over 10,000 duplicate-dice games, is described in the [TD champion](.knowledge/03-ai/12-td-champion.md) page.
 
+Knowledge did not close the gap: strategy notes, a real book, notes from expert articles and solved example positions all left the models where they were. The right tool did. Handed the network's own analysis of each position, every model chose the network's play 98% to 99.7% of the time and played at its level, for a quarter to a fifth of what it costs alone; told to let the network play and explain why, a model turns its numbers into reasons a person can follow. The [LLM with the engine](.knowledge/03-ai/23-llm-with-the-engine.md) report has the numbers, and a 90,000-game tournament of the five trained networks (TD Expert Deep at 1 ply is the strongest against the field).
+
 ## Architecture
 
 ```mermaid

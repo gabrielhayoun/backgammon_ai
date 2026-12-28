@@ -251,7 +251,12 @@ def _kit(
         record=None if arguments.record is None else Path(arguments.record),
         strategy=arguments.strategy if billed else "none",
         strategy_corpus=(
-            strategy_corpus_ref(arguments.strategy_corpus, arguments.strategy)
+            strategy_corpus_ref(
+                arguments.strategy_corpus,
+                arguments.strategy,
+                advisor=arguments.advisor,
+                bank=arguments.examples_bank,
+            )
             if billed
             else None
         ),

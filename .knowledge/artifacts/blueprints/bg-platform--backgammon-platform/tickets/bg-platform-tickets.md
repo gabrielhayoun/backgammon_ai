@@ -75,7 +75,7 @@ has a command line and no page; clocks and an admin console are not built.
 - EPIC-03-ACCOUNTS-PERSISTENCE: M3 Persistence and AI Connections (18 tickets, 4 of them
   dropped, so 14 live; Effort: High)
 - EPIC-04-TD-GAMMON-MCP: M4 TD-Gammon and the MCP Server (12 tickets, Effort: High)
-- EPIC-05-AI-IN-PRODUCT: M5 AI in the Product (15 tickets, Effort: Medium)
+- EPIC-05-AI-IN-PRODUCT: M5 AI in the Product (16 tickets, Effort: Medium)
 - EPIC-06-SHIP: M6 Ship (11 tickets, Effort: Medium)
 
 **Ticket Index:**
@@ -172,6 +172,7 @@ has a command line and no page; clocks and an admin console are not built.
 | BG-88 | Train, compare and promote the TD variants | Task | M4 / Built-in AI | High | `test/BG-88-td-variants-campaign` |
 | BG-89 | Shareable clips of the recorded games | Task | M6 / Platform | Medium | `ft/BG-89-shareable-clips` |
 | BG-90 | Retrieval from the owner's own books, kept local, and a recorded re-run of BG-86 | Task | M5 / Built-in AI | Medium | `test/BG-90-book-rag` |
+| BG-91 | The LLM players with the engine: its advice, solved examples, or its play to explain, and a full tournament of the trained networks | Task | M5 / Built-in AI | Medium | `ft/BG-91-llm-engine-aids` |
 
 **Recommended Implementation Order:**
 1. EPIC-00-FOUNDATIONS - everything else builds on the workspace, the tooling and CI; BG-1 is
@@ -300,6 +301,7 @@ EPIC-05 (M5)
                 BG-55, BG-56, BG-58, BG-59, BG-82 -> BG-83
                 BG-82, BG-83 -> BG-86
                 BG-83, BG-86 -> BG-90
+                BG-83, BG-86, BG-88 -> BG-91
   External AI:  BG-65, BG-82 -> BG-84 (and credit on the OpenAI account)
 
 EPIC-06 (M6)
@@ -783,7 +785,7 @@ Detailed implementation tickets for each epic have been separated into individua
 - [EPIC-02-PLAYABLE-SLICE](./bg-platform-tickets/EPIC-02-PLAYABLE-SLICE.md) - M2 Playable Slice (16 tickets)
 - [EPIC-03-ACCOUNTS-PERSISTENCE](./bg-platform-tickets/EPIC-03-ACCOUNTS-PERSISTENCE.md) - M3 Persistence and AI Connections (18 tickets, 4 of them dropped)
 - [EPIC-04-TD-GAMMON-MCP](./bg-platform-tickets/EPIC-04-TD-GAMMON-MCP.md) - M4 TD-Gammon and the MCP Server (10 tickets)
-- [EPIC-05-AI-IN-PRODUCT](./bg-platform-tickets/EPIC-05-AI-IN-PRODUCT.md) - M5 AI in the Product (12 tickets)
+- [EPIC-05-AI-IN-PRODUCT](./bg-platform-tickets/EPIC-05-AI-IN-PRODUCT.md) - M5 AI in the Product (16 tickets)
 - [EPIC-06-SHIP](./bg-platform-tickets/EPIC-06-SHIP.md) - M6 Ship (9 tickets)
 
 **Note:** Epic definitions and summaries remain in this document above. For detailed task breakdowns, acceptance criteria, and implementation notes, please refer to the individual epic files linked above.

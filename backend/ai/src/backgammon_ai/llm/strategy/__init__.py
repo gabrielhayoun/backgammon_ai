@@ -10,6 +10,13 @@ agent's ``strategy`` chooses what its prompt holds:
 - ``rag``: the best three sections for each position, in the decision's user message;
 - ``primer``: the whole corpus, in the cached system prompt.
 
+BG-91 adds three modes that hand the model an engine's work instead of notes
+(:mod:`backgammon_ai.advice`):
+
+- ``advice``: the engine's top plays and their equities, in the decision's message;
+- ``examples``: solved positions like the decision's, with the same roll;
+- ``explain``: the engine's first play is played, and the model explains it.
+
 >>> parse_strategy("rag")
 'rag'
 """
@@ -27,23 +34,31 @@ __all__ = [
     "parse_strategy",
 ]
 
-type Strategy = Literal["none", "rag", "primer"]
+type Strategy = Literal["none", "rag", "primer", "advice", "examples", "explain"]
 """What strategy knowledge an agent's prompt holds."""
 
-STRATEGIES: Final[tuple[Strategy, ...]] = ("none", "rag", "primer")
+STRATEGIES: Final[tuple[Strategy, ...]] = (
+    "none",
+    "rag",
+    "primer",
+    "advice",
+    "examples",
+    "explain",
+)
 """The strategies, the default first."""
 
 
 def parse_strategy(text: str) -> Strategy:
     """Read a strategy word, in any case.
 
-    :param text: ``none``, ``rag`` or ``primer``.
+    :param text: ``none``, ``rag``, ``primer``, ``advice``, ``examples`` or
+        ``explain``.
     :raises InvalidConfigurationError: If it is none of them; the message names the
-        three.
+        six.
     """
     word = text.strip().lower()
     for strategy in STRATEGIES:
         if word == strategy:
             return strategy
-    msg = f"a strategy is none, rag or primer, not {text!r}"
+    msg = f"a strategy is none, rag, primer, advice, examples or explain, not {text!r}"
     raise InvalidConfigurationError(msg)

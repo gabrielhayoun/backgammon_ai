@@ -127,7 +127,12 @@ def main(
     try:
         corpus = None
         if uses_llm(registry, plan.names):
-            corpus = strategy_corpus_ref(arguments.strategy_corpus, arguments.strategy)
+            corpus = strategy_corpus_ref(
+                arguments.strategy_corpus,
+                arguments.strategy,
+                advisor=arguments.advisor,
+                bank=arguments.examples_bank,
+            )
             ledger = make_ledger(arguments)
         result = play_round_robin(
             plan,
