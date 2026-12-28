@@ -1,4 +1,4 @@
-r"""Write a bank of solved positions for the LLM players' ``examples`` strategy (BG-91).
+r"""Write a bank of solved positions for the LLM players' ``examples`` (BG-91).
 
 Every decision with a choice in the recorded games is ranked by an engine (a TD bot
 at 0 or 1 ply), and its position, roll, best play, next best play and the equity
@@ -24,7 +24,9 @@ from backgammon_ai.arena.llm_aids import ADVISOR_DEFAULT, EngineAdvisor, write_b
 
 def main(argv: list[str] | None = None) -> int:
     """Rank every choice in the records, write the bank, and say how many."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description="Write a bank of solved positions for --strategy examples."
+    )
     parser.add_argument("records", nargs="+", type=Path, help="record files or folders")
     parser.add_argument("--advisor", default=ADVISOR_DEFAULT, help="the ranking bot")
     parser.add_argument(
