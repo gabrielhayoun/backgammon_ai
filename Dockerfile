@@ -56,7 +56,8 @@ CMD ["npx", "vite", "--host", "0.0.0.0"]
 # --------------------------------------------------------------------------- python
 # uv installs from the lockfile only (--frozen) and only the server's dependency
 # closure (--package), with its llm extra (--extra llm): the providers' SDKs that the
-# Claude bots call through when BG_ANTHROPIC_API_KEY is set (BG-65). The dev tools and
+# Claude bots call through when BG_ANTHROPIC_API_KEY is set (BG-65), and the ChatGPT bots
+# when BG_OPENAI_API_KEY is (BG-84): the extra holds both. The dev tools and
 # every workspace package outside the closure, such as the training package of M4,
 # never reach the image. The environment is built at the path it
 # runs from, and the server stages use the same Python as this one, so it moves as it is.

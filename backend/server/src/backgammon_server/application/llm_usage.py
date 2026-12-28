@@ -1,9 +1,10 @@
 """A paid model call as the server records it, and the operator's settings (BG-65).
 
-Some bots decide by calling a paid model's API: the three Claude bots today, a ChatGPT
-bot later. Each call is recorded as an :class:`LlmUsage`: when it ended, the match, the
-provider, the model and the effort, the tokens it was billed for (:class:`TokenCounts`),
-what they cost at the model's list price, and how the call ended (:data:`CallOutcome`).
+Some bots decide by calling a paid model's API: the three Claude bots and the two
+ChatGPT bots (BG-84). Each call is recorded as an :class:`LlmUsage`: when it ended, the
+match, the provider, the model and the effort, the tokens it was billed for
+(:class:`TokenCounts`), what they cost at the model's list price, and how the call
+ended (:data:`CallOutcome`).
 The records feed the operator's daily budget; :class:`UsageTotal` sums them per model.
 
 :class:`OperatorSetting` is one of the operator's live settings, stored by key: the

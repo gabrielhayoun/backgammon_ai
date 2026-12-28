@@ -370,6 +370,8 @@ def test_the_paid_models_settings_default_to_the_owner_s_budget() -> None:
 
     assert settings.claude_kill_switch is False
     assert settings.claude_difficulty == "medium"
+    assert settings.openai_kill_switch is False
+    assert settings.openai_difficulty == "medium"
     assert settings.llm_daily_budget_usd == 100.0
     assert settings.llm_deadline == 45.0
     assert settings.llm_usage_retention_days == 90
@@ -380,6 +382,8 @@ def test_each_paid_model_setting_is_read_from_its_variable() -> None:
         {
             "BG_CLAUDE_KILL_SWITCH": "on",
             "BG_CLAUDE_DIFFICULTY": "Hard",
+            "BG_OPENAI_KILL_SWITCH": "yes",
+            "BG_OPENAI_DIFFICULTY": "EASY",
             "BG_LLM_DAILY_BUDGET_USD": "2.5",
             "BG_LLM_DEADLINE": "30",
             "BG_LLM_USAGE_RETENTION_DAYS": "400",
@@ -388,6 +392,8 @@ def test_each_paid_model_setting_is_read_from_its_variable() -> None:
 
     assert settings.claude_kill_switch is True
     assert settings.claude_difficulty == "hard"
+    assert settings.openai_kill_switch is True
+    assert settings.openai_difficulty == "easy"
     assert settings.llm_daily_budget_usd == 2.5
     assert settings.llm_deadline == 30.0
     assert settings.llm_usage_retention_days == 400
@@ -410,6 +416,8 @@ def test_a_budget_of_nothing_is_allowed_and_turns_the_paid_models_off() -> None:
         ("BG_LLM_USAGE_RETENTION_DAYS", "0"),
         ("BG_CLAUDE_DIFFICULTY", "brutal"),
         ("BG_CLAUDE_KILL_SWITCH", "perhaps"),
+        ("BG_OPENAI_DIFFICULTY", "brutal"),
+        ("BG_OPENAI_KILL_SWITCH", "perhaps"),
     ],
 )
 def test_a_bad_paid_model_setting_is_refused_by_name(name: str, value: str) -> None:
@@ -425,6 +433,19 @@ def test_the_api_key_is_no_setting_and_never_in_an_error() -> None:
 
     assert "sk-not-a-real-key" not in str(refused.value)
     assert "anthropic" not in repr(Settings.from_environ({"BG_ANTHROPIC_API_KEY": "x"}))
+
+
+def test_the_openai_key_is_no_setting_either_and_never_in_an_error() -> None:
+    environ = {"BG_OPENAI_API_KEY": "sk-not-a-real-key", "BG_OPENAI_DIFFICULTY": "no"}
+
+    with pytest.raises(SettingsError) as refused:
+        Settings.from_environ(environ)
+
+    assert "sk-not-a-real-key" not in str(refused.value)
+    assert "BG_OPENAI_DIFFICULTY" in str(refused.value)
+    assert "openai_api_key" not in repr(
+        Settings.from_environ(environ | {"BG_OPENAI_DIFFICULTY": "hard"})
+    )
 
 
 # --------------------------------------------------------------------- BG-67

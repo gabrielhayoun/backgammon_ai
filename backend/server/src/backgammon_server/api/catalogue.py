@@ -40,10 +40,10 @@ def catalogue_router(list_bot_catalogue: ListBotCatalogue) -> APIRouter:
             "its FIBS rating, the matches behind it and its points per game against "
             "PubEval with the 95% interval. A bot's `id` is what "
             "`POST /api/v1/matches` takes as its `opponent`. A bot with levels lists "
-            "its `difficulties` and its `default_difficulty`. The Claude bots, one per "
-            "model, are listed only while the server can call Claude: an API key is "
-            "set, the operator's kill switch is off and the day's budget allows a "
-            "call. It needs no session."
+            "its `difficulties` and its `default_difficulty`. The paid bots, Claude's "
+            "and ChatGPT's, one per model, are listed only while the server can call "
+            "their provider: an API key is set, the operator's kill switch is off and "
+            "the day's budget allows a call. It needs no session."
         ),
     )
     async def list_bots() -> Response:

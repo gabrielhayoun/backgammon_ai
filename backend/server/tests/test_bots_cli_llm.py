@@ -42,12 +42,19 @@ class Rig:
         arguments = build_parser().parse_args(argv)
         return asyncio.run(execute(self.operator, arguments, settings))
 
-    def record(self, *, cost: float, model: str, days_ago: float = 0) -> None:
+    def record(
+        self,
+        *,
+        cost: float,
+        model: str,
+        days_ago: float = 0,
+        provider: str = "anthropic",
+    ) -> None:
         asyncio.run(
             self.database.llm_usage.add(
                 LlmUsage(
                     recorded_at=NOW - days_ago * DAY,
-                    provider="anthropic",
+                    provider=provider,
                     model=model,
                     cost_usd=cost,
                     outcome="played",
@@ -81,6 +88,7 @@ def test_off_turns_the_switch_on_and_says_what_follows(
         key=LLM_KILL_SWITCH, value="true", updated_at=NOW
     )
     assert "The paid models are off: the kill switch is on." in out
+    assert "stops offering Claude and ChatGPT" in out
     assert "fall back to the heuristic bot" in out
     assert "backgammon-bots llm on" in out
 
@@ -122,6 +130,30 @@ def test_the_status_shows_the_switch_and_the_day_s_spend_per_model(
         "    anthropic claude-haiku-5-5: 1 calls, $0.0500",
         "    anthropic claude-opus-5-5: 1 calls, $0.2500",
     ]
+
+
+def test_the_status_says_when_chatgpt_alone_is_off_in_this_environment(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rig = Rig()
+    rig.record(cost=0.25, model="gpt-6-luna", provider="openai")
+
+    rig.run("llm", "status", settings=Settings(openai_kill_switch=True))
+
+    lines = capsys.readouterr().out.splitlines()
+    assert "    openai gpt-6-luna: 1 calls, $0.2500" in lines
+    assert lines[-1] == (
+        "ChatGPT: off by BG_OPENAI_KILL_SWITCH in this environment, whatever the "
+        "switch above says; Claude is not affected."
+    )
+
+
+def test_the_status_says_nothing_of_chatgpt_when_its_own_switch_is_off(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    Rig().run("llm", "status", settings=Settings(openai_kill_switch=False))
+
+    assert "ChatGPT" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(("initial", "word"), [(False, "off"), (True, "on")])

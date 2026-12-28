@@ -419,6 +419,64 @@ async def test_a_spend_that_cannot_be_read_refuses_every_call(
     assert caplog.text.count("the day's spend cannot be read") == 2
 
 
+@pytest.mark.parametrize(
+    ("switch_on", "spent", "expected"),
+    [
+        (False, 0.0, "switched_off"),
+        (False, 0.9, "switched_off"),
+        (True, 0.0, "switched_off"),
+    ],
+    ids=["open", "budget-spent", "switched-off"],
+)
+@run_async
+async def test_a_provider_switched_off_alone_refuses_whatever_the_rest_says(
+    switch_on: bool, spent: float, expected: str
+) -> None:
+    shared, _ = await a_guard(switch_on=switch_on, spent=spent)
+    own = shared.for_provider(off=True)
+
+    refusal = await own.refusal(0.2)
+    await own.refresh()
+    permit = own.permit(0.2)
+
+    assert refusal == expected
+    assert permit == expected
+
+
+@run_async
+async def test_a_provider_not_off_follows_the_shared_switch_and_budget() -> None:
+    shared, budget = await a_guard(switch_on=False, spent=0.0)
+    own = shared.for_provider(off=False)
+
+    assert own.switch is shared.switch
+    assert own.budget is budget
+    await own.refresh()
+    permit = own.permit(0.42)
+    assert not isinstance(permit, str)
+    assert budget.reserved_usd == pytest.approx(0.42)  # one cap: the sibling sees it
+    assert shared.permit(0.7) == "budget_spent"
+    own.release(permit)
+    assert budget.reserved_usd == 0.0
+
+
+@run_async
+async def test_a_provider_that_is_off_leaves_the_other_providers_playing() -> None:
+    shared, _ = await a_guard(switch_on=False, spent=0.0)
+    own = shared.for_provider(off=True)
+    await shared.refresh()
+
+    assert await own.refusal(0.2) == "switched_off"
+    assert await shared.refusal(0.2) is None
+    assert not isinstance(shared.permit(0.2), str)
+
+
+@run_async
+async def test_the_live_switch_stops_a_provider_that_is_not_off() -> None:
+    shared, _ = await a_guard(switch_on=True, spent=0.0)
+
+    assert await shared.for_provider(off=False).refusal(0.2) == "switched_off"
+
+
 # --------------------------------------------------------------------- the recorder
 
 

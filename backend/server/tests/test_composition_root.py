@@ -116,11 +116,19 @@ VARIANT_IDS = (
 CLAUDE_IDS = ("bot-claude-haiku-5-5", "bot-claude-sonnet-5-5", "bot-claude-opus-5-5")
 """The Claude bots, one per model, seeded with or without a key (spec BG-65, Q001)."""
 
+GPT_IDS = ("bot-gpt-6-luna", "bot-gpt-6-3-astra")
+"""The ChatGPT bots, one per model, seeded with or without a key (spec BG-84, Q004)."""
 
-def test_the_built_in_bots_are_the_ladder_the_variants_then_claude_as_users() -> None:
+
+def test_the_built_in_bots_are_the_ladder_the_variants_then_the_paid_bots() -> None:
     bots = built_in_bots(NOW)
 
-    assert [bot.id for bot in bots] == [*LADDER_IDS, *VARIANT_IDS, *CLAUDE_IDS]
+    assert [bot.id for bot in bots] == [
+        *LADDER_IDS,
+        *VARIANT_IDS,
+        *CLAUDE_IDS,
+        *GPT_IDS,
+    ]
     assert bots[0] == User(
         id=RANDOM_BOT_ID,
         kind=UserKind.BOT,
@@ -543,7 +551,7 @@ async def test_starting_in_memory_warns_that_nothing_survives_a_restart(
         "sessions in memory, and nothing survives a restart"
     ]
     assert (
-        "the server is ready: 14 built-in bots added, 11 of 11 available, "
+        "the server is ready: 16 built-in bots added, 11 of 11 available, "
         "0 matches resumed" in messages
     )
     async with app.database.unit_of_work() as uow:
@@ -662,6 +670,7 @@ async def test_the_application_lists_the_ladder_with_the_ratings_it_is_given() -
         *LADDER_IDS,
         *VARIANT_IDS,
         *CLAUDE_IDS,
+        *GPT_IDS,
     )
     await shutdown_application(app)
 
@@ -729,7 +738,7 @@ async def test_the_start_up_says_how_many_bots_cannot_play(
         await start_application(app)
 
     assert (
-        "the server is ready: 14 built-in bots added, 4 of 11 available, "
+        "the server is ready: 16 built-in bots added, 4 of 11 available, "
         "0 matches resumed"
     ) in [r.getMessage() for r in caplog.records]
     await shutdown_application(app)

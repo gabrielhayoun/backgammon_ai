@@ -69,7 +69,7 @@ backgammon-bots llm status     the switch, and what the UTC day's calls cost, pe
 backgammon-bots llm clean-up   remove the call records older than BG_LLM_USAGE_RETENTION_DAYS
 ```
 
-- **The switch is live.** The server reads it from the database's `operator_settings` at most five seconds after it was set: the Claude bots leave `GET /api/v1/bots`, a start is refused with `BOT_UNAVAILABLE`, and a running match's next play is the heuristic bot's. Until the operator sets it, the server goes by `BG_CLAUDE_KILL_SWITCH`.
+- **The switch is live.** The server reads it from the database's `operator_settings` at most five seconds after it was set: the Claude bots and the ChatGPT bots leave `GET /api/v1/bots`, a start is refused with `BOT_UNAVAILABLE`, and a running match's next play is the heuristic bot's. `BG_OPENAI_KILL_SWITCH` is separate: it turns the ChatGPT bots off alone, from the server's environment, and `llm status` says so when it is on. Until the operator sets it, the server goes by `BG_CLAUDE_KILL_SWITCH`.
 - **The budget** is `BG_LLM_DAILY_BUDGET_USD` in the server's environment, US dollars a UTC day (100 by default). `status` shows the cap of the environment it runs in, which should be the server's; the spend comes from the `llm_usage` table, where the server records every call.
 - **Like the other commands**, `llm` works on the database `BG_DATABASE_URL` names and refuses without it: a server that keeps everything in memory reads the switch from its environment only.
 

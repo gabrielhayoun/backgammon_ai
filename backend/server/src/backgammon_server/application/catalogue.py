@@ -12,9 +12,10 @@ match between two catalogue bots (BG-67) seat their bots the same way.
 
 :class:`SeatOptions` is what a seat's agent is built with: the match it plays in, and
 what the match chose about it. The ladder bots have no such choice, and their seat
-factories ignore the options; the Claude bots read the difficulty, and name the match in
-the record of each call (BG-65). A Claude bot is *metered*: each of its plays is a paid
-call, under the operator's guards, and a player has one such match in progress at most.
+factories ignore the options; the paid bots read the difficulty, and name the match in
+the record of each call (BG-65, BG-84). A paid bot is *metered*: each of its plays is a
+paid call, under the operator's guards, and a player has one such match in progress at
+most.
 
 :class:`BotSeating` is how the match sessions get the agent of each bot's seat, built
 for its match; :class:`FixedSeating` gives every match the same agents, from a mapping.
@@ -211,7 +212,7 @@ class Catalogue(Protocol):
 
     Its methods are async: whether a bot is available may depend on the store or on
     the operator's settings (BG-65). A bot may be listed only while it is available, as
-    the Claude bots are; :meth:`find` finds it all the same.
+    the paid bots, Claude's and ChatGPT's, are; :meth:`find` finds it all the same.
     """
 
     async def bots(self) -> tuple[CatalogueBot, ...]:

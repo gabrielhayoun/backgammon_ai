@@ -66,17 +66,26 @@ settings are:
   live in the database (BG-65).
 - ``BG_CLAUDE_DIFFICULTY``: the difficulty of a Claude match that chooses none,
   ``easy``, ``medium`` (the default) or ``hard``, in any case.
+- ``BG_OPENAI_KILL_SWITCH``: ``true`` turns the ChatGPT bots off, and them alone: the
+  server stops offering them and a running ChatGPT match falls back to the heuristic
+  bot; ``false`` by default. It is fixed at start-up; the live switch above still stops
+  every paid model, ChatGPT's too (BG-84).
+- ``BG_OPENAI_DIFFICULTY``: the difficulty of a ChatGPT match that chooses none, as
+  ``BG_CLAUDE_DIFFICULTY``'s (the reasoning effort ``low``, ``medium`` or ``high``). The
+  server seats one bot for each OpenAI model and reads no ``BG_OPENAI_MODEL``.
 - ``BG_LLM_DAILY_BUDGET_USD``: the most the paid model calls of a UTC day may cost, in
-  US dollars, 100 by default (the owner's €100 a day); 0 turns the paid models off.
+  US dollars, 100 by default (the owner's €100 a day), whoever serves them; 0 turns the
+  paid models off.
 - ``BG_LLM_DEADLINE``: the seconds a paid model's call may take before the heuristic bot
   plays instead, 45 by default.
 - ``BG_LLM_USAGE_RETENTION_DAYS``: how long the record of a paid call is kept before
   ``backgammon-bots llm clean-up`` removes it, 90 by default.
 
 Unset and empty variables take the defaults, and unknown ``BG_`` variables are ignored.
-The API key, ``BG_ANTHROPIC_API_KEY``, is not a setting: only the code that builds the
-Claude client reads it (ADR-014), so it never appears in a setting, a ``repr`` or an
-error. The server reads no ``.env`` file: Docker Compose does, for the containers.
+The API keys, ``BG_ANTHROPIC_API_KEY`` and ``BG_OPENAI_API_KEY``, are not settings:
+only the code that builds each provider's client reads them (ADR-014), so they never
+appear in a setting, a ``repr`` or an error. The server reads no ``.env`` file: Docker
+Compose does, for the containers.
 
 >>> environ = {"BG_ENV": "development", "BG_COOKIE_SECURE": "false"}
 >>> settings = Settings.from_environ(environ)
@@ -235,6 +244,14 @@ class Settings(BaseModel):
     """``BG_CLAUDE_DIFFICULTY``: the difficulty of a Claude match that chooses none;
     ``medium`` by default."""
 
+    openai_kill_switch: bool = False
+    """``BG_OPENAI_KILL_SWITCH``: whether the ChatGPT bots alone are off; ``false`` by
+    default."""
+
+    openai_difficulty: Literal["easy", "medium", "hard"] = "medium"
+    """``BG_OPENAI_DIFFICULTY``: the difficulty of a ChatGPT match that chooses none;
+    ``medium`` by default."""
+
     llm_daily_budget_usd: float = Field(default=100.0, ge=0, allow_inf_nan=False)
     """``BG_LLM_DAILY_BUDGET_USD``: the most the paid calls of a UTC day may cost, in US
     dollars; 100 by default."""
@@ -279,7 +296,7 @@ class Settings(BaseModel):
         """Read a log level in any case, as ``BG_LOG_LEVEL`` allows."""
         return value.upper() if isinstance(value, str) else value
 
-    @field_validator("claude_difficulty", mode="before")
+    @field_validator("claude_difficulty", "openai_difficulty", mode="before")
     @classmethod
     def _difficulty_in_any_case(cls, value: object) -> object:
         """Read a difficulty in any case, as ``BG_CLAUDE_DIFFICULTY`` allows."""

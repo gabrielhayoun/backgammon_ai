@@ -40,15 +40,18 @@ the pool, then the database.
 
 Claude joins the catalogue as three bots, one per model (BG-65, ADR-014), only when the
 ``llm`` extra is installed and ``BG_ANTHROPIC_API_KEY`` is set
-(:func:`claude_client_from`). This is the only module of the server that imports
-:mod:`backgammon_ai.llm`, whose agent, settings and prices need no SDK; the Anthropic
-SDK is imported only to build the client, with a key. Each Claude seat is a
-:class:`~backgammon_server.infrastructure.llm.MeteredSeat` around BG-34's agent, built
-per match with the match's difficulty; the operator's kill switch and daily budget
-guard every call (:class:`~backgammon_server.application.LlmGuard`), and each call's
-cost, at the list price of :mod:`backgammon_ai.llm.pricing`, is recorded
-(:func:`usage_of`). Without the extra or the key, nothing about Claude is listed; its
-users are seeded all the same, and the heuristic bot plays the stored Claude matches.
+(:func:`claude_client_from`), and ChatGPT as two, after them, with
+``BG_OPENAI_API_KEY`` (:func:`openai_client_from`, BG-84). This is the only module of
+the server that imports :mod:`backgammon_ai.llm`, whose agent, settings and prices need
+no SDK; a provider's SDK is imported only to build its client, with a key. Each paid
+seat is a :class:`~backgammon_server.infrastructure.llm.MeteredSeat` around BG-34's
+agent, built per match with the match's difficulty; the operator's kill switch and daily
+budget guard every call of every provider
+(:class:`~backgammon_server.application.LlmGuard`: one switch and one budget, and
+``BG_OPENAI_KILL_SWITCH`` for ChatGPT alone), and each call's cost, at the list price of
+:mod:`backgammon_ai.llm.pricing`, is recorded (:func:`usage_of`). Without the extra or a
+key, nothing about that provider is listed; its users are seeded all the same, and the
+heuristic bot plays its stored matches.
 
 The arena (BG-67, ADR-017) lets a guest start an exhibition between any two bots of the
 catalogue, Claude included: the match sessions seat an exhibition's bots through an
@@ -71,7 +74,7 @@ scrape by :func:`server_sampler`. Off, every part records to
 import asyncio
 import logging
 import os
-from collections.abc import AsyncIterator, Callable, Iterable, Mapping
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -80,10 +83,16 @@ from typing import Final, Literal
 from fastapi import FastAPI
 
 from backgammon_ai.agent import Agent
-from backgammon_ai.llm.agent import ClaudeAgent, LlmCall
+from backgammon_ai.llm.agent import ClaudeAgent, LlmAgent, LlmCall, OpenAIAgent
 from backgammon_ai.llm.client import LlmClient
 from backgammon_ai.llm.pricing import PRICES, TokenUsage, cost_usd
-from backgammon_ai.llm.settings import MAX_TOKENS, ClaudeSettings, Difficulty
+from backgammon_ai.llm.settings import (
+    MAX_TOKENS,
+    ClaudeSettings,
+    Difficulty,
+    LlmSettings,
+    OpenAISettings,
+)
 from backgammon_ai.policies import HeuristicPolicy
 from backgammon_ai.pool import PolicyPool
 from backgammon_ai.td import warm_models
@@ -154,6 +163,7 @@ from backgammon_server.application import (
     UserId,
     VerifyBotToken,
 )
+from backgammon_server.application import Difficulty as LevelName
 from backgammon_server.application.logs import event
 from backgammon_server.application.metrics import (
     NO_METRICS,
@@ -183,8 +193,9 @@ from backgammon_server.infrastructure.events import LocalEventBus
 from backgammon_server.infrastructure.ids import RandomIdSource
 from backgammon_server.infrastructure.limits import InMemoryRateLimiter
 from backgammon_server.infrastructure.llm import (
-    ANTHROPIC,
     CLAUDE_MODELS,
+    OPENAI_MODELS,
+    PAID_MODELS,
     LlmModel,
     MeteredSeat,
     StandbySeat,
@@ -234,6 +245,8 @@ __all__ = [
     "database_for",
     "database_probe",
     "log_notice",
+    "openai_client_from",
+    "openai_entries",
     "seed_users",
     "server_sampler",
     "session_policy",
@@ -272,6 +285,9 @@ that answers a refusal within it."""
 _API_KEY_VARIABLE: Final = "BG_ANTHROPIC_API_KEY"
 """The variable of the Anthropic API key, which only the llm extra reads."""
 
+_OPENAI_KEY_VARIABLE: Final = "BG_OPENAI_API_KEY"
+"""The variable of the OpenAI API key, which only the llm extra reads (BG-84)."""
+
 type Database = InMemoryDatabase | PostgresDatabase
 """Where the server keeps its data: PostgreSQL, or memory when no database is set."""
 
@@ -281,8 +297,8 @@ def built_in_bots(created_at: datetime) -> tuple[User, ...]:
 
     Bots are users, so seats, history and ratings work the same way for them. The
     built-in ones belong to nobody: the whole ladder, weakest first (BG-63), the bots of
-    the TD variants (BG-88), then the Claude bots, which are seeded whether or not this
-    server can call Claude (BG-65).
+    the TD variants (BG-88), then the Claude bots and the ChatGPT bots, which are seeded
+    whether or not this server can call their providers (BG-65, BG-84).
 
     :param created_at: When they are created: when the server first starts.
     """
@@ -306,17 +322,21 @@ def log_notice(notice: FallbackNotice) -> None:
     )
 
 
-def standby_entries(notices: NoticeSink) -> tuple[CatalogueEntry, ...]:
-    """Return the Claude bots' stand-ins, for a server that cannot call Claude.
+def standby_entries(
+    notices: NoticeSink, models: Sequence[LlmModel] = PAID_MODELS
+) -> tuple[CatalogueEntry, ...]:
+    """Return the paid bots' stand-ins, for a server that cannot call their provider.
 
-    They are not the catalogue's: they seed the Claude users and play the stored Claude
-    matches with the heuristic bot, so that none waits on a bot that cannot play.
+    They are not the catalogue's: they seed the paid users and play the stored matches
+    with the heuristic bot, so that none waits on a bot that cannot play.
 
     :param notices: Takes each seat's notice.
+    :param models: The paid bots to stand in for; every one by default (Claude's, then
+        ChatGPT's).
     """
 
     def entry(model: LlmModel) -> CatalogueEntry:
-        """Return the stand-in of one Claude bot."""
+        """Return the stand-in of one paid bot."""
 
         def seat(pool: PolicyPool, tuning: BotTuning, options: SeatOptions) -> Agent:
             """Build the stand-in's seat; it needs neither the pool nor the tuning."""
@@ -340,7 +360,7 @@ def standby_entries(notices: NoticeSink) -> tuple[CatalogueEntry, ...]:
             commentary="comment",
         )
 
-    return tuple(entry(model) for model in CLAUDE_MODELS)
+    return tuple(entry(model) for model in models)
 
 
 async def _never() -> bool:
@@ -365,14 +385,42 @@ def claude_client_from(environ: Mapping[str, str]) -> LlmClient | None:
             client_from_environ,
         )
     except ImportError:
-        _LOGGER.warning(
-            "%s is set, but the llm extra is not installed: Claude is not offered; "
-            "install backgammon-server[llm]",
-            _API_KEY_VARIABLE,
-            extra=event("server.config", variable=_API_KEY_VARIABLE),
-        )
+        _warn_without_the_extra(_API_KEY_VARIABLE, "Claude")
         return None
     return client_from_environ(environ)
+
+
+def openai_client_from(environ: Mapping[str, str]) -> LlmClient | None:
+    """Return the ChatGPT client, when the ``llm`` extra is installed and a key is set.
+
+    As :func:`claude_client_from` for ``BG_OPENAI_API_KEY``: only
+    :func:`backgammon_ai.llm.environment.openai_client_from_environ` reads the key, and
+    a key without the extra is logged by the variable's name (BG-84).
+
+    :param environ: The environment, such as :data:`os.environ`.
+    :return: The client on the OpenAI SDK; ``None`` without the extra or the key.
+    """
+    if not environ.get(_OPENAI_KEY_VARIABLE, "").strip():
+        return None
+    try:
+        from backgammon_ai.llm.environment import (  # noqa: PLC0415 - the llm extra's SDK
+            openai_client_from_environ,
+        )
+    except ImportError:
+        _warn_without_the_extra(_OPENAI_KEY_VARIABLE, "ChatGPT")
+        return None
+    return openai_client_from_environ(environ)
+
+
+def _warn_without_the_extra(variable: str, offered: str) -> None:
+    """Log that a key is set and the ``llm`` extra is not there, never the key."""
+    _LOGGER.warning(
+        "%s is set, but the llm extra is not installed: %s is not offered; "
+        "install backgammon-server[llm]",
+        variable,
+        offered,
+        extra=event("server.config", variable=variable),
+    )
 
 
 def call_bound(model: str) -> float:
@@ -393,11 +441,12 @@ def call_bound(model: str) -> float:
 def usage_of(
     call: LlmCall,
     *,
+    provider: str,
     asked: str,
     match_id: MatchId | None,
     at: datetime,
 ) -> LlmUsage:
-    """Return the usage record of one call to Claude, with its cost.
+    """Return the usage record of one call to a paid model, with its cost.
 
     The agent prices the call (BG-82's :func:`~backgammon_ai.llm.pricing.call_cost`): as
     the model that answered, or as the model asked when the one that answered, a
@@ -406,6 +455,8 @@ def usage_of(
     answered an error.
 
     :param call: The agent's record of the call.
+    :param provider: Who served the model, as the records name it: ``anthropic`` or
+        ``openai``.
     :param asked: The model the seat asked, which has a price.
     :param match_id: The match the call decided for.
     :param at: When the call ended.
@@ -417,7 +468,7 @@ def usage_of(
         cost = call_bound(asked) if outcome == "timeout" else 0.0
     return LlmUsage(
         recorded_at=at,
-        provider=ANTHROPIC,
+        provider=provider,
         model=call.model,
         cost_usd=cost,
         outcome=outcome,
@@ -470,34 +521,120 @@ def claude_entries(  # noqa: PLR0913 (the guards and the settings, all keyword-o
     :param clock: Tells when each call ended.
     :param notices: Takes each seat's notice.
     """
-    dearest = max(call_bound(model.model) for model in CLAUDE_MODELS)
+    return _llm_entries(
+        CLAUDE_MODELS,
+        client=client,
+        agent_type=ClaudeAgent,
+        settings_type=ClaudeSettings,
+        default_difficulty=settings.claude_difficulty,
+        guard=guard,
+        recorder=recorder,
+        settings=settings,
+        clock=clock,
+        notices=notices,
+    )
+
+
+def openai_entries(  # noqa: PLR0913 (the guards and the settings, all keyword-only)
+    client: LlmClient,
+    *,
+    guard: LlmGuard,
+    recorder: UsageRecorder,
+    settings: Settings,
+    clock: Clock,
+    notices: NoticeSink,
+) -> tuple[CatalogueEntry, ...]:
+    """Return the catalogue entries of the two ChatGPT bots, one per model (BG-84).
+
+    They are Claude's entries (:func:`claude_entries`) with OpenAI's agent and
+    settings: the same seat, the same recorder, the guard of the caller's choosing and
+    ChatGPT's default difficulty. The two are listed while the guard would let the
+    dearest model's call start.
+
+    :param client: The client every ChatGPT call goes through.
+    :param guard: The guard of ChatGPT: the shared switch and budget, and
+        ``BG_OPENAI_KILL_SWITCH`` (:meth:`~backgammon_server.application.LlmGuard.
+        for_provider`).
+    :param recorder: Records each call.
+    :param settings: The default difficulty and the deadline.
+    :param clock: Tells when each call ended.
+    :param notices: Takes each seat's notice.
+    """
+    return _llm_entries(
+        OPENAI_MODELS,
+        client=client,
+        agent_type=OpenAIAgent,
+        settings_type=OpenAISettings,
+        default_difficulty=settings.openai_difficulty,
+        guard=guard,
+        recorder=recorder,
+        settings=settings,
+        clock=clock,
+        notices=notices,
+    )
+
+
+def _llm_entries(  # noqa: PLR0913 (one provider's parts, all keyword-only)
+    models: Sequence[LlmModel],
+    *,
+    client: LlmClient,
+    agent_type: type[LlmAgent],
+    settings_type: type[LlmSettings],
+    default_difficulty: LevelName,
+    guard: LlmGuard,
+    recorder: UsageRecorder,
+    settings: Settings,
+    clock: Clock,
+    notices: NoticeSink,
+) -> tuple[CatalogueEntry, ...]:
+    """Return the entries of one provider's paid bots: written once for every provider.
+
+    :param models: The provider's bots, one per model.
+    :param client: The client every call goes through.
+    :param agent_type: The provider's agent, which names it in the logs.
+    :param settings_type: The provider's settings, which turn a difficulty into the
+        effort of its calls.
+    :param default_difficulty: The difficulty of a match that chooses none.
+    :param guard: The guard of the provider's calls.
+    :param recorder: Records each call.
+    :param settings: The deadline.
+    :param clock: Tells when each call ended.
+    :param notices: Takes each seat's notice.
+    """
+    dearest = max(call_bound(model.model) for model in models)
 
     async def available() -> bool:
-        """Say whether the guard lets the dearest Claude call start now."""
+        """Say whether the guard lets the dearest call of the provider start now."""
         return await guard.refusal(dearest) is None
 
     def entry(model: LlmModel) -> CatalogueEntry:
-        """Return one Claude bot's entry."""
+        """Return one paid bot's entry."""
         bound = call_bound(model.model)
 
         def seat(pool: PolicyPool, tuning: BotTuning, options: SeatOptions) -> Agent:
             """Build the seat of one match: the agent at its difficulty, watched."""
             del pool, tuning
-            difficulty = Difficulty(options.difficulty or settings.claude_difficulty)
-            claude = ClaudeSettings(model=model.model, difficulty=difficulty)
+            difficulty = Difficulty(options.difficulty or default_difficulty)
+            asked = settings_type(model=model.model, difficulty=difficulty)
             match_id = options.match_id
 
             def on_call(call: LlmCall) -> None:
                 """Record the call, with its cost."""
                 recorder.record(
-                    usage_of(call, asked=model.model, match_id=match_id, at=clock.now())
+                    usage_of(
+                        call,
+                        provider=model.provider,
+                        asked=model.model,
+                        match_id=match_id,
+                        at=clock.now(),
+                    )
                 )
 
             def agent_for(gate: Callable[[], None]) -> Agent:
                 """Build the agent of one decision, with the seat's gate."""
-                return ClaudeAgent(
+                return agent_type(
                     client,
-                    settings=claude,
+                    settings=asked,
                     fallback=HeuristicPolicy(),
                     on_call=on_call,
                     before_call=gate,
@@ -509,7 +646,7 @@ def claude_entries(  # noqa: PLR0913 (the guards and the settings, all keyword-o
                 match_id=match_id,
                 provider=model.provider,
                 model=model.model,
-                effort=claude.effort,
+                effort=asked.effort,
                 bound_usd=bound,
                 guard=guard,
                 recorder=recorder,
@@ -527,13 +664,13 @@ def claude_entries(  # noqa: PLR0913 (the guards and the settings, all keyword-o
             seat=seat,
             available=available,
             difficulties=DIFFICULTIES,
-            default_difficulty=settings.claude_difficulty,
+            default_difficulty=default_difficulty,
             metered=True,
             hidden_when_unavailable=True,
             commentary="comment",
         )
 
-    return tuple(entry(model) for model in CLAUDE_MODELS)
+    return tuple(entry(model) for model in models)
 
 
 def built_in_agents(
@@ -555,14 +692,14 @@ def built_in_agents(
 def catalogue_bot_ids() -> frozenset[str]:
     """Return the ids of the built-in bots: the only bots a metric's label names.
 
-    They are the ladder, the TD variants' bots and the Claude bots (BG-63, BG-88,
-    BG-65). The metrics count every
-    other bot as ``external`` (ADR-018): an outside bot's id is its operator's choice,
-    and a label never takes one.
+    They are the ladder, the TD variants' bots and the paid bots, Claude's and
+    ChatGPT's (BG-63, BG-88, BG-65, BG-84). The metrics count every other bot as
+    ``external`` (ADR-018): an outside bot's id is its operator's choice, and a label
+    never takes one.
     """
     return frozenset(
         {str(entry.id) for entry in built_in_entries()}
-        | {str(model.bot_id) for model in CLAUDE_MODELS}
+        | {str(model.bot_id) for model in PAID_MODELS}
     )
 
 
@@ -794,6 +931,7 @@ def build_application(  # noqa: PLR0913
     analyser: PositionAnalyser | None = None,
     ratings: Ratings | None = None,
     claude_client: LlmClient | None = None,
+    openai_client: LlmClient | None = None,
     notices: NoticeSink | None = None,
     metrics: PrometheusMetrics | None = None,
 ) -> Application:
@@ -826,6 +964,9 @@ def build_application(  # noqa: PLR0913
     :param claude_client: The client the Claude bots call through
         (:func:`claude_client_from`, or a fake in tests); without one, the catalogue has
         no Claude bot and stand-ins play the stored Claude matches (BG-65).
+    :param openai_client: The client the ChatGPT bots call through
+        (:func:`openai_client_from`, or a fake in tests); without one, the catalogue has
+        no ChatGPT bot and stand-ins play the stored ChatGPT matches (BG-84).
     :param notices: Takes the notice of a paid model's seat that falls back for a whole
         match; logged unless given (:func:`log_notice`).
     :param metrics: The metrics the server records to and serves; when none is given, a
@@ -833,7 +974,7 @@ def build_application(  # noqa: PLR0913
         at all otherwise (BG-74).
     :return: Every use case, wired to the same database and buses. The built-in bots a
         match may be started against are the catalogue's: the whole ladder, and the
-        Claude bots when a client is given.
+        Claude and ChatGPT bots when their clients are given.
     """
     the_settings = Settings() if settings is None else settings
     policy = session_policy(the_settings)
@@ -877,7 +1018,7 @@ def build_application(  # noqa: PLR0913
         usage=the_database.llm_usage, budget=budget, metrics=recording
     )
     claude = (
-        ()
+        standby_entries(the_notices, CLAUDE_MODELS)
         if claude_client is None
         else claude_entries(
             claude_client,
@@ -888,17 +1029,31 @@ def build_application(  # noqa: PLR0913
             notices=the_notices,
         )
     )
-    standby = standby_entries(the_notices) if claude_client is None else ()
+    chatgpt = (
+        standby_entries(the_notices, OPENAI_MODELS)
+        if openai_client is None
+        else openai_entries(
+            openai_client,
+            guard=llm_guard.for_provider(off=the_settings.openai_kill_switch),
+            recorder=recorder,
+            settings=the_settings,
+            clock=the_clock,
+            notices=the_notices,
+        )
+    )
     ladder = built_in_entries()
     if the_analyser is not None:
         ladder = with_analysis(ladder, the_analyser)
-    catalogue = BuiltInCatalogue(
-        (*ladder, *claude), read_ratings() if ratings is None else ratings
+    listed = (
+        *ladder,
+        *(() if claude_client is None else claude),
+        *(() if openai_client is None else chatgpt),
     )
+    catalogue = BuiltInCatalogue(listed, read_ratings() if ratings is None else ratings)
     tuning = BotTuning(
         deadline=the_settings.bot_deadline, budget=the_settings.bot_budget
     )
-    seated = (*catalogue.entries, *standby)
+    seated = (*ladder, *claude, *chatgpt)
 
     def timed(seating: BotSeating) -> BotSeating:
         """Time the decisions of the seating's agents, when the metrics are on."""
@@ -1245,8 +1400,9 @@ def create_app(
     """Build the web app that uvicorn serves, with ``--factory``.
 
     It reads the settings, builds the server over the store they name
-    (:func:`database_for`, :func:`build_application`), with the Claude bots when the
-    ``llm`` extra and an API key let it (:func:`claude_client_from`), and puts the REST
+    (:func:`database_for`, :func:`build_application`), with the Claude and ChatGPT bots
+    when the ``llm`` extra and their API keys let it (:func:`claude_client_from`,
+    :func:`openai_client_from`), and puts the REST
     API over its use cases, with the matches' live channels, which listen to the
     application's event and decision buses and admit the pages of the settings' allowed
     origins, the Bot API's channels, which listen to the decision bus (BG-50), and a
@@ -1287,6 +1443,7 @@ def create_app(
             database=database_for(settings),
             settings=settings,
             claude_client=claude_client_from(the_environ),
+            openai_client=openai_client_from(the_environ),
         )
         if application is None
         else application

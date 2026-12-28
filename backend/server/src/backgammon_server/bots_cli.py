@@ -19,12 +19,13 @@ which two play: an outside bot and a built-in one, or two outside bots. The form
 session, with the Jacoby rule). The match waits for its bots to connect: each finds it
 in its list of matches and in its decisions.
 
-``llm`` is the operator's hand on the paid models, the Claude bots today (BG-65):
-``llm off`` turns the kill switch on, so that no paid model plays, and the server stops
-offering Claude within a few seconds while running matches fall back to the heuristic
-bot; ``llm on`` turns it off again; ``llm status`` shows the switch and what the calls
-of the UTC day have cost, per model, beside this environment's
-``BG_LLM_DAILY_BUDGET_USD``; ``llm clean-up`` removes the records older than
+``llm`` is the operator's hand on the paid models, the Claude bots and the ChatGPT bots
+(BG-65, BG-84): ``llm off`` turns the kill switch on, so that no paid model plays, and
+the server stops offering Claude and ChatGPT within a few seconds while running matches
+fall back to the heuristic bot; ``llm on`` turns it off again; ``llm status`` shows the
+switch and what the calls of the UTC day have cost, per model, beside this
+environment's ``BG_LLM_DAILY_BUDGET_USD``, and says so when ``BG_OPENAI_KILL_SWITCH``
+keeps the ChatGPT bots off; ``llm clean-up`` removes the records older than
 ``BG_LLM_USAGE_RETENTION_DAYS``.
 
 ``snippets`` prints what an operator copies to connect a bot: a Python SDK bot and the
@@ -217,9 +218,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     llm = commands.add_parser(
         "llm",
-        help="turn the paid models (the Claude bots) off or on, or see their spend",
+        help="turn the paid models (Claude and ChatGPT) off or on, or see their spend",
         description=(
-            "The kill switch and the spend of the paid models, the Claude bots: off "
+            "The kill switch and the spend of the paid models, Claude and ChatGPT: off "
             "turns the switch on, so no paid model plays and running matches fall "
             "back to the heuristic bot within a few seconds; on turns it off again; "
             "status shows the switch and the UTC day's spend; clean-up removes the "
@@ -429,8 +430,8 @@ async def _llm(operator: Operator, action: str, settings: Settings) -> None:
             await operator.set_llm_switch.execute(on=True)
             print(
                 "The paid models are off: the kill switch is on. Within a few seconds "
-                "the server stops offering Claude, and running matches fall back to "
-                "the heuristic bot at their next move.\n"
+                "the server stops offering Claude and ChatGPT, and running matches "
+                "fall back to the heuristic bot at their next move.\n"
                 f"Turn them back on with: {PROGRAM} llm on"
             )
         case "on":
@@ -469,6 +470,11 @@ def _status(status: LlmStatus, settings: Settings) -> str:
         f"${total.cost_usd:.4f}"
         for total in status.totals
     )
+    if settings.openai_kill_switch:
+        lines.append(
+            "ChatGPT: off by BG_OPENAI_KILL_SWITCH in this environment, whatever the "
+            "switch above says; Claude is not affected."
+        )
     return "\n".join(lines)
 
 

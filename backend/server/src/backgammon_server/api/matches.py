@@ -87,8 +87,8 @@ def matches_router(  # noqa: PLR0913 (the parts the app wires in, mostly keyword
             "lists; `random` still names `bot-random`. A bot with levels, such as "
             "Claude, plays at the `difficulty` the request chooses, or at its "
             "default; the match keeps it. A guest may have only a few matches against "
-            "bots in progress, and one against Claude. The match starts between "
-            "games; `Location` names it."
+            "bots in progress, and one against a paid bot (Claude or ChatGPT). The "
+            "match starts between games; `Location` names it."
         ),
         responses={
             HTTPStatus.CREATED: {
@@ -109,7 +109,7 @@ def matches_router(  # noqa: PLR0913 (the parts the app wires in, mostly keyword
                 "`BOT_UNAVAILABLE`: the bot exists but cannot play now, such as Claude "
                 "while the kill switch is on or the day's budget is spent; or "
                 "`LIMIT_REACHED`: the guest already has as many matches against bots "
-                "in progress as it may, or a match against Claude."
+                "in progress as it may, or a match against a paid bot."
             ),
             HTTPStatus.UNPROCESSABLE_CONTENT: documented_refusal(
                 "`INVALID_MESSAGE`: the body is not a valid `CreateMatchRequest`; or "

@@ -1,9 +1,9 @@
 """The seats of the bots whose plays are paid calls: guarded, timed, recorded (BG-65).
 
-A metered bot decides by calling a paid model's API: the three Claude bots today, one
-per model (:data:`CLAUDE_MODELS`), and a ChatGPT bot later. Nothing here names a
-provider's SDK: the composition root builds the agent that calls the model, and this
-module seats it.
+A metered bot decides by calling a paid model's API: the three Claude bots, one per
+model (:data:`CLAUDE_MODELS`, BG-65), and the two ChatGPT bots (:data:`OPENAI_MODELS`,
+BG-84). Nothing here names a provider's SDK: the composition root builds the agent that
+calls the model, and this module seats it, the same way for every provider.
 
 - :class:`MeteredSeat` builds the agent of each decision with a gate, which the agent
   calls just before it calls its model (BG-82's ``before_call``), and nowhere else. The
@@ -58,6 +58,9 @@ from backgammon_server.application.ports import Clock
 __all__ = [
     "ANTHROPIC",
     "CLAUDE_MODELS",
+    "OPENAI",
+    "OPENAI_MODELS",
+    "PAID_MODELS",
     "AgentFor",
     "LlmModel",
     "MeteredSeat",
@@ -69,6 +72,9 @@ _LOGGER: Final = logging.getLogger(__name__)
 
 ANTHROPIC: Final = "anthropic"
 """The provider of the Claude models, as the usage records name it."""
+
+OPENAI: Final = "openai"
+"""The provider of the ChatGPT models, as the usage records name it."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -122,6 +128,34 @@ CLAUDE_MODELS: Final[tuple[LlmModel, ...]] = (
     ),
 )
 """The Claude bots, one per model, presumably weakest first (spec BG-65, Q001)."""
+
+OPENAI_MODELS: Final[tuple[LlmModel, ...]] = (
+    LlmModel(
+        bot_id=UserId("bot-gpt-6-luna"),
+        display_name="GPT-6 Luna",
+        summary=(
+            "OpenAI's small GPT chooses each play and says why in one line. Its cube "
+            "decisions are the heuristic bot's."
+        ),
+        provider=OPENAI,
+        model="gpt-6-luna",
+    ),
+    LlmModel(
+        bot_id=UserId("bot-gpt-6-3-astra"),
+        display_name="GPT-6.3 Astra",
+        summary=(
+            "OpenAI's flagship GPT here chooses each play and says why in one line; it "
+            "takes the longest. Its cube decisions are the heuristic bot's."
+        ),
+        provider=OPENAI,
+        model="gpt-6.3-astra",
+    ),
+)
+"""The ChatGPT bots, one for each OpenAI model of the price table, weakest first (spec
+BG-84, Q001). Their ids are ``bot-`` and the arena's name for the model."""
+
+PAID_MODELS: Final[tuple[LlmModel, ...]] = (*CLAUDE_MODELS, *OPENAI_MODELS)
+"""Every paid bot, in the order the catalogue lists them: Claude's, then ChatGPT's."""
 
 
 _NOTICES: Final[Mapping[NoticeReason, str]] = MappingProxyType(

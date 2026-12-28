@@ -305,16 +305,33 @@ class DailyBudget:
 class LlmGuard:
     """Whether a paid model may be called now: the switch is off and the budget allows.
 
+    One switch and one budget guard every provider (the owner's cap is a limit of the
+    day, whoever serves the call). A provider the operator has turned off on its own,
+    as ``BG_OPENAI_KILL_SWITCH`` does, has a guard of its own over the same switch and
+    budget (:meth:`for_provider`), which refuses with ``switched_off`` whatever they
+    say.
+
     :param switch: The operator's kill switch.
     :param budget: The day's budget.
+    :param off: Whether this guard's provider is turned off on its own.
     """
 
-    __slots__ = ("budget", "switch")
+    __slots__ = ("_off", "budget", "switch")
 
-    def __init__(self, *, switch: KillSwitch, budget: DailyBudget) -> None:
-        """Keep the switch and the budget."""
+    def __init__(
+        self, *, switch: KillSwitch, budget: DailyBudget, off: bool = False
+    ) -> None:
+        """Keep the switch, the budget and whether the provider is off."""
         self.switch = switch
         self.budget = budget
+        self._off = off
+
+    def for_provider(self, *, off: bool) -> "LlmGuard":
+        """Return the guard of one provider: this one's switch and budget, shared.
+
+        :param off: Whether the provider is turned off on its own.
+        """
+        return LlmGuard(switch=self.switch, budget=self.budget, off=off)
 
     async def refusal(self, bound_usd: float) -> GuardRefusal | None:
         """Return why a call that costs at most ``bound_usd`` may not start, if so.
@@ -325,7 +342,7 @@ class LlmGuard:
         :param bound_usd: The most the call can cost.
         :return: ``None`` when it may start.
         """
-        if await self.switch.is_on():
+        if await self.switch.is_on() or self._off:
             return "switched_off"
         try:
             allowed = await self.budget.allows(bound_usd)
@@ -360,7 +377,7 @@ class LlmGuard:
         :return: The reservation to give back with :meth:`release` when the call ends,
             or the refusal.
         """
-        if self.switch.on:
+        if self.switch.on or self._off:
             return "switched_off"
         reservation = self.budget.reserve(bound_usd)
         return "budget_spent" if reservation is None else reservation
