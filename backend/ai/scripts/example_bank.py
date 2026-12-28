@@ -1,13 +1,13 @@
-"""Write a bank of solved positions for the LLM players' ``examples`` strategy (BG-91).
+r"""Write a bank of solved positions for the LLM players' ``examples`` strategy (BG-91).
 
 Every decision with a choice in the recorded games is ranked by an engine (a TD bot
 at 0 or 1 ply), and its position, roll, best play, next best play and the equity
 between them become a line of a gzipped JSON Lines file, which
 ``backgammon-arena ... --strategy examples --examples-bank PATH`` shows the model::
 
-    uv run backgammon-arena roundrobin td-expert-deep-1ply td-expert-80-1ply --money \\
+    uv run backgammon-arena roundrobin td-expert-deep-1ply td-expert-80-1ply --money \
         --duplicate --games 200 --seed 99 --record runs/bank-games
-    uv run python backend/ai/scripts/example_bank.py runs/bank-games \\
+    uv run python backend/ai/scripts/example_bank.py runs/bank-games \
         --advisor td-expert-deep-1ply --out runs/td-expert-deep-bank.jsonl.gz
 
 The games should not be the ones the bank is then tested on: a different seed, and
@@ -27,7 +27,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("records", nargs="+", type=Path, help="record files or folders")
     parser.add_argument("--advisor", default=ADVISOR_DEFAULT, help="the ranking bot")
-    parser.add_argument("--out", type=Path, required=True, help="the .jsonl.gz to write")
+    parser.add_argument(
+        "--out", type=Path, required=True, help="the .jsonl.gz to write"
+    )
     arguments = parser.parse_args(argv)
     files = sorted(
         path
