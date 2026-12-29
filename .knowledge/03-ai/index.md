@@ -71,3 +71,6 @@ What a language model does best beside an engine that plays far better (BG-91): 
 
 ## 24-the-ladder.md - The Ladder
 Games won out of 10 against PubEval and the two best networks, by category (BG-92): Claude alone 1.4 to 2.8, with the notes or the book about the same, with TD-Gammon as a tool 4.5 to 7.0 at the engine's level for a quarter of the cost; every move graded by GNU Backgammon (Claude alone 68 thousandths a move, with the tool 6.2, PubEval 30.5), and our best network against GNU Backgammon (4.4 games in 10 at its world-class setting, level with its fast one).
+
+## 25-longer-training.md - Longer Training
+TD Expert Deep and TD Expert 80 trained on from 300,000 to 1,000,000 games (BG-93), every snapshot graded by GNU Backgammon on the same positions: small, late gains (TD Expert Deep 6.0 to 5.6 thousandths a move at 1 ply, 2.9 to 2.7 at 2 plies, GNU Backgammon's world-class band), a passed gate against its parent (+0.039 points a game) and the new model `td-expert-deep-1m`; TD Expert 80's gain does not show in games.

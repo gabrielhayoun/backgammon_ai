@@ -1,0 +1,65 @@
+{
+  "format": "backgammon-td-network",
+  "format_version": 3,
+  "encoding": "expert-v1",
+  "dtype": "float32",
+  "shapes": {
+    "hidden_weights": [
+      229,
+      128
+    ],
+    "hidden_biases": [
+      128
+    ],
+    "second_weights": [
+      128,
+      64
+    ],
+    "second_biases": [
+      64
+    ],
+    "output_weights": [
+      64,
+      5
+    ],
+    "output_biases": [
+      5
+    ]
+  },
+  "weights_sha256": "a427651956910ec19d3931a42c2f963e4c6644df770101f11598505053b5d622",
+  "provenance": {
+    "run_id": "expert-deep",
+    "games": 1000000,
+    "seed": 1,
+    "hyperparameters": {
+      "algorithm": "td-lambda-greedy-0ply",
+      "hidden_units": 128,
+      "initial_scale": 0.1,
+      "planned_games": 300000,
+      "rate_end": 0.01,
+      "rate_start": 0.1,
+      "round_size": 1,
+      "second_units": 64,
+      "trace_decay": 0.7
+    }
+  },
+  "layers": [
+    229,
+    128,
+    64,
+    5
+  ],
+  "gating": {
+    "opponent": "champion",
+    "opponent_sha256": "9b8d0d0e15fc5acb5b07cd8dc0012645c181dc368f4051a092be2c44e795a1a1",
+    "games": 10000,
+    "seed": 0,
+    "points_per_game": 0.0389,
+    "points_low": 0.014876453082786532,
+    "points_high": 0.06292354691721347,
+    "win_rate": 0.5119,
+    "gammons": 1349,
+    "backgammons": 42,
+    "commit": "170fbbe6fcac6de4be95c0fed6568b2f4c709c06"
+  }
+}

@@ -206,7 +206,7 @@ Four bots are added to `GET /api/v1/bots`, after the ladder's seven and before C
 
 - **One seed for each model.** A model is one run: another seed would give other weights, and the gates measure the networks as they are, not the training process. The differences of +0.11 are well above the noise of a gate (±0.025), but a single run cannot say how much of the difference between two expert networks (all within ±0.03 points a game) is the shape and how much is the draw. The three expert networks are, for this campaign, a tie.
 - **Gates at 0 plies, without the cube.** Every gate and the curves are single money games without the cube at 0 plies, as the champion's was; how the models compare with the cube, in matches, is the round-robin's (above); how they compare when searching deeper, the 1-ply bots' there.
-- **300,000 games, one schedule.** The campaign follows the champion's recipe so that the shape is the only variable. A larger network may need more games or another rate, and the expert inputs might need less; neither was tried.
+- **300,000 games, one schedule.** The campaign follows the champion's recipe so that the shape is the only variable. A larger network may need more games or another rate, and the expert inputs might need less; neither was tried. BG-93 later continued TD Expert Deep and TD Expert 80 to 1,000,000 games at the final rate: [Longer Training](25-longer-training.md).
 - **The curves are noisy** (400 games a point, ±0.13) and the gates are what to trust, as the champion's page says of its own curve.
 - **The shot count over-counts** in rare positions (the rule that both dice must be played, BG-87); the networks learn from the count as it is.
 - **The runs shared the machine** with other software, so the times are lower bounds.

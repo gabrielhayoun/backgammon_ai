@@ -80,6 +80,7 @@ ratings from round-robins. The external AI lane builds the MCP server on the Pyt
 | BG-62 | MCP game finding and the Claude Code acceptance run | External AI | Medium | `ft/BG-62-mcp-game-finding` |
 | BG-87 | TD model variants: expert inputs, larger and deeper networks, named models | Built-in AI | High | `ft/BG-87-td-variants` |
 | BG-88 | Train, compare and promote the TD variants | Built-in AI | High | `test/BG-88-td-variants-campaign` |
+| BG-93 | Keep training the best networks to a million games, graded by GNU Backgammon | Built-in AI | Medium | `ft/BG-93-longer-training` |
 
 - [ ] **BG-53: TD network: Tesauro encoding, forward pass, model files and `TDEvaluator`**
 
@@ -1314,3 +1315,47 @@ Plan:
 - [ ] The report page is written, with the verdict
 - [ ] No linter errors
 - [ ] Meets acceptance criteria
+
+- [ ] **BG-93: Keep training the best networks to a million games, graded by GNU Backgammon**
+
+**Issue Type:** Task
+
+**Summary:** Keep training the best networks to a million games, graded by GNU Backgammon
+
+**Effort Estimate:** Medium (for reference only)
+
+**Labels:** m4, built-in-ai, td, training, report
+
+**Parent Epic:** EPIC-04-TD-GAMMON-MCP (M4 TD-Gammon and the MCP Server)
+
+**Milestone / Lane:** M4 / Built-in AI lane
+
+**Branch:** `ft/BG-93-longer-training`
+
+**Description:**
+BG-88's caveat said 300,000 games and one schedule were the only ones tried. The owner asked
+how good the networks can get: TD Expert Deep and TD Expert 80 resume from their exact
+300,000-game states and play on to 1,000,000 games at the final rate, with a snapshot every
+50,000 games; GNU Backgammon (BG-92) grades every snapshot on the same positions at 0 and
+1 ply (and the first and last at 2 plies), each is gated against its parent, and a network
+that passes is added beside the others, never in the champion's place.
+
+**Acceptance Criteria:**
+- [ ] Both runs resumed exactly and played to 1,000,000 games, under `nice`, with snapshots
+- [ ] A learning curve of each, graded by GNU Backgammon on the same positions
+- [ ] Each gated against its 300,000-game parent; one that passes promoted under a new name
+- [ ] The best network played against GNU Backgammon's world-class setting
+
+**Dependencies:**
+- Depends on: BG-88 (the runs), BG-92 (the GNU Backgammon judge)
+
+**Paths:**
+- Spec and plan: `.knowledge/artifacts/tickets/BG-93/`; the report: `.knowledge/03-ai/25-longer-training.md`; the figures: `.knowledge/03-ai/extras/td-long-2026-12/`; the model: `backend/ai/src/backgammon_ai/models/td-expert-deep-1m/`.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-93/`
+- [ ] The report page is written, with the verdict
+- [ ] `make check` passes
+- [ ] Meets acceptance criteria
+
+---

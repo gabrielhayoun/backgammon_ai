@@ -1,0 +1,11 @@
+{
+ "td": "td-expert-deep-1m-1ply",
+ "gnubg_plies": 2,
+ "games": 2000,
+ "td_wins": 920,
+ "td_ppg": -0.114,
+ "td_ppg_interval": [
+  -0.16987948714406284,
+  -0.058120512855937174
+ ]
+}
