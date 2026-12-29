@@ -183,7 +183,7 @@ The frontend is React 19, TypeScript in strict mode, Vite and Tailwind CSS 4, wi
 
 ## Documentation
 
-The documentation site is built from the knowledge base in `.knowledge/` and the docstrings of every Python package: the architecture overview and the decision records, the game domain, the AI players, the frontend, the wire protocol with the REST reference and the Bot API, operations, and an API reference. It is not published on a public address: GitHub Pages from a private repository needs a paid plan, and [ADR-015](.knowledge/artifacts/architecture/ADR-015-docs-stack.md) records that decision and how to publish it later. Build and read it locally:
+The documentation site is built from the knowledge base in `.knowledge/` and the docstrings of every Python package: the architecture overview and the decision records, the game domain, the AI players, the frontend, the wire protocol with the REST reference and the Bot API, operations, and an API reference. It is not published on a public address yet: [ADR-015](.knowledge/artifacts/architecture/ADR-015-docs-stack.md) records that decision and how to publish it. Build and read it locally:
 
 ```bash
 make docs        # build it into docs/_build/html; any warning fails the build
@@ -194,7 +194,7 @@ The same pages are readable on GitHub, starting at [`.knowledge/index.md`](.know
 
 ## Running and deploying
 
-The platform runs on your machine, natively: `make setup`, then `make api` and `make dev` in two terminals (see the quick start). It is not deployed anywhere, by the owner's choice: [ADR-016](.knowledge/artifacts/architecture/ADR-016-deployment.md) (2026-12-26) checked the free hosts, found that Railway Free with Neon Free would be fully free, and the owner declined to create the accounts and to expose the app publicly. There is no demo URL, so the animated demo above is the showcase. The documentation site is a local build too, with `make docs-serve`, and the repository is private. What a production run would need is in the deployment page of the documentation (`.knowledge/05-operations/06-deployment.md`).
+The platform runs on your machine, natively: `make setup`, then `make api` and `make dev` in two terminals (see the quick start). It is not deployed anywhere, by the owner's choice: [ADR-016](.knowledge/artifacts/architecture/ADR-016-deployment.md) (2026-12-26) checked the free hosts, found that Railway Free with Neon Free would be fully free, and the owner declined to create the accounts and to expose the app publicly. There is no demo URL, so the animated demo above is the showcase. The documentation site is a local build too, with `make docs-serve`. What a production run would need is in the deployment page of the documentation (`.knowledge/05-operations/06-deployment.md`).
 
 ## Credits
 

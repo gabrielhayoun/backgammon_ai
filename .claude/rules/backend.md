@@ -7,7 +7,7 @@ paths:
 
 # Backend rules
 
-These complement `AGENTS.md`; the standard IDs refer to `.claude/context/coding-standards.md`.
+These complement `AGENTS.md`; the standard IDs (Y/Z, PY/PZ, TY/TZ) cite the author's coding-standards catalogue, which is not published with the repository.
 
 - **Package boundaries are architecture.**
   - `backgammon_engine` has zero runtime dependencies and does no I/O.

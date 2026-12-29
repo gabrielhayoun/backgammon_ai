@@ -25,7 +25,7 @@ Version 1 plays full matches: the doubling cube, gammons and backgammons, matche
 
 - The Anthropic API, for the Claude opponent: three catalogue bots, one per model (BG-65). It is optional: without an API key the bots are hidden.
 - MCP clients such as Claude Code and Claude Desktop, through `backgammon_mcp`.
-- GitHub Actions for CI. GitHub Pages can host the documentation site, but it is not used: Pages from a private repository needs a paid plan, and the site is built and read locally instead ([ADR-015](ADR-015-docs-stack.md)).
+- GitHub Actions for CI, switched off for now. GitHub Pages can host the documentation site, but it is not used: the site is built and read locally ([ADR-015](ADR-015-docs-stack.md)). The repository is public since 2026-12-29, so publishing it would cost nothing.
 
 ### Out of scope for version 1
 

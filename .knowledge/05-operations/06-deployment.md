@@ -82,7 +82,7 @@ Not run: no account exists and none will be created under the current decision. 
 
 ## The documentation site
 
-The site you are reading is built from the knowledge base and the code's docstrings. It is not published on a public address. GitHub Pages from a private repository needs a paid plan, and on the free plan the repository would have to be public; the owner has chosen neither, so `docs.yml` builds the site on every change but deploys nothing. ADR-015 records this and how to publish later.
+The site you are reading is built from the knowledge base and the code's docstrings. It is not published on a public address. The repository is public since 2026-12-29, so GitHub Pages would cost nothing, but turning it on is the owner's decision and Actions are switched off, so nothing deploys the site. ADR-015 records this and how to publish it.
 
 | Task | How |
 |---|---|

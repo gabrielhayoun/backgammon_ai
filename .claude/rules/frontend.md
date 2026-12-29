@@ -5,7 +5,7 @@ paths:
 
 # Frontend rules
 
-These complement `AGENTS.md`; the standard IDs refer to `.claude/context/coding-standards.md`.
+These complement `AGENTS.md`; the standard IDs (Y/Z, PY/PZ, TY/TZ) cite the author's coding-standards catalogue, which is not published with the repository.
 
 - **The client never implements game rules.** It walks the legal-move graph the server sends after each roll and submits the chosen leaf id (ADR-003). If you need a rule in TypeScript, the server is missing a field.
 - **Layering.**

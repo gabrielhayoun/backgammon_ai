@@ -26,7 +26,9 @@ it in minutes (G5, US-31, US-32).
   - the final end-to-end acceptance (BG-81);
   - development without Docker, which the owner asked for on 2026-12-26 (BG-85);
   - short shareable clips of the recorded games, with the models' comments as captions
-    (BG-89).
+    (BG-89);
+  - the repository made public, with a cleaned history, at the owner's request of 2026-12-29
+    (BG-94).
 - **Done when:**
   - Lighthouse scores at least 90, with accessibility at least 95, on the main pages, and a
     whole turn can be played by keyboard alone (BG-77);
@@ -1129,6 +1131,83 @@ uploads anything. It was recorded on 2026-12-26, at the owner's request.
   `ft/BG-89-shareable-clips`
 - [ ] `make check` passes
 - [ ] Documentation updated (how to make a clip)
+- [ ] Meets acceptance criteria
+
+---
+
+- [ ] **BG-94: Publish the repository with a cleaned history**
+
+**Issue Type:** Task
+
+**Summary:** Publish the repository with a cleaned history
+
+**Effort Estimate:** Small (for reference only)
+
+**Labels:** m6, platform, showcase, security
+
+**Parent Epic:** EPIC-06-SHIP (M6 Ship)
+
+**Milestone / Lane:** M6 Ship / Platform lane
+
+**Branch:** `conf/BG-94-public-release`
+
+**Description:**
+On 2026-12-29 the owner asked to make the repository public, once it was checked to be safe, so
+that a post can link to it. The check found no secret and no book content in any pushed commit.
+It found two things that cannot stay: agent tooling that came from a private template (the
+workflow skills and commands, the coding-standards packs and their tools, the issue and
+pull-request templates, and the template's first commits), which the owner does not publish;
+and personal email addresses in the commits' metadata. A published repository cannot drop
+either from its history, because GitHub keeps every pull request's commits. So the private
+repository becomes an archive, and a new public repository takes its name, with a history
+rewritten from the archive's `main`.
+
+**Acceptance Criteria:**
+- [ ] `main` no longer tracks the template's tooling, which stays on the owner's disk,
+  git-ignored; `make validate-context` passes without it and says so
+- [ ] The issue and pull-request templates and the knowledge base's folder READMEs are the
+  project's own words, and the template's pull-request summary workflow is gone
+- [ ] The pages that said the repository is private say it is public
+- [ ] The public history keeps every project commit from the workspace's set-up on, never
+  contains a template file, and has the GitHub no-reply address as every author's and
+  committer's email; its last tree is identical to the archive's `main`
+- [ ] gitleaks and a pattern search over every public commit find no secret, and searches find
+  no template file, no book content and no personal email address
+- [ ] The public repository has Actions switched off, as the archive has, and private
+  vulnerability reporting on, as `SECURITY.md` says
+
+**Technical Details:**
+
+**Packages and Paths:**
+- `.gitignore`, `Makefile` (`validate-context`, `format-context`), `.github/`, `.claude/rules/`
+- `AGENTS.md`, `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`
+- `.knowledge/README.md` and the READMEs under `.knowledge/artifacts/`, the getting-started
+  pages, the deployment page, the architecture overview, and a dated note on ADR-015
+
+**Dependencies:**
+- Blocks: none
+- Is Blocked By: BG-81
+- Related To: BG-78 (the docs site, which a public repository could host for free), BG-90 (the
+  books, which stay local)
+
+**Testing Requirements:**
+- Unit Tests: none; no code changes
+- Integration Tests: `make check` and `make docs` in a fresh checkout of the branch, where the
+  tooling is absent
+- E2E Tests: none
+- Manual Testing: a fresh clone of the public repository, searched as above, its last tree
+  compared with the archive's
+
+**Implementation Notes:**
+- The history is rewritten in a scratch clone with git-filter-repo, run with `uvx` and never a
+  project dependency; the archive is never force-pushed.
+- The local clone's `origin` points to the archive, so its old branches can never reach the
+  public repository.
+
+**Definition of Done:**
+- [ ] Spec and plan written in `.knowledge/artifacts/tickets/BG-94/`
+- [ ] `make check` passes in a fresh checkout of `conf/BG-94-public-release`
+- [ ] The public repository is live, and the checks above pass on a fresh clone of it
 - [ ] Meets acceptance criteria
 
 ---

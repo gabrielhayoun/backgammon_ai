@@ -8,7 +8,7 @@ Only the `main` branch is supported. No version is tagged yet: the first release
 
 Please **do not open a public issue** for a security problem.
 
-Report it privately instead. The repository is private, and the owner has chosen to keep it so: only its collaborators can see it, so tell the owner directly. If it is ever made public, open its **Security** tab and choose **Report a vulnerability** (GitHub offers private reporting for public repositories, and the owner would turn it on). Include:
+Report it privately instead: open the repository's **Security** tab and choose **Report a vulnerability**, which only the owner can read. Include:
 
 - what is affected (a file, an endpoint or a feature);
 - how to reproduce it;
@@ -30,5 +30,5 @@ You should get an acknowledgement within a week. Fixes are released on `main` an
   - the operator removes the guests that never played with `backgammon-guests clean-up`; a guest with a match is never removed.
 
   There are no accounts and no passwords, and a guest's history cannot be moved to another browser: clearing the cookie starts over.
-- **Dependencies.** Dependabot proposes updates, which wait 14 days after a release. The final acceptance (BG-81, 2026-12-28) audited the locked Python set with `pip-audit` and the frontend with `npm audit`: npm found nothing, and the one Python finding is Pillow 13.0.0 (CVE-2026-137940, an overflow in `ImageMath` that a crafted TIFF can trigger), a development-only dependency that composes the README's images, never in the server image, with no fixed release yet. The git history was searched for secrets and holds only placeholders and planted test canaries.
+- **Dependencies.** Dependabot proposes updates, which wait 14 days after a release. The final acceptance (BG-81, 2026-12-28) audited the locked Python set with `pip-audit` and the frontend with `npm audit`: npm found nothing, and the one Python finding is Pillow 13.0.0 (CVE-2026-137940, an overflow in `ImageMath` that a crafted TIFF can trigger), a development-only dependency that composes the README's images, never in the server image, with no fixed release yet. The git history was searched for secrets at the final acceptance and again, with gitleaks and a pattern search over every commit, before the repository was made public (BG-94): it holds only placeholders and planted test canaries.
 - **Public deployment.** Nothing is deployed, and nothing will be under the current decision: the platform runs on the owner's machine (ADR-016, accepted as the local-only decision on 2026-12-28). If that is ever reversed, the review on the Deployment page of the operations chapter applies first. Its open items are that the server sets no security headers (HSTS, a content security policy, `X-Content-Type-Options`, `frame-ancestors`) and that no scheduler runs the guest clean-up or prunes the arena's finished matches.

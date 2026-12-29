@@ -28,7 +28,7 @@ node_modules/
 # scans, their OCR text, the chunks and the indexes. Copyrighted, so never committed.
 /documents/
 
-# Docs: build output, and pages generated from .claude/context and .knowledge
+# Docs: build output, and the knowledge pages mirrored at build time
 docs/_build/
 docs/knowledge/
 docs/standards/
@@ -41,6 +41,15 @@ docs/standards/
 # Local tool settings, and git worktrees that Claude Code agents create
 .claude/settings.local.json
 .claude/worktrees/
+
+# Agent tooling that came from a private template: the workflow skills and commands, the
+# coding-standards packs and their tools. It stays on the owner's disk and is never
+# published (BG-94).
+/.claude/commands/
+/.claude/context/
+/.claude/skills/
+/.claude/tools/
+/.agents/
 
 # Editors and OS
 .idea/
