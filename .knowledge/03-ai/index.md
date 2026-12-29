@@ -68,3 +68,6 @@ Retrieval from the owner's own backgammon book, kept on the owner's machine, and
 
 ## 23-llm-with-the-engine.md - LLM with the Engine
 What a language model does best beside an engine that plays far better (BG-91): a tournament of the ten network bots in 90,000 money games (TD Expert Deep at 1 ply is best against the field, level with the champion head to head), the three roles handed to Claude (`advice`: the engine's top plays; `examples`: solved positions with the same roll; `explain`: the engine plays and the model says why), the results (with the advice every model plays at the engine's level for a quarter to a fifth of its cost alone; examples do not help), the explanations, the caveats and the commands.
+
+## 24-the-ladder.md - The Ladder
+Games won out of 10 against PubEval and the two best networks, by category (BG-92): Claude alone 1.4 to 2.8, with the notes or the book about the same, with TD-Gammon as a tool 4.5 to 7.0 at the engine's level for a quarter of the cost; every move graded by GNU Backgammon (Claude alone 68 thousandths a move, with the tool 6.2, PubEval 30.5), and our best network against GNU Backgammon (4.4 games in 10 at its world-class setting, level with its fast one).

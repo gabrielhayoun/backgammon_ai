@@ -1,0 +1,18 @@
+warning: The `native-tls` setting is deprecated and will be removed in a future release. Use `system-certs` instead.
+Round-robin of td-1ply and pubeval: 2,000 games for each of 1 pair, from seed 20261228.
+Single money games without the cube; in each pair the first-named bot plays White in even games and Black in odd ones.
+Each pair of games has the same dice, with the sides swapped.
+Each round plays every pair once, in an order the seed shuffles.
+
+Results by pair, from the first-named bot's side
+Pair                    Games won  Win rate  95% interval    Points per game  95% interval      Games
+td-1ply v pubeval  1,340 of 2,000     67.0%  64.9% to 69.0%           +0.519  +0.462 to +0.576  2,000
+
+Ranking by share of games won, all pairs pooled
+#  Bot           Games won  Win rate  95% interval    Points per game  95% interval
+1  td-1ply  1,340 of 2,000     67.0%  64.9% to 69.0%           +0.519  +0.462 to +0.576
+2  pubeval    660 of 2,000     33.0%  31.0% to 35.1%           -0.519  -0.576 to -0.462
+
+Win-rate intervals: Wilson score over the games. Points per game: the points each bot won less the points it lost, a gammon counting 2 and a backgammon 3; its intervals are the normal approximation over the games, or over the pairs of games with duplicate dice.
+A ranking row pools a bot's games against every opponent. Bots whose intervals overlap are not separated by this run.
+2,000 games in 175.7 s with 3 workers: 11.4 games per second.

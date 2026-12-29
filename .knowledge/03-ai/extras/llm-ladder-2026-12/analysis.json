@@ -1,0 +1,566 @@
+{
+ "done_stages": [
+  "l01-haiku-advice-pubeval",
+  "l02-haiku-advice-champion",
+  "l03-sonnet-advice-pubeval",
+  "l04-sonnet-advice-champion",
+  "l05-opus-advice-pubeval",
+  "l06-opus-advice-champion",
+  "l07-haiku-alone-pubeval",
+  "l08-haiku-notes-pubeval",
+  "l09-haiku-notes-deep",
+  "l10-haiku-book-pubeval",
+  "l11-haiku-book-deep",
+  "l12-sonnet-alone-pubeval",
+  "l13-sonnet-alone-deep",
+  "l14-opus-alone-pubeval",
+  "l15-opus-alone-deep",
+  "l16-sonnet-notes-pubeval",
+  "l17-sonnet-notes-deep",
+  "l18-opus-notes-pubeval",
+  "l19-opus-notes-deep"
+ ],
+ "grid": {
+  "alone": {
+   "pubeval": {
+    "models": {
+     "claude-haiku-5-5": [
+      15,
+      60
+     ],
+     "claude-sonnet-5-5": [
+      9,
+      48
+     ],
+     "claude-opus-5-5": [
+      11,
+      28
+     ]
+    },
+    "average": {
+     "rate": 0.27678571428571425,
+     "low": 0.19725753750051578,
+     "high": 0.3563138910709127
+    }
+   },
+   "td-1ply": {
+    "models": {
+     "claude-haiku-5-5": [
+      14,
+      100
+     ],
+     "claude-sonnet-5-5": [
+      3,
+      48
+     ],
+     "claude-opus-5-5": [
+      6,
+      28
+     ]
+    },
+    "average": {
+     "rate": 0.13892857142857143,
+     "low": 0.07891492527205132,
+     "high": 0.19894221758509154
+    }
+   },
+   "td-expert-deep-1ply": {
+    "models": {
+     "claude-haiku-5-5": [
+      8,
+      60
+     ],
+     "claude-sonnet-5-5": [
+      10,
+      48
+     ],
+     "claude-opus-5-5": [
+      11,
+      28
+     ]
+    },
+    "average": {
+     "rate": 0.24484126984126986,
+     "low": 0.16786827373465057,
+     "high": 0.32181426594788914
+    }
+   }
+  },
+  "notes": {
+   "pubeval": {
+    "models": {
+     "claude-haiku-5-5": [
+      18,
+      60
+     ],
+     "claude-sonnet-5-5": [
+      10,
+      24
+     ],
+     "claude-opus-5-5": [
+      6,
+      16
+     ]
+    },
+    "average": {
+     "rate": 0.36388888888888893,
+     "low": 0.2540283054748826,
+     "high": 0.47374947230289527
+    }
+   },
+   "td-1ply": {
+    "models": {
+     "claude-haiku-5-5": [
+      16,
+      100
+     ],
+     "claude-sonnet-5-5": [
+      8,
+      48
+     ],
+     "claude-opus-5-5": [
+      9,
+      28
+     ]
+    },
+    "average": {
+     "rate": 0.21603174603174602,
+     "low": 0.14438147570524912,
+     "high": 0.2876820163582429
+    }
+   },
+   "td-expert-deep-1ply": {
+    "models": {
+     "claude-haiku-5-5": [
+      5,
+      60
+     ],
+     "claude-sonnet-5-5": [
+      3,
+      24
+     ],
+     "claude-opus-5-5": [
+      2,
+      16
+     ]
+    },
+    "average": {
+     "rate": 0.1111111111111111,
+     "low": 0.03758171026991124,
+     "high": 0.18464051195231096
+    }
+   }
+  },
+  "book": {
+   "pubeval": {
+    "models": {
+     "claude-haiku-5-5": [
+      17,
+      60
+     ]
+    },
+    "average": null
+   },
+   "td-1ply": {
+    "models": {
+     "claude-haiku-5-5": [
+      17,
+      100
+     ],
+     "claude-sonnet-5-5": [
+      6,
+      48
+     ],
+     "claude-opus-5-5": [
+      7,
+      28
+     ]
+    },
+    "average": {
+     "rate": 0.18166666666666667,
+     "low": 0.11508410018519753,
+     "high": 0.2482492331481358
+    }
+   },
+   "td-expert-deep-1ply": {
+    "models": {
+     "claude-haiku-5-5": [
+      10,
+      60
+     ]
+    },
+    "average": null
+   }
+  },
+  "tool": {
+   "pubeval": {
+    "models": {
+     "claude-haiku-5-5": [
+      41,
+      60
+     ],
+     "claude-sonnet-5-5": [
+      34,
+      48
+     ],
+     "claude-opus-5-5": [
+      20,
+      28
+     ]
+    },
+    "average": {
+     "rate": 0.701984126984127,
+     "low": 0.6214378506986475,
+     "high": 0.7825304032696065
+    }
+   },
+   "td-1ply": {
+    "models": {
+     "claude-haiku-5-5": [
+      35,
+      60
+     ],
+     "claude-sonnet-5-5": [
+      21,
+      48
+     ],
+     "claude-opus-5-5": [
+      9,
+      28
+     ]
+    },
+    "average": {
+     "rate": 0.44742063492063494,
+     "low": 0.36231759922465767,
+     "high": 0.5325236706166122
+    }
+   },
+   "td-expert-deep-1ply": {
+    "models": {
+     "claude-haiku-5-5": [
+      30,
+      60
+     ],
+     "claude-sonnet-5-5": [
+      17,
+      32
+     ],
+     "claude-opus-5-5": [
+      10,
+      20
+     ]
+    },
+    "average": {
+     "rate": 0.5104166666666666,
+     "low": 0.4082610498968789,
+     "high": 0.6125722834364544
+    }
+   }
+  },
+  "td-1ply": {
+   "pubeval": [
+    1340,
+    2000
+   ],
+   "td-expert-deep-1ply": [
+    994,
+    2000
+   ]
+  },
+  "td-expert-deep-1ply": {
+   "pubeval": [
+    1359,
+    2000
+   ],
+   "td-1ply": [
+    1006,
+    2000
+   ]
+  }
+ },
+ "gnubg": {
+  "claude-haiku-5-5": {
+   "plays": 5100,
+   "games": 220,
+   "mp": 68.35153960784314,
+   "low": 63.871807135039354,
+   "high": 72.83127208064693,
+   "blunders": 0.24901960784313726
+  },
+  "claude-haiku-5-5 [advice:td-1ply]": {
+   "plays": 1296,
+   "games": 60,
+   "mp": 8.889348765432098,
+   "low": 6.811177897348253,
+   "high": 10.967519633515943,
+   "blunders": 0.02546296296296296
+  },
+  "claude-haiku-5-5 [advice:td-expert-80-0ply]": {
+   "plays": 1186,
+   "games": 60,
+   "mp": 10.36754047217538,
+   "low": 8.658106951248508,
+   "high": 12.076973993102254,
+   "blunders": 0.03035413153456998
+  },
+  "claude-haiku-5-5 [advice:td-expert-deep-1ply]": {
+   "plays": 3960,
+   "games": 180,
+   "mp": 6.487887878787878,
+   "low": 5.606583429874104,
+   "high": 7.369192327701652,
+   "blunders": 0.013636363636363636
+  },
+  "claude-haiku-5-5 [examples:td-expert-deep-bank]": {
+   "plays": 1355,
+   "games": 60,
+   "mp": 70.4929963099631,
+   "low": 59.288487929979524,
+   "high": 81.69750468994667,
+   "blunders": 0.24870848708487084
+  },
+  "claude-haiku-5-5 [explain:td-expert-deep-1ply]": {
+   "plays": 107,
+   "games": 4,
+   "mp": 5.083728971962616,
+   "low": 4.138637115924292,
+   "high": 6.028820828000941,
+   "blunders": 0.009345794392523364
+  },
+  "claude-haiku-5-5 [rag:free-articles-notes]": {
+   "plays": 2245,
+   "games": 100,
+   "mp": 65.12596659242762,
+   "low": 59.04616413418975,
+   "high": 71.20576905066548,
+   "blunders": 0.244543429844098
+  },
+  "claude-haiku-5-5 [rag:magriel-backgammon-1976]": {
+   "plays": 5184,
+   "games": 220,
+   "mp": 70.16410474537038,
+   "low": 65.92913854342446,
+   "high": 74.3990709473163,
+   "blunders": 0.25655864197530864
+  },
+  "claude-haiku-5-5 [rag]": {
+   "plays": 4905,
+   "games": 220,
+   "mp": 62.18068501529052,
+   "low": 57.664116694098254,
+   "high": 66.69725333648279,
+   "blunders": 0.22507645259938838
+  },
+  "claude-opus-5-5": {
+   "plays": 2155,
+   "games": 84,
+   "mp": 54.62809234338747,
+   "low": 46.08349412473463,
+   "high": 63.17269056204032,
+   "blunders": 0.20835266821345708
+  },
+  "claude-opus-5-5 [advice:td-expert-deep-1ply]": {
+   "plays": 1639,
+   "games": 76,
+   "mp": 6.291359975594875,
+   "low": 5.226047280680412,
+   "high": 7.356672670509338,
+   "blunders": 0.017693715680292862
+  },
+  "claude-opus-5-5 [examples:td-expert-deep-bank]": {
+   "plays": 316,
+   "games": 16,
+   "mp": 46.81880063291139,
+   "low": 25.376469526276196,
+   "high": 68.2611317395466,
+   "blunders": 0.15822784810126583
+  },
+  "claude-opus-5-5 [explain:td-expert-deep-1ply]": {
+   "plays": 80,
+   "games": 4,
+   "mp": 4.6779625,
+   "low": 0.0,
+   "high": 9.934446409656491,
+   "blunders": 0.0125
+  },
+  "claude-opus-5-5 [rag:free-articles-notes]": {
+   "plays": 679,
+   "games": 28,
+   "mp": 59.054519882179676,
+   "low": 45.55960868520316,
+   "high": 72.5494310791562,
+   "blunders": 0.20176730486008837
+  },
+  "claude-opus-5-5 [rag:magriel-backgammon-1976]": {
+   "plays": 666,
+   "games": 28,
+   "mp": 53.24028078078078,
+   "low": 40.55426825176957,
+   "high": 65.926293309792,
+   "blunders": 0.2057057057057057
+  },
+  "claude-opus-5-5 [rag]": {
+   "plays": 1521,
+   "games": 60,
+   "mp": 49.364585141354375,
+   "low": 42.345308418859595,
+   "high": 56.383861863849155,
+   "blunders": 0.17751479289940827
+  },
+  "claude-sonnet-5-5": {
+   "plays": 3791,
+   "games": 144,
+   "mp": 82.0903041413875,
+   "low": 73.45182510331469,
+   "high": 90.72878317946032,
+   "blunders": 0.27802690582959644
+  },
+  "claude-sonnet-5-5 [advice:td-expert-deep-1ply]": {
+   "plays": 2803,
+   "games": 128,
+   "mp": 5.818770246164823,
+   "low": 5.054268241749224,
+   "high": 6.583272250580424,
+   "blunders": 0.012129860863360684
+  },
+  "claude-sonnet-5-5 [examples:td-expert-deep-bank]": {
+   "plays": 550,
+   "games": 24,
+   "mp": 83.57968363636363,
+   "low": 66.37642206500166,
+   "high": 100.7829452077256,
+   "blunders": 0.2727272727272727
+  },
+  "claude-sonnet-5-5 [rag:free-articles-notes]": {
+   "plays": 1337,
+   "games": 48,
+   "mp": 76.36638294689604,
+   "low": 65.21218082993455,
+   "high": 87.52058506385754,
+   "blunders": 0.28721017202692595
+  },
+  "claude-sonnet-5-5 [rag:magriel-backgammon-1976]": {
+   "plays": 1251,
+   "games": 48,
+   "mp": 75.86322142286171,
+   "low": 68.91961081774373,
+   "high": 82.8068320279797,
+   "blunders": 0.28457234212629895
+  },
+  "claude-sonnet-5-5 [rag]": {
+   "plays": 2323,
+   "games": 96,
+   "mp": 71.97672965992251,
+   "low": 65.64405081855787,
+   "high": 78.30940850128715,
+   "blunders": 0.2647438656909169
+  },
+  "pubeval": {
+   "plays": 10578,
+   "games": 432,
+   "mp": 30.451516543770094,
+   "low": 28.859624283236037,
+   "high": 32.04340880430415,
+   "blunders": 0.1195878237852146
+  },
+  "td-1ply": {
+   "plays": 20371,
+   "games": 840,
+   "mp": 10.568274900593982,
+   "low": 10.001904321010127,
+   "high": 11.134645480177838,
+   "blunders": 0.03264444553531982
+  },
+  "td-expert-deep-1ply": {
+   "plays": 14448,
+   "games": 636,
+   "mp": 7.877533637873754,
+   "low": 7.324170777009462,
+   "high": 8.430896498738047,
+   "blunders": 0.022217607973421927
+  }
+ },
+ "cost_per_game": {
+  "claude-haiku-5-5 [rag:magriel-backgammon-1976]": 0.014542645454545455,
+  "claude-sonnet-5-5 [rag:magriel-backgammon-1976]": 0.1760874375,
+  "claude-opus-5-5 [rag:magriel-backgammon-1976]": 0.46002864285714284,
+  "claude-haiku-5-5 [rag]": 0.01319859090909091,
+  "claude-sonnet-5-5 [rag]": 0.1551568125,
+  "claude-opus-5-5 [rag]": 0.5045047666666667,
+  "claude-haiku-5-5": 0.012593272727272727,
+  "claude-sonnet-5-5": 0.13580906250000002,
+  "claude-opus-5-5": 0.45824691666666667,
+  "claude-haiku-5-5 [rag:free-articles-notes]": 0.01381192,
+  "claude-sonnet-5-5 [rag:free-articles-notes]": 0.18362543750000002,
+  "claude-opus-5-5 [rag:free-articles-notes]": 0.46345503571428576,
+  "claude-haiku-5-5 [advice:td-expert-deep-1ply]": 0.0024814944444444442,
+  "claude-haiku-5-5 [advice:td-1ply]": 0.002566083333333333,
+  "claude-haiku-5-5 [advice:td-expert-80-0ply]": 0.0022357166666666668,
+  "claude-sonnet-5-5 [advice:td-expert-deep-1ply]": 0.0418370625,
+  "claude-opus-5-5 [advice:td-expert-deep-1ply]": 0.09403147368421053,
+  "claude-haiku-5-5 [explain:td-expert-deep-1ply]": 0.00299675,
+  "claude-opus-5-5 [explain:td-expert-deep-1ply]": 0.0929355,
+  "claude-haiku-5-5 [examples:td-expert-deep-bank]": 0.012540583333333332,
+  "claude-sonnet-5-5 [examples:td-expert-deep-bank]": 0.09951208333333333,
+  "claude-opus-5-5 [examples:td-expert-deep-bank]": 0.339098875
+ },
+ "games_per_model": {
+  "claude-haiku-5-5": [
+   60,
+   100
+  ],
+  "claude-sonnet-5-5": [
+   24,
+   32,
+   48
+  ],
+  "claude-opus-5-5": [
+   16,
+   20,
+   28
+  ]
+ },
+ "vs_gnubg": {
+  "deep-2ply": {
+   "td": "td-expert-deep-1ply",
+   "gnubg_plies": 2,
+   "games": 2000,
+   "td_wins": 879,
+   "td_ppg": -0.161,
+   "td_ppg_interval": [
+    -0.21731051020866318,
+    -0.10468948979133683
+   ]
+  },
+  "deep-0ply": {
+   "td": "td-expert-deep-1ply",
+   "gnubg_plies": 0,
+   "games": 2000,
+   "td_wins": 968,
+   "td_ppg": -0.0175,
+   "td_ppg_interval": [
+    -0.07412936689735455,
+    0.039129366897354544
+   ]
+  },
+  "champion-2ply": {
+   "td": "td-1ply",
+   "gnubg_plies": 2,
+   "games": 2000,
+   "td_wins": 845,
+   "td_ppg": -0.2025,
+   "td_ppg_interval": [
+    -0.2585937759622376,
+    -0.14640622403776243
+   ]
+  }
+ },
+ "footer_wins": [
+  "Claude: Haiku, Sonnet and Opus averaged; 16 to 100 games each a cell.",
+  "Cubeless money games, dice mirrored in pairs. TD-Gammon: 2,000 games a pair."
+ ],
+ "footer_errors": [
+  "Graded by GNU Backgammon (gnubg-nn 1.1), two rolls deep: 89,846 moves.",
+  "Claude: the three models averaged. Bands: GNU Backgammon's own scale."
+ ]
+}

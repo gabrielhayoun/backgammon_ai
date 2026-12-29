@@ -58,7 +58,10 @@ BG-81, `.knowledge/artifacts/tickets/BG-81/acceptance-report.md`). Nothing is de
   variants' results; shareable vertical clips of recorded games; and the models with the
   engine (BG-91): handed TD-Gammon's analysis, every Claude model plays at its level for a
   quarter to a fifth of its cost alone, solved examples do not help, and a model can explain
-  the engine's plays, after a 90,000-game tournament of the trained networks.
+  the engine's plays, after a 90,000-game tournament of the trained networks; and the ladder
+  (BG-92): games won out of 10 against PubEval and the networks (Claude alone 1.4 to 2.8,
+  with TD-Gammon as a tool 4.5 to 7.0), every move graded by GNU Backgammon, and the best
+  network against GNU Backgammon (4.4 games in 10 at its world-class setting).
 - **Operations.** Structured JSON logs with request, match and command correlation, and
   Prometheus-format metrics with an optional Grafana dashboard and alert rules (ADR-018); a
   server benchmark with recorded performance targets; Lighthouse, size and accessibility
