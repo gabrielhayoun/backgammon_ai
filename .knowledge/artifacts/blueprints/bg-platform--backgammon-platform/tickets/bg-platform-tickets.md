@@ -74,7 +74,7 @@ has a command line and no page; clocks and an admin console are not built.
 - EPIC-02-PLAYABLE-SLICE: M2 Playable Slice (16 tickets, Effort: High)
 - EPIC-03-ACCOUNTS-PERSISTENCE: M3 Persistence and AI Connections (18 tickets, 4 of them
   dropped, so 14 live; Effort: High)
-- EPIC-04-TD-GAMMON-MCP: M4 TD-Gammon and the MCP Server (12 tickets, Effort: High)
+- EPIC-04-TD-GAMMON-MCP: M4 TD-Gammon and the MCP Server (13 tickets, Effort: High)
 - EPIC-05-AI-IN-PRODUCT: M5 AI in the Product (17 tickets, Effort: Medium)
 - EPIC-06-SHIP: M6 Ship (11 tickets, Effort: Medium)
 
@@ -174,6 +174,7 @@ has a command line and no page; clocks and an admin console are not built.
 | BG-90 | Retrieval from the owner's own books, kept local, and a recorded re-run of BG-86 | Task | M5 / Built-in AI | Medium | `test/BG-90-book-rag` |
 | BG-91 | The LLM players with the engine: its advice, solved examples, or its play to explain, and a full tournament of the trained networks | Task | M5 / Built-in AI | Medium | `ft/BG-91-llm-engine-aids` |
 | BG-92 | The ladder: Claude's wins against PubEval and the TD networks, judged by GNU Backgammon | Task | M5 / Built-in AI | Medium | `ft/BG-92-ladder-gnubg-judge` |
+| BG-93 | Keep training the best networks to a million games, graded by GNU Backgammon | Task | M4 / Built-in AI | Medium | `ft/BG-93-longer-training` |
 
 **Recommended Implementation Order:**
 1. EPIC-00-FOUNDATIONS - everything else builds on the workspace, the tooling and CI; BG-1 is
@@ -304,6 +305,7 @@ EPIC-05 (M5)
                 BG-83, BG-86 -> BG-90
                 BG-83, BG-86, BG-88 -> BG-91
                 BG-91 -> BG-92
+                BG-88, BG-92 -> BG-93
   External AI:  BG-65, BG-82 -> BG-84 (and credit on the OpenAI account)
 
 EPIC-06 (M6)
@@ -786,7 +788,7 @@ Detailed implementation tickets for each epic have been separated into individua
 - [EPIC-01-ENGINE-BOARD](./bg-platform-tickets/EPIC-01-ENGINE-BOARD.md) - M1 Engine and Board (12 tickets)
 - [EPIC-02-PLAYABLE-SLICE](./bg-platform-tickets/EPIC-02-PLAYABLE-SLICE.md) - M2 Playable Slice (16 tickets)
 - [EPIC-03-ACCOUNTS-PERSISTENCE](./bg-platform-tickets/EPIC-03-ACCOUNTS-PERSISTENCE.md) - M3 Persistence and AI Connections (18 tickets, 4 of them dropped)
-- [EPIC-04-TD-GAMMON-MCP](./bg-platform-tickets/EPIC-04-TD-GAMMON-MCP.md) - M4 TD-Gammon and the MCP Server (10 tickets)
+- [EPIC-04-TD-GAMMON-MCP](./bg-platform-tickets/EPIC-04-TD-GAMMON-MCP.md) - M4 TD-Gammon and the MCP Server (13 tickets)
 - [EPIC-05-AI-IN-PRODUCT](./bg-platform-tickets/EPIC-05-AI-IN-PRODUCT.md) - M5 AI in the Product (17 tickets)
 - [EPIC-06-SHIP](./bg-platform-tickets/EPIC-06-SHIP.md) - M6 Ship (9 tickets)
 

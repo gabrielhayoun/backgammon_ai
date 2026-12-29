@@ -236,7 +236,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 ├── .github/              # CI workflows (switched off since 2026-12-25: `make check` is the gate), Dependabot, PR and issue templates
 ├── .knowledge/           # Knowledge base: chapters, PRD, blueprint, ADRs, ticket specs/plans
 ├── backend/              # Python packages (uv workspace members)
-│   ├── ai/               # backgammon_ai: Policy and Agent contracts, bots, process-pool agents (M2), the TD network, the LLM players and the arena; models/ holds the committed champion (champion/, M4), the promoted variants (td-raw-160/, td-expert-80/, td-expert-160/, td-expert-deep/, BG-87, BG-88) and the bots' ratings report (ratings.json); benchmarks/ (search, TD models' speed) and scripts/ (the clips' data and layout, BG-89)
+│   ├── ai/               # backgammon_ai: Policy and Agent contracts, bots, process-pool agents (M2), the TD network, the LLM players and the arena; models/ holds the committed champion (champion/, M4), the promoted variants (td-raw-160/, td-expert-80/, td-expert-160/, td-expert-deep/, BG-87, BG-88; td-expert-deep-1m/, the same network trained to a million games, BG-93) and the bots' ratings report (ratings.json); benchmarks/ (search, TD models' speed) and scripts/ (the clips' data and layout, BG-89)
 │   ├── engine/           # backgammon_engine: pure rules (M1)
 │   ├── protocol/         # backgammon_protocol: the wire contract (Pydantic models, mappers)
 │   ├── server/           # backgammon_server: use cases, ports, in-memory adapters, main.py (M2); its performance benchmark in benchmarks/ (BG-75)

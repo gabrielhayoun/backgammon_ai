@@ -61,7 +61,9 @@ BG-81, `.knowledge/artifacts/tickets/BG-81/acceptance-report.md`). Nothing is de
   the engine's plays, after a 90,000-game tournament of the trained networks; and the ladder
   (BG-92): games won out of 10 against PubEval and the networks (Claude alone 1.4 to 2.8,
   with TD-Gammon as a tool 4.5 to 7.0), every move graded by GNU Backgammon, and the best
-  network against GNU Backgammon (4.4 games in 10 at its world-class setting).
+  network against GNU Backgammon (4.4 games in 10 at its world-class setting);
+  and longer training (BG-93): TD Expert Deep trained on to a million games beats its
+  300,000-game self (+0.039 points a game) and joins the models as `td-expert-deep-1m`.
 - **Operations.** Structured JSON logs with request, match and command correlation, and
   Prometheus-format metrics with an optional Grafana dashboard and alert rules (ADR-018); a
   server benchmark with recorded performance targets; Lighthouse, size and accessibility
