@@ -64,6 +64,9 @@ BG-81, `.knowledge/artifacts/tickets/BG-81/acceptance-report.md`). Nothing is de
   network against GNU Backgammon (4.4 games in 10 at its world-class setting);
   and longer training (BG-93): TD Expert Deep trained on to a million games beats its
   300,000-game self (+0.039 points a game) and joins the models as `td-expert-deep-1m`.
+- **Public.** The repository is public since 2026-12-29 (BG-94). Its history starts at the
+  workspace's set-up; the agent tooling it was built with (workflow skills, coding-standards
+  packs) is not published, and `make validate-context` skips without it.
 - **Operations.** Structured JSON logs with request, match and command correlation, and
   Prometheus-format metrics with an optional Grafana dashboard and alert rules (ADR-018); a
   server benchmark with recorded performance targets; Lighthouse, size and accessibility

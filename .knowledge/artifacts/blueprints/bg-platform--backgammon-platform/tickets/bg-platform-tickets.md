@@ -76,7 +76,7 @@ has a command line and no page; clocks and an admin console are not built.
   dropped, so 14 live; Effort: High)
 - EPIC-04-TD-GAMMON-MCP: M4 TD-Gammon and the MCP Server (13 tickets, Effort: High)
 - EPIC-05-AI-IN-PRODUCT: M5 AI in the Product (17 tickets, Effort: Medium)
-- EPIC-06-SHIP: M6 Ship (11 tickets, Effort: Medium)
+- EPIC-06-SHIP: M6 Ship (12 tickets, Effort: Medium)
 
 **Ticket Index:**
 
@@ -175,6 +175,7 @@ has a command line and no page; clocks and an admin console are not built.
 | BG-91 | The LLM players with the engine: its advice, solved examples, or its play to explain, and a full tournament of the trained networks | Task | M5 / Built-in AI | Medium | `ft/BG-91-llm-engine-aids` |
 | BG-92 | The ladder: Claude's wins against PubEval and the TD networks, judged by GNU Backgammon | Task | M5 / Built-in AI | Medium | `ft/BG-92-ladder-gnubg-judge` |
 | BG-93 | Keep training the best networks to a million games, graded by GNU Backgammon | Task | M4 / Built-in AI | Medium | `ft/BG-93-longer-training` |
+| BG-94 | Publish the repository with a cleaned history | Task | M6 / Platform | Small | `conf/BG-94-public-release` |
 
 **Recommended Implementation Order:**
 1. EPIC-00-FOUNDATIONS - everything else builds on the workspace, the tooling and CI; BG-1 is
@@ -320,6 +321,7 @@ EPIC-06 (M6)
                 BG-72 to BG-80 -> BG-81
                 BG-30, BG-35, BG-37, BG-72, BG-77 -> BG-85
                 BG-79, BG-83 -> BG-89
+                BG-81 -> BG-94
 ```
 
 ---
@@ -790,6 +792,6 @@ Detailed implementation tickets for each epic have been separated into individua
 - [EPIC-03-ACCOUNTS-PERSISTENCE](./bg-platform-tickets/EPIC-03-ACCOUNTS-PERSISTENCE.md) - M3 Persistence and AI Connections (18 tickets, 4 of them dropped)
 - [EPIC-04-TD-GAMMON-MCP](./bg-platform-tickets/EPIC-04-TD-GAMMON-MCP.md) - M4 TD-Gammon and the MCP Server (13 tickets)
 - [EPIC-05-AI-IN-PRODUCT](./bg-platform-tickets/EPIC-05-AI-IN-PRODUCT.md) - M5 AI in the Product (17 tickets)
-- [EPIC-06-SHIP](./bg-platform-tickets/EPIC-06-SHIP.md) - M6 Ship (9 tickets)
+- [EPIC-06-SHIP](./bg-platform-tickets/EPIC-06-SHIP.md) - M6 Ship (12 tickets)
 
 **Note:** Epic definitions and summaries remain in this document above. For detailed task breakdowns, acceptance criteria, and implementation notes, please refer to the individual epic files linked above.

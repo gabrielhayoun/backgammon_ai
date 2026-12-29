@@ -11,7 +11,7 @@ This page takes a fresh clone to a green `make check`. Most of the time goes int
 | Node.js and npm | Node 24 LTS (npm comes with it) | A version manager that reads `.node-version`, such as fnm or nodenv, or the installer from nodejs.org | The frontend |
 | GNU make | 3.81 or later | macOS: part of the Xcode Command Line Tools (`xcode-select --install`). Debian/Ubuntu: `sudo apt install make` | Every task goes through the Makefile |
 | git | A recent release | macOS: part of the Xcode Command Line Tools. Debian/Ubuntu: `sudo apt install git` | Version control and the git hooks |
-| xmllint | Any | Preinstalled on macOS. Debian/Ubuntu: `sudo apt install libxml2-utils` | `make validate-context`, which checks the coding-standards packs against their schema |
+| xmllint | Any | Preinstalled on macOS. Debian/Ubuntu: `sudo apt install libxml2-utils` | `make validate-context`, which checks the coding-standards packs against their schema where a checkout has them (they are not published) |
 | PostgreSQL (optional) | 16 or later; the server's tests use the version of your install, and CI uses 17 | `brew install postgresql@17` on macOS, `sudo apt install postgresql` on Debian/Ubuntu; only its programs (`initdb`, `pg_ctl`) are used, so the service need not run | The PostgreSQL tests and the development database, with no Docker (below) |
 | Playwright's browsers (optional) | The version in `frontend/package.json` | `npx --prefix frontend playwright install chromium firefox webkit`, into your user cache | `make e2e` and `make e2e-native` |
 
@@ -47,7 +47,7 @@ make setup
 make check
 ```
 
-`make check` runs the linters and format checks, the type checkers, the unit tests with their coverage gate, and the validation of `.claude/context`. CI runs the same checks, so a green `make check` means the clone is ready.
+`make check` runs the linters and format checks, the type checkers, the unit tests with their coverage gate, and the validation of the coding-standards packs where a checkout has them. CI runs the same checks, so a green `make check` means the clone is ready.
 
 Optionally:
 

@@ -52,8 +52,8 @@ The Makefile is the single entry point: CI and the git hooks call the same targe
 | `make bench-server-check` | A short run at the recorded load, compared with `backend/server/benchmarks/targets.json` within a tolerance; prints a verdict per target and exits 1 if one fails; local only, no workflow runs it (BG-75) |
 | `make docs` | Builds the Sphinx site, with warnings treated as errors |
 | `make docs-serve` | Builds the site and serves it on `http://localhost:8001` |
-| `make validate-context` | Validates the coding-standards packs in `.claude/context` (needs xmllint) |
-| `make format-context` | Rewrites the `.claude/context` XML files in canonical form |
+| `make validate-context` | Validates the coding-standards packs in `.claude/context` where a checkout has them (needs xmllint); they are not published, and without them the target says so and passes |
+| `make format-context` | Rewrites the `.claude/context` XML files in canonical form, where they exist |
 | `make clean` | Deletes caches and build outputs, never source files |
 
 The engine's Hypothesis properties run 100 examples each by default, which is enough for the coverage gates. `make test-properties` runs the 2,000 examples CI uses, without coverage tracing, which would roughly double their cost. Set `HYPOTHESIS_PROFILE=nightly` for 100,000, for example `HYPOTHESIS_PROFILE=nightly make test-properties PYTEST_ARGS=backend/protocol`: that is what the nightly run does, one package at a time, and the engine alone takes hours.
@@ -246,7 +246,7 @@ Work is documented before it is built:
 | `/implement` | The code and its tests, one plan step at a time, tests first | The code base |
 | `/adr` | One architecture decision | `.knowledge/artifacts/architecture/ADR-<NNN>-<slug>.md` |
 
-The PRD and the blueprint cover the whole platform, so daily work usually starts at `/spec` for a ticket. Specs, plans and pull requests cite coding standards by ID (Y/Z, PY/PZ, TY/TZ); the entry point is `.claude/context/coding-standards.md`. The skills themselves live in `.claude/skills/`.
+The PRD and the blueprint cover the whole platform, so daily work usually starts at `/spec` for a ticket. Specs, plans and pull requests cite coding standards by ID (Y/Z, PY/PZ, TY/TZ), from the author's catalogue. The skills and the catalogue are not published with the repository: a checkout that has them keeps them in `.claude/skills/` and `.claude/context/`.
 
 ## Before opening a pull request
 
@@ -285,8 +285,8 @@ The nightly run of `e2e.yml` runs the browser suite, `make test-properties` at `
 
 - **By hand:** Actions → E2E → Run workflow, or `gh workflow run e2e.yml`; add `--ref <branch>` to run another branch. A manual run always runs.
 - **On the schedule:** every night at 02:37 UTC, only while the repository variable `NIGHTLY_ENABLED` is `true`. Set it in Settings → Secrets and variables → Actions → Variables, or with `gh variable set NIGHTLY_ENABLED --body true`; delete it (`gh variable delete NIGHTLY_ENABLED`) to stop. Until then, each scheduled run skips every job and costs nothing.
-- **What it costs:** about 2 to 3 hours of runner time per run, most of it the engine's properties. This repository is private, on GitHub's free plan: 2,000 minutes a month, and without a payment method GitHub blocks Actions, `ci.yml` included, once they are used up. A month of nights would need about twice that, so keep the schedule off and run it by hand before a milestone or after a risky engine change. Public repositories run it for free, on larger runners: turn the schedule on when the repository goes public. GitHub disables the schedule of a public repository after 60 days without activity.
-- **Approval:** starting the run by hand and setting the variable spend minutes, so they need the maintainer's approval.
+- **What it costs:** about 2 to 3 hours of runner time per run, most of it the engine's properties. The repository is public, so GitHub's standard runners run it for free. Actions are switched off for now (since 2026-12-25, when the repository was private and its free minutes ran out), so turn them back on before setting the schedule. GitHub disables the schedule of a public repository after 60 days without activity.
+- **Approval:** turning Actions on, starting the run by hand and setting the variable are the maintainer's decisions.
 
 ### Baselines from a runner
 

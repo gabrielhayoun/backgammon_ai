@@ -16,7 +16,7 @@ make check   # lint, type checks, tests and context validation
 1. **Every change starts from a ticket** (`BG-<n>`). Larger features go through the repo's documentation-first process:
    - `/prd` → `/blueprint` → `/blueprint-to-tickets` → `/spec` → `/plan` → `/implement`;
    - `/adr` for any architectural decision.
-   The skills live in `.claude/skills/`. Their outputs live in `.knowledge/artifacts/`.
+   The skills are not published with the repository; their outputs live in `.knowledge/artifacts/`.
 2. **Branch from an up-to-date `main`.** Name the branch `<prefix>/BG-<n>-<slug>`, with a prefix from `ft/`, `fix/`, `rf/`, `doc/`, `test/` or `conf/`.
 3. **Write the test first** (TDD), then the code.
 4. **Use Conventional Commits** (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`, `build:`). The commit-msg hook checks the format.
@@ -51,14 +51,14 @@ Dependabot proposes `@playwright/test` in a pull request of its own, 14 days aft
 
 - **By hand:** Actions → E2E → Run workflow, or `gh workflow run e2e.yml` (`--ref <branch>` for another branch).
 - **Every night at 02:37 UTC,** but only once the repository variable `NIGHTLY_ENABLED` is `true` (`gh variable set NIGHTLY_ENABLED --body true`; delete it to stop).
-- **Mind the cost.** One run takes about 2 to 3 hours of runner time. On this private repository, a month of nights would need about twice the free plan's 2,000 minutes, and without a payment method GitHub blocks Actions, `ci.yml` included, once they are used up. Public repositories run it for free: turn the schedule on when the repository goes public. Starting the run by hand and setting the variable need the maintainer's approval.
+- **Mind the time.** One run takes about 2 to 3 hours of runner time. The repository is public, so GitHub's standard runners cost nothing, but Actions are switched off for now: turning them on, starting the run by hand and setting the variable need the maintainer's approval.
 
 ## Standards
 
 - **Python:** ruff (88 columns), mypy `--strict`, and reStructuredText docstrings on every public module, class and function.
 - **TypeScript:** strict mode, ESLint with no warnings, and Prettier.
 - **Architecture:** package and layer boundaries are enforced by import-linter and eslint-plugin-boundaries. If a contract fails, the design needs another look, not an exception.
-- **Rule IDs:** coding-standard IDs (Y/Z, PY/PZ, TY/TZ) are cited in specs, plans and reviews. The catalogue starts at `.claude/context/coding-standards.md`.
+- **Rule IDs:** coding-standard IDs (Y/Z, PY/PZ, TY/TZ) are cited in specs, plans and reviews. They come from the author's coding-standards catalogue, which is not published with the repository.
 
 ## Security
 

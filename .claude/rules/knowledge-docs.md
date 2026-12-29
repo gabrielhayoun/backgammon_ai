@@ -15,5 +15,5 @@ paths:
   - Mermaid diagrams go in fenced code blocks with the `mermaid` info string.
 - **Indexes.** Follow the chapter and page rules in `AGENTS.md`: numbered folders and pages, and an `index.md` with a description line under every entry. Update the index whenever you add or remove a page.
 - **ADRs.**
-  - Use `.claude/skills/adr/SKILL.md`: one decision per ADR, named `ADR-NNN-short-title.md`.
+  - One decision per ADR, named `ADR-NNN-short-title.md`, with the header fields and sections of the existing ones (context, decision, rationale, consequences).
   - Never rewrite an accepted ADR. Supersede it with a new one.

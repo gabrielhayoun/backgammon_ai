@@ -10,6 +10,8 @@
 
 **Related Specs/Plans**: `.knowledge/artifacts/tickets/BG-78/spec.md`, `.knowledge/artifacts/tickets/BG-78/plan.md`
 
+**Note (2026-12-29)**: the repository is public since BG-94, so GitHub Pages would now cost nothing. Turning it on is still the owner's decision, and the rest of this record stands.
+
 ## Context
 
 The documentation site has been building since M0, and M6 finishes it: every chapter the PRD lists (FR-505), every Python package in the API reference, and an answer to where it lives. Three things need a decision on record:

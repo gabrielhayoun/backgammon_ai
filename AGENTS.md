@@ -24,7 +24,7 @@ This file gives AI agents (and humans) the context, defaults and standards for t
 **Approval required:**
 - installing global tools;
 - changing CI/CD workflows or build pipelines;
-- starting a workflow by hand (such as `e2e.yml`'s nightly run) or setting a repository variable (such as `NIGHTLY_ENABLED`): both spend the private repository's Actions minutes;
+- turning GitHub Actions back on (they are switched off), starting a workflow by hand (such as `e2e.yml`'s nightly run) or setting a repository variable (such as `NIGHTLY_ENABLED`);
 - deleting data sources or untracked files;
 - committing, pushing or opening PRs (unless asked).
 
@@ -187,7 +187,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
   - ESLint with `--max-warnings=0`; Prettier at 88 columns;
   - `tsc` in strict mode with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
 - **Docstrings:** reStructuredText (PY400) on every public module, class and function (PY401).
-- **Standards:** cite IDs in specs, plans and reviews: general Y/Z, Python PY/PZ, TypeScript TY/TZ. The entry point is `.claude/context/coding-standards.md`.
+- **Standards:** specs, plans and reviews cite rules by ID: general Y/Z, Python PY/PZ, TypeScript TY/TZ. The IDs come from the author's coding-standards catalogue, which is not published with the repository; a checkout that has it keeps it in `.claude/context/`, where `make validate-context` checks it.
 
 ### Architecture rules
 - **`backgammon_engine` has zero runtime dependencies and does no I/O.** Dependencies flow api → application → engine, and infrastructure implements the application's ports (ADR-002).
@@ -218,7 +218,7 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 - **Branches:** always branch from an up-to-date `main`.
 
 ### Workflow
-`/prd` → `/blueprint` → `/blueprint-to-tickets` → `/spec` → `/plan` → `/implement`, with `/adr` for any cross-cutting decision. The skills live in `.claude/skills/`. Outputs go to `.knowledge/artifacts/`.
+`/prd` → `/blueprint` → `/blueprint-to-tickets` → `/spec` → `/plan` → `/implement`, with `/adr` for any cross-cutting decision. The steps are agent skills that are not published with the repository (a checkout that has them keeps them in `.claude/skills/`); everything they produce is in `.knowledge/artifacts/`.
 
 ---
 
@@ -226,13 +226,8 @@ Compose never reads `BG_DATABASE_URL` from the host (it builds the container's U
 
 ```
 .
-├── .agents/              # Agent skills (symlink to .claude/skills)
 ├── .claude/              # Claude configuration
-│   ├── commands/         # Workflow command definitions
-│   ├── context/          # Coding standards packs (XML)
-│   ├── rules/            # Path-scoped rules (backend, frontend, contracts, docs)
-│   ├── skills/           # Workflow skills (/prd, /blueprint, /spec, /plan, /implement, /adr…)
-│   └── tools/context/    # Context validation and catalog generators
+│   └── rules/            # Path-scoped rules (backend, frontend, contracts, docs); the workflow skills and the standards packs are not published (BG-94)
 ├── .github/              # CI workflows (switched off since 2026-12-25: `make check` is the gate), Dependabot, PR and issue templates
 ├── .knowledge/           # Knowledge base: chapters, PRD, blueprint, ADRs, ticket specs/plans
 ├── backend/              # Python packages (uv workspace members)
@@ -360,7 +355,7 @@ make e2e-docker        # the whole browser suite in the Linux image, screenshots
 make e2e-update        # regenerate the visual baselines in the Linux image
 make e2e-native        # the whole stack suite with no Docker: builds, serves the production build from the app, runs Chromium (E2E_PROJECTS=all adds the browsers that play sound aloud); E2E_DATABASE_URL=... adds PostgreSQL, the fake Anthropic API and the operator project (BG-85)
 make e2e-stack         # with Docker: real games in four browser profiles against the production image with PostgreSQL (compose.e2e.yaml)
-make validate-context  # validate .claude/context XML packs
+make validate-context  # validate the coding-standards packs in .claude/context where a checkout has them (they are not published; the target skips without them)
 make clean             # delete caches and build outputs
 uv run backgammon-arena random random --seed 1  # two bots, 100 games; human plays one
 uv run backgammon-arena claude-haiku-5-5 random --games 1 --env-file .env --record runs/ --max-spend-usd 2  # an LLM bot (claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5, claude-fable-5-2, chatgpt, gpt-6-3-astra, gpt-6-luna): every game recorded as gzipped JSON Lines, and a spend cap in US dollars (100 by default, for 100 euros a day) that counts the day's other runs; exit status 3 when it stops a run (BG-82)
@@ -385,6 +380,6 @@ uv run backgammon-bots snippets                 # copy-ready snippets for the SD
 
 ---
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 **Maintained by:** Solo
-**Project status:** Delivered: milestones M0 to M6 are done and the final acceptance (BG-81, 2026-12-28) is recorded, with three owner-dependent items (UAT-22, the first live ChatGPT game, the tag). The platform runs locally, natively, and is not deployed (ADR-016, accepted as the local-only decision)
+**Project status:** Delivered: milestones M0 to M6 are done and the final acceptance (BG-81, 2026-12-28) is recorded, with three owner-dependent items (UAT-22, the first live ChatGPT game, the tag). The platform runs locally, natively, and is not deployed (ADR-016, accepted as the local-only decision). The repository is public since 2026-12-29, with a history that starts at the workspace's set-up (BG-94)

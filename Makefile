@@ -408,11 +408,19 @@ observability-up: ## Start the Compose stack with Prometheus (http://localhost:9
 observability-down: ## Stop Prometheus and Grafana; the rest of the stack and every data volume stay
 	docker compose --profile observability stop prometheus grafana
 
-validate-context: ## Validate the .claude/context coding-standards packs (needs xmllint)
-	uv run python .claude/tools/context/validate_context.py
+validate-context: ## Validate the coding-standards packs in .claude/context, where they exist (needs xmllint)
+	@if [ -f .claude/tools/context/validate_context.py ]; then \
+		uv run python .claude/tools/context/validate_context.py; \
+	else \
+		echo 'No coding-standards packs in this checkout: they are not published (BG-94). Skipped.'; \
+	fi
 
-format-context: ## Rewrite the .claude/context XML files in canonical form
-	uv run python .claude/tools/context/validate_context.py --fix
+format-context: ## Rewrite the .claude/context XML files in canonical form, where they exist
+	@if [ -f .claude/tools/context/validate_context.py ]; then \
+		uv run python .claude/tools/context/validate_context.py --fix; \
+	else \
+		echo 'No coding-standards packs in this checkout: nothing to format.'; \
+	fi
 
 clean: ## Delete caches and build outputs (never source files)
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .hypothesis .coverage htmlcov \

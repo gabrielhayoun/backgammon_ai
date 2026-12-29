@@ -25,8 +25,7 @@ backgammon_ai/
 ├── docs/                    # Sphinx site; .knowledge pages are copied in at build time
 ├── observability/           # Prometheus rules and the Grafana dashboard (optional Compose profile)
 ├── .knowledge/              # knowledge base: its chapters, PRD, blueprint, ADRs, tickets
-├── .claude/                 # agent commands, skills, coding standards, rules, context tools
-├── .agents/                 # symlink to .claude/skills for other coding agents
+├── .claude/                 # path-scoped rules for coding agents
 ├── .github/                 # CI, e2e and docs workflows (switched off for now), Dependabot, templates
 ├── Dockerfile, compose.yaml, compose.override.yaml, compose.e2e.yaml   # the image and the Compose stacks
 ├── pyproject.toml           # uv workspace root and the shared tool configuration
@@ -53,9 +52,7 @@ Git ignores what a run makes: `.venv`, `frontend/node_modules`, `.local/` (the d
 | `docs/` | The Sphinx site: `conf.py`, the home page and the API reference page | `docs/knowledge/` is generated at build time and git-ignored; edit the originals in `.knowledge/` |
 | `.knowledge/00-…` to `05-…` | The chapters of the knowledge base: getting started, game domain, wire protocol, AI players, frontend and operations, each with an `index.md` | The site mirrors them; each page follows `.claude/rules/knowledge-docs.md` |
 | `.knowledge/artifacts/` | The PRD (`requirements/`), the blueprint and its tickets (`blueprints/`), the architecture overview and ADRs (`architecture/`), ticket specs and plans (`tickets/`) | Written by the workflow skills described in the [daily workflow](03-daily-workflow.md) |
-| `.claude/context/` | The coding-standards packs: general (Y/Z), Python (PY/PZ) and TypeScript (TY/TZ) | Cite rules by ID; `make validate-context` checks the packs |
 | `.claude/rules/` | Path-scoped rules for the backend, the frontend, the contracts and the docs | Read the rule for the area you change |
-| `.claude/skills/` | The workflow skills: `/prd`, `/blueprint`, `/spec`, `/plan`, `/implement`, `/adr` and more | `.claude/skills/SKILLS.md` lists them all |
 | `observability/` | The optional Compose profile's files: Prometheus's configuration and alert rules, Grafana's provisioning and its one dashboard (BG-74) | `make observability-up`; "Reading the Metrics" explains them |
 | `Dockerfile`, `compose.yaml`, `compose.override.yaml`, `compose.e2e.yaml` | The multi-stage image (the frontend's build, the server's dependency closure, a non-root runtime) and the Compose stack: PostgreSQL, the migration job and the app, with Vite and reload in the development override, and the browser tests' stack, which adds a runner in the Playwright image | `make docker-up`, `make e2e-stack`; the daily workflow's "Running the stack in Docker" and "The stack suite" explain them |
 | `.github/workflows/` | `ci.yml` (path-filtered jobs rolled up into the `ci-ok` check), `e2e.yml` (the playground and the stack browser suites on pull requests that touch the frontend or the app image's inputs, and the nightly run with the 100,000-example properties and the benchmark), `docs.yml` and `pr-summary.yml` | Changes to CI need the maintainer's approval |
