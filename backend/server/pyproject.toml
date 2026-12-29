@@ -25,7 +25,7 @@ dependencies = [
     "backgammon-ai",
     "backgammon-engine",
     "backgammon-protocol",
-    "fastapi>=0.166.0,<0.167",
+    "fastapi>=0.168.1,<0.169",
     "prometheus-client>=0.26.0,<0.27",
     "psycopg[binary]>=3.3.10,<3.3.11",
     "pydantic>=2.14",
