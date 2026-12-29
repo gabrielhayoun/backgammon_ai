@@ -22,7 +22,7 @@ dependencies = ["backgammon-engine", "numpy==2.5.5"]
 # bound holds back the younger releases of BG-34's day, for Dependabot to widen.
 [project.optional-dependencies]
 llm = [
-    "anthropic>=2.19.0,<2.20",
+    "anthropic>=2.21.0,<2.22",
     "openai>=3.66.0,<3.67",
 ]
 
