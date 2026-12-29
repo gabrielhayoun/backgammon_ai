@@ -43,9 +43,9 @@ from typing import Final
 
 from backgammon_ai.arena.games import GameRecord
 from backgammon_ai.arena.llm_judge import (
-    Judge,
     Judgement,
     JudgementCache,
+    Valuer,
     judge_session,
 )
 from backgammon_ai.arena.match_report import (
@@ -725,7 +725,7 @@ def rating_log(games: Iterable[Game]) -> str:
 
 def judge_games(
     games: Iterable[Game],
-    judge: Judge,
+    judge: Valuer,
     *,
     cache: JudgementCache | None = None,
     sample: int = 1,

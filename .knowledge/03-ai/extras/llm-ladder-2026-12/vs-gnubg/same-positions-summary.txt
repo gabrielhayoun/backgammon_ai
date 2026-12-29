@@ -1,0 +1,2 @@
+td-1ply 17382 positions; error per move (mp) of the play made, gnubg 0-ply, gnubg 1-ply: {'made': 11.0, 'gnubg0': 3.4, 'gnubg1': 2.7}
+td-expert-deep-1ply 8941 positions; error per move (mp) of the play made, gnubg 0-ply, gnubg 1-ply: {'made': 7.6, 'gnubg0': 2.8, 'gnubg1': 2.1}

@@ -1,0 +1,2119 @@
+{
+ "games": 1908,
+ "complete": 1908,
+ "total_cost_usd": 178.779482,
+ "judge": "",
+ "bots": [
+  {
+   "bot": "td-1ply",
+   "games": 840,
+   "wins": 661,
+   "win_interval": [
+    0.7579,
+    0.8133
+   ],
+   "points": 891,
+   "points_per_game": 1.0607,
+   "points_interval": [
+    0.9619,
+    1.1596
+   ],
+   "units": 420
+  },
+  {
+   "bot": "td-expert-deep-1ply",
+   "games": 636,
+   "wins": 461,
+   "win_interval": [
+    0.6889,
+    0.7581
+   ],
+   "points": 559,
+   "points_per_game": 0.8789,
+   "points_interval": [
+    0.762,
+    0.9958
+   ],
+   "units": 318
+  },
+  {
+   "bot": "pubeval",
+   "games": 432,
+   "wins": 251,
+   "win_interval": [
+    0.534,
+    0.6266
+   ],
+   "points": 145,
+   "points_per_game": 0.3356,
+   "points_interval": [
+    0.1781,
+    0.4932
+   ],
+   "units": 216
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "games": 180,
+   "wins": 106,
+   "win_interval": [
+    0.5159,
+    0.6582
+   ],
+   "points": 48,
+   "points_per_game": 0.2667,
+   "points_interval": [
+    0.1342,
+    0.3992
+   ],
+   "units": 90
+  },
+  {
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "games": 128,
+   "wins": 72,
+   "win_interval": [
+    0.476,
+    0.6454
+   ],
+   "points": 24,
+   "points_per_game": 0.1875,
+   "points_interval": [
+    -0.045,
+    0.42
+   ],
+   "units": 64
+  },
+  {
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "games": 76,
+   "wins": 39,
+   "win_interval": [
+    0.4029,
+    0.6222
+   ],
+   "points": 4,
+   "points_per_game": 0.0526,
+   "points_interval": [
+    -0.2472,
+    0.3524
+   ],
+   "units": 38
+  },
+  {
+   "bot": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "games": 4,
+   "wins": 2,
+   "win_interval": [
+    0.15,
+    0.85
+   ],
+   "points": 0,
+   "points_per_game": 0.0,
+   "points_interval": [
+    0.0,
+    0.0
+   ],
+   "units": 2
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-1ply]",
+   "games": 60,
+   "wins": 27,
+   "win_interval": [
+    0.3309,
+    0.5751
+   ],
+   "points": -11,
+   "points_per_game": -0.1833,
+   "points_interval": [
+    -0.527,
+    0.1603
+   ],
+   "units": 30
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "games": 60,
+   "wins": 27,
+   "win_interval": [
+    0.3309,
+    0.5751
+   ],
+   "points": -13,
+   "points_per_game": -0.2167,
+   "points_interval": [
+    -0.5673,
+    0.134
+   ],
+   "units": 30
+  },
+  {
+   "bot": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "games": 4,
+   "wins": 1,
+   "win_interval": [
+    0.0456,
+    0.6994
+   ],
+   "points": -2,
+   "points_per_game": -0.5,
+   "points_interval": [
+    -1.48,
+    0.48
+   ],
+   "units": 2
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "games": 84,
+   "wins": 28,
+   "win_interval": [
+    0.2418,
+    0.4395
+   ],
+   "points": -47,
+   "points_per_game": -0.5595,
+   "points_interval": [
+    -0.9226,
+    -0.1964
+   ],
+   "units": 42
+  },
+  {
+   "bot": "claude-opus-5-5 [rag]",
+   "games": 60,
+   "wins": 17,
+   "win_interval": [
+    0.1851,
+    0.4077
+   ],
+   "points": -40,
+   "points_per_game": -0.6667,
+   "points_interval": [
+    -1.0346,
+    -0.2987
+   ],
+   "units": 30
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "games": 28,
+   "wins": 10,
+   "win_interval": [
+    0.2071,
+    0.5417
+   ],
+   "points": -19,
+   "points_per_game": -0.6786,
+   "points_interval": [
+    -1.2916,
+    -0.0656
+   ],
+   "units": 14
+  },
+  {
+   "bot": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "games": 16,
+   "wins": 4,
+   "win_interval": [
+    0.1018,
+    0.495
+   ],
+   "points": -13,
+   "points_per_game": -0.8125,
+   "points_interval": [
+    -1.3003,
+    -0.3247
+   ],
+   "units": 8
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "games": 28,
+   "wins": 7,
+   "win_interval": [
+    0.1268,
+    0.4336
+   ],
+   "points": -27,
+   "points_per_game": -0.9643,
+   "points_interval": [
+    -1.657,
+    -0.2716
+   ],
+   "units": 14
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag]",
+   "games": 96,
+   "wins": 21,
+   "win_interval": [
+    0.1478,
+    0.3114
+   ],
+   "points": -107,
+   "points_per_game": -1.1146,
+   "points_interval": [
+    -1.3963,
+    -0.8328
+   ],
+   "units": 48
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "games": 220,
+   "wins": 44,
+   "win_interval": [
+    0.1525,
+    0.2578
+   ],
+   "points": -246,
+   "points_per_game": -1.1182,
+   "points_interval": [
+    -1.2926,
+    -0.9438
+   ],
+   "units": 110
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag]",
+   "games": 220,
+   "wins": 39,
+   "win_interval": [
+    0.1325,
+    0.2331
+   ],
+   "points": -253,
+   "points_per_game": -1.15,
+   "points_interval": [
+    -1.3224,
+    -0.9776
+   ],
+   "units": 110
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "games": 220,
+   "wins": 37,
+   "win_interval": [
+    0.1245,
+    0.2232
+   ],
+   "points": -266,
+   "points_per_game": -1.2091,
+   "points_interval": [
+    -1.3805,
+    -1.0377
+   ],
+   "units": 110
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "games": 100,
+   "wins": 11,
+   "win_interval": [
+    0.0625,
+    0.1863
+   ],
+   "points": -137,
+   "points_per_game": -1.37,
+   "points_interval": [
+    -1.6309,
+    -1.1091
+   ],
+   "units": 50
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "games": 144,
+   "wins": 22,
+   "win_interval": [
+    0.1031,
+    0.2205
+   ],
+   "points": -206,
+   "points_per_game": -1.4306,
+   "points_interval": [
+    -1.6449,
+    -1.2162
+   ],
+   "units": 72
+  },
+  {
+   "bot": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "games": 60,
+   "wins": 8,
+   "win_interval": [
+    0.0691,
+    0.2417
+   ],
+   "points": -88,
+   "points_per_game": -1.4667,
+   "points_interval": [
+    -1.7709,
+    -1.1624
+   ],
+   "units": 30
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "games": 48,
+   "wins": 7,
+   "win_interval": [
+    0.0725,
+    0.2717
+   ],
+   "points": -71,
+   "points_per_game": -1.4792,
+   "points_interval": [
+    -1.8354,
+    -1.1229
+   ],
+   "units": 24
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "games": 48,
+   "wins": 6,
+   "win_interval": [
+    0.0586,
+    0.247
+   ],
+   "points": -82,
+   "points_per_game": -1.7083,
+   "points_interval": [
+    -2.1455,
+    -1.2712
+   ],
+   "units": 24
+  },
+  {
+   "bot": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "games": 24,
+   "wins": 0,
+   "win_interval": [
+    0.0,
+    0.138
+   ],
+   "points": -43,
+   "points_per_game": -1.7917,
+   "points_interval": [
+    -2.0982,
+    -1.4851
+   ],
+   "units": 12
+  }
+ ],
+ "common_benchmarks": [],
+ "common": [],
+ "pairs": [
+  {
+   "first": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "second": "td-1ply",
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "games": 100,
+   "wins": 17,
+   "win_interval": [
+    0.1089,
+    0.2555
+   ],
+   "points": -118,
+   "points_per_game": -1.18,
+   "points_interval": [
+    -1.4221,
+    -0.9379
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "second": "td-1ply",
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "games": 48,
+   "wins": 6,
+   "win_interval": [
+    0.0586,
+    0.247
+   ],
+   "points": -82,
+   "points_per_game": -1.7083,
+   "points_interval": [
+    -2.1455,
+    -1.2712
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "second": "td-1ply",
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "games": 28,
+   "wins": 7,
+   "win_interval": [
+    0.1268,
+    0.4336
+   ],
+   "points": -27,
+   "points_per_game": -0.9643,
+   "points_interval": [
+    -1.657,
+    -0.2716
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-haiku-5-5 [rag]",
+   "second": "td-1ply",
+   "bot": "claude-haiku-5-5 [rag]",
+   "games": 100,
+   "wins": 16,
+   "win_interval": [
+    0.101,
+    0.2442
+   ],
+   "points": -118,
+   "points_per_game": -1.18,
+   "points_interval": [
+    -1.3928,
+    -0.9672
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-sonnet-5-5 [rag]",
+   "second": "td-1ply",
+   "bot": "claude-sonnet-5-5 [rag]",
+   "games": 48,
+   "wins": 8,
+   "win_interval": [
+    0.087,
+    0.2958
+   ],
+   "points": -59,
+   "points_per_game": -1.2292,
+   "points_interval": [
+    -1.5575,
+    -0.9008
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-opus-5-5 [rag]",
+   "second": "td-1ply",
+   "bot": "claude-opus-5-5 [rag]",
+   "games": 28,
+   "wins": 9,
+   "win_interval": [
+    0.1793,
+    0.5066
+   ],
+   "points": -17,
+   "points_per_game": -0.6071,
+   "points_interval": [
+    -1.1226,
+    -0.0917
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "td-1ply",
+   "bot": "claude-haiku-5-5",
+   "games": 100,
+   "wins": 14,
+   "win_interval": [
+    0.0853,
+    0.2214
+   ],
+   "points": -125,
+   "points_per_game": -1.25,
+   "points_interval": [
+    -1.4673,
+    -1.0327
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-sonnet-5-5",
+   "second": "td-1ply",
+   "bot": "claude-sonnet-5-5",
+   "games": 48,
+   "wins": 3,
+   "win_interval": [
+    0.0215,
+    0.1684
+   ],
+   "points": -84,
+   "points_per_game": -1.75,
+   "points_interval": [
+    -2.0203,
+    -1.4797
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-opus-5-5",
+   "second": "td-1ply",
+   "bot": "claude-opus-5-5",
+   "games": 28,
+   "wins": 6,
+   "win_interval": [
+    0.1021,
+    0.3954
+   ],
+   "points": -22,
+   "points_per_game": -0.7857,
+   "points_interval": [
+    -1.391,
+    -0.1804
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "second": "td-1ply",
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "games": 100,
+   "wins": 11,
+   "win_interval": [
+    0.0625,
+    0.1863
+   ],
+   "points": -137,
+   "points_per_game": -1.37,
+   "points_interval": [
+    -1.6309,
+    -1.1091
+   ],
+   "units": 50
+  },
+  {
+   "first": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "second": "td-1ply",
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "games": 48,
+   "wins": 7,
+   "win_interval": [
+    0.0725,
+    0.2717
+   ],
+   "points": -71,
+   "points_per_game": -1.4792,
+   "points_interval": [
+    -1.8354,
+    -1.1229
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-opus-5-5 [rag:free-articles-notes]",
+   "second": "td-1ply",
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "games": 28,
+   "wins": 10,
+   "win_interval": [
+    0.2071,
+    0.5417
+   ],
+   "points": -19,
+   "points_per_game": -0.6786,
+   "points_interval": [
+    -1.2916,
+    -0.0656
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "games": 60,
+   "wins": 30,
+   "win_interval": [
+    0.3774,
+    0.6226
+   ],
+   "points": 0,
+   "points_per_game": 0.0,
+   "points_interval": [
+    -0.094,
+    0.094
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-haiku-5-5 [advice:td-1ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5 [advice:td-1ply]",
+   "games": 60,
+   "wins": 27,
+   "win_interval": [
+    0.3309,
+    0.5751
+   ],
+   "points": -11,
+   "points_per_game": -0.1833,
+   "points_interval": [
+    -0.527,
+    0.1603
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "games": 60,
+   "wins": 27,
+   "win_interval": [
+    0.3309,
+    0.5751
+   ],
+   "points": -13,
+   "points_per_game": -0.2167,
+   "points_interval": [
+    -0.5673,
+    0.134
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5",
+   "games": 60,
+   "wins": 8,
+   "win_interval": [
+    0.0691,
+    0.2417
+   ],
+   "points": -89,
+   "points_per_game": -1.4833,
+   "points_interval": [
+    -1.8636,
+    -1.1031
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "games": 32,
+   "wins": 17,
+   "win_interval": [
+    0.3645,
+    0.6913
+   ],
+   "points": 2,
+   "points_per_game": 0.0625,
+   "points_interval": [
+    -0.06,
+    0.185
+   ],
+   "units": 16
+  },
+  {
+   "first": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "games": 20,
+   "wins": 10,
+   "win_interval": [
+    0.2993,
+    0.7007
+   ],
+   "points": 1,
+   "points_per_game": 0.05,
+   "points_interval": [
+    -0.321,
+    0.421
+   ],
+   "units": 10
+  },
+  {
+   "first": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "games": 4,
+   "wins": 1,
+   "win_interval": [
+    0.0456,
+    0.6994
+   ],
+   "points": -2,
+   "points_per_game": -0.5,
+   "points_interval": [
+    -1.48,
+    0.48
+   ],
+   "units": 2
+  },
+  {
+   "first": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "games": 4,
+   "wins": 2,
+   "win_interval": [
+    0.15,
+    0.85
+   ],
+   "points": 0,
+   "points_per_game": 0.0,
+   "points_interval": [
+    0.0,
+    0.0
+   ],
+   "units": 2
+  },
+  {
+   "first": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "games": 60,
+   "wins": 8,
+   "win_interval": [
+    0.0691,
+    0.2417
+   ],
+   "points": -88,
+   "points_per_game": -1.4667,
+   "points_interval": [
+    -1.7709,
+    -1.1624
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "games": 24,
+   "wins": 0,
+   "win_interval": [
+    0.0,
+    0.138
+   ],
+   "points": -43,
+   "points_per_game": -1.7917,
+   "points_interval": [
+    -2.0982,
+    -1.4851
+   ],
+   "units": 12
+  },
+  {
+   "first": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "games": 16,
+   "wins": 4,
+   "win_interval": [
+    0.1018,
+    0.495
+   ],
+   "points": -13,
+   "points_per_game": -0.8125,
+   "points_interval": [
+    -1.3003,
+    -0.3247
+   ],
+   "units": 8
+  },
+  {
+   "first": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "second": "pubeval",
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "games": 60,
+   "wins": 41,
+   "win_interval": [
+    0.5577,
+    0.7869
+   ],
+   "points": 38,
+   "points_per_game": 0.6333,
+   "points_interval": [
+    0.3941,
+    0.8726
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "second": "td-1ply",
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "games": 60,
+   "wins": 35,
+   "win_interval": [
+    0.4573,
+    0.6994
+   ],
+   "points": 10,
+   "points_per_game": 0.1667,
+   "points_interval": [
+    -0.0921,
+    0.4254
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "second": "pubeval",
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "games": 48,
+   "wins": 34,
+   "win_interval": [
+    0.5682,
+    0.8176
+   ],
+   "points": 30,
+   "points_per_game": 0.625,
+   "points_interval": [
+    0.2508,
+    0.9992
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "second": "td-1ply",
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "games": 48,
+   "wins": 21,
+   "win_interval": [
+    0.307,
+    0.5772
+   ],
+   "points": -8,
+   "points_per_game": -0.1667,
+   "points_interval": [
+    -0.6068,
+    0.2734
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "second": "pubeval",
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "games": 28,
+   "wins": 20,
+   "win_interval": [
+    0.5294,
+    0.8475
+   ],
+   "points": 17,
+   "points_per_game": 0.6071,
+   "points_interval": [
+    0.2069,
+    1.0074
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "second": "td-1ply",
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "games": 28,
+   "wins": 9,
+   "win_interval": [
+    0.1793,
+    0.5066
+   ],
+   "points": -14,
+   "points_per_game": -0.5,
+   "points_interval": [
+    -1.0338,
+    0.0338
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-haiku-5-5",
+   "second": "pubeval",
+   "bot": "claude-haiku-5-5",
+   "games": 60,
+   "wins": 15,
+   "win_interval": [
+    0.1578,
+    0.3723
+   ],
+   "points": -52,
+   "points_per_game": -0.8667,
+   "points_interval": [
+    -1.1851,
+    -0.5482
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-haiku-5-5 [rag]",
+   "second": "pubeval",
+   "bot": "claude-haiku-5-5 [rag]",
+   "games": 60,
+   "wins": 18,
+   "win_interval": [
+    0.199,
+    0.4251
+   ],
+   "points": -42,
+   "points_per_game": -0.7,
+   "points_interval": [
+    -1.0806,
+    -0.3194
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-haiku-5-5 [rag]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5 [rag]",
+   "games": 60,
+   "wins": 5,
+   "win_interval": [
+    0.0361,
+    0.1807
+   ],
+   "points": -93,
+   "points_per_game": -1.55,
+   "points_interval": [
+    -1.8485,
+    -1.2515
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "second": "pubeval",
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "games": 60,
+   "wins": 17,
+   "win_interval": [
+    0.1851,
+    0.4077
+   ],
+   "points": -50,
+   "points_per_game": -0.8333,
+   "points_interval": [
+    -1.2131,
+    -0.4535
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "games": 60,
+   "wins": 10,
+   "win_interval": [
+    0.0931,
+    0.2803
+   ],
+   "points": -78,
+   "points_per_game": -1.3,
+   "points_interval": [
+    -1.6067,
+    -0.9933
+   ],
+   "units": 30
+  },
+  {
+   "first": "claude-sonnet-5-5",
+   "second": "pubeval",
+   "bot": "claude-sonnet-5-5",
+   "games": 48,
+   "wins": 9,
+   "win_interval": [
+    0.1019,
+    0.3194
+   ],
+   "points": -57,
+   "points_per_game": -1.1875,
+   "points_interval": [
+    -1.6121,
+    -0.7629
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-sonnet-5-5",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-sonnet-5-5",
+   "games": 48,
+   "wins": 10,
+   "win_interval": [
+    0.1173,
+    0.3426
+   ],
+   "points": -65,
+   "points_per_game": -1.3542,
+   "points_interval": [
+    -1.7341,
+    -0.9743
+   ],
+   "units": 24
+  },
+  {
+   "first": "claude-opus-5-5",
+   "second": "pubeval",
+   "bot": "claude-opus-5-5",
+   "games": 28,
+   "wins": 11,
+   "win_interval": [
+    0.2357,
+    0.5759
+   ],
+   "points": -12,
+   "points_per_game": -0.4286,
+   "points_interval": [
+    -1.0932,
+    0.2361
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-opus-5-5",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-opus-5-5",
+   "games": 28,
+   "wins": 11,
+   "win_interval": [
+    0.2357,
+    0.5759
+   ],
+   "points": -13,
+   "points_per_game": -0.4643,
+   "points_interval": [
+    -1.1096,
+    0.1811
+   ],
+   "units": 14
+  },
+  {
+   "first": "claude-sonnet-5-5 [rag]",
+   "second": "pubeval",
+   "bot": "claude-sonnet-5-5 [rag]",
+   "games": 24,
+   "wins": 10,
+   "win_interval": [
+    0.2447,
+    0.6117
+   ],
+   "points": -12,
+   "points_per_game": -0.5,
+   "points_interval": [
+    -1.0785,
+    0.0785
+   ],
+   "units": 12
+  },
+  {
+   "first": "claude-sonnet-5-5 [rag]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-sonnet-5-5 [rag]",
+   "games": 24,
+   "wins": 3,
+   "win_interval": [
+    0.0434,
+    0.31
+   ],
+   "points": -36,
+   "points_per_game": -1.5,
+   "points_interval": [
+    -2.1151,
+    -0.8849
+   ],
+   "units": 12
+  },
+  {
+   "first": "claude-opus-5-5 [rag]",
+   "second": "pubeval",
+   "bot": "claude-opus-5-5 [rag]",
+   "games": 16,
+   "wins": 6,
+   "win_interval": [
+    0.1848,
+    0.6136
+   ],
+   "points": -5,
+   "points_per_game": -0.3125,
+   "points_interval": [
+    -1.2186,
+    0.5936
+   ],
+   "units": 8
+  },
+  {
+   "first": "claude-opus-5-5 [rag]",
+   "second": "td-expert-deep-1ply",
+   "bot": "claude-opus-5-5 [rag]",
+   "games": 16,
+   "wins": 2,
+   "win_interval": [
+    0.035,
+    0.3602
+   ],
+   "points": -18,
+   "points_per_game": -1.125,
+   "points_interval": [
+    -1.6062,
+    -0.6438
+   ],
+   "units": 8
+  }
+ ],
+ "costs": [
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "games": 220,
+   "calls": 5184,
+   "fallbacks": 0,
+   "cost_usd": 3.199382,
+   "game_cost_usd": 3.199382,
+   "wins": 44,
+   "input_tokens": 4991986,
+   "output_tokens": 5249823,
+   "cache_tokens": 7527168,
+   "latency_mean": 5.716374421296297,
+   "latency_median": 5.482,
+   "latency_p90": 8.817
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "games": 48,
+   "calls": 1253,
+   "fallbacks": 2,
+   "cost_usd": 8.452197,
+   "game_cost_usd": 8.452197,
+   "wins": 6,
+   "input_tokens": 1208687,
+   "output_tokens": 581107,
+   "cache_tokens": 1819356,
+   "latency_mean": 4.898260175578612,
+   "latency_median": 5.405,
+   "latency_p90": 8.32
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "games": 28,
+   "calls": 666,
+   "fallbacks": 0,
+   "cost_usd": 12.880802,
+   "game_cost_usd": 12.880802,
+   "wins": 7,
+   "input_tokens": 659890,
+   "output_tokens": 498210,
+   "cache_tokens": 967032,
+   "latency_mean": 8.823903903903904,
+   "latency_median": 8.605,
+   "latency_p90": 13.771
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag]",
+   "games": 220,
+   "calls": 4905,
+   "fallbacks": 0,
+   "cost_usd": 2.90369,
+   "game_cost_usd": 2.90369,
+   "wins": 39,
+   "input_tokens": 4506784,
+   "output_tokens": 4755567,
+   "cache_tokens": 7122060,
+   "latency_mean": 5.487170438328237,
+   "latency_median": 5.308,
+   "latency_p90": 8.382
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag]",
+   "games": 96,
+   "calls": 2326,
+   "fallbacks": 3,
+   "cost_usd": 14.895054,
+   "game_cost_usd": 14.895054,
+   "wins": 21,
+   "input_tokens": 2193212,
+   "output_tokens": 1008726,
+   "cache_tokens": 3377352,
+   "latency_mean": 4.511610060189166,
+   "latency_median": 4.7330000000000005,
+   "latency_p90": 8.177
+  },
+  {
+   "bot": "claude-opus-5-5 [rag]",
+   "games": 60,
+   "calls": 1521,
+   "fallbacks": 0,
+   "cost_usd": 30.270286,
+   "game_cost_usd": 30.270286,
+   "wins": 17,
+   "input_tokens": 1458449,
+   "output_tokens": 1192770,
+   "cache_tokens": 2208492,
+   "latency_mean": 11.862700854700856,
+   "latency_median": 11.38,
+   "latency_p90": 19.064
+  },
+  {
+   "bot": "claude-haiku-5-5",
+   "games": 220,
+   "calls": 5100,
+   "fallbacks": 0,
+   "cost_usd": 2.77052,
+   "game_cost_usd": 2.77052,
+   "wins": 37,
+   "input_tokens": 2233720,
+   "output_tokens": 4946852,
+   "cache_tokens": 6818700,
+   "latency_mean": 5.606556078431373,
+   "latency_median": 5.3505,
+   "latency_p90": 8.489
+  },
+  {
+   "bot": "claude-sonnet-5-5",
+   "games": 144,
+   "calls": 3795,
+   "fallbacks": 4,
+   "cost_usd": 19.556505,
+   "game_cost_usd": 19.556505,
+   "wins": 22,
+   "input_tokens": 1919041,
+   "output_tokens": 1513402,
+   "cache_tokens": 5073915,
+   "latency_mean": 4.42499604743083,
+   "latency_median": 4.336,
+   "latency_p90": 8.54
+  },
+  {
+   "bot": "claude-opus-5-5",
+   "games": 84,
+   "calls": 2155,
+   "fallbacks": 0,
+   "cost_usd": 38.492741,
+   "game_cost_usd": 38.492741,
+   "wins": 28,
+   "input_tokens": 1032778,
+   "output_tokens": 1681568,
+   "cache_tokens": 2881235,
+   "latency_mean": 12.107802320185614,
+   "latency_median": 11.406,
+   "latency_p90": 18.65
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "games": 100,
+   "calls": 2245,
+   "fallbacks": 0,
+   "cost_usd": 1.381192,
+   "game_cost_usd": 1.381192,
+   "wins": 11,
+   "input_tokens": 2011199,
+   "output_tokens": 2294950,
+   "cache_tokens": 3259740,
+   "latency_mean": 5.856173273942094,
+   "latency_median": 5.616,
+   "latency_p90": 8.75
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "games": 48,
+   "calls": 1338,
+   "fallbacks": 1,
+   "cost_usd": 8.814021,
+   "game_cost_usd": 8.814021,
+   "wins": 7,
+   "input_tokens": 1181903,
+   "output_tokens": 621412,
+   "cache_tokens": 1942776,
+   "latency_mean": 4.943810164424514,
+   "latency_median": 5.272,
+   "latency_p90": 8.65
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "games": 28,
+   "calls": 679,
+   "fallbacks": 0,
+   "cost_usd": 12.976741,
+   "game_cost_usd": 12.976741,
+   "wins": 10,
+   "input_tokens": 650841,
+   "output_tokens": 504628,
+   "cache_tokens": 985908,
+   "latency_mean": 11.300857142857144,
+   "latency_median": 11.128,
+   "latency_p90": 17.299
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "games": 180,
+   "calls": 3960,
+   "fallbacks": 0,
+   "cost_usd": 0.446669,
+   "game_cost_usd": 0.446669,
+   "wins": 106,
+   "input_tokens": 2426827,
+   "output_tokens": 286311,
+   "cache_tokens": 5928120,
+   "latency_mean": 1.092055303030303,
+   "latency_median": 1.008,
+   "latency_p90": 1.272
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-1ply]",
+   "games": 60,
+   "calls": 1296,
+   "fallbacks": 0,
+   "cost_usd": 0.153965,
+   "game_cost_usd": 0.153965,
+   "wins": 27,
+   "input_tokens": 815770,
+   "output_tokens": 105973,
+   "cache_tokens": 1940112,
+   "latency_mean": 1.1474722222222222,
+   "latency_median": 1.017,
+   "latency_p90": 1.34
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "games": 60,
+   "calls": 1186,
+   "fallbacks": 0,
+   "cost_usd": 0.134143,
+   "game_cost_usd": 0.134143,
+   "wins": 27,
+   "input_tokens": 750643,
+   "output_tokens": 82648,
+   "cache_tokens": 1775442,
+   "latency_mean": 1.0868566610455312,
+   "latency_median": 1.016,
+   "latency_p90": 1.271
+  },
+  {
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "games": 128,
+   "calls": 2803,
+   "fallbacks": 0,
+   "cost_usd": 5.355144,
+   "game_cost_usd": 5.355144,
+   "wins": 72,
+   "input_tokens": 1715568,
+   "output_tokens": 142895,
+   "cache_tokens": 4196091,
+   "latency_mean": 1.2456136282554406,
+   "latency_median": 1.185,
+   "latency_p90": 1.516
+  },
+  {
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "games": 76,
+   "calls": 1639,
+   "fallbacks": 0,
+   "cost_usd": 7.146392,
+   "game_cost_usd": 7.146392,
+   "wins": 39,
+   "input_tokens": 959543,
+   "output_tokens": 132971,
+   "cache_tokens": 2453583,
+   "latency_mean": 2.363829164124466,
+   "latency_median": 1.877,
+   "latency_p90": 4.203
+  },
+  {
+   "bot": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "games": 4,
+   "calls": 107,
+   "fallbacks": 0,
+   "cost_usd": 0.011987,
+   "game_cost_usd": 0.011987,
+   "wins": 1,
+   "input_tokens": 60451,
+   "output_tokens": 7688,
+   "cache_tokens": 172698,
+   "latency_mean": 0.9905700934579439,
+   "latency_median": 0.973,
+   "latency_p90": 1.104
+  },
+  {
+   "bot": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "games": 4,
+   "calls": 80,
+   "fallbacks": 0,
+   "cost_usd": 0.371742,
+   "game_cost_usd": 0.371742,
+   "wins": 2,
+   "input_tokens": 44306,
+   "output_tokens": 7660,
+   "cache_tokens": 129120,
+   "latency_mean": 2.42945,
+   "latency_median": 2.056,
+   "latency_p90": 4.103
+  },
+  {
+   "bot": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "games": 60,
+   "calls": 1355,
+   "fallbacks": 0,
+   "cost_usd": 0.752435,
+   "game_cost_usd": 0.752435,
+   "wins": 8,
+   "input_tokens": 1136242,
+   "output_tokens": 1233161,
+   "cache_tokens": 2017595,
+   "latency_mean": 5.2709963099631,
+   "latency_median": 5.105,
+   "latency_p90": 8.443
+  },
+  {
+   "bot": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "games": 24,
+   "calls": 550,
+   "fallbacks": 0,
+   "cost_usd": 2.38829,
+   "game_cost_usd": 2.38829,
+   "wins": 0,
+   "input_tokens": 553281,
+   "output_tokens": 115695,
+   "cache_tokens": 818950,
+   "latency_mean": 2.7003672727272727,
+   "latency_median": 1.344,
+   "latency_p90": 7.13
+  },
+  {
+   "bot": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "games": 16,
+   "calls": 316,
+   "fallbacks": 0,
+   "cost_usd": 5.425582,
+   "game_cost_usd": 5.425582,
+   "wins": 4,
+   "input_tokens": 268095,
+   "output_tokens": 210096,
+   "cache_tokens": 470524,
+   "latency_mean": 10.21876582278481,
+   "latency_median": 9.632,
+   "latency_p90": 16.305
+  }
+ ],
+ "quality": [],
+ "strategy_comparisons": [
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-1ply",
+   "units": 50,
+   "points": -1.18,
+   "baseline_points": -1.25,
+   "difference": 0.07,
+   "interval": [
+    -0.2418,
+    0.3818
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "pubeval",
+   "units": 30,
+   "points": -0.8333,
+   "baseline_points": -0.8667,
+   "difference": 0.0333,
+   "interval": [
+    -0.448,
+    0.5146
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-expert-deep-1ply",
+   "units": 30,
+   "points": -1.3,
+   "baseline_points": -1.4833,
+   "difference": 0.1833,
+   "interval": [
+    -0.3083,
+    0.675
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-haiku-5-5 [rag]",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-1ply",
+   "units": 50,
+   "points": -1.18,
+   "baseline_points": -1.18,
+   "difference": 0.0,
+   "interval": [
+    -0.313,
+    0.313
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-haiku-5-5 [rag]",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "pubeval",
+   "units": 30,
+   "points": -0.8333,
+   "baseline_points": -0.7,
+   "difference": -0.1333,
+   "interval": [
+    -0.6832,
+    0.4165
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-haiku-5-5 [rag]",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-expert-deep-1ply",
+   "units": 30,
+   "points": -1.3,
+   "baseline_points": -1.55,
+   "difference": 0.25,
+   "interval": [
+    -0.1508,
+    0.6508
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-sonnet-5-5",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-1ply",
+   "units": 24,
+   "points": -1.7083,
+   "baseline_points": -1.75,
+   "difference": 0.0417,
+   "interval": [
+    -0.479,
+    0.5624
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-sonnet-5-5 [rag]",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-1ply",
+   "units": 24,
+   "points": -1.7083,
+   "baseline_points": -1.2292,
+   "difference": -0.4792,
+   "interval": [
+    -1.034,
+    0.0757
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-1ply",
+   "units": 14,
+   "points": -0.9643,
+   "baseline_points": -0.7857,
+   "difference": -0.1786,
+   "interval": [
+    -1.0539,
+    0.6968
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:magriel-backgammon-1976]",
+   "baseline": "claude-opus-5-5 [rag]",
+   "strategy": "rag:magriel-backgammon-1976",
+   "opponent": "td-1ply",
+   "units": 14,
+   "points": -0.9643,
+   "baseline_points": -0.6071,
+   "difference": -0.3571,
+   "interval": [
+    -1.1288,
+    0.4146
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "rag",
+   "opponent": "td-1ply",
+   "units": 50,
+   "points": -1.18,
+   "baseline_points": -1.25,
+   "difference": 0.07,
+   "interval": [
+    -0.2303,
+    0.3703
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "rag",
+   "opponent": "pubeval",
+   "units": 30,
+   "points": -0.7,
+   "baseline_points": -0.8667,
+   "difference": 0.1667,
+   "interval": [
+    -0.2674,
+    0.6007
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "rag",
+   "opponent": "td-expert-deep-1ply",
+   "units": 30,
+   "points": -1.55,
+   "baseline_points": -1.4833,
+   "difference": -0.0667,
+   "interval": [
+    -0.459,
+    0.3257
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag]",
+   "baseline": "claude-sonnet-5-5",
+   "strategy": "rag",
+   "opponent": "td-1ply",
+   "units": 24,
+   "points": -1.2292,
+   "baseline_points": -1.75,
+   "difference": 0.5208,
+   "interval": [
+    0.1364,
+    0.9053
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag]",
+   "baseline": "claude-sonnet-5-5",
+   "strategy": "rag",
+   "opponent": "pubeval",
+   "units": 12,
+   "points": -0.5,
+   "baseline_points": -0.7917,
+   "difference": 0.2917,
+   "interval": [
+    -0.4466,
+    1.0299
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag]",
+   "baseline": "claude-sonnet-5-5",
+   "strategy": "rag",
+   "opponent": "td-expert-deep-1ply",
+   "units": 12,
+   "points": -1.5,
+   "baseline_points": -1.2917,
+   "difference": -0.2083,
+   "interval": [
+    -0.863,
+    0.4464
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-opus-5-5 [rag]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "rag",
+   "opponent": "td-1ply",
+   "units": 14,
+   "points": -0.6071,
+   "baseline_points": -0.7857,
+   "difference": 0.1786,
+   "interval": [
+    -0.5302,
+    0.8874
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-opus-5-5 [rag]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "rag",
+   "opponent": "pubeval",
+   "units": 8,
+   "points": -0.3125,
+   "baseline_points": -0.25,
+   "difference": -0.0625,
+   "interval": [
+    -0.8359,
+    0.7109
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-opus-5-5 [rag]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "rag",
+   "opponent": "td-expert-deep-1ply",
+   "units": 8,
+   "points": -1.125,
+   "baseline_points": -0.5,
+   "difference": -0.625,
+   "interval": [
+    -1.4053,
+    0.1553
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "rag:free-articles-notes",
+   "opponent": "td-1ply",
+   "units": 50,
+   "points": -1.37,
+   "baseline_points": -1.25,
+   "difference": -0.12,
+   "interval": [
+    -0.4337,
+    0.1937
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [rag:free-articles-notes]",
+   "baseline": "claude-haiku-5-5 [rag]",
+   "strategy": "rag:free-articles-notes",
+   "opponent": "td-1ply",
+   "units": 50,
+   "points": -1.37,
+   "baseline_points": -1.18,
+   "difference": -0.19,
+   "interval": [
+    -0.5506,
+    0.1706
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "baseline": "claude-sonnet-5-5",
+   "strategy": "rag:free-articles-notes",
+   "opponent": "td-1ply",
+   "units": 24,
+   "points": -1.4792,
+   "baseline_points": -1.75,
+   "difference": 0.2708,
+   "interval": [
+    -0.1503,
+    0.692
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-sonnet-5-5 [rag:free-articles-notes]",
+   "baseline": "claude-sonnet-5-5 [rag]",
+   "strategy": "rag:free-articles-notes",
+   "opponent": "td-1ply",
+   "units": 24,
+   "points": -1.4792,
+   "baseline_points": -1.2292,
+   "difference": -0.25,
+   "interval": [
+    -0.6835,
+    0.1835
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "rag:free-articles-notes",
+   "opponent": "td-1ply",
+   "units": 14,
+   "points": -0.6786,
+   "baseline_points": -0.7857,
+   "difference": 0.1071,
+   "interval": [
+    -0.7029,
+    0.9172
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-opus-5-5 [rag:free-articles-notes]",
+   "baseline": "claude-opus-5-5 [rag]",
+   "strategy": "rag:free-articles-notes",
+   "opponent": "td-1ply",
+   "units": 14,
+   "points": -0.6786,
+   "baseline_points": -0.6071,
+   "difference": -0.0714,
+   "interval": [
+    -0.8662,
+    0.7234
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "advice:td-expert-deep-1ply",
+   "opponent": "td-expert-deep-1ply",
+   "units": 30,
+   "points": 0.0,
+   "baseline_points": -1.4833,
+   "difference": 1.4833,
+   "interval": [
+    1.0917,
+    1.875
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "advice:td-expert-deep-1ply",
+   "opponent": "pubeval",
+   "units": 30,
+   "points": 0.6333,
+   "baseline_points": -0.8667,
+   "difference": 1.5,
+   "interval": [
+    1.2142,
+    1.7858
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-deep-1ply]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "advice:td-expert-deep-1ply",
+   "opponent": "td-1ply",
+   "units": 30,
+   "points": 0.1667,
+   "baseline_points": -1.15,
+   "difference": 1.3167,
+   "interval": [
+    0.9698,
+    1.6635
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-1ply]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "advice:td-1ply",
+   "opponent": "td-expert-deep-1ply",
+   "units": 30,
+   "points": -0.1833,
+   "baseline_points": -1.4833,
+   "difference": 1.3,
+   "interval": [
+    0.7734,
+    1.8266
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [advice:td-expert-80-0ply]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "advice:td-expert-80-0ply",
+   "opponent": "td-expert-deep-1ply",
+   "units": 30,
+   "points": -0.2167,
+   "baseline_points": -1.4833,
+   "difference": 1.2667,
+   "interval": [
+    0.671,
+    1.8624
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "baseline": "claude-sonnet-5-5",
+   "strategy": "advice:td-expert-deep-1ply",
+   "opponent": "td-expert-deep-1ply",
+   "units": 16,
+   "points": 0.0625,
+   "baseline_points": -1.25,
+   "difference": 1.3125,
+   "interval": [
+    0.7996,
+    1.8254
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "baseline": "claude-sonnet-5-5",
+   "strategy": "advice:td-expert-deep-1ply",
+   "opponent": "pubeval",
+   "units": 24,
+   "points": 0.625,
+   "baseline_points": -1.1875,
+   "difference": 1.8125,
+   "interval": [
+    1.2442,
+    2.3808
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-sonnet-5-5 [advice:td-expert-deep-1ply]",
+   "baseline": "claude-sonnet-5-5",
+   "strategy": "advice:td-expert-deep-1ply",
+   "opponent": "td-1ply",
+   "units": 24,
+   "points": -0.1667,
+   "baseline_points": -1.75,
+   "difference": 1.5833,
+   "interval": [
+    1.0124,
+    2.1542
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "advice:td-expert-deep-1ply",
+   "opponent": "td-expert-deep-1ply",
+   "units": 10,
+   "points": 0.05,
+   "baseline_points": -0.25,
+   "difference": 0.3,
+   "interval": [
+    -0.3059,
+    0.9059
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "advice:td-expert-deep-1ply",
+   "opponent": "pubeval",
+   "units": 14,
+   "points": 0.6071,
+   "baseline_points": -0.4286,
+   "difference": 1.0357,
+   "interval": [
+    0.2045,
+    1.8669
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-opus-5-5 [advice:td-expert-deep-1ply]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "advice:td-expert-deep-1ply",
+   "opponent": "td-1ply",
+   "units": 14,
+   "points": -0.5,
+   "baseline_points": -0.7857,
+   "difference": 0.2857,
+   "interval": [
+    -0.453,
+    1.0245
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [explain:td-expert-deep-1ply]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "explain:td-expert-deep-1ply",
+   "opponent": "td-expert-deep-1ply",
+   "units": 2,
+   "points": -0.5,
+   "baseline_points": -0.5,
+   "difference": 0.0,
+   "interval": [
+    -0.98,
+    0.98
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-opus-5-5 [explain:td-expert-deep-1ply]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "explain:td-expert-deep-1ply",
+   "opponent": "td-expert-deep-1ply",
+   "units": 2,
+   "points": 0.0,
+   "baseline_points": -1.25,
+   "difference": 1.25,
+   "interval": [
+    -0.22,
+    2.72
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-haiku-5-5 [examples:td-expert-deep-bank]",
+   "baseline": "claude-haiku-5-5",
+   "strategy": "examples:td-expert-deep-bank",
+   "opponent": "td-expert-deep-1ply",
+   "units": 30,
+   "points": -1.4667,
+   "baseline_points": -1.4833,
+   "difference": 0.0167,
+   "interval": [
+    -0.4727,
+    0.5061
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-sonnet-5-5 [examples:td-expert-deep-bank]",
+   "baseline": "claude-sonnet-5-5",
+   "strategy": "examples:td-expert-deep-bank",
+   "opponent": "td-expert-deep-1ply",
+   "units": 12,
+   "points": -1.7917,
+   "baseline_points": -1.2917,
+   "difference": -0.5,
+   "interval": [
+    -1.0118,
+    0.0118
+   ],
+   "quality": null
+  },
+  {
+   "bot": "claude-opus-5-5 [examples:td-expert-deep-bank]",
+   "baseline": "claude-opus-5-5",
+   "strategy": "examples:td-expert-deep-bank",
+   "opponent": "td-expert-deep-1ply",
+   "units": 8,
+   "points": -0.8125,
+   "baseline_points": -0.5,
+   "difference": -0.3125,
+   "interval": [
+    -0.9524,
+    0.3274
+   ],
+   "quality": null
+  }
+ ],
+ "mistakes": []
+}

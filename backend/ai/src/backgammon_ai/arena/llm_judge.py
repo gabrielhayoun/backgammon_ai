@@ -27,7 +27,7 @@ import zlib
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Final, Protocol
 
 from backgammon_ai.arena.errors import ArenaError
 from backgammon_ai.arena.recording import CallRecord, InvalidRecordError, walk_session
@@ -49,6 +49,7 @@ __all__ = [
     "Judgement",
     "JudgementCache",
     "Valuation",
+    "Valuer",
     "judge_session",
 ]
 
@@ -108,6 +109,24 @@ class Judgement:
 
 _EQUAL: Final = 1e-9
 """Plays whose values differ by less are equal: transpositions value the same."""
+
+
+class Valuer(Protocol):
+    """Anything that values a decision's plays: :class:`Judge`, or an outside engine's.
+
+    The report needs no more than this, so a judge built on another program, GNU
+    Backgammon for one (``backend/ai/scripts/gnubg_judge.py``, BG-92), reads the same
+    records into the same judgements.
+    """
+
+    def value(self, request: DecisionRequest, chosen: int) -> Valuation:
+        """Value every play of ``request`` and say how far ``chosen`` fell short.
+
+        :param request: The decision: a play request, with its legal plays.
+        :param chosen: The id of the play made.
+        :return: The best play's value, and the loss of the one made.
+        """
+        ...
 
 
 class Judge:
@@ -280,7 +299,7 @@ def judge_session(  # noqa: PLR0913 (a session's parts, all keyword-only)
     game: str,
     settings: MatchSettings,
     lines: Iterable[Mapping[str, object]],
-    judge: Judge,
+    judge: Valuer,
     *,
     white: str,
     black: str,

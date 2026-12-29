@@ -90,6 +90,7 @@ the live arena), then the screens that use them, then the end-to-end proof.
 | BG-86 | Strategy knowledge for the LLM players through retrieval, and a recorded experiment against TD-Gammon | Built-in AI | Medium | `test/BG-86-llm-strategy-rag` |
 | BG-90 | Retrieval from the owner's own books, kept local, and a recorded re-run of BG-86 | Built-in AI | Medium | `test/BG-90-book-rag` |
 | BG-91 | The LLM players with the engine: its advice, solved examples, or its play to explain, and a full tournament of the trained networks | Built-in AI | Medium | `ft/BG-91-llm-engine-aids` |
+| BG-92 | The ladder: Claude's wins against PubEval and the TD networks, judged by GNU Backgammon | Built-in AI | Medium | `ft/BG-92-ladder-gnubg-judge` |
 
 - [ ] **BG-63: Built-in bot catalogue: the ladder as server seats, with ratings**
 
@@ -1538,6 +1539,56 @@ cubeless money games at 0 and 1 ply to settle which one is best.
 **Definition of Done:**
 - [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-91/`
 - [ ] The report and its records reviewed in a pull request from `ft/BG-91-llm-engine-aids`
+- [ ] `make check` passes
+- [ ] Meets acceptance criteria
+
+---
+
+- [ ] **BG-92: The ladder: Claude's wins against PubEval and the TD networks, judged by GNU Backgammon**
+
+**Issue Type:** Task
+
+**Summary:** The ladder: Claude's wins against PubEval and the TD networks, judged by GNU Backgammon
+
+**Effort Estimate:** Medium (for reference only)
+
+**Labels:** m5, built-in-ai, llm, arena, report
+
+**Parent Epic:** EPIC-05-AI-IN-PRODUCT (M5 AI in the Product)
+
+**Milestone / Lane:** M5 AI in the product / Built-in AI lane
+
+**Branch:** `ft/BG-92-ladder-gnubg-judge`
+
+**Description:**
+The owner asked for results people outside backgammon can read: games won against named
+opponents, category by category, with BG-91's error per move kept as a bonus. Since every
+opponent and the judge were networks of this project, PubEval (Tesauro's published evaluator,
+1993) joins as an outside opponent and GNU Backgammon becomes an outside judge. Claude Haiku,
+Sonnet and Opus, alone, with the strategy notes and with TD Expert Deep's advice, each meet
+PubEval, the champion and TD Expert Deep; the two networks also play PubEval. A script judges
+every recorded decision with GNU Backgammon's networks, which run beside the project and are
+never one of its dependencies (GPL).
+
+**Acceptance Criteria:**
+- [ ] The missing cells played in cubeless money games in duplicate pairs, on the earlier cells'
+  seeds, recorded, under the daily cap
+- [ ] `backend/ai/scripts/gnubg_judge.py` judges records as GNU Backgammon's "world class"
+  analysis does, loading `gnubg-nn` only through `uv run --with`
+- [ ] The report's judging takes any `Valuer`, so both judges share the walk through the records
+- [ ] The page gives the wins out of 10 by category and opponent, the error per move by GNU
+  Backgammon with its scale, and the cost of a game
+
+**Dependencies:**
+- Depends on: BG-91 (the strategies, the advisor and the records)
+
+**Paths:**
+- Spec and plan: `.knowledge/artifacts/tickets/BG-92/`; the report: `.knowledge/03-ai/24-the-ladder.md`; the records and figures: `.knowledge/03-ai/extras/llm-ladder-2026-12/`; the code: `backend/ai/src/backgammon_ai/arena/llm_judge.py`, `backend/ai/scripts/gnubg_judge.py`.
+
+**Definition of Done:**
+- [ ] `/spec` and `/plan` written in `.knowledge/artifacts/tickets/BG-92/`
+- [ ] Tests written first, with a stand-in for GNU Backgammon
+- [ ] The report and its records reviewed in a pull request from `ft/BG-92-ladder-gnubg-judge`
 - [ ] `make check` passes
 - [ ] Meets acceptance criteria
 
